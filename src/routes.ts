@@ -1,9 +1,10 @@
-/** The pages. The address is the page, the same way Legends does it. */
+/** The pages. A new install has clubs and an exhibition, not a season. */
 export const PATHS = {
   home: "/",
-  standings: "/standings",
-  schedule: "/schedule",
+  exhibition: "/exhibition",
+  create: "/teams/new",
+  edit: (id: string) => `/teams/${id}/edit`,
   team: (abbrev: string) => `/teams/${abbrev}`,
   player: (abbrev: string, id: number) => `/teams/${abbrev}/players/${id}`,
-  game: (id: number) => `/games/${id}`,
+  play: (awayId: string, homeId: string) => `/play/${awayId}/${homeId}`,
 } as const;

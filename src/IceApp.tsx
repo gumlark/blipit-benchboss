@@ -5,7 +5,11 @@ import type { NameBook } from "../packages/broadcast/src/index";
 import { Button, Call, Scorebug } from "@blipit/design";
 import { hashSeed, narrate, projectCounts, ratesWithBodies, skateSpeed } from "../packages/engine/src/index";
 import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types";
-import { applyFinal, dress, makeLeague, sortStandings } from "../packages/league/src/index";
+import { applyFinal, dress, sortStandings } from "../packages/league/src/index";
+import type { Club } from "../packages/league/src/index";
+import { EXHIBITION } from "../packages/league/src/index";
+import { ClubEditor, ClubHome, ExhibitionForm } from "./clubs/pages";
+import { loadClubs, saveClubs } from "./clubs/store";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
 import { Booth } from "./booth";
 import { FACEOFFS, RINK } from "./rink/markings";
@@ -85,6 +89,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type ShellContext = {
   pack: Pack;
+  clubs: Club[];
+  saveClubs: (clubs: Club[]) => void;
   projected: Map<number, { away: number; home: number; outcome: "REG" | "OT" | "SO" }>;
   busy: boolean;
   projectRest: () => void;
@@ -94,16 +100,43 @@ type ShellContext = {
   byAbbrev: Map<string, Team>;
 };
 
+const packOf = (clubs: Club[]): Pack => ({
+  league: { ...EXHIBITION, asOf: "Exhibition", played: 0 },
+  teams: clubs.map((club) => ({
+    abbrev: club.abbrev,
+    name: `${club.city} ${club.nickname}`,
+    nickname: club.nickname,
+    city: club.city,
+    conference: "Exhibition",
+    division: "Exhibition",
+    colors: club.colors,
+    rosterSize: { F: 14, D: 7, G: 2 },
+    record: {
+      abbrev: club.abbrev,
+      division: "Exhibition",
+      conference: "Exhibition",
+      gp: 0,
+      w: 0,
+      l: 0,
+      otl: 0,
+      pts: 0,
+      rw: 0,
+      gf: 0,
+      ga: 0,
+    },
+    rates: club.rates,
+  })),
+  players: clubs.flatMap((club) => club.players),
+  schedule: [],
+});
+
 const go = (navigate: (path: string) => void, view: View) => {
-  if (view.page === "home") navigate(PATHS.home);
-  else if (view.page === "table") navigate(PATHS.standings);
-  else if (view.page === "schedule") navigate(PATHS.schedule);
-  else if (view.page === "roster") navigate(PATHS.team(view.abbrev));
-  else navigate(PATHS.game(view.fixture.id));
+  if (view.page === "roster") navigate(PATHS.team(view.abbrev));
+  else navigate(PATHS.home);
 };
 
 function Shell() {
-  const [pack, setPack] = useState<Pack | null>(null);
+  const [clubs, setClubs] = useState<Club[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("ALL");
   const [projected, setProjected] = useState<Map<number, { away: number; home: number; outcome: "REG" | "OT" | "SO" }>>(new Map());
@@ -112,11 +145,13 @@ function Shell() {
 
   useEffect(() => {
     try {
-      setPack(makeLeague());
+      setClubs(loadClubs());
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not build the league");
+      setError(err instanceof Error ? err.message : "Could not open the clubs");
     }
   }, []);
+
+  const pack = useMemo(() => (clubs ? packOf(clubs) : null), [clubs]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -164,8 +199,22 @@ function Shell() {
 
   if (error) return <main className="app"><p>{error}</p></main>;
 
-  const context: ShellContext | null = pack
-    ? { pack, projected, busy, projectRest, filter, setFilter, byId, byAbbrev }
+  const context: ShellContext | null = pack && clubs
+    ? {
+        pack,
+        clubs,
+        saveClubs: (next) => {
+          saveClubs(next);
+          setClubs(next);
+        },
+        projected,
+        busy,
+        projectRest,
+        filter,
+        setFilter,
+        byId,
+        byAbbrev,
+      }
     : null;
 
   return (
@@ -175,11 +224,11 @@ function Shell() {
         <header className="top">
           <Link className="brand" to={PATHS.home}>
             <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
-            <span>Season 1 · a made-up league</span>
+            <span>Exhibition · your clubs</span>
           </Link>
           <nav className="row" aria-label="Sections">
-            <NavLink className="btn ghost" data-testid="nav-standings" to={PATHS.standings}>Standings</NavLink>
-            <NavLink className="btn ghost" data-testid="nav-schedule" to={PATHS.schedule}>Schedule</NavLink>
+            <NavLink className="btn ghost" data-testid="nav-exhibition" to={PATHS.exhibition}>Exhibition</NavLink>
+            <NavLink className="btn ghost" data-testid="nav-create" to={PATHS.create}>Make a club</NavLink>
           </nav>
         </header>
         {updateReady && (
@@ -205,9 +254,50 @@ function Shell() {
 }
 
 function HomeRoute() {
-  const { pack } = useOutletContext<ShellContext>();
-  const navigate = useNavigate();
-  return <Home pack={pack} open={(view) => go(navigate, view)} />;
+  const { clubs } = useOutletContext<ShellContext>();
+  return <ClubHome clubs={clubs} />;
+}
+
+function ExhibitionRoute() {
+  const { clubs } = useOutletContext<ShellContext>();
+  return <ExhibitionForm clubs={clubs} />;
+}
+
+function EditorRoute() {
+  const { id } = useParams();
+  const ctx = useOutletContext<ShellContext>();
+  const editing = id ? ctx.clubs.find((club) => club.id === id) ?? null : null;
+  if (id && !editing) return <p>That club is not saved.</p>;
+  return <ClubEditor key={id ?? "new"} clubs={ctx.clubs} editing={editing} onSave={ctx.saveClubs} />;
+}
+
+function PlayRoute() {
+  const { awayId, homeId } = useParams();
+  const ctx = useOutletContext<ShellContext>();
+  const away = ctx.clubs.find((club) => club.id === awayId);
+  const home = ctx.clubs.find((club) => club.id === homeId);
+  if (!away || !home) return <p>Those clubs are not on the bench.</p>;
+  const fixture: Fixture = {
+    id: hashSeed(`${away.id}:${home.id}`),
+    date: "2027-10-06",
+    state: "FUT",
+    away: away.abbrev,
+    home: home.abbrev,
+    awayScore: null,
+    homeScore: null,
+    outcome: null,
+    venue: `${home.city} Arena`,
+    seed: hashSeed(`exhibition:${away.id}@${home.id}`),
+  };
+  return (
+    <GameView
+      pack={ctx.pack}
+      fixture={fixture}
+      projected={false}
+      byId={ctx.byId}
+      byAbbrev={ctx.byAbbrev}
+    />
+  );
 }
 
 function StandingsRoute() {
@@ -289,11 +379,12 @@ const router = createBrowserRouter([
     element: <Shell />,
     children: [
       { index: true, element: <HomeRoute /> },
-      { path: "standings", element: <StandingsRoute /> },
-      { path: "schedule", element: <ScheduleRoute /> },
+      { path: "exhibition", element: <ExhibitionRoute /> },
+      { path: "teams/new", element: <EditorRoute /> },
+      { path: "teams/:id/edit", element: <EditorRoute /> },
       { path: "teams/:abbrev", element: <RosterRoute /> },
       { path: "teams/:abbrev/players/:playerId", element: <PlayerRoute /> },
-      { path: "games/:gameId", element: <GameRoute /> },
+      { path: "play/:awayId/:homeId", element: <PlayRoute /> },
     ],
   },
 ]);
@@ -321,12 +412,12 @@ function Home({ pack, open }: { pack: Pack; open: (view: View) => void }) {
       </div>
       <div className="actions">
         {next && (
-          <Link className="btn primary" data-testid="play-next" to={PATHS.game(next.id)}>
+          <Link className="btn primary" data-testid="play-next" to={PATHS.exhibition}>
             Play {next.away} at {next.home}
           </Link>
         )}
-        <Link className="btn" to={PATHS.standings}>Standings</Link>
-        <Link className="btn" to={PATHS.schedule}>Schedule</Link>
+        <Link className="btn" to={PATHS.home}>Standings</Link>
+        <Link className="btn" to={PATHS.exhibition}>Schedule</Link>
         {club && <Link className="btn" to={PATHS.team(club.abbrev)}>{club.city} roster</Link>}
       </div>
     </section>
@@ -435,7 +526,7 @@ function Schedule({
           const away = played ? game.awayScore : sim?.away;
           const home = played ? game.homeScore : sim?.home;
           return (
-            <Link key={game.id} className="game-row" to={PATHS.game(game.id)}>
+            <Link key={game.id} className="game-row" to={PATHS.exhibition}>
               <span className="muted">{game.date.slice(5)}</span>
               <span>{game.away} at {game.home}</span>
               <span>{away == null ? "—" : `${away}–${home}`} <i className={played ? "tag real" : "tag"}>{played ? game.outcome : sim ? "PROJ" : ""}</i></span>
