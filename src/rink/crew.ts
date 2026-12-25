@@ -13,6 +13,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import peopleUrl from "./assets/people-near.glb?url";
 import gearUrl from "./assets/equipment-near.glb?url";
 import face1 from "./assets/faces/sports-male-01.glb?url";
@@ -31,14 +32,13 @@ import faceColor3 from "./assets/maps/faces/sports-male-03.webp?url";
 import faceNormal3 from "./assets/maps/faces/sports-male-03-normal.webp?url";
 import faceColor4 from "./assets/maps/faces/sports-male-04.webp?url";
 import faceNormal4 from "./assets/maps/faces/sports-male-04-normal.webp?url";
-import { SKATER_HEIGHT } from "./body";
 import type { SkaterRole } from "./body";
 
-/** The helmet crown sits at 30,590 units, and every node is scaled by 2. */
-const CROWN = 30590 * 2;
-export const BODY_SCALE = SKATER_HEIGHT / CROWN;
+/** The photographs are already in meters, about 1.86 tall. Do not scale them down. */
+export const BODY_SCALE = 1;
 
 const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
 const textures = new TextureLoader();
 const load = (url: string) => loader.loadAsync(url);
 

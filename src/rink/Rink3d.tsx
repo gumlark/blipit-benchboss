@@ -26,7 +26,6 @@ import {
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { buildSkater, type SkaterRole } from "./body";
 import { dressFans, dressPhoto } from "./crew";
 import { FACEOFFS, RINK } from "./markings";
 import type { Sight } from "./spots";
@@ -170,11 +169,11 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
     camera.updateProjectionMatrix();
     return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
   }
-  if (Math.abs(camera.fov - 16) > 0.1) {
-    camera.fov = 16;
+  if (Math.abs(camera.fov - 32) > 0.1) {
+    camera.fov = 32;
     camera.updateProjectionMatrix();
   }
-  go(puckX * 0.92, 5.6, 10.2, puckX, 1, puckZ * 0.15);
+  go(puckX * 0.4, 9.2, W / 2 + 12, puckX, 1, puckZ * 0.25);
 };
 
 export function Rink3d({ sight, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
@@ -198,14 +197,25 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     renderer.shadowMap.type = PCFSoftShadowMap;
     const scene = new Scene();
     scene.background = new Color("#05080e");
+    renderer.setClearColor("#05080e");
     const pmrem = new PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    const view = new PerspectiveCamera(28, 1, 0.1, 300);
+    const view = new PerspectiveCamera(32, 16 / 9, 0.1, 300);
+    view.position.set(0, 9.2, W / 2 + 12);
+    const letter = { x: 0, y: 0, w: 1, h: 1, fullW: 1, fullH: 1 };
     const resize = () => {
       const width = el.clientWidth || 640;
       const height = el.clientHeight || 560;
       renderer.setSize(width, height);
-      view.aspect = width / height;
+      const viewH = Math.min(height, (width * 9) / 16);
+      const viewW = viewH * (16 / 9);
+      letter.x = (width - viewW) / 2;
+      letter.y = (height - viewH) / 2;
+      letter.w = viewW;
+      letter.h = viewH;
+      letter.fullW = width;
+      letter.fullH = height;
+      view.aspect = 16 / 9;
       view.updateProjectionMatrix();
     };
     resize();
@@ -330,35 +340,19 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     const homeSkaters: Group[] = [];
     const awaySkaters: Group[] = [];
     const officials: Group[] = [];
-    const dress = (make: (color: string, role: SkaterRole) => Group) => {
-      for (let i = 0; i < 6; i++) {
-        const homeBody = make(home, i === 5 ? "goalie" : "skater");
-        const awayBody = make(away, i === 5 ? "goalie" : "skater");
-        scene.add(homeBody, awayBody);
-        homeSkaters.push(homeBody);
-        awaySkaters.push(awayBody);
-      }
-      for (let i = 0; i < 4; i++) {
-        const ref = make("#f4f4f4", "ref");
-        scene.add(ref);
-        officials.push(ref);
-      }
-    };
-    dress(buildSkater);
     let alive = true;
     void dressPhoto(home, away)
       .then(async (crew) => {
         if (!alive) return;
-        const swap = (slot: Group, next: Group) => {
-          slot.clear();
-          while (next.children.length) slot.add(next.children[0]!);
-          slot.userData.legs = next.userData.legs;
-          slot.userData.stick = next.userData.stick;
-          slot.userData.photo = true;
+        const add = (groups: Group[], bodies: Group[]) => {
+          bodies.forEach((body) => {
+            scene.add(body);
+            groups.push(body);
+          });
         };
-        homeSkaters.forEach((slot, index) => swap(slot, crew.home[index]!));
-        awaySkaters.forEach((slot, index) => swap(slot, crew.away[index]!));
-        officials.forEach((slot, index) => swap(slot, crew.officials[index]!));
+        add(homeSkaters, crew.home);
+        add(awaySkaters, crew.away);
+        add(officials, crew.officials);
         const fans = await dressFans();
         if (!alive) return;
         let n = 0;
@@ -439,6 +433,13 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
       ribbonMat.emissiveIntensity = show.flash ? 2.2 : introOn ? 1.5 : 0.35;
       (lampNeg.material as MeshStandardMaterial).emissiveIntensity = show.lamp === -1 ? 8 : 0.12;
       (lampPos.material as MeshStandardMaterial).emissiveIntensity = show.lamp === 1 ? 8 : 0.12;
+      const ratio = renderer.getPixelRatio();
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, letter.fullW * ratio, letter.fullH * ratio);
+      renderer.clear();
+      renderer.setScissorTest(true);
+      renderer.setViewport(letter.x * ratio, letter.y * ratio, letter.w * ratio, letter.h * ratio);
+      renderer.setScissor(letter.x * ratio, letter.y * ratio, letter.w * ratio, letter.h * ratio);
       renderer.render(scene, view);
     };
     loop();

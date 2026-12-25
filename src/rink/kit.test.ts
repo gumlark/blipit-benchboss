@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { SKATER_HEIGHT } from "./body";
 import { BODY_SCALE } from "./crew";
 import { LEFT_ON_THE_BENCH, WORN, wears } from "./kit";
 
@@ -12,7 +11,7 @@ describe("shared kit", () => {
     expect(WORN).not.toContain("bat");
   });
 
-  it("stands the photographed body at a person's height", () => {
-    expect(BODY_SCALE * 30590 * 2).toBeCloseTo(SKATER_HEIGHT, 5);
+  it("leaves the photographed body at the size it was built", () => {
+    expect(BODY_SCALE).toBe(1);
   });
 });

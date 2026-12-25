@@ -603,15 +603,6 @@ function Roster({ pack, abbrev }: { pack: Pack; abbrev: string }) {
   );
 }
 
-const say = (line: string) => {
-  if (typeof speechSynthesis === "undefined") return;
-  speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(line);
-  utter.rate = 1.04;
-  utter.pitch = 0.9;
-  speechSynthesis.speak(utter);
-};
-
 function GameView({
   pack,
   fixture,
@@ -747,7 +738,6 @@ function GameView({
           if (!playRef.current) break;
           setIntro(i);
           sounds.current?.cue("team-intro", watchRef.current.volume);
-          if (voice) say(beats[i]!.line);
           await wait(paceMs("team-intro") * watchRef.current.pace);
         }
         if (playRef.current) setIntro(null);
@@ -757,7 +747,6 @@ function GameView({
         cursorRef.current += 1;
         setCursor(cursorRef.current);
         sounds.current?.cue(event.k, watchRef.current.volume);
-        if (voice) say(callLine(event, book));
         const started = Date.now();
         if (voice && VOICED.has(event.k)) {
           await booth.current?.play(clipIds(event, book));
