@@ -62,6 +62,10 @@ export const callLine = (event: TapeEvent, book: NameBook): string => {
     return `Penalty, ${team}. ${name}, ${mins} for ${words(event.pen) || "the minor"}.`;
   }
   if (event.k === "faceoff") return `Faceoff, won by ${team}.`;
+  if (event.k === "line-change") return `${team} changes.`;
+  if (event.k === "goalie-pull") return `${team} pulls the goalie. Extra attacker.`;
+  if (event.k === "fight") return `Fight. ${name || team}. Five minutes each.`;
+  if (event.k === "injury") return `${name || "A player"} is hurt and does not return.`;
   return event.k;
 };
 

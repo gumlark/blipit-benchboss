@@ -1,3 +1,4 @@
+import { nightPlan, shouldPull } from "./coach";
 import { rngFor } from "./random";
 import type { Counts, LeagueRates, Rates, Side, SkaterCard, Strategy, TapeEvent } from "./types";
 
@@ -357,6 +358,33 @@ export const narrate = (input: NarrateInput): TapeEvent[] => {
     });
   }
 
+  const plan = nightPlan(input.seed);
+  for (const change of plan.changes) {
+    drafts.push({ t: change.t, ...at(change.t), k: "line-change", side: change.side });
+  }
+  if (plan.fightAt != null) {
+    const fighter = pick(input.skaters[plan.fightSide], (p) => p.pim + 1, rng);
+    drafts.push({
+      t: plan.fightAt,
+      ...at(plan.fightAt),
+      k: "fight",
+      side: plan.fightSide,
+      pid: fighter?.id,
+      pen: "fighting",
+      dur: 5,
+    });
+  }
+  if (plan.injuryAt != null) {
+    const hurt = pick(input.skaters[plan.injurySide], (p) => 1, rng);
+    drafts.push({
+      t: plan.injuryAt,
+      ...at(plan.injuryAt),
+      k: "injury",
+      side: plan.injurySide,
+      pid: hurt?.id,
+    });
+  }
+
   drafts.sort((a, b) => a.t - b.t);
   const active: { side: Side; end: number }[] = [];
   let homeScore = 0;
@@ -400,6 +428,20 @@ export const narrate = (input: NarrateInput): TapeEvent[] => {
     if (event.pt !== "SO") {
       event.hs = homeScore;
       event.as = awayScore;
+    }
+    if (
+      event.pt === "REG" &&
+      shouldPull(event.p, REG - t, homeScore, awayScore) &&
+      !events.some((item) => item.k === "goalie-pull" && item.side === "home")
+    ) {
+      events.push({ ...at(t), k: "goalie-pull", side: "home", hs: homeScore, as: awayScore });
+    }
+    if (
+      event.pt === "REG" &&
+      shouldPull(event.p, REG - t, awayScore, homeScore) &&
+      !events.some((item) => item.k === "goalie-pull" && item.side === "away")
+    ) {
+      events.push({ ...at(t), k: "goalie-pull", side: "away", hs: homeScore, as: awayScore });
     }
     events.push(event);
   }

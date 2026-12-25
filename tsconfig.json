@@ -10,5 +10,6 @@
       "@blipit/design": ["packages/design/src/index.ts"]
     }
   },
-  "include": ["src", "packages/*/src"]
+  "include": ["src", "packages/*/src"],
+  "exclude": ["src/sw.ts"]
 }

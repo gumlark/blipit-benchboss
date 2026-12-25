@@ -30,5 +30,9 @@ export const placeOf = (
   if (kind === "blocked-shot") return { x: into * 46, y: wobble(n) };
   if (kind === "hit") return { x: Math.max(-70, Math.min(70, into * (8 + (n % 36)))), y: n % 2 ? 38 : -38 };
   if (kind === "penalty") return { x: into * 18, y: 36 };
+  if (kind === "line-change") return { x: into * 36, y: 0 };
+  if (kind === "goalie-pull") return { x: into * 74, y: 4 };
+  if (kind === "fight") return { x: Math.max(-20, Math.min(20, into * 8)), y: n % 2 ? 36 : -36 };
+  if (kind === "injury") return { x: into * 28, y: 18 };
   return { x: ((n * 13) % 60) - 30, y: ((n * 5) % 24) - 12 };
 };

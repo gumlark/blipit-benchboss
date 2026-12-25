@@ -27,6 +27,8 @@ export type RosterPlayer = {
   sa?: number;
   sv?: number;
   wins?: number;
+  heightCm?: number;
+  weightKg?: number;
 };
 
 export const DRESSED_FORWARDS = 12;

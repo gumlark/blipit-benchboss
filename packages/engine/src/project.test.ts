@@ -120,6 +120,7 @@ describe("narrate", () => {
     expect(end?.hs).toBe(counts.scoreboard.home);
     expect(end?.as).toBe(counts.scoreboard.away);
     expect(events.some((event) => event.k === "period-start")).toBe(true);
+    expect(events.filter((event) => event.k === "line-change")).toHaveLength(6);
     for (const goal of goals) {
       expect(goal.pid).toBeGreaterThan(0);
       expect(String(goal.pid).startsWith(goal.side === "home" ? "1" : "2")).toBe(true);

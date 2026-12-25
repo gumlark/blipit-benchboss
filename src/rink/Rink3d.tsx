@@ -213,6 +213,21 @@ export function Rink3d({ spot, home, away, camera }: Props) {
     scene.add(glass);
     scene.add(net(-1), net(1));
 
+    const seatMat = new MeshStandardMaterial({ color: "#102033", roughness: 0.8 });
+    for (let i = 0; i < 28; i++) {
+      const angle = (i / 28) * Math.PI * 2;
+      const row = new Mesh(new BoxGeometry(3.2, 0.8, 1.1), seatMat);
+      row.position.set(Math.cos(angle) * (L / 2 + 4), 1.4, Math.sin(angle) * (W / 2 + 4));
+      row.lookAt(0, 1.4, 0);
+      scene.add(row);
+    }
+    const stripe = new MeshStandardMaterial({ color: "#f4f4f4" });
+    const officials = Array.from({ length: 4 }, (_, index) => {
+      const ref = new Mesh(new BoxGeometry(0.45, 1.75, 0.32), index % 2 ? stripe : new MeshStandardMaterial({ color: "#111" }));
+      scene.add(ref);
+      return ref;
+    });
+
     const homeSkaters = Array.from({ length: 6 }, () => skater(home));
     const awaySkaters = Array.from({ length: 6 }, () => skater(away));
     for (const group of [...homeSkaters, ...awaySkaters]) scene.add(group);
@@ -250,6 +265,11 @@ export function Rink3d({ spot, home, away, camera }: Props) {
       };
       step(homeSkaters, sight.home);
       step(awaySkaters, sight.away);
+      officials.forEach((ref, index) => {
+        const spot = sight.officials[index];
+        if (!spot) return;
+        ref.position.set(spot.x * FEET, 0.9, spot.y * FEET);
+      });
       aim(view, cameraRef.current, at.x, at.z);
       renderer.render(scene, view);
     };

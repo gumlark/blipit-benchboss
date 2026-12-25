@@ -67,14 +67,14 @@ const LAST = [
 ];
 
 const PAINT = [
-  ["#e8512b", "#fcebc8", "#f6a62a"],
-  ["#12605e", "#fcebc8", "#8fd8ce"],
-  ["#f6a62a", "#0a2624", "#fff0dc"],
-  ["#3a5681", "#fcebc8", "#ffb43a"],
-  ["#994200", "#faedd2", "#ffcb66"],
-  ["#5c7fa8", "#fff0dc", "#e8512b"],
-  ["#2a1200", "#ffcb66", "#f6a62a"],
-  ["#0c3430", "#8fd8ce", "#f6a62a"],
+  ["#0b3a66", "#d7f3ff", "#c8102e"],
+  ["#8c1d18", "#f4fbff", "#f2c14e"],
+  ["#0e3b2e", "#e7f6ff", "#d4af37"],
+  ["#1d3a6e", "#ffffff", "#e23b3b"],
+  ["#12324d", "#f4fbff", "#3ec6ff"],
+  ["#3b1d4a", "#f7e7ff", "#c9a227"],
+  ["#0f2a24", "#e8fff4", "#b5a36a"],
+  ["#1a2744", "#f4fbff", "#ff6b3d"],
 ];
 
 const DIVISIONS = [
@@ -237,6 +237,8 @@ export const makeLeague = (master = "blipit-ice:season-1") => {
       usedNames.add(`${first} ${last}`);
       const skill = unit(seed, ["skill", team.abbrev, slot]);
       const goals = pos === "G" ? 0 : Math.round(skill * (pos === "D" ? 12 : 32));
+      const tall = pos === "G" ? 188 : 176;
+      const heavy = pos === "G" ? 90 : 80;
       players.push({
         id,
         first,
@@ -245,6 +247,8 @@ export const makeLeague = (master = "blipit-ice:season-1") => {
         pos,
         num: 2 + Math.floor(unit(seed, ["num", id]) * 96),
         shoots: unit(seed, ["hand", id]) < 0.35 ? "L" : "R",
+        heightCm: Math.round(tall + unit(seed, ["ht", id]) * (pos === "G" ? 12 : 18)),
+        weightKg: Math.round(heavy + unit(seed, ["wt", id]) * (pos === "G" ? 16 : 26)),
         gp: 30,
         g: goals,
         a: pos === "G" ? Math.round(skill * 4) : Math.round(skill * 40),

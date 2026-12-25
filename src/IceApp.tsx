@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createBrowserRouter, Link, Outlet, RouterProvider, useNavigate, useOutletContext, useParams } from "react-router";
 import { callLine, clipIds, COLOR_LINES, VOICED } from "../packages/broadcast/src/index";
 import type { NameBook } from "../packages/broadcast/src/index";
 import { Button, Call, Scorebug } from "@blipit/design";
-import { hashSeed, narrate, projectCounts } from "../packages/engine/src/index";
+import { hashSeed, narrate, projectCounts, ratesWithBodies } from "../packages/engine/src/index";
 import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types";
 import { applyFinal, dress, makeLeague, sortStandings } from "../packages/league/src/index";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
@@ -56,17 +57,56 @@ type View =
   | { page: "schedule" }
   | { page: "game"; fixture: Fixture; projected: boolean };
 
+const bodiesOf = (players: RosterPlayer[]) =>
+  players
+    .filter((player) => player.pos !== "G" && player.heightCm && player.weightKg)
+    .map((player) => ({ heightCm: player.heightCm!, weightKg: player.weightKg! }));
+
+const rated = (rates: Rates, players: RosterPlayer[]) => ratesWithBodies(rates, bodiesOf(players));
+
+const watchOf = () => {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem("blipit-ice:watch") ?? "");
+    if (raw && typeof raw === "object" && "pace" in raw && typeof raw.pace === "number") {
+      const volume = "volume" in raw && typeof raw.volume === "number" ? raw.volume : 0.7;
+      return { pace: Math.min(1, Math.max(0.35, raw.pace)), volume: Math.min(1, Math.max(0, volume)) };
+    }
+  } catch {
+    /* a bad save just uses the defaults */
+  }
+  return { pace: 1, volume: 0.7 };
+};
+
 const base = () => import.meta.env.BASE_URL || "/";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function IceApp() {
+type ShellContext = {
+  pack: Pack;
+  projected: Map<number, { away: number; home: number; outcome: "REG" | "OT" | "SO" }>;
+  busy: boolean;
+  projectRest: () => void;
+  filter: string;
+  setFilter: (value: string) => void;
+  byId: Map<number, RosterPlayer>;
+  byAbbrev: Map<string, Team>;
+};
+
+const go = (navigate: (path: string) => void, view: View) => {
+  if (view.page === "home") navigate("/");
+  else if (view.page === "table") navigate("/standings");
+  else if (view.page === "schedule") navigate("/schedule");
+  else if (view.page === "roster") navigate(`/teams/${view.abbrev}`);
+  else navigate(`/games/${view.fixture.id}`);
+};
+
+function Shell() {
   const [pack, setPack] = useState<Pack | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<View>({ page: "home" });
   const [filter, setFilter] = useState("ALL");
   const [projected, setProjected] = useState<Map<number, { away: number; home: number; outcome: "REG" | "OT" | "SO" }>>(new Map());
   const [busy, setBusy] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
 
   useEffect(() => {
     try {
@@ -76,6 +116,18 @@ export function IceApp() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const look = () => {
+      void navigator.serviceWorker.getRegistration().then((registration) => {
+        if (registration?.waiting && navigator.serviceWorker.controller) setUpdateReady(true);
+      });
+    };
+    look();
+    const timer = window.setInterval(look, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const byAbbrev = useMemo(() => new Map(pack?.teams.map((team) => [team.abbrev, team]) ?? []), [pack]);
   const byId = useMemo(() => {
     const map = new Map<number, RosterPlayer>();
@@ -83,17 +135,8 @@ export function IceApp() {
     return map;
   }, [pack]);
 
-  if (error) return <main className="app"><p>{error}</p></main>;
-  if (!pack) {
-    return (
-      <>
-        <StudioIntro />
-        <main className="app"><p className="muted">Setting the lines…</p></main>
-      </>
-    );
-  }
-
   const projectRest = () => {
+    if (!pack) return;
     setBusy(true);
     const next = new Map(projected);
     for (const fixture of pack.schedule) {
@@ -103,8 +146,8 @@ export function IceApp() {
       if (!home || !away) continue;
       const counts = projectCounts({
         seed: hashSeed(`20262027:${fixture.id}`),
-        home: home.rates,
-        away: away.rates,
+        home: rated(home.rates, pack.players.filter((player) => player.team === fixture.home)),
+        away: rated(away.rates, pack.players.filter((player) => player.team === fixture.away)),
         league: pack.league,
       });
       next.set(fixture.id, {
@@ -117,42 +160,121 @@ export function IceApp() {
     setBusy(false);
   };
 
+  if (error) return <main className="app"><p>{error}</p></main>;
+
+  const context: ShellContext | null = pack
+    ? { pack, projected, busy, projectRest, filter, setFilter, byId, byAbbrev }
+    : null;
+
   return (
     <>
       <StudioIntro />
       <main className="app">
-      <header className="top">
-        <button className="brand" onClick={() => setView({ page: "home" })}>
-          <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
-          <span>Season 1 · a made-up league</span>
-        </button>
-        <nav className="row" aria-label="Sections">
-          <button className="btn ghost" data-testid="nav-standings" onClick={() => setView({ page: "table" })}>Standings</button>
-          <button className="btn ghost" data-testid="nav-schedule" onClick={() => setView({ page: "schedule" })}>Schedule</button>
-        </nav>
-      </header>
-      {view.page === "home" && <Home pack={pack} open={setView} />}
-      {view.page === "table" && (
-        <Standings pack={pack} projected={projected} busy={busy} onProject={projectRest} open={setView} />
-      )}
-      {view.page === "schedule" && (
-        <Schedule
-          pack={pack}
-          filter={filter}
-          setFilter={setFilter}
-          projected={projected}
-          busy={busy}
-          onProject={projectRest}
-          open={setView}
-        />
-      )}
-      {view.page === "roster" && <Roster pack={pack} abbrev={view.abbrev} />}
-      {view.page === "game" && (
-        <GameView pack={pack} fixture={view.fixture} projected={view.projected} byId={byId} byAbbrev={byAbbrev} />
-      )}
-    </main>
+        <header className="top">
+          <Link className="brand" to="/">
+            <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
+            <span>Season 1 · a made-up league</span>
+          </Link>
+          <nav className="row" aria-label="Sections">
+            <Link className="btn ghost" data-testid="nav-standings" to="/standings">Standings</Link>
+            <Link className="btn ghost" data-testid="nav-schedule" to="/schedule">Schedule</Link>
+          </nav>
+        </header>
+        {updateReady && (
+          <p className="blipit-call">
+            A new version is ready.{" "}
+            <button
+              className="btn primary"
+              onClick={() => {
+                void navigator.serviceWorker.getRegistration().then((registration) => {
+                  registration?.waiting?.postMessage({ type: "SKIP_WAITING" });
+                  window.location.reload();
+                });
+              }}
+            >
+              Reload
+            </button>
+          </p>
+        )}
+        {context ? <Outlet context={context} /> : <p className="muted">Setting the lines…</p>}
+      </main>
     </>
   );
+}
+
+function HomeRoute() {
+  const { pack } = useOutletContext<ShellContext>();
+  const navigate = useNavigate();
+  return <Home pack={pack} open={(view) => go(navigate, view)} />;
+}
+
+function StandingsRoute() {
+  const ctx = useOutletContext<ShellContext>();
+  const navigate = useNavigate();
+  return (
+    <Standings
+      pack={ctx.pack}
+      projected={ctx.projected}
+      busy={ctx.busy}
+      onProject={ctx.projectRest}
+      open={(view) => go(navigate, view)}
+    />
+  );
+}
+
+function ScheduleRoute() {
+  const ctx = useOutletContext<ShellContext>();
+  const navigate = useNavigate();
+  return (
+    <Schedule
+      pack={ctx.pack}
+      filter={ctx.filter}
+      setFilter={ctx.setFilter}
+      projected={ctx.projected}
+      busy={ctx.busy}
+      onProject={ctx.projectRest}
+      open={(view) => go(navigate, view)}
+    />
+  );
+}
+
+function RosterRoute() {
+  const { abbrev } = useParams();
+  const { pack } = useOutletContext<ShellContext>();
+  return <Roster pack={pack} abbrev={abbrev ?? ""} />;
+}
+
+function GameRoute() {
+  const { gameId } = useParams();
+  const ctx = useOutletContext<ShellContext>();
+  const fixture = ctx.pack.schedule.find((game) => String(game.id) === gameId);
+  if (!fixture) return <p>That game is not on the schedule.</p>;
+  return (
+    <GameView
+      pack={ctx.pack}
+      fixture={fixture}
+      projected={fixture.state !== "OFF"}
+      byId={ctx.byId}
+      byAbbrev={ctx.byAbbrev}
+    />
+  );
+}
+
+const router = createBrowserRouter([
+  {
+    element: <Shell />,
+    children: [
+      { index: true, element: <HomeRoute /> },
+      { path: "standings", element: <StandingsRoute /> },
+      { path: "schedule", element: <ScheduleRoute /> },
+      { path: "teams/:abbrev", element: <RosterRoute /> },
+      { path: "games/:gameId", element: <GameRoute /> },
+    ],
+  },
+]);
+
+export function IceApp() {
+  return <RouterProvider router={router} />;
 }
 
 function Home({ pack, open }: { pack: Pack; open: (view: View) => void }) {
@@ -329,7 +451,7 @@ function Roster({ pack, abbrev }: { pack: Pack; abbrev: string }) {
           {night.pairs.map((pair, index) => (
             <p key={index}>Pair {index + 1}. {pair.map((player) => player.last).join(" · ")}</p>
           ))}
-          <p>Goal. {night.goalies.map((goalie) => `${goalie.last}${goalie.svp ? ` ${(goalie.svp > 1 ? goalie.svp / 100 : goalie.svp).toFixed(3)}` : ""}`).join(" · ")}</p>
+          <p>Goal. {night.goalies.map((goalie) => `${goalie.last}${goalie.heightCm ? `, ${goalie.heightCm} cm` : ""}${goalie.weightKg ? `, ${goalie.weightKg} kg` : ""}`).join(" · ")}</p>
           <h2>Scratches</h2>
           <p className="muted">{night.scratches.map((player) => `${player.last} (${player.pos})`).join(", ") || "None"}</p>
         </div>
@@ -355,6 +477,7 @@ function GameView({
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [voice, setVoice] = useState(true);
+  const [watch, setWatch] = useState(watchOf);
   const [picture, setPicture] = useState<"classic" | "3d">("classic");
   const [camera, setCamera] = useState<"broadcast" | "goal" | "glass" | "overhead">("broadcast");
   const playRef = useRef(false);
@@ -371,7 +494,12 @@ function GameView({
     const run = async () => {
       if (!home || !away) return;
       const seed = hashSeed(`season-1:${fixture.id}`);
-      const counts = projectCounts({ seed, home: home.rates, away: away.rates, league: pack.league });
+      const counts = projectCounts({
+        seed,
+        home: rated(home.rates, pack.players.filter((player) => player.team === fixture.home)),
+        away: rated(away.rates, pack.players.filter((player) => player.team === fixture.away)),
+        league: pack.league,
+      });
       const skatersFor = (abbrev: string) => {
         const night = dress(pack.players.filter((player) => player.team === abbrev));
         return [...night.forwards, ...night.defense].map((player) => ({
@@ -434,7 +562,7 @@ function GameView({
         const event = events[cursorRef.current]!;
         cursorRef.current += 1;
         setCursor(cursorRef.current);
-        sounds.current?.cue(event.k);
+        sounds.current?.cue(event.k, watch.volume);
         const started = Date.now();
         if (voice && VOICED.has(event.k)) {
           await booth.current?.play(clipIds(event, book));
@@ -443,7 +571,7 @@ function GameView({
             await booth.current?.play([`color/${COLOR_LINES.indexOf(color) + 1}`]);
           }
         }
-        const left = paceMs(event.k) - (Date.now() - started);
+        const left = paceMs(event.k) * watch.pace - (Date.now() - started);
         if (left > 0) await wait(left);
       }
       playRef.current = false;
@@ -497,6 +625,39 @@ function GameView({
         {!playing ? <Button tone="primary" data-testid="play" onClick={start} disabled={!events}>Play</Button> : <Button onClick={pause}>Pause</Button>}
         <Button data-testid="final" onClick={() => { pause(); setCursor(events?.length ?? 0); }}>Final</Button>
         <Button onClick={() => setVoice((on) => !on)}>{voice ? "Booth on" : "Booth off"}</Button>
+        <label className="muted">Pace
+          <select
+            className="select"
+            aria-label="Pace"
+            value={String(watch.pace)}
+            onChange={(event) => {
+              const pace = Number(event.target.value);
+              const next = { ...watch, pace };
+              setWatch(next);
+              localStorage.setItem("blipit-ice:watch", JSON.stringify(next));
+            }}
+          >
+            <option value="1">Realistic</option>
+            <option value="0.65">Brisk</option>
+            <option value="0.35">Fast</option>
+          </select>
+        </label>
+        <label className="muted">Sound
+          <input
+            aria-label="Sound"
+            type="range"
+            min="0"
+            max="1"
+            step="0.1"
+            value={watch.volume}
+            onChange={(event) => {
+              const volume = Number(event.target.value);
+              const next = { ...watch, volume };
+              setWatch(next);
+              localStorage.setItem("blipit-ice:watch", JSON.stringify(next));
+            }}
+          />
+        </label>
         <span className="muted">{fixture.venue}</span>
       </div>
     </section>
