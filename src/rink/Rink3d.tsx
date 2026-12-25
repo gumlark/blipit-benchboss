@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
+  ACESFilmicToneMapping,
+  BoxGeometry,
   CanvasTexture,
   Color,
   CylinderGeometry,
@@ -7,18 +9,28 @@ import {
   ExtrudeGeometry,
   Group,
   HemisphereLight,
+  InstancedMesh,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Object3D,
+  PCFSoftShadowMap,
+  PMREMGenerator,
   PerspectiveCamera,
   PointLight,
   Scene,
   Shape,
   SphereGeometry,
   SpotLight,
+  SRGBColorSpace,
   WebGLRenderer,
-  BoxGeometry,
 } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import peopleUrl from "./assets/people-near.glb?url";
+import equipmentUrl from "./assets/equipment-near.glb?url";
+import faceUrl from "./assets/faces/sports-male-01.glb?url";
+import { buildSkater, type SkaterRole } from "./body";
 import { FACEOFFS, RINK } from "./markings";
 import { sightOf } from "./spots";
 
@@ -55,13 +67,17 @@ const rounded = (width: number, height: number, radius: number) => {
 
 const paintIce = () => {
   const canvas = document.createElement("canvas");
-  canvas.width = 2000;
-  canvas.height = 850;
+  canvas.width = 2048;
+  canvas.height = 870;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   const X = (feet: number) => ((feet + 100) / 200) * canvas.width;
   const Y = (feet: number) => ((feet + 42.5) / 85) * canvas.height;
-  ctx.fillStyle = "#f7fbff";
+  const ice = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  ice.addColorStop(0, "#f4f8ff");
+  ice.addColorStop(0.5, "#ffffff");
+  ice.addColorStop(1, "#e7f1fb");
+  ctx.fillStyle = ice;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const line = (x1: number, color: string, widthFeet: number) => {
     ctx.strokeStyle = color;
@@ -71,94 +87,100 @@ const paintIce = () => {
     ctx.lineTo(X(x1), Y(42.5));
     ctx.stroke();
   };
-  line(0, "#d10a0a", 1);
+  line(0, "#c8102e", 1);
   line(-RINK.blue, "#0a3d91", 1);
   line(RINK.blue, "#0a3d91", 1);
-  line(-RINK.goalLine, "#d10a0a", 0.25);
-  line(RINK.goalLine, "#d10a0a", 0.25);
+  line(-RINK.goalLine, "#c8102e", 0.25);
+  line(RINK.goalLine, "#c8102e", 0.25);
   const ring = (x: number, y: number, r: number, color: string) => {
     ctx.strokeStyle = color;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.arc(X(x), Y(y), (r / 200) * canvas.width, 0, Math.PI * 2);
     ctx.stroke();
   };
   ring(0, 0, RINK.centerRadius, "#0a3d91");
+  ctx.fillStyle = "#0a3d91";
+  ctx.beginPath();
+  ctx.arc(X(0), Y(0), 10, 0, Math.PI * 2);
+  ctx.fill();
   for (const dot of FACEOFFS) {
-    if (Math.abs(dot.x) > RINK.blue) ring(dot.x, dot.y, RINK.faceoffRadius, "#d10a0a");
-    ctx.fillStyle = "#d10a0a";
+    if (Math.abs(dot.x) > RINK.blue) ring(dot.x, dot.y, RINK.faceoffRadius, "#c8102e");
+    ctx.fillStyle = "#c8102e";
     ctx.beginPath();
-    ctx.arc(X(dot.x), Y(dot.y), 8, 0, Math.PI * 2);
+    ctx.arc(X(dot.x), Y(dot.y), 9, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.strokeStyle = "#d10a0a";
-  ctx.lineWidth = 5;
+  ctx.fillStyle = "#c5d4ea";
   for (const sign of [-1, 1]) {
     ctx.beginPath();
     ctx.arc(X(sign * RINK.goalLine), Y(0), (RINK.crease / 200) * canvas.width, sign > 0 ? Math.PI / 2 : -Math.PI / 2, sign > 0 ? -Math.PI / 2 : Math.PI / 2, sign > 0);
-    ctx.stroke();
+    ctx.fill();
   }
   return canvas;
 };
 
-const skater = (color: string) => {
+const blockSkater = (color: string) => {
   const group = new Group();
-  const cloth = new MeshStandardMaterial({ color, roughness: 0.6 });
-  const torso = new Mesh(new BoxGeometry(0.55, 0.7, 0.32), cloth);
+  const cloth = new MeshStandardMaterial({ color, roughness: 0.55 });
+  const torso = new Mesh(new BoxGeometry(0.46, 0.62, 0.26), cloth);
   torso.position.y = 1.15;
-  const helmet = new Mesh(new SphereGeometry(0.2, 16, 12), cloth);
-  helmet.position.y = 1.65;
-  const legL = new Mesh(new BoxGeometry(0.16, 0.7, 0.2), new MeshStandardMaterial({ color: "#1c2430" }));
-  const legR = legL.clone();
-  legL.position.set(-0.14, 0.4, 0);
-  legR.position.set(0.14, 0.4, 0);
-  const stick = new Mesh(new BoxGeometry(0.04, 1.15, 0.04), new MeshStandardMaterial({ color: "#161616" }));
-  stick.position.set(0.38, 0.6, 0.15);
-  stick.rotation.z = 0.4;
-  group.add(torso, helmet, legL, legR, stick);
+  torso.castShadow = true;
+  const helmet = new Mesh(new SphereGeometry(0.16, 16, 12), cloth);
+  helmet.position.y = 1.68;
+  helmet.castShadow = true;
+  group.add(torso, helmet);
   return group;
 };
 
 const net = (sign: number) => {
   const group = new Group();
-  const red = new MeshStandardMaterial({ color: "#c8102e" });
-  const post = new CylinderGeometry(0.04, 0.04, 1.22, 8);
-  for (const z of [-0.91, 0.91]) {
+  const red = new MeshStandardMaterial({ color: "#e10600", roughness: 0.4 });
+  const twine = new MeshStandardMaterial({ color: "#f7f7f7", roughness: 0.45, metalness: 0.05 });
+  const post = new CylinderGeometry(0.03, 0.03, 1.22, 10);
+  for (const z of [-0.915, 0.915]) {
     const mesh = new Mesh(post, red);
     mesh.position.set(0, 0.61, z);
+    mesh.castShadow = true;
     group.add(mesh);
   }
-  const bar = new Mesh(new BoxGeometry(0.08, 0.08, 1.83), red);
+  const bar = new Mesh(new CylinderGeometry(0.03, 0.03, 1.83, 10), red);
+  bar.rotation.x = Math.PI / 2;
   bar.position.y = 1.22;
   group.add(bar);
-  const mesh = new Mesh(
-    new BoxGeometry(0.9, 1.15, 1.75),
-    new MeshStandardMaterial({ color: "#f2f2f2", transparent: true, opacity: 0.28 }),
-  );
-  mesh.position.set(sign * -0.4, 0.58, 0);
-  group.add(mesh);
+  for (let i = 0; i < 10; i++) {
+    const down = new Mesh(new CylinderGeometry(0.006, 0.006, 1.2, 4), twine);
+    down.position.set(sign * -0.08, 0.6, -0.82 + i * 0.18);
+    group.add(down);
+  }
+  for (let i = 0; i < 6; i++) {
+    const across = new Mesh(new CylinderGeometry(0.006, 0.006, 1.7, 4), twine);
+    across.rotation.x = Math.PI / 2;
+    across.position.set(sign * -0.08, 0.18 + i * 0.2, 0);
+    group.add(across);
+  }
   group.position.set(sign * RINK.goalLine * FEET, 0, 0);
   return group;
 };
 
 const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, puckZ: number) => {
   if (mode === "overhead") {
-    camera.position.set(0, 55, 0.2);
+    camera.position.set(0, 42, 0.2);
     camera.lookAt(0, 0, 0);
     return;
   }
   if (mode === "goal") {
-    camera.position.set(34, 3, 0);
+    camera.position.set(32, 2.4, 0.4);
     camera.lookAt(puckX, 1, puckZ);
     return;
   }
   if (mode === "glass") {
-    camera.position.set(puckX * 0.25, 2.2, 18);
+    camera.position.set(puckX * 0.2, 1.7, 14);
     camera.lookAt(puckX, 1, puckZ);
     return;
   }
-  camera.position.set(0, 28, 36);
-  camera.lookAt(0, 0, 0);
+  camera.position.set(puckX * 0.12, 9.5, 20);
+  camera.lookAt(puckX * 0.35, 0.8, puckZ * 0.25);
 };
 
 export function Rink3d({ spot, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
@@ -174,11 +196,18 @@ export function Rink3d({ spot, home, away, camera, wash = null, flash = null, la
     const el = host.current;
     if (!el) return;
     let frame = 0;
+    let dead = false;
     const renderer = new WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFSoftShadowMap;
     const scene = new Scene();
-    scene.background = new Color("#07111c");
-    const view = new PerspectiveCamera(42, 1, 0.1, 300);
+    scene.background = new Color("#05080e");
+    const pmrem = new PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const view = new PerspectiveCamera(38, 1, 0.1, 300);
     const resize = () => {
       const width = el.clientWidth || 640;
       renderer.setSize(width, 460);
@@ -187,91 +216,159 @@ export function Rink3d({ spot, home, away, camera, wash = null, flash = null, la
     };
     resize();
     el.appendChild(renderer.domElement);
-    scene.add(new HemisphereLight("#e7f4ff", "#102033", 0.35));
+    scene.add(new HemisphereLight("#d7e6f5", "#1a2433", 0.28));
     const bowls: PointLight[] = [];
     for (const x of [-16, -5, 5, 16]) {
       for (const z of [-5, 5]) {
-        const bowl = new PointLight("#f7fbff", 26, 48, 2);
-        bowl.position.set(x, 14, z);
+        const bowl = new PointLight("#f7fbff", 18, 46, 2);
+        bowl.position.set(x, 13, z);
         scene.add(bowl);
+        const housing = new Mesh(
+          new BoxGeometry(0.55, 0.12, 0.28),
+          new MeshStandardMaterial({ color: "#1c2430", metalness: 0.4, roughness: 0.4 }),
+        );
+        housing.position.copy(bowl.position);
+        scene.add(housing);
         bowls.push(bowl);
       }
     }
-    const follow = new SpotLight("#fffaf2", 8, 40, Math.PI / 6, 0.35, 1);
-    follow.position.set(0, 16, 0);
+    const follow = new SpotLight("#fffaf2", 8, 40, Math.PI / 7, 0.4, 1);
+    follow.position.set(0, 14, 0);
     follow.target.position.set(0, 0, 0);
+    follow.castShadow = true;
+    follow.shadow.mapSize.set(1024, 1024);
     scene.add(follow, follow.target);
 
+    const iceMap = new CanvasTexture(paintIce());
+    iceMap.colorSpace = SRGBColorSpace;
     const iceShape = rounded(L, W, RAD);
     const ice = new Mesh(
-      new ExtrudeGeometry(iceShape, { depth: 0.04, bevelEnabled: false }),
-      new MeshStandardMaterial({ map: new CanvasTexture(paintIce()), roughness: 0.18, metalness: 0.05 }),
+      new ExtrudeGeometry(iceShape, { depth: 0.05, bevelEnabled: false }),
+      new MeshPhysicalMaterial({
+        map: iceMap,
+        roughness: 0.08,
+        metalness: 0,
+        clearcoat: 1,
+        clearcoatRoughness: 0.12,
+      }),
     );
     ice.rotation.x = -Math.PI / 2;
+    ice.receiveShadow = true;
     scene.add(ice);
 
-    const wall = rounded(L + 0.5, W + 0.5, RAD + 0.2);
+    const wall = rounded(L + 0.55, W + 0.55, RAD + 0.25);
     wall.holes.push(iceShape);
     const boards = new Mesh(
-      new ExtrudeGeometry(wall, { depth: 1.05, bevelEnabled: false }),
-      new MeshStandardMaterial({ color: "#f4f7fb", roughness: 0.45 }),
+      new ExtrudeGeometry(wall, { depth: 1.08, bevelEnabled: false }),
+      new MeshStandardMaterial({ color: "#f7f8fa", roughness: 0.42 }),
     );
     boards.rotation.x = -Math.PI / 2;
+    boards.castShadow = true;
+    boards.receiveShadow = true;
     scene.add(boards);
-    const glassShape = rounded(L + 0.35, W + 0.35, RAD + 0.15);
-    glassShape.holes.push(rounded(L - 0.05, W - 0.05, RAD - 0.05));
+    const kick = new Mesh(
+      new ExtrudeGeometry(wall, { depth: 0.2, bevelEnabled: false }),
+      new MeshStandardMaterial({ color: "#f5c400", roughness: 0.5 }),
+    );
+    kick.rotation.x = -Math.PI / 2;
+    scene.add(kick);
+    const glassShape = rounded(L + 0.4, W + 0.4, RAD + 0.18);
+    glassShape.holes.push(rounded(L - 0.02, W - 0.02, Math.max(0.2, RAD - 0.05)));
     const glass = new Mesh(
-      new ExtrudeGeometry(glassShape, { depth: 1.5, bevelEnabled: false }),
-      new MeshPhysicalMaterial({ color: "#d7f3ff", transparent: true, opacity: 0.14, roughness: 0.05, side: DoubleSide }),
+      new ExtrudeGeometry(glassShape, { depth: 1.7, bevelEnabled: false }),
+      new MeshPhysicalMaterial({
+        color: "#d5e8f6",
+        transparent: true,
+        opacity: 0.16,
+        roughness: 0.04,
+        metalness: 0,
+        side: DoubleSide,
+      }),
     );
     glass.rotation.x = -Math.PI / 2;
-    glass.position.y = 1.05;
+    glass.position.y = 1.08;
     scene.add(glass);
     scene.add(net(-1), net(1));
-    const lampMat = () =>
-      new MeshStandardMaterial({ color: "#2a0508", emissive: "#ff1d1d", emissiveIntensity: 0.15 });
+
+    const lampMat = () => new MeshStandardMaterial({ color: "#2a0508", emissive: "#ff1d1d", emissiveIntensity: 0.15 });
     const goalLamp = (sign: number) => {
-      const mesh = new Mesh(new SphereGeometry(0.28, 16, 12), lampMat());
-      mesh.position.set(sign * (RINK.goalLine * FEET + 0.7), 1.45, 0);
+      const mesh = new Mesh(new SphereGeometry(0.22, 18, 14), lampMat());
+      mesh.position.set(sign * (RINK.goalLine * FEET + 0.85), 2.15, 0);
       return mesh;
     };
     const lampNeg = goalLamp(-1);
     const lampPos = goalLamp(1);
     scene.add(lampNeg, lampPos);
-    const ribbonMat = new MeshStandardMaterial({
-      color: "#d7f3ff",
-      emissive: "#7ec8ff",
-      emissiveIntensity: 0.35,
-    });
+    const ribbonMat = new MeshStandardMaterial({ color: "#d7f3ff", emissive: "#7ec8ff", emissiveIntensity: 0.35 });
     const strip = (width: number, depth: number, x: number, z: number) => {
-      const mesh = new Mesh(new BoxGeometry(width, 0.07, depth), ribbonMat);
-      mesh.position.set(x, 2.45, z);
+      const mesh = new Mesh(new BoxGeometry(width, 0.08, depth), ribbonMat);
+      mesh.position.set(x, 1.02, z);
       return mesh;
     };
-    scene.add(strip(L, 0.1, 0, W / 2), strip(L, 0.1, 0, -W / 2), strip(0.1, W, L / 2, 0), strip(0.1, W, -L / 2, 0));
+    scene.add(strip(L, 0.12, 0, W / 2 + 0.15), strip(L, 0.12, 0, -(W / 2 + 0.15)), strip(0.12, W, L / 2 + 0.15, 0), strip(0.12, W, -(L / 2 + 0.15), 0));
 
-    const seatMat = new MeshStandardMaterial({ color: "#102033", roughness: 0.8 });
-    for (let i = 0; i < 28; i++) {
-      const angle = (i / 28) * Math.PI * 2;
-      const row = new Mesh(new BoxGeometry(3.2, 0.8, 1.1), seatMat);
-      row.position.set(Math.cos(angle) * (L / 2 + 4), 1.4, Math.sin(angle) * (W / 2 + 4));
-      row.lookAt(0, 1.4, 0);
-      scene.add(row);
+    const seatMat = new MeshStandardMaterial({ color: "#16324a", roughness: 0.8 });
+    const seats = new InstancedMesh(new BoxGeometry(0.42, 0.32, 0.4), seatMat, 240);
+    const dummy = new Object3D();
+    let count = 0;
+    const plant = (x: number, y: number, z: number) => {
+      if (count >= 240) return;
+      dummy.position.set(x, y, z);
+      dummy.lookAt(0, y, 0);
+      dummy.updateMatrix();
+      seats.setMatrixAt(count, dummy.matrix);
+      count += 1;
+    };
+    for (let row = 0; row < 5; row++) {
+      for (let i = -14; i <= 14; i++) {
+        plant(i * 1.05, 1.15 + row * 0.38, W / 2 + 2.4 + row * 0.5);
+        plant(i * 1.05, 1.15 + row * 0.38, -(W / 2 + 2.4 + row * 0.5));
+      }
+      for (let i = -6; i <= 6; i++) {
+        plant(L / 2 + 2.4 + row * 0.5, 1.15 + row * 0.38, i * 0.7);
+        plant(-(L / 2 + 2.4 + row * 0.5), 1.15 + row * 0.38, i * 0.7);
+      }
     }
-    const stripe = new MeshStandardMaterial({ color: "#f4f4f4" });
-    const officials = Array.from({ length: 4 }, (_, index) => {
-      const ref = new Mesh(new BoxGeometry(0.45, 1.75, 0.32), index % 2 ? stripe : new MeshStandardMaterial({ color: "#111" }));
-      scene.add(ref);
-      return ref;
-    });
+    seats.count = count;
+    seats.instanceMatrix.needsUpdate = true;
+    scene.add(seats);
 
-    const homeSkaters = Array.from({ length: 6 }, () => skater(home));
-    const awaySkaters = Array.from({ length: 6 }, () => skater(away));
-    for (const group of [...homeSkaters, ...awaySkaters]) scene.add(group);
+    const homeSkaters: Group[] = [];
+    const awaySkaters: Group[] = [];
+    const officials: Group[] = [];
+    const dress = (make: (color: string, role: SkaterRole) => Group) => {
+      for (const group of [...homeSkaters, ...awaySkaters, ...officials]) scene.remove(group);
+      homeSkaters.length = 0;
+      awaySkaters.length = 0;
+      officials.length = 0;
+      for (let i = 0; i < 6; i++) {
+        const homeBody = make(home, i === 5 ? "goalie" : "skater");
+        const awayBody = make(away, i === 5 ? "goalie" : "skater");
+        scene.add(homeBody, awayBody);
+        homeSkaters.push(homeBody);
+        awaySkaters.push(awayBody);
+      }
+      for (let i = 0; i < 4; i++) {
+        const ref = make("#f4f4f4", "ref");
+        scene.add(ref);
+        officials.push(ref);
+      }
+    };
+    dress((color) => blockSkater(color));
+
+    const loader = new GLTFLoader();
+    void Promise.all([loader.loadAsync(peopleUrl), loader.loadAsync(equipmentUrl), loader.loadAsync(faceUrl)])
+      .then(([people, equipment, face]) => {
+        if (dead) return;
+        dress((color, role) => buildSkater(people.scene, equipment.scene, face.scene, color, role));
+      })
+      .catch(() => undefined);
+
     const puck = new Mesh(
-      new CylinderGeometry(0.076, 0.076, 0.025, 24),
-      new MeshStandardMaterial({ color: "#111", roughness: 0.4 }),
+      new CylinderGeometry(0.038, 0.038, 0.025, 24),
+      new MeshStandardMaterial({ color: "#111111", roughness: 0.62 }),
     );
+    puck.castShadow = true;
     scene.add(puck);
     const at = { x: 0, z: 0, players: [] as { x: number; z: number }[] };
 
@@ -282,54 +379,59 @@ export function Rink3d({ spot, home, away, camera, wash = null, flash = null, la
       const dt = Math.min(0.05, (now - then) / 1000);
       then = now;
       const sight = sightOf(spotRef.current);
-      const glide = (cur: number, next: number) => cur + (next - cur) * (1 - Math.exp(-dt * 2.4));
+      const glide = (cur: number, next: number) => cur + (next - cur) * (1 - Math.exp(-dt * 2.2));
       at.x = glide(at.x, sight.puck.x * FEET);
       at.z = glide(at.z, sight.puck.y * FEET);
-      puck.position.set(at.x, 0.08, at.z);
+      puck.position.set(at.x, 0.03, at.z);
       const step = (groups: Group[], spots: { x: number; y: number }[]) => {
         groups.forEach((group, index) => {
-          const spot = spots[index];
-          if (!spot) return;
+          const where = spots[index];
+          if (!where) return;
           const key = index + (groups === awaySkaters ? 6 : 0);
-          const prev = at.players[key] ?? { x: spot.x * FEET, z: spot.y * FEET };
-          const x = glide(prev.x, spot.x * FEET);
-          const z = glide(prev.z, spot.y * FEET);
+          const prev = at.players[key] ?? { x: where.x * FEET, z: where.y * FEET };
+          const x = glide(prev.x, where.x * FEET);
+          const z = glide(prev.z, where.y * FEET);
           at.players[key] = { x, z };
-          const moving = Math.hypot(spot.x * FEET - x, spot.y * FEET - z) > 0.05;
-          group.position.set(x, moving ? Math.abs(Math.sin(now / 90 + index)) * 0.06 : 0, z);
+          const moving = Math.hypot(where.x * FEET - x, where.y * FEET - z) > 0.04;
+          const stride = moving ? Math.abs(Math.sin(now / 140 + index)) * 0.035 : 0;
+          group.position.set(x, stride, z);
           group.lookAt(at.x, 0, at.z);
+          if (moving) group.rotateZ(Math.sin(now / 160 + index) * 0.06);
+          const stick = group.userData.stick as Object3D | undefined;
+          if (stick) stick.rotation.x = Math.sin(now / 150 + index) * (moving ? 0.18 : 0.04);
         });
       };
       step(homeSkaters, sight.home);
       step(awaySkaters, sight.away);
       officials.forEach((ref, index) => {
-        const spot = sight.officials[index];
-        if (!spot) return;
-        ref.position.set(spot.x * FEET, 0.9, spot.y * FEET);
+        const where = sight.officials[index];
+        if (!where) return;
+        ref.position.set(where.x * FEET, 0, where.y * FEET);
+        ref.lookAt(at.x, 0, at.z);
       });
       aim(view, cameraRef.current, at.x, at.z);
       const show = lightsRef.current;
       const introOn = Boolean(show.wash);
       bowls.forEach((light) => {
-        light.intensity = introOn ? 4 : 26;
+        light.intensity = introOn ? 3 : 18;
       });
-      follow.intensity = introOn ? 90 : show.flash ? 40 : 10;
+      follow.intensity = introOn ? 70 : show.flash ? 36 : 12;
       follow.color.set(show.wash || show.flash || "#fffaf2");
       ribbonMat.color.set(show.wash || show.flash || "#d7f3ff");
       ribbonMat.emissive.set(show.flash || show.wash || "#7ec8ff");
       ribbonMat.emissiveIntensity = show.flash ? 2.2 : introOn ? 1.5 : 0.35;
-      const neg = lampNeg.material as MeshStandardMaterial;
-      const pos = lampPos.material as MeshStandardMaterial;
-      neg.emissiveIntensity = show.lamp === -1 ? 8 : 0.12;
-      pos.emissiveIntensity = show.lamp === 1 ? 8 : 0.12;
+      (lampNeg.material as MeshStandardMaterial).emissiveIntensity = show.lamp === -1 ? 8 : 0.12;
+      (lampPos.material as MeshStandardMaterial).emissiveIntensity = show.lamp === 1 ? 8 : 0.12;
       renderer.render(scene, view);
     };
     loop();
     const observed = new ResizeObserver(resize);
     observed.observe(el);
     return () => {
+      dead = true;
       cancelAnimationFrame(frame);
       observed.disconnect();
+      pmrem.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === el) el.removeChild(renderer.domElement);
     };
