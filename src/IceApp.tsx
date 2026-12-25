@@ -217,13 +217,15 @@ function Shell() {
       }
     : null;
 
-  const atHome = useLocation().pathname === "/";
+  const path = useLocation().pathname;
+  const atHome = path === "/";
+  const watching = path.startsWith("/play");
 
   return (
     <>
       <StudioIntro />
-      <main className="app">
-        {!atHome && (
+      <main className={watching ? "app watching" : "app"}>
+        {!atHome && !watching && (
           <header className="top">
             <Link className="brand" to={PATHS.home}>
               <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
@@ -815,17 +817,8 @@ function GameView({
   const spoken = skate ?? (beat ? beat.line : last ? callLine(last, book) : "Waiting for the drop.");
 
   return (
-    <section className="grid">
-      <Scorebug
-        away={away?.name ?? fixture.away}
-        home={home?.name ?? fixture.home}
-        awayScore={score.a}
-        homeScore={score.h}
-        clock={last?.tr ?? "20:00"}
-        period={skate ? "SKATE" : last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}
-      />
-      <div className={beat ? "play intro" : "play"} data-testid="game">
-        <div className="sheet">
+    <section className="watch" data-testid="game">
+      <div className="sheet">
         <LiveSheet
           driveRef={driveRef}
           speedRef={speedRef}
@@ -847,20 +840,20 @@ function GameView({
             />
           )}
         />
+        <Scorebug
+          away={away?.name ?? fixture.away}
+          home={home?.name ?? fixture.home}
+          awayScore={score.a}
+          homeScore={score.h}
+          clock={last?.tr ?? "20:00"}
+          period={skate ? "SKATE" : last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}
+        />
         <div className="lower-third">
-          {beat && <p className="intro-card" style={{ borderColor: wash ?? undefined }}>{beat.title}</p>}
+          {beat && <p className="intro-card">{beat.title}</p>}
           <Call clock={skate ? "SKATE" : beat ? "INTRO" : last?.tr}>{spoken}</Call>
         </div>
-        </div>
-        <div className="booth-col">
-        <div className="log" data-testid="log">
-          {shown.slice(-4, -1).reverse().map((event, index) => (
-            <p key={`${event.tr}-${index}`} className="muted">{event.tr} {callLine(event, book)}</p>
-          ))}
-        </div>
-        </div>
       </div>
-      <div className="row">
+      <div className="controls">
         <Button data-testid="view-classic" onClick={() => setPicture("classic")} aria-pressed={picture === "classic"}>Classic</Button>
         <Button data-testid="view-3d" onClick={() => setPicture("3d")} aria-pressed={picture === "3d"}>3D</Button>
         {picture === "3d" && (
@@ -890,7 +883,12 @@ function GameView({
             }}
           />
         </label>
-        <span className="muted">{fixture.venue} · seed {fixture.seed}</span>
+        <span className="muted">{fixture.venue}</span>
+      </div>
+      <div className="log" data-testid="log">
+        {shown.slice(-3).reverse().map((event, index) => (
+          <p key={`${event.tr}-${index}`}>{event.tr} {callLine(event, book)}</p>
+        ))}
       </div>
     </section>
   );

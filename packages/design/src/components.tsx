@@ -38,7 +38,7 @@ export function Scorebug({
         <span className="muted">{away}</span>
         <b>{awayScore}</b>
       </div>
-      <div className="clock">
+      <div className="blipit-clock">
         <b>{clock}</b>
         <div>{period}</div>
       </div>

@@ -47,10 +47,10 @@ export function ExhibitionForm({ clubs }: { clubs: Club[] }) {
   const [homeId, setHomeId] = useState(clubs[1]?.id ?? clubs[0]?.id ?? "");
   const same = awayId === homeId;
   return (
-    <section className="grid" data-testid="exhibition">
+    <section className="home-screen" data-testid="exhibition">
       <div className="card">
         <h1>New exhibition</h1>
-        <p>Pick two clubs. The same two, in the same buildings, play the same night.</p>
+        <p>Pick two clubs. One game, in one building.</p>
         <label className="muted">Away
           <select className="select" aria-label="Away" value={awayId} onChange={(event) => setAwayId(event.target.value)}>
             {clubs.map((club) => <option key={club.id} value={club.id}>{club.city} {club.nickname}</option>)}
