@@ -8,7 +8,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  background: #fff0dc;
+  background: #07111c;
   opacity: 1;
   transition: opacity 250ms ease-out;
   z-index: 50;
@@ -41,7 +41,7 @@
   transform: translateX(-50%);
   padding: 6px 14px;
   border-radius: 999px;
-  background: #fff0dc;
-  color: #23395b;
+  background: #07111c;
+  color: #d7f3ff;
   font: 600 16px "Source Sans 3", sans-serif;
 }

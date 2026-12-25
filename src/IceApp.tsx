@@ -6,7 +6,10 @@ import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types
 import { applyFinal, dress, makeLeague, sortStandings } from "../packages/league/src/index";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
 import { Booth } from "./booth";
+import { Rink3d } from "./rink/Rink3d";
+import { sightOf } from "./rink/spots";
 import { StudioIntro } from "./studio/StudioIntro";
+import "./ice.css";
 
 type Team = {
   abbrev: string;
@@ -117,9 +120,9 @@ export function IceApp() {
           <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
           <span>Season 1 · a made-up league</span>
         </button>
-        <nav className="row">
-          <button className="btn ghost" onClick={() => setView({ page: "table" })}>Standings</button>
-          <button className="btn ghost" onClick={() => setView({ page: "schedule" })}>Schedule</button>
+        <nav className="row" aria-label="Sections">
+          <button className="btn ghost" data-testid="nav-standings" onClick={() => setView({ page: "table" })}>Standings</button>
+          <button className="btn ghost" data-testid="nav-schedule" onClick={() => setView({ page: "schedule" })}>Schedule</button>
         </nav>
       </header>
       {view.page === "home" && <Home pack={pack} open={setView} />}
@@ -150,7 +153,7 @@ function Home({ pack, open }: { pack: Pack; open: (view: View) => void }) {
   const next = pack.schedule.find((game) => game.state === "FUT");
   const club = pack.teams[0];
   return (
-    <section className="grid home-grid">
+    <section className="grid home-grid" data-testid="home">
       <div className="card">
         <p className="tag">Self-playing hockey</p>
         <h1>A league of its own.</h1>
@@ -165,7 +168,7 @@ function Home({ pack, open }: { pack: Pack; open: (view: View) => void }) {
       </div>
       <div className="actions">
         {next && (
-          <button className="btn primary" onClick={() => open({ page: "game", fixture: next, projected: true })}>
+          <button className="btn primary" data-testid="play-next" onClick={() => open({ page: "game", fixture: next, projected: true })}>
             Play {next.away} at {next.home}
           </button>
         )}
@@ -215,7 +218,7 @@ function Standings({
   }, [pack, projected]);
   const divisions = ["Atlantic", "Metropolitan", "Central", "Pacific"];
   return (
-    <section className="grid">
+    <section className="grid" data-testid="standings">
       <div className="row">
         <h2>{projected.size ? "Projected finish" : "Standings as of Dec 24"}</h2>
         <button className="btn primary" disabled={busy || projected.size > 0} onClick={onProject}>
@@ -346,6 +349,8 @@ function GameView({
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [voice, setVoice] = useState(true);
+  const [picture, setPicture] = useState<"classic" | "3d">("classic");
+  const [camera, setCamera] = useState<"broadcast" | "goal" | "glass" | "overhead">("broadcast");
   const playRef = useRef(false);
   const cursorRef = useRef(0);
   const booth = useRef<Booth | null>(null);
@@ -457,17 +462,36 @@ function GameView({
           <b className="score">{score.h}</b>
         </div>
       </div>
-      <div className="play">
-        <Rink event={last} home={home?.colors.primary ?? "#e23b3b"} away={away?.colors.primary ?? "#e4c16a"} />
-        <div className="log" aria-live="polite">
+      <div className="play" data-testid="game">
+        {picture === "3d" ? (
+          <Rink3d
+            event={last}
+            home={home?.colors.primary ?? "#3ec6ff"}
+            away={away?.colors.primary ?? "#ff4d6a"}
+            camera={camera}
+          />
+        ) : (
+          <Rink event={last} home={home?.colors.primary ?? "#3ec6ff"} away={away?.colors.primary ?? "#ff4d6a"} />
+        )}
+        <div className="log" data-testid="log" aria-live="polite">
           {shown.slice(-12).map((event, index) => (
-            <p key={`${event.p}-${event.tr}-${index}`}><strong>{event.tr}</strong> {callLine(event, book)}</p>
+            <p key={`${event.p}-${event.tr}-${index}`} data-testid="log-line"><strong>{event.tr}</strong> {callLine(event, book)}</p>
           ))}
         </div>
       </div>
       <div className="row">
-        {!playing ? <button className="btn primary" onClick={start} disabled={!events}>Play</button> : <button className="btn" onClick={pause}>Pause</button>}
-        <button className="btn" onClick={() => { pause(); setCursor(events?.length ?? 0); }}>Final</button>
+        <button className="btn" data-testid="view-classic" onClick={() => setPicture("classic")} aria-pressed={picture === "classic"}>Classic</button>
+        <button className="btn" data-testid="view-3d" onClick={() => setPicture("3d")} aria-pressed={picture === "3d"}>3D</button>
+        {picture === "3d" && (
+          <select className="select" aria-label="Camera" value={camera} onChange={(event) => setCamera(event.target.value as typeof camera)}>
+            <option value="broadcast">Broadcast</option>
+            <option value="goal">Goal camera</option>
+            <option value="glass">Glass</option>
+            <option value="overhead">Overhead</option>
+          </select>
+        )}
+        {!playing ? <button className="btn primary" data-testid="play" onClick={start} disabled={!events}>Play</button> : <button className="btn" onClick={pause}>Pause</button>}
+        <button className="btn" data-testid="final" onClick={() => { pause(); setCursor(events?.length ?? 0); }}>Final</button>
         <button className="btn ghost" onClick={() => setVoice((on) => !on)}>{voice ? "Booth on" : "Booth off"}</button>
         <span className="muted">{fixture.venue}</span>
       </div>
@@ -476,17 +500,27 @@ function GameView({
 }
 
 function Rink({ event, home, away }: { event?: TapeEvent; home: string; away: string }) {
-  const x = ((event?.x ?? 0) + 100) / 2;
-  const y = ((event?.y ?? 0) + 42.5) * (85 / 85);
+  const sight = sightOf(event);
+  const px = (spot: { x: number }) => ((spot.x + 100) / 200) * 200;
+  const py = (spot: { y: number }) => ((spot.y + 42.5) / 85) * 85;
   return (
-    <svg className="rink" viewBox="0 0 200 85" role="img" aria-label="Rink">
-      <rect width="200" height="85" rx="18" fill="#d7f1ff" />
-      <rect x="4" y="4" width="192" height="77" rx="16" fill="none" stroke={home} strokeWidth="3" />
-      <line x1="100" y1="4" x2="100" y2="81" stroke="#e23b3b" strokeWidth="2" />
-      <line x1="66" y1="4" x2="66" y2="81" stroke="#2f6fed" strokeWidth="2" />
-      <line x1="134" y1="4" x2="134" y2="81" stroke="#2f6fed" strokeWidth="2" />
+    <svg className="rink" data-testid="rink" viewBox="0 0 200 85" role="img" aria-label="Rink">
+      <rect width="200" height="85" rx="18" fill="#e7f6ff" />
+      <rect x="4" y="4" width="192" height="77" rx="16" fill="none" stroke="#d0dde8" strokeWidth="3" />
+      <line x1="100" y1="4" x2="100" y2="81" stroke="#ff3355" strokeWidth="2" />
+      <line x1="75" y1="4" x2="75" y2="81" stroke="#2f6fed" strokeWidth="2" />
+      <line x1="125" y1="4" x2="125" y2="81" stroke="#2f6fed" strokeWidth="2" />
       <circle cx="100" cy="42.5" r="8" fill="none" stroke="#2f6fed" />
-      <circle cx={x} cy={((event?.y ?? 0) + 42.5)} r="1.8" fill={event?.side === "away" ? away : home} />
+      {sight.home.map((spot, index) => (
+        <circle key={`h${index}`} cx={px(spot)} cy={py(spot)} r={index === 5 ? 2.4 : 1.7} fill={home} />
+      ))}
+      {sight.away.map((spot, index) => (
+        <circle key={`a${index}`} cx={px(spot)} cy={py(spot)} r={index === 5 ? 2.4 : 1.7} fill={away} />
+      ))}
+      {sight.officials.map((spot, index) => (
+        <rect key={`o${index}`} x={px(spot) - 0.7} y={py(spot) - 0.7} width="1.4" height="1.4" fill={index % 2 ? "#111" : "#fff"} />
+      ))}
+      <circle cx={px(sight.puck)} cy={py(sight.puck)} r="1.3" fill="#111" />
     </svg>
   );
 }
