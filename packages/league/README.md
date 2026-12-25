@@ -1,8 +1,7 @@
 # @blipit/league
 
-The rules between games.
+The invented hockey league: clubs, players, a season that has not been played, the dressed list, and standings.
 
-`dress` keeps the NHL game-night count: 12 forwards, 6 defensemen, 2 goalies.
-The rest of the club roster are scratches. Players come from the NHL roster list.
-Standings use 2 points for a win and 1 for an overtime or shootout loss.
-Regulation wins are the first tiebreaker, then goal difference.
+`makeLeague` is deterministic. It does not use NHL names.
+
+`dress` keeps a game-night count: 12 forwards, 6 defensemen, 2 goalies. The rest of the club are scratches.

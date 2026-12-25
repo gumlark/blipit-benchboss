@@ -3,7 +3,7 @@ import { callLine, clipIds, COLOR_LINES, VOICED } from "../packages/broadcast/sr
 import type { NameBook } from "../packages/broadcast/src/index";
 import { hashSeed, narrate, projectCounts } from "../packages/engine/src/index";
 import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types";
-import { applyFinal, dress, sortStandings } from "../packages/league/src/index";
+import { applyFinal, dress, makeLeague, sortStandings } from "../packages/league/src/index";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
 import { Booth } from "./booth";
 import { StudioIntro } from "./studio/StudioIntro";
@@ -12,6 +12,7 @@ type Team = {
   abbrev: string;
   name: string;
   nickname: string;
+  city: string;
   conference: string;
   division: string;
   colors: { primary: string; secondary: string; accent: string };
@@ -48,17 +49,6 @@ type View =
 
 const base = () => import.meta.env.BASE_URL || "/";
 
-async function loadPack(): Promise<Pack> {
-  const root = base();
-  const [league, teams, players, schedule] = await Promise.all([
-    fetch(`${root}data/league.json`).then((r) => r.json()),
-    fetch(`${root}data/teams.json`).then((r) => r.json()),
-    fetch(`${root}data/players.json`).then((r) => r.json()),
-    fetch(`${root}data/schedule.json`).then((r) => r.json()),
-  ]);
-  return { league, teams, players, schedule };
-}
-
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function IceApp() {
@@ -70,7 +60,11 @@ export function IceApp() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    loadPack().then(setPack).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the league"));
+    try {
+      setPack(makeLeague());
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not build the league");
+    }
   }, []);
 
   const byAbbrev = useMemo(() => new Map(pack?.teams.map((team) => [team.abbrev, team]) ?? []), [pack]);
@@ -120,8 +114,8 @@ export function IceApp() {
       <main className="app">
       <header className="top">
         <button className="brand" onClick={() => setView({ page: "home" })}>
-          <b>BLIPIT ICE</b>
-          <span>2026–27 NHL, through Dec 24</span>
+          <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
+          <span>Season 1 · a made-up league</span>
         </button>
         <nav className="row">
           <button className="btn ghost" onClick={() => setView({ page: "table" })}>Standings</button>
@@ -154,35 +148,34 @@ export function IceApp() {
 
 function Home({ pack, open }: { pack: Pack; open: (view: View) => void }) {
   const next = pack.schedule.find((game) => game.state === "FUT");
-  const last = [...pack.schedule].reverse().find((game) => game.state === "OFF");
+  const club = pack.teams[0];
   return (
     <section className="grid home-grid">
       <div className="card">
-        <p className="tag">Self playing, talking hockey</p>
-        <h1>The league, called like a game.</h1>
+        <p className="tag">Self-playing hockey</p>
+        <h1>A league of its own.</h1>
         <p>
-          {pack.league.played} regular-season games already played are the NHL’s own play-by-play.
-          The {pack.schedule.length - pack.league.played} still to come are projected from each club’s real goals, shots, and penalties.
-          Leo calls the play. Sal joins on the big ones.
+          Sixteen invented clubs. No NHL teams, no real season, no real players.
+          Every game is called from the club’s own rates. The same seed always plays the same game.
         </p>
         <p className="muted">
-          League so far: {pack.league.gf.toFixed(2)} goals and {pack.league.sf.toFixed(1)} shots per team per game.
-          A club dresses 12 forwards, 6 defensemen, and 2 goalies. The rest of the roster scratches.
+          A night dresses 12 forwards, 6 defensemen, and 2 goalies. The rest of the roster scratches.
+          Leo calls the play. Sal joins on the goals.
         </p>
       </div>
       <div className="actions">
-        {last && (
-          <button className="btn primary" onClick={() => open({ page: "game", fixture: last, projected: false })}>
-            Replay {last.away} {last.awayScore}–{last.homeScore} {last.home}
-          </button>
-        )}
         {next && (
-          <button className="btn" onClick={() => open({ page: "game", fixture: next, projected: true })}>
-            Project {next.away} at {next.home}
+          <button className="btn primary" onClick={() => open({ page: "game", fixture: next, projected: true })}>
+            Play {next.away} at {next.home}
           </button>
         )}
-        <button className="btn" onClick={() => open({ page: "table" })}>Division standings</button>
-        <button className="btn" onClick={() => open({ page: "roster", abbrev: "EDM" })}>A full roster</button>
+        <button className="btn" onClick={() => open({ page: "table" })}>Standings</button>
+        <button className="btn" onClick={() => open({ page: "schedule" })}>Schedule</button>
+        {club && (
+          <button className="btn" onClick={() => open({ page: "roster", abbrev: club.abbrev })}>
+            {club.city} roster
+          </button>
+        )}
       </div>
     </section>
   );
@@ -363,13 +356,8 @@ function GameView({
     let cancel = false;
     booth.current = new Booth(base());
     const run = async () => {
-      if (!projected) {
-        const tape = await fetch(`${base()}data/tapes/${fixture.id}.json`).then((r) => r.json());
-        if (!cancel) setEvents(tape.events as TapeEvent[]);
-        return;
-      }
       if (!home || !away) return;
-      const seed = hashSeed(`20262027:${fixture.id}`);
+      const seed = hashSeed(`season-1:${fixture.id}`);
       const counts = projectCounts({ seed, home: home.rates, away: away.rates, league: pack.league });
       const skatersFor = (abbrev: string) => {
         const night = dress(pack.players.filter((player) => player.team === abbrev));
@@ -462,7 +450,7 @@ function GameView({
         <div className="clock">
           <b>{last?.tr ?? "20:00"}</b>
           <span>{last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}</span>
-          <span className={projected ? "tag" : "tag real"}>{projected ? "Projected" : "NHL replay"}</span>
+          <span className="tag">Invented</span>
         </div>
         <div className="side">
           <span className="muted">{home?.name}</span>
