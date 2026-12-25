@@ -84,14 +84,14 @@ const paintIce = () => {
     ctx.lineTo(X(x1), Y(42.5));
     ctx.stroke();
   };
-  line(0, "#c8102e", 2);
-  line(-RINK.blue, "#0a3d91", 2);
-  line(RINK.blue, "#0a3d91", 2);
-  line(-RINK.goalLine, "#c8102e", 0.25);
-  line(RINK.goalLine, "#c8102e", 0.25);
+  line(0, "#c8102e", 1);
+  line(-RINK.blue, "#0a3d91", 1);
+  line(RINK.blue, "#0a3d91", 1);
+  line(-RINK.goalLine, "#c8102e", 0.4);
+  line(RINK.goalLine, "#c8102e", 0.4);
   const ring = (x: number, y: number, r: number, color: string) => {
     ctx.strokeStyle = color;
-    ctx.lineWidth = 7;
+    ctx.lineWidth = Math.max(4, (0.16 / 200) * canvas.width);
     ctx.beginPath();
     ctx.arc(X(x), Y(y), (r / 200) * canvas.width, 0, Math.PI * 2);
     ctx.stroke();
@@ -99,19 +99,46 @@ const paintIce = () => {
   ring(0, 0, RINK.centerRadius, "#0a3d91");
   ctx.fillStyle = "#0a3d91";
   ctx.beginPath();
-  ctx.arc(X(0), Y(0), 10, 0, Math.PI * 2);
+  ctx.arc(X(0), Y(0), (0.5 / 200) * canvas.width, 0, Math.PI * 2);
   ctx.fill();
+  const hashes = (x: number, y: number) => {
+    ctx.strokeStyle = "#c8102e";
+    ctx.lineWidth = Math.max(4, (0.16 / 200) * canvas.width);
+    for (const side of [-1, 1]) {
+      const edge = side * RINK.faceoffRadius;
+      ctx.beginPath();
+      ctx.moveTo(X(x + edge), Y(y - 3));
+      ctx.lineTo(X(x + edge), Y(y + 3));
+      ctx.moveTo(X(x + edge + side * 2), Y(y - 2));
+      ctx.lineTo(X(x + edge + side * 2), Y(y + 2));
+      ctx.stroke();
+    }
+  };
   for (const dot of FACEOFFS) {
-    if (Math.abs(dot.x) > RINK.blue) ring(dot.x, dot.y, RINK.faceoffRadius, "#c8102e");
+    const end = Math.abs(dot.x) > RINK.blue;
+    if (end) {
+      ring(dot.x, dot.y, RINK.faceoffRadius, "#c8102e");
+      hashes(dot.x, dot.y);
+    }
     ctx.fillStyle = "#c8102e";
     ctx.beginPath();
-    ctx.arc(X(dot.x), Y(dot.y), 9, 0, Math.PI * 2);
+    ctx.arc(X(dot.x), Y(dot.y), ((end ? 1 : 1) / 200) * canvas.width, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = "#c5d4ea";
+  ctx.fillStyle = "#b9d4ef";
   for (const sign of [-1, 1]) {
+    const radius = (RINK.crease / 200) * canvas.width;
     ctx.beginPath();
-    ctx.arc(X(sign * RINK.goalLine), Y(0), (RINK.crease / 200) * canvas.width, sign > 0 ? Math.PI / 2 : -Math.PI / 2, sign > 0 ? -Math.PI / 2 : Math.PI / 2, sign > 0);
+    ctx.moveTo(X(sign * RINK.goalLine), Y(0));
+    ctx.arc(
+      X(sign * RINK.goalLine),
+      Y(0),
+      radius,
+      sign > 0 ? Math.PI / 2 : -Math.PI / 2,
+      sign > 0 ? -Math.PI / 2 : Math.PI / 2,
+      false,
+    );
+    ctx.closePath();
     ctx.fill();
   }
   return canvas;
@@ -254,15 +281,25 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
 
     const iceMap = new CanvasTexture(paintIce());
     iceMap.colorSpace = SRGBColorSpace;
+    iceMap.anisotropy = 8;
     const iceShape = rounded(L, W, RAD);
+    const iceGeo = new ExtrudeGeometry(iceShape, { depth: 0.05, bevelEnabled: false });
+    const pos = iceGeo.attributes.position;
+    const uv = iceGeo.attributes.uv;
+    if (uv) {
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, (pos.getX(i) + L / 2) / L, (pos.getY(i) + W / 2) / W);
+      }
+      uv.needsUpdate = true;
+    }
     const ice = new Mesh(
-      new ExtrudeGeometry(iceShape, { depth: 0.05, bevelEnabled: false }),
+      iceGeo,
       new MeshPhysicalMaterial({
         map: iceMap,
-        roughness: 0.35,
+        roughness: 0.45,
         metalness: 0,
-        clearcoat: 0.15,
-        clearcoatRoughness: 0.4,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.5,
       }),
     );
     ice.rotation.x = -Math.PI / 2;

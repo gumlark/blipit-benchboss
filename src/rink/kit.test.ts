@@ -11,7 +11,7 @@ describe("shared kit", () => {
     expect(WORN).not.toContain("bat");
   });
 
-  it("leaves the photographed body at the size it was built", () => {
-    expect(BODY_SCALE).toBe(1);
+  it("stands the photographed body up to a skater's height", () => {
+    expect(BODY_SCALE).toBe(2);
   });
 });

@@ -34,8 +34,8 @@ import faceColor4 from "./assets/maps/faces/sports-male-04.webp?url";
 import faceNormal4 from "./assets/maps/faces/sports-male-04-normal.webp?url";
 import type { SkaterRole } from "./body";
 
-/** The photographs are already in meters, about 1.86 tall. Do not scale them down. */
-export const BODY_SCALE = 1;
+/** The photographs stand about 0.93. Two of those is a skater. */
+export const BODY_SCALE = 2;
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
@@ -121,7 +121,29 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan
   const sway = new Group();
   const rig = new Group();
   rig.scale.setScalar(BODY_SCALE);
-  rig.rotation.x = 0.12;
+  rig.rotation.x = 0.42;
+
+  const joint = (
+    root: Object3D,
+    names: string[],
+    material: MeshStandardMaterial,
+    pivot: [number, number, number],
+    rotation: [number, number, number],
+    mirror = false,
+  ) => {
+    const hinge = new Group();
+    hinge.position.set(pivot[0], pivot[1], pivot[2]);
+    hinge.rotation.set(rotation[0], rotation[1], rotation[2]);
+    for (const name of names) {
+      const node = find(root, name);
+      if (!node) continue;
+      const worn = paint(node, material, mirror);
+      worn.position.set(-pivot[0], -pivot[1], -pivot[2]);
+      hinge.add(worn);
+    }
+    rig.add(hinge);
+    return hinge;
+  };
   sway.add(rig);
   person.add(sway);
   person.userData.photo = true;
@@ -166,15 +188,14 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan
   put(gear, "sock", uniform(role === "ref" ? "#111111" : color));
   put(gear, "sock", uniform(role === "ref" ? "#111111" : color), true);
   put(people, "collar", uniform(jersey));
-  put(people, "arm", skinMat);
-  put(people, "arm", skinMat, true);
-  put(people, "hand", skinMat);
-  put(people, "hand", skinMat, true);
-  put(people, "wrist", skinMat);
-  put(people, "wrist", skinMat, true);
   if (role !== "fan") put(people, "helmet", cloth(role === "ref" ? "#111111" : color, 0.32, 0.25));
   const head = lib.faces[face % lib.faces.length]!;
   put(head.scene, "near", faceMat);
+
+  const shoulder: [number, number, number] = [0.16, 0.7, 0.02];
+  const other: [number, number, number] = [-0.16, 0.7, 0.02];
+  joint(people, ["arm", "wrist", "hand"], skinMat, shoulder, [-1.15, 0.2, -0.45]);
+  joint(people, ["arm", "wrist", "hand"], skinMat, other, [-1.15, -0.2, 0.45], true);
 
   if (role === "fan") {
     return person;
@@ -183,12 +204,12 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan
   const stick = new Group();
   const black = cloth("#161616", 0.42);
   const shaft = new Mesh(new CylinderGeometry(0.013, 0.015, 1.15, 10), black);
-  shaft.position.set(0.48, 0.62, 0.26);
-  shaft.rotation.z = 0.4;
-  shaft.rotation.x = 0.18;
+  shaft.position.set(0.08, 0.48, 0.34);
+  shaft.rotation.z = 0.15;
+  shaft.rotation.x = 1.15;
   shaft.castShadow = true;
   const blade = new Mesh(new BoxGeometry(role === "goalie" ? 0.4 : 0.3, 0.012, 0.065), black);
-  blade.position.set(0.64, 0.05, 0.36);
+  blade.position.set(0.1, 0.12, 0.72);
   blade.rotation.y = 0.55;
   stick.add(shaft, blade);
   sway.add(stick);
