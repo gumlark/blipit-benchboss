@@ -22,3 +22,5 @@ Dress 12 forwards, 6 defensemen, and 2 goalies. The rest of that club’s list a
 ## Checks
 
 `yarn test` and `yarn typecheck` must pass.
+
+Skills for agents are in `.agents/skills/`. `CLAUDE.md` is the longer map of the repo.
