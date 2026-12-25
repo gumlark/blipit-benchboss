@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserRouter, Link, Outlet, RouterProvider, useNavigate, useOutletContext, useParams } from "react-router";
-import { callLine, clipIds, COLOR_LINES, VOICED } from "../packages/broadcast/src/index";
+import { callLine, clipIds, COLOR_LINES, forBroadcast, teamIntros, VOICED } from "../packages/broadcast/src/index";
 import type { NameBook } from "../packages/broadcast/src/index";
 import { Button, Call, Scorebug } from "@blipit/design";
 import { hashSeed, narrate, projectCounts, ratesWithBodies } from "../packages/engine/src/index";
@@ -478,6 +478,9 @@ function GameView({
   const [playing, setPlaying] = useState(false);
   const [voice, setVoice] = useState(true);
   const [watch, setWatch] = useState(watchOf);
+  const [intro, setIntro] = useState<number | null>(null);
+  const watchRef = useRef(watch);
+  watchRef.current = watch;
   const [picture, setPicture] = useState<"classic" | "3d">("classic");
   const [camera, setCamera] = useState<"broadcast" | "goal" | "glass" | "overhead">("broadcast");
   const playRef = useRef(false);
@@ -525,7 +528,7 @@ function GameView({
           away: dress(pack.players.filter((player) => player.team === fixture.away)).goalies[0]?.id,
         },
       });
-      if (!cancel) setEvents(tape);
+      if (!cancel) setEvents(forBroadcast(tape));
     };
     void run();
     return () => {
@@ -553,16 +556,45 @@ function GameView({
   const last = shown[shown.length - 1];
   const score = last?.k === "game-end" || last?.hs != null ? { h: last?.hs ?? 0, a: last?.as ?? 0 } : { h: 0, a: 0 };
 
+  const starters = (abbrev: string) => {
+    const night = dress(pack.players.filter((player) => player.team === abbrev));
+    return [...night.goalies.slice(0, 1), ...(night.pairs[0] ?? []), ...(night.lines[0] ?? [])].map((player) => ({
+      last: player.last,
+      pos: player.pos,
+    }));
+  };
+  const beats =
+    home && away
+      ? teamIntros({
+          awayCity: away.city,
+          awayName: away.name,
+          homeCity: home.city,
+          homeName: home.name,
+          away: starters(fixture.away),
+          home: starters(fixture.home),
+        })
+      : [];
+  const beat = intro != null ? beats[intro] : undefined;
+
   const start = () => {
-    if (!events) return;
+    if (!events || playRef.current) return;
     playRef.current = true;
     setPlaying(true);
     const loop = async () => {
+      if (cursorRef.current === 0) {
+        for (let i = 0; i < beats.length; i++) {
+          if (!playRef.current) break;
+          setIntro(i);
+          sounds.current?.cue("team-intro", watchRef.current.volume);
+          await wait(paceMs("team-intro") * watchRef.current.pace);
+        }
+        if (playRef.current) setIntro(null);
+      }
       while (playRef.current && cursorRef.current < events.length) {
         const event = events[cursorRef.current]!;
         cursorRef.current += 1;
         setCursor(cursorRef.current);
-        sounds.current?.cue(event.k, watch.volume);
+        sounds.current?.cue(event.k, watchRef.current.volume);
         const started = Date.now();
         if (voice && VOICED.has(event.k)) {
           await booth.current?.play(clipIds(event, book));
@@ -571,10 +603,11 @@ function GameView({
             await booth.current?.play([`color/${COLOR_LINES.indexOf(color) + 1}`]);
           }
         }
-        const left = paceMs(event.k) * watch.pace - (Date.now() - started);
+        const left = paceMs(event.k) * watchRef.current.pace - (Date.now() - started);
         if (left > 0) await wait(left);
       }
       playRef.current = false;
+      setIntro(null);
       setPlaying(false);
     };
     void loop();
@@ -583,10 +616,15 @@ function GameView({
   const pause = () => {
     playRef.current = false;
     booth.current?.stop();
+    setIntro(null);
     setPlaying(false);
   };
 
   const spot = placeOf(last, Math.max(0, cursor - 1));
+  const wash = beat ? (beat.side === "home" ? home?.colors.primary : away?.colors.primary) ?? "#3ec6ff" : null;
+  const lamp: -1 | 0 | 1 = last?.k === "goal" ? (last.side === "home" ? 1 : -1) : 0;
+  const flash = last?.k === "goal" ? (last.side === "home" ? home?.colors.primary : away?.colors.primary) ?? "#ff1d1d" : null;
+  const spoken = beat ? beat.line : last ? callLine(last, book) : "Waiting for the drop.";
 
   return (
     <section className="grid">
@@ -598,13 +636,31 @@ function GameView({
         clock={last?.tr ?? "20:00"}
         period={last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}
       />
-      <div className="play" data-testid="game">
+      <div className={beat ? "play intro" : "play"} data-testid="game">
+        <div className="sheet">
         {picture === "3d" ? (
-          <Rink3d spot={spot} home={home?.colors.primary ?? "#3ec6ff"} away={away?.colors.primary ?? "#ff4d6a"} camera={camera} />
+          <Rink3d
+            spot={spot}
+            home={home?.colors.primary ?? "#3ec6ff"}
+            away={away?.colors.primary ?? "#ff4d6a"}
+            camera={camera}
+            wash={wash}
+            flash={flash}
+            lamp={lamp}
+          />
         ) : (
-          <Rink spot={spot} home={home?.colors.primary ?? "#3ec6ff"} away={away?.colors.primary ?? "#ff4d6a"} />
+          <Rink
+            spot={spot}
+            home={home?.colors.primary ?? "#3ec6ff"}
+            away={away?.colors.primary ?? "#ff4d6a"}
+            wash={wash}
+            flash={flash}
+            lamp={lamp}
+          />
         )}
-        <Call clock={last?.tr}>{last ? callLine(last, book) : "Waiting for the drop."}</Call>
+        {beat && <p className="intro-card" style={{ borderColor: wash ?? undefined }}>{beat.title}</p>}
+        </div>
+        <Call clock={beat ? "INTRO" : last?.tr}>{spoken}</Call>
         <div className="log" data-testid="log">
           {shown.slice(-4, -1).reverse().map((event, index) => (
             <p key={`${event.tr}-${index}`} className="muted">{event.tr} {callLine(event, book)}</p>
@@ -664,7 +720,21 @@ function GameView({
   );
 }
 
-function Rink({ spot, home, away }: { spot: { x: number; y: number }; home: string; away: string }) {
+function Rink({
+  spot,
+  home,
+  away,
+  wash,
+  flash,
+  lamp,
+}: {
+  spot: { x: number; y: number };
+  home: string;
+  away: string;
+  wash: string | null;
+  flash: string | null;
+  lamp: -1 | 0 | 1;
+}) {
   const sight = sightOf(spot);
   const px = (point: { x: number }) => point.x + 100;
   const py = (point: { y: number }) => point.y + 42.5;
@@ -672,7 +742,9 @@ function Rink({ spot, home, away }: { spot: { x: number; y: number }; home: stri
   return (
     <svg className="rink" data-testid="rink" viewBox="0 0 200 85" role="img" aria-label="Hockey rink">
       <rect width="200" height="85" rx="28" fill="#f7fbff" />
-      <rect x="1.2" y="1.2" width="197.6" height="82.6" rx="28" fill="none" stroke="#f4f7fb" strokeWidth="2.4" />
+      <rect x="1.2" y="1.2" width="197.6" height="82.6" rx="28" fill="none" stroke={wash ?? flash ?? "#f4f7fb"} strokeWidth="2.6" />
+      <circle cx={100 - RINK.goalLine} cy="42.5" r="3.2" fill="#ff1d1d" opacity={lamp === -1 ? 0.95 : 0.12} />
+      <circle cx={100 + RINK.goalLine} cy="42.5" r="3.2" fill="#ff1d1d" opacity={lamp === 1 ? 0.95 : 0.12} />
       <line x1={100 - RINK.blue} y1="2" x2={100 - RINK.blue} y2="83" stroke="#0a3d91" strokeWidth="1" />
       <line x1={100 + RINK.blue} y1="2" x2={100 + RINK.blue} y2="83" stroke="#0a3d91" strokeWidth="1" />
       <line x1="100" y1="2" x2="100" y2="83" stroke="#d10a0a" strokeWidth="1" />

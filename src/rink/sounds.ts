@@ -27,6 +27,11 @@ export class RinkSound {
     if (volume <= 0) return;
     const ctx = this.context();
     const gain = 0.12 * volume;
+    if (kind === "team-intro") {
+      tone(ctx, 196, 1.4, "sine", gain * 0.7);
+      tone(ctx, 294, 1.4, "triangle", gain * 0.35);
+      return;
+    }
     if (kind === "goal") {
       tone(ctx, 220, 1.1, "sawtooth", gain);
       tone(ctx, 330, 1.1, "square", gain * 0.5);

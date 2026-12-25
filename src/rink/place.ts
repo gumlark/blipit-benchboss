@@ -2,13 +2,15 @@ import type { Spot } from "./spots";
 
 /** How long a line stays on screen, so the call can be read and the puck can arrive. */
 export const paceMs = (kind: string): number => {
-  if (kind === "goal" || kind === "game-end") return 2400;
-  if (kind === "penalty") return 1800;
-  if (kind === "period-start" || kind === "period-end") return 1500;
-  if (kind === "shot-on-goal" || kind === "missed-shot" || kind === "blocked-shot") return 1300;
-  if (kind === "faceoff") return 1100;
-  if (kind === "hit") return 900;
-  return 1000;
+  if (kind === "team-intro") return 7000;
+  if (kind === "goal" || kind === "game-end") return 5600;
+  if (kind === "penalty" || kind === "fight") return 4200;
+  if (kind === "period-start" || kind === "period-end") return 3200;
+  if (kind === "shot-on-goal") return 2800;
+  if (kind === "line-change" || kind === "goalie-pull" || kind === "injury") return 2600;
+  if (kind === "faceoff") return 2200;
+  if (kind === "hit") return 2000;
+  return 2400;
 };
 
 const wobble = (n: number) => ((n * 17) % 21) - 10;

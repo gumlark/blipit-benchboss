@@ -3,7 +3,6 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
-  DirectionalLight,
   DoubleSide,
   ExtrudeGeometry,
   Group,
@@ -12,9 +11,11 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
+  PointLight,
   Scene,
   Shape,
   SphereGeometry,
+  SpotLight,
   WebGLRenderer,
   BoxGeometry,
 } from "three";
@@ -31,6 +32,9 @@ type Props = {
   home: string;
   away: string;
   camera: "broadcast" | "goal" | "glass" | "overhead";
+  wash?: string | null;
+  flash?: string | null;
+  lamp?: -1 | 0 | 1;
 };
 
 const rounded = (width: number, height: number, radius: number) => {
@@ -157,12 +161,14 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
   camera.lookAt(0, 0, 0);
 };
 
-export function Rink3d({ spot, home, away, camera }: Props) {
+export function Rink3d({ spot, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const spotRef = useRef(spot);
   const cameraRef = useRef(camera);
+  const lightsRef = useRef({ wash, flash, lamp });
   spotRef.current = spot;
   cameraRef.current = camera;
+  lightsRef.current = { wash, flash, lamp };
 
   useEffect(() => {
     const el = host.current;
@@ -181,10 +187,20 @@ export function Rink3d({ spot, home, away, camera }: Props) {
     };
     resize();
     el.appendChild(renderer.domElement);
-    scene.add(new HemisphereLight("#e7f4ff", "#102033", 1.15));
-    const sun = new DirectionalLight("#ffffff", 1.6);
-    sun.position.set(-8, 40, 10);
-    scene.add(sun);
+    scene.add(new HemisphereLight("#e7f4ff", "#102033", 0.35));
+    const bowls: PointLight[] = [];
+    for (const x of [-16, -5, 5, 16]) {
+      for (const z of [-5, 5]) {
+        const bowl = new PointLight("#f7fbff", 26, 48, 2);
+        bowl.position.set(x, 14, z);
+        scene.add(bowl);
+        bowls.push(bowl);
+      }
+    }
+    const follow = new SpotLight("#fffaf2", 8, 40, Math.PI / 6, 0.35, 1);
+    follow.position.set(0, 16, 0);
+    follow.target.position.set(0, 0, 0);
+    scene.add(follow, follow.target);
 
     const iceShape = rounded(L, W, RAD);
     const ice = new Mesh(
@@ -212,6 +228,27 @@ export function Rink3d({ spot, home, away, camera }: Props) {
     glass.position.y = 1.05;
     scene.add(glass);
     scene.add(net(-1), net(1));
+    const lampMat = () =>
+      new MeshStandardMaterial({ color: "#2a0508", emissive: "#ff1d1d", emissiveIntensity: 0.15 });
+    const goalLamp = (sign: number) => {
+      const mesh = new Mesh(new SphereGeometry(0.28, 16, 12), lampMat());
+      mesh.position.set(sign * (RINK.goalLine * FEET + 0.7), 1.45, 0);
+      return mesh;
+    };
+    const lampNeg = goalLamp(-1);
+    const lampPos = goalLamp(1);
+    scene.add(lampNeg, lampPos);
+    const ribbonMat = new MeshStandardMaterial({
+      color: "#d7f3ff",
+      emissive: "#7ec8ff",
+      emissiveIntensity: 0.35,
+    });
+    const strip = (width: number, depth: number, x: number, z: number) => {
+      const mesh = new Mesh(new BoxGeometry(width, 0.07, depth), ribbonMat);
+      mesh.position.set(x, 2.45, z);
+      return mesh;
+    };
+    scene.add(strip(L, 0.1, 0, W / 2), strip(L, 0.1, 0, -W / 2), strip(0.1, W, L / 2, 0), strip(0.1, W, -L / 2, 0));
 
     const seatMat = new MeshStandardMaterial({ color: "#102033", roughness: 0.8 });
     for (let i = 0; i < 28; i++) {
@@ -271,6 +308,20 @@ export function Rink3d({ spot, home, away, camera }: Props) {
         ref.position.set(spot.x * FEET, 0.9, spot.y * FEET);
       });
       aim(view, cameraRef.current, at.x, at.z);
+      const show = lightsRef.current;
+      const introOn = Boolean(show.wash);
+      bowls.forEach((light) => {
+        light.intensity = introOn ? 4 : 26;
+      });
+      follow.intensity = introOn ? 90 : show.flash ? 40 : 10;
+      follow.color.set(show.wash || show.flash || "#fffaf2");
+      ribbonMat.color.set(show.wash || show.flash || "#d7f3ff");
+      ribbonMat.emissive.set(show.flash || show.wash || "#7ec8ff");
+      ribbonMat.emissiveIntensity = show.flash ? 2.2 : introOn ? 1.5 : 0.35;
+      const neg = lampNeg.material as MeshStandardMaterial;
+      const pos = lampPos.material as MeshStandardMaterial;
+      neg.emissiveIntensity = show.lamp === -1 ? 8 : 0.12;
+      pos.emissiveIntensity = show.lamp === 1 ? 8 : 0.12;
       renderer.render(scene, view);
     };
     loop();
