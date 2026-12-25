@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@blipit/engine": ["packages/engine/src/index.ts"],
+      "@blipit/league": ["packages/league/src/index.ts"],
+      "@blipit/broadcast": ["packages/broadcast/src/index.ts"]
+    }
+  },
+  "include": ["src", "packages/*/src"]
+}

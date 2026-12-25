@@ -1,0 +1,27 @@
+{
+  "asOf": "2026-12-24",
+  "season": "20262027",
+  "teams": 32,
+  "gf": 3.1774,
+  "sf": 27.4767,
+  "pen": 3.5698,
+  "pim": 8.0774,
+  "hits": 21.8816,
+  "miss": 14.2613,
+  "blocked": 14.9691,
+  "ppg": 0.5878,
+  "shg": 0.0681,
+  "faceoffs": 57.076,
+  "homeGf": 3.2267,
+  "roadGf": 3.1233,
+  "played": 600,
+  "otShare": 0.15,
+  "soShare": 0.0783,
+  "extraShare": 0.2283,
+  "otOfExtra": 0.6569,
+  "sources": [
+    "https://api-web.nhle.com/",
+    "https://moneypuck.com/moneypuck/playerData/seasonSummary/2026/regular/teams.csv"
+  ],
+  "homeEdge": 0.0517
+}
