@@ -26,8 +26,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { buildSkater, type SkaterRole } from "./body";
-import { dressFans, dressPhoto } from "./crew";
+import { buildSkater, buildSpectator, type SkaterRole } from "./body";
 import { FACEOFFS, RINK } from "./markings";
 import type { Sight } from "./spots";
 
@@ -419,44 +418,18 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
       }
     };
     place(buildSkater);
+    const crowd = ["#1b2430", "#c8102e", "#0a3d91", "#efeae2", "#243528", "#6e3d2c", "#101318", "#d8c4a1"];
+    let seated = 0;
+    for (let i = -10; i <= 10; i += 2) {
+      for (const side of [1, -1]) {
+        const fan = buildSpectator(crowd[seated % crowd.length]!);
+        fan.position.set(i * 1.35, 2.05, side * (W / 2 + 2.2));
+        fan.lookAt(0, 1.2, 0);
+        scene.add(fan);
+        seated += 1;
+      }
+    }
     let alive = true;
-    void dressPhoto(home, away)
-      .then(async (crew) => {
-        if (!alive) return;
-        homeSkaters.forEach((body) => scene.remove(body));
-        awaySkaters.forEach((body) => scene.remove(body));
-        officials.forEach((body) => scene.remove(body));
-        homeSkaters.length = 0;
-        awaySkaters.length = 0;
-        officials.length = 0;
-        crew.home.forEach((body) => {
-          scene.add(body);
-          homeSkaters.push(body);
-        });
-        crew.away.forEach((body) => {
-          scene.add(body);
-          awaySkaters.push(body);
-        });
-        crew.officials.forEach((body) => {
-          scene.add(body);
-          officials.push(body);
-        });
-        const fans = await dressFans();
-        if (!alive) return;
-        let n = 0;
-        const sit = (x: number, y: number, z: number) => {
-          const fan = fans[n % fans.length]!.clone(true);
-          fan.position.set(x, y, z);
-          fan.lookAt(0, 1.4, 0);
-          scene.add(fan);
-          n += 1;
-        };
-        for (let i = -8; i <= 8; i += 4) {
-          sit(i * 1.6, 2.15, W / 2 + 2.35);
-          sit(i * 1.6, 2.15, -(W / 2 + 2.35));
-        }
-      })
-      .catch(() => undefined);
 
     const puck = new Mesh(
       new CylinderGeometry(0.038, 0.038, 0.025, 24),
@@ -489,13 +462,16 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
           group.position.set(x, 0, z);
           group.lookAt(at.x, 0, at.z);
           const legs = group.userData.legs as Group[] | undefined;
-          if (legs) {
-            const swing = moving ? Math.sin(now / 220 + index) * (group.userData.photo ? 0.08 : 0.55) : 0;
-            legs[0]!.rotation.x = swing;
-            legs[1]!.rotation.x = -swing;
+          const knees = group.userData.knees as Group[] | undefined;
+          if (legs && knees) {
+            const stride = moving ? Math.sin(now / 170 + index * 1.3) : 0;
+            legs[0]!.rotation.x = stride * 0.55;
+            legs[1]!.rotation.x = -stride * 0.55;
+            knees[0]!.rotation.x = 0.42 + Math.max(0, -stride) * 0.4;
+            knees[1]!.rotation.x = 0.42 + Math.max(0, stride) * 0.4;
           }
           const stick = group.userData.stick as Object3D | undefined;
-          if (stick) stick.rotation.x = Math.sin(now / 150 + index) * (moving ? 0.18 : 0.04);
+          if (stick && !group.userData.hold) stick.rotation.x = Math.sin(now / 150 + index) * (moving ? 0.18 : 0.04);
         });
       };
       step(homeSkaters, sightNow.home);
