@@ -1,149 +1,114 @@
-import {
-  BoxGeometry,
-  DoubleSide,
-  Group,
-  Mesh,
-  MeshStandardMaterial,
-  Object3D,
-  SphereGeometry,
-} from "three";
-import { wears } from "./kit";
+import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from "three";
 
-/** Rocketbox bodies are about this tall, in their own units. A skater should stand 1.86 m. */
-const BODY_HEIGHT = 30590;
-const SKATER_HEIGHT = 1.86;
-
-export const KIT_PARTS = ["jersey", "pants", "belt", "shoe", "sock", "collar", "arm", "hand", "wrist", "face"] as const;
-
-const MIRROR = new Set(["arm", "hand", "wrist", "shoe", "sock"]);
-
-const find = (root: Object3D, name: string) => {
-  let found: Object3D | undefined;
-  root.traverse((node) => {
-    if (node.name === name) found = node;
-  });
-  return found;
-};
-
-const paint = (node: Object3D, color: string) => {
-  node.traverse((child) => {
-    const mesh = child as Mesh;
-    if (!mesh.isMesh) return;
-    const material = (mesh.material as MeshStandardMaterial).clone();
-    material.color.set(color);
-    material.side = DoubleSide;
-    mesh.material = material;
-    mesh.castShadow = true;
-  });
-};
-
-const adopt = (root: Object3D, name: string, mirror: boolean) => {
-  const source = find(root, name);
-  if (!source) return null;
-  const copy = source.clone(true);
-  copy.traverse((child) => {
-    const mesh = child as Mesh;
-    if (!mesh.isMesh) return;
-    mesh.castShadow = true;
-    mesh.material = (mesh.material as MeshStandardMaterial).clone();
-    (mesh.material as MeshStandardMaterial).side = DoubleSide;
-  });
-  if (mirror) copy.scale.x = -1;
-  return copy;
-};
+/** A skater stands this tall, skates included. The sheet is in meters. */
+export const SKATER_HEIGHT = 1.86;
 
 export type SkaterRole = "skater" | "goalie" | "ref";
 
-/** A person from the shared meshes, plus a hockey helmet, stick, and skates. */
-export const buildSkater = (
-  people: Object3D,
-  equipment: Object3D,
-  face: Object3D,
-  color: string,
-  role: SkaterRole,
-): Group => {
-  const kit = new Group();
-  const sources: Record<string, Object3D> = {
-    jersey: equipment,
-    pants: equipment,
-    belt: equipment,
-    shoe: equipment,
-    sock: equipment,
-    collar: people,
-    arm: people,
-    hand: people,
-    wrist: people,
-    face,
+const cloth = (color: string, roughness = 0.55) =>
+  new MeshStandardMaterial({ color, roughness });
+
+/** A hockey player built to scale. Legs are separate so they can stride. */
+export const buildSkater = (color: string, role: SkaterRole): Group => {
+  const person = new Group();
+  const jersey = role === "ref" ? "#f4f6f8" : color;
+  const pants = role === "ref" ? "#111111" : "#141c28";
+  const sock = role === "ref" ? "#111111" : color;
+
+  const leg = (x: number) => {
+    const limb = new Group();
+    limb.position.set(x, 0.96, 0);
+    const thigh = new Mesh(new BoxGeometry(0.16, 0.42, 0.18), cloth(pants));
+    thigh.position.y = -0.18;
+    thigh.castShadow = true;
+    const shin = new Mesh(new BoxGeometry(0.14, 0.4, 0.16), cloth(sock));
+    shin.position.y = -0.52;
+    shin.castShadow = true;
+    const boot = new Mesh(new BoxGeometry(0.12, 0.1, 0.28), cloth("#1a1a1a", 0.4));
+    boot.position.set(0, -0.74, 0.04);
+    boot.castShadow = true;
+    const blade = new Mesh(
+      new BoxGeometry(0.012, 0.02, 0.3),
+      new MeshStandardMaterial({ color: "#d5dbe3", metalness: 0.85, roughness: 0.2 }),
+    );
+    blade.position.set(0, -0.8, 0.04);
+    limb.add(thigh, shin, boot, blade);
+    return limb;
   };
-  for (const name of KIT_PARTS) {
-    if (!wears(name) && name !== "face") continue;
-    const piece = adopt(sources[name]!, name === "face" ? "near" : name, MIRROR.has(name));
-    if (!piece) continue;
-    if (name === "jersey") paint(piece, role === "ref" ? "#f4f4f4" : color);
-    if (name === "pants") paint(piece, role === "ref" ? "#111111" : "#1a2330");
-    if (name === "sock") paint(piece, role === "ref" ? "#111111" : color);
-    if (name === "shoe") paint(piece, "#161616");
-    kit.add(piece);
-    if (MIRROR.has(name)) {
-      const twin = adopt(sources[name]!, name, false);
-      if (twin) {
-        if (name === "sock") paint(twin, role === "ref" ? "#111111" : color);
-        if (name === "shoe") paint(twin, "#161616");
-        kit.add(twin);
-      }
+
+  const left = leg(-0.12);
+  const right = leg(0.12);
+  person.add(left, right);
+  person.userData.legs = [left, right];
+
+  const torso = new Mesh(new BoxGeometry(0.46, 0.52, 0.26), cloth(jersey));
+  torso.position.y = 1.28;
+  torso.castShadow = true;
+  person.add(torso);
+
+  if (role === "ref") {
+    for (const y of [1.16, 1.28, 1.4]) {
+      const band = new Mesh(new BoxGeometry(0.47, 0.035, 0.27), cloth("#111"));
+      band.position.y = y;
+      person.add(band);
     }
   }
-  kit.scale.setScalar(SKATER_HEIGHT / BODY_HEIGHT);
 
-  const person = new Group();
-  person.add(kit);
+  for (const x of [-0.3, 0.3]) {
+    const arm = new Mesh(new BoxGeometry(0.12, 0.46, 0.12), cloth(jersey));
+    arm.position.set(x, 1.18, 0.02);
+    arm.castShadow = true;
+    person.add(arm);
+    const glove = new Mesh(new BoxGeometry(0.1, 0.1, 0.12), cloth("#1c1c1c", 0.45));
+    glove.position.set(x * 0.95, 0.9, 0.08);
+    person.add(glove);
+  }
+
+  const head = new Mesh(
+    new SphereGeometry(0.13, 20, 16),
+    new MeshStandardMaterial({ color: "#e0b090", roughness: 0.65 }),
+  );
+  head.position.y = 1.66;
+  head.castShadow = true;
+  person.add(head);
 
   const shell = new Mesh(
-    new SphereGeometry(role === "goalie" ? 0.2 : 0.16, 18, 14),
-    new MeshStandardMaterial({ color: role === "ref" ? "#111" : color, roughness: 0.45 }),
+    new SphereGeometry(role === "goalie" ? 0.17 : 0.15, 20, 14),
+    cloth(role === "ref" ? "#111111" : color, 0.4),
   );
-  shell.scale.set(1, 0.86, 1.05);
-  shell.position.y = role === "goalie" ? 1.78 : 1.72;
+  shell.scale.set(1, 0.82, 1.08);
+  shell.position.y = role === "goalie" ? 1.7 : 1.68;
   shell.castShadow = true;
   person.add(shell);
 
-  const cage = new MeshStandardMaterial({ color: "#d9dde3", metalness: 0.6, roughness: 0.3 });
+  const bar = new MeshStandardMaterial({ color: "#e8edf2", metalness: 0.55, roughness: 0.28 });
   for (let i = 0; i < 4; i++) {
-    const bar = new Mesh(new BoxGeometry(0.012, 0.16, 0.012), cage);
-    bar.position.set(-0.045 + i * 0.03, 1.66, 0.14);
-    person.add(bar);
+    const cage = new Mesh(new CylinderGeometry(0.006, 0.006, 0.12, 6), bar);
+    cage.position.set(-0.045 + i * 0.03, 1.62, 0.13);
+    person.add(cage);
   }
 
-  const shaft = new Mesh(
-    new BoxGeometry(0.025, role === "goalie" ? 1.25 : 1.45, 0.02),
-    new MeshStandardMaterial({ color: "#1a1a1a", roughness: 0.5 }),
-  );
-  shaft.position.set(0.28, role === "goalie" ? 0.7 : 0.78, 0.18);
-  shaft.rotation.z = role === "goalie" ? 0.15 : 0.35;
-  const blade = new Mesh(
-    new BoxGeometry(role === "goalie" ? 0.42 : 0.28, 0.02, 0.07),
-    new MeshStandardMaterial({ color: "#111", roughness: 0.4 }),
-  );
-  blade.position.set(0.42, 0.08, 0.28);
   const stick = new Group();
+  const shaft = new Mesh(new CylinderGeometry(0.012, 0.014, 1.35, 8), cloth("#1a1a1a", 0.45));
+  shaft.position.set(0.34, 0.72, 0.16);
+  shaft.rotation.z = role === "goalie" ? 0.08 : 0.22;
+  const blade = new Mesh(
+    new BoxGeometry(role === "goalie" ? 0.36 : 0.26, 0.018, 0.07),
+    cloth("#111", 0.4),
+  );
+  blade.position.set(0.46, 0.05, 0.22);
+  blade.rotation.y = 0.5;
   stick.add(shaft, blade);
   person.add(stick);
   person.userData.stick = stick;
 
-  const steel = new MeshStandardMaterial({ color: "#c5ccd4", metalness: 0.8, roughness: 0.2 });
-  for (const x of [-0.14, 0.14]) {
-    const skate = new Mesh(new BoxGeometry(0.02, 0.015, 0.28), steel);
-    skate.position.set(x, 0.02, 0.04);
-    person.add(skate);
-  }
-
   if (role === "goalie") {
-    const pad = new MeshStandardMaterial({ color: "#f4f7fb", roughness: 0.55 });
-    for (const x of [-0.16, 0.16]) {
-      const leg = new Mesh(new BoxGeometry(0.16, 0.72, 0.22), pad);
-      leg.position.set(x, 0.48, 0.06);
-      leg.castShadow = true;
-      person.add(leg);
+    const pad = cloth("#f7f8fa", 0.5);
+    for (const x of [-0.14, 0.14]) {
+      const legPad = new Mesh(new BoxGeometry(0.18, 0.7, 0.2), pad);
+      legPad.position.set(x, 0.5, 0.08);
+      legPad.castShadow = true;
+      person.add(legPad);
     }
   }
 

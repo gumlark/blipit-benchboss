@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { KIT_PARTS } from "./body";
-import { wears } from "./kit";
+import { SKATER_HEIGHT } from "./body";
 
-describe("skater kit", () => {
-  it("only wears body parts the hockey uniform keeps", () => {
-    for (const part of KIT_PARTS) {
-      if (part === "face") continue;
-      expect(wears(part)).toBe(true);
-    }
-    expect(KIT_PARTS).not.toContain("bat");
-    expect(KIT_PARTS).not.toContain("glove");
+describe("skater", () => {
+  it("stands a person's height, not a diagram", () => {
+    expect(SKATER_HEIGHT).toBeGreaterThan(1.7);
+    expect(SKATER_HEIGHT).toBeLessThan(2.05);
   });
 });
