@@ -902,6 +902,7 @@ function Rink({
   const px = (point: { x: number }) => point.x + 100;
   const py = (point: { y: number }) => point.y + 42.5;
   return (
+    <div className="classic-frame">
     <svg className="rink" data-testid="rink" viewBox="0 0 200 85" role="img" aria-label="Hockey rink">
       <rect width="200" height="85" rx="28" fill="#f7fbff" />
       <rect x="1.2" y="1.2" width="197.6" height="82.6" rx="28" fill="none" stroke={wash ?? flash ?? "#f4f7fb"} strokeWidth="2.6" />
@@ -935,5 +936,6 @@ function Rink({
         <circle r="1.1" fill="#111" />
       </g>
     </svg>
+    </div>
   );
 }

@@ -174,17 +174,17 @@ const net = (sign: number) => {
   return group;
 };
 
-/** Center-ice stand, far enough that both nets sit inside a television frame. */
+/** Whole sheet, as large as the screen. Tall phones look down the ice. Wide screens sit in the center stand. */
 const wideStand = (camera: PerspectiveCamera) => {
-  const y = 48;
-  const z = W / 2 + 62;
-  const reach = Math.hypot(y, z);
-  const half = Math.atan((L / 2 + 8) / reach);
-  const across = camera.aspect > 0 ? camera.aspect : 16 / 9;
-  const vertical = (2 * Math.atan(Math.tan(half) / across) * 180) / Math.PI;
-  camera.fov = Math.min(68, Math.max(20, vertical));
+  const across = camera.aspect > 0.2 ? camera.aspect : 16 / 9;
+  if (across < 1) {
+    camera.fov = 54;
+    camera.updateProjectionMatrix();
+    return { x: L / 2 + 34, y: 64, z: 0.3 };
+  }
+  camera.fov = 38;
   camera.updateProjectionMatrix();
-  return { y, z };
+  return { x: 0, y: 52, z: W / 2 + 58 };
 };
 
 const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, puckZ: number, dt: number) => {
@@ -211,7 +211,7 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
     return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
   }
   const stand = wideStand(camera);
-  go(puckX * 0.04, stand.y, stand.z, puckX * 0.06, 0, 0);
+  go(stand.x + puckX * 0.03, stand.y, stand.z, puckX * 0.05, 0, 0);
 };
 
 export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
@@ -237,9 +237,9 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
     renderer.setClearColor("#05080e");
     const pmrem = phone ? null : new PMREMGenerator(renderer);
     if (pmrem) scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    const view = new PerspectiveCamera(32, 16 / 9, 0.1, 400);
+    const view = new PerspectiveCamera(38, 16 / 9, 0.1, 500);
     const stand = wideStand(view);
-    view.position.set(0, stand.y, stand.z);
+    view.position.set(stand.x, stand.y, stand.z);
     view.lookAt(0, 0, 0);
     const resize = () => {
       const width = el.clientWidth || 640;
