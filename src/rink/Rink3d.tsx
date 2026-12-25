@@ -147,6 +147,19 @@ const net = (sign: number) => {
   return group;
 };
 
+/** Center-ice stand, far enough that both nets sit inside a television frame. */
+const wideStand = (camera: PerspectiveCamera) => {
+  const y = 48;
+  const z = W / 2 + 62;
+  const reach = Math.hypot(y, z);
+  const half = Math.atan((L / 2 + 8) / reach);
+  const across = camera.aspect > 0 ? camera.aspect : 16 / 9;
+  const vertical = (2 * Math.atan(Math.tan(half) / across) * 180) / Math.PI;
+  camera.fov = Math.min(68, Math.max(20, vertical));
+  camera.updateProjectionMatrix();
+  return { y, z };
+};
+
 const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, puckZ: number, dt: number) => {
   const damp = 1 - Math.exp(-dt * 2.4);
   const go = (x: number, y: number, z: number, lookX: number, lookY: number, lookZ: number) => {
@@ -170,11 +183,8 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
     camera.updateProjectionMatrix();
     return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
   }
-  if (Math.abs(camera.fov - 42) > 0.1) {
-    camera.fov = 42;
-    camera.updateProjectionMatrix();
-  }
-  go(puckX * 0.2, 26, W / 2 + 4, puckX * 0.45, 0, 0);
+  const stand = wideStand(camera);
+  go(puckX * 0.04, stand.y, stand.z, puckX * 0.06, 0, 0);
 };
 
 export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
@@ -200,8 +210,10 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
     renderer.setClearColor("#05080e");
     const pmrem = phone ? null : new PMREMGenerator(renderer);
     if (pmrem) scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    const view = new PerspectiveCamera(42, 16 / 9, 0.1, 300);
-    view.position.set(0, 26, W / 2 + 4);
+    const view = new PerspectiveCamera(32, 16 / 9, 0.1, 400);
+    const stand = wideStand(view);
+    view.position.set(0, stand.y, stand.z);
+    view.lookAt(0, 0, 0);
     const resize = () => {
       const width = el.clientWidth || 640;
       const height = el.clientHeight || 560;
