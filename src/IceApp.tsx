@@ -6,6 +6,7 @@ import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types
 import { applyFinal, dress, sortStandings } from "../packages/league/src/index";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
 import { Booth } from "./booth";
+import { StudioIntro } from "./studio/StudioIntro";
 
 type Team = {
   abbrev: string;
@@ -80,7 +81,14 @@ export function IceApp() {
   }, [pack]);
 
   if (error) return <main className="app"><p>{error}</p></main>;
-  if (!pack) return <main className="app"><p className="muted">Setting the lines…</p></main>;
+  if (!pack) {
+    return (
+      <>
+        <StudioIntro />
+        <main className="app"><p className="muted">Setting the lines…</p></main>
+      </>
+    );
+  }
 
   const projectRest = () => {
     setBusy(true);
@@ -107,7 +115,9 @@ export function IceApp() {
   };
 
   return (
-    <main className="app">
+    <>
+      <StudioIntro />
+      <main className="app">
       <header className="top">
         <button className="brand" onClick={() => setView({ page: "home" })}>
           <b>BLIPIT ICE</b>
@@ -138,6 +148,7 @@ export function IceApp() {
         <GameView pack={pack} fixture={view.fixture} projected={view.projected} byId={byId} byAbbrev={byAbbrev} />
       )}
     </main>
+    </>
   );
 }
 

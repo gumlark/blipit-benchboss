@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "framework": "vite",
+  "installCommand": "yarn install",
+  "buildCommand": "yarn build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/((?!assets/|data/|voices/|.*\\.(?:ico|json|txt|xml|mp3|svg)$).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
