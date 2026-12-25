@@ -26,3 +26,5 @@ yarn test
 yarn typecheck
 yarn dev
 ```
+
+Deploys go to Vercel (`vercel.json`). There is no GitHub Pages workflow.
