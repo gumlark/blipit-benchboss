@@ -9,6 +9,6 @@
     "noEmit": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": false,
-    "types": ["vitest/globals"]
+    "types": ["vitest/globals", "node"]
   }
 }

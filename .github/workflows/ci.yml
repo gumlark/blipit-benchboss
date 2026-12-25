@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: corepack enable
-      - run: yarn install --immutable
-      - run: yarn test
-      - run: yarn typecheck
+      - run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
+      - run: node .yarn/releases/yarn-4.19.0.cjs test
+      - run: node .yarn/releases/yarn-4.19.0.cjs typecheck
+      - run: node .yarn/releases/yarn-4.19.0.cjs build
