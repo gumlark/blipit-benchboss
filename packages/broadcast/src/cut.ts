@@ -15,12 +15,14 @@ const ALWAYS = new Set([
 
 /**
  * The watched night, not the raw dump.
- * Faceoffs only after a whistle. Hits are a few, not every check.
- * Misses and blocks stay off the call so the picture can sit.
+ * One shot in four, a few hits, a few line changes.
+ * The rest of the night stays off the call so a play can be skated.
  */
 export const forBroadcast = (events: TapeEvent[]): TapeEvent[] => {
   let whistle = true;
   let hits = 0;
+  let shots = 0;
+  let changes = 0;
   const out: TapeEvent[] = [];
   for (const event of events) {
     if (event.k === "faceoff") {
@@ -29,11 +31,19 @@ export const forBroadcast = (events: TapeEvent[]): TapeEvent[] => {
       continue;
     }
     if (event.k === "hit") {
-      if (hits < 6 && (event.pid ?? 0) % 3 === 0) {
+      if (hits < 4) {
         out.push(event);
         hits += 1;
       }
       continue;
+    }
+    if (event.k === "shot-on-goal") {
+      shots += 1;
+      if (shots % 4 !== 1) continue;
+    }
+    if (event.k === "line-change") {
+      if (changes >= 4) continue;
+      changes += 1;
     }
     if (event.k === "missed-shot" || event.k === "blocked-shot") continue;
     if (!ALWAYS.has(event.k)) continue;

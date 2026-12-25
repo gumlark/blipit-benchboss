@@ -3,9 +3,9 @@ import { paceMs, placeOf } from "./place";
 
 describe("pace", () => {
   it("holds a goal longer than a hit, long enough to read", () => {
-    expect(paceMs("goal")).toBeGreaterThan(5000);
-    expect(paceMs("shot-on-goal")).toBeGreaterThan(paceMs("hit"));
-    expect(paceMs("hit")).toBeGreaterThanOrEqual(2000);
+    expect(paceMs("goal")).toBeGreaterThanOrEqual(11000);
+    expect(paceMs("shot-on-goal")).toBeGreaterThanOrEqual(9000);
+    expect(paceMs("hit")).toBeGreaterThanOrEqual(7000);
     expect(paceMs("team-intro")).toBeGreaterThan(paceMs("goal"));
   });
 });

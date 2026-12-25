@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createBrowserRouter, Link, Outlet, RouterProvider, useNavigate, useOutletContext, useParams } from "react-router";
+import { createBrowserRouter, Link, NavLink, Outlet, RouterProvider, useNavigate, useOutletContext, useParams } from "react-router";
 import { callLine, clipIds, COLOR_LINES, forBroadcast, teamIntros, VOICED } from "../packages/broadcast/src/index";
 import type { NameBook } from "../packages/broadcast/src/index";
 import { Button, Call, Scorebug } from "@blipit/design";
@@ -13,6 +13,7 @@ import { paceMs, placeOf } from "./rink/place";
 import { LiveSheet } from "./rink/LiveSheet";
 import { RinkSound } from "./rink/sounds";
 import type { Sight } from "./rink/spots";
+import { PATHS } from "./routes";
 import { StudioIntro } from "./studio/StudioIntro";
 import "@blipit/design/tokens.css";
 import "@blipit/design/components.css";
@@ -67,9 +68,9 @@ const rated = (rates: Rates, players: RosterPlayer[]) => ratesWithBodies(rates, 
 const watchOf = () => {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem("blipit-ice:watch") ?? "");
-    if (raw && typeof raw === "object" && "pace" in raw && typeof raw.pace === "number") {
+    if (raw && typeof raw === "object") {
       const volume = "volume" in raw && typeof raw.volume === "number" ? raw.volume : 0.7;
-      return { pace: Math.min(1, Math.max(0.35, raw.pace)), volume: Math.min(1, Math.max(0, volume)) };
+      return { pace: 1, volume: Math.min(1, Math.max(0, volume)) };
     }
   } catch {
     /* a bad save just uses the defaults */
@@ -93,11 +94,11 @@ type ShellContext = {
 };
 
 const go = (navigate: (path: string) => void, view: View) => {
-  if (view.page === "home") navigate("/");
-  else if (view.page === "table") navigate("/standings");
-  else if (view.page === "schedule") navigate("/schedule");
-  else if (view.page === "roster") navigate(`/teams/${view.abbrev}`);
-  else navigate(`/games/${view.fixture.id}`);
+  if (view.page === "home") navigate(PATHS.home);
+  else if (view.page === "table") navigate(PATHS.standings);
+  else if (view.page === "schedule") navigate(PATHS.schedule);
+  else if (view.page === "roster") navigate(PATHS.team(view.abbrev));
+  else navigate(PATHS.game(view.fixture.id));
 };
 
 function Shell() {
@@ -171,13 +172,13 @@ function Shell() {
       <StudioIntro />
       <main className="app">
         <header className="top">
-          <Link className="brand" to="/">
+          <Link className="brand" to={PATHS.home}>
             <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
             <span>Season 1 · a made-up league</span>
           </Link>
           <nav className="row" aria-label="Sections">
-            <Link className="btn ghost" data-testid="nav-standings" to="/standings">Standings</Link>
-            <Link className="btn ghost" data-testid="nav-schedule" to="/schedule">Schedule</Link>
+            <NavLink className="btn ghost" data-testid="nav-standings" to={PATHS.standings}>Standings</NavLink>
+            <NavLink className="btn ghost" data-testid="nav-schedule" to={PATHS.schedule}>Schedule</NavLink>
           </nav>
         </header>
         {updateReady && (
@@ -238,6 +239,28 @@ function ScheduleRoute() {
   );
 }
 
+function PlayerRoute() {
+  const { abbrev, playerId } = useParams();
+  const { pack } = useOutletContext<ShellContext>();
+  const player = pack.players.find((item) => item.team === abbrev && String(item.id) === playerId);
+  const team = pack.teams.find((item) => item.abbrev === abbrev);
+  if (!player || !team) return <p>That player is not on the roster.</p>;
+  return (
+    <section className="grid">
+      <p><Link to={PATHS.team(team.abbrev)}>← {team.name}</Link></p>
+      <div className="card" style={{ borderColor: team.colors.primary }}>
+        <h1>{player.first} {player.last}</h1>
+        <p>{team.city} · {player.pos}{player.num ? ` · #${player.num}` : ""}{player.shoots ? ` · shoots ${player.shoots}` : ""}</p>
+        <p>
+          {player.heightCm ? `${player.heightCm} cm` : "Height not listed"}
+          {player.weightKg ? ` · ${player.weightKg} kg` : ""}
+        </p>
+        <p>{player.g ?? 0} goals, {player.a ?? 0} assists, {player.sog ?? 0} shots, {player.pim ?? 0} penalty minutes.</p>
+      </div>
+    </section>
+  );
+}
+
 function RosterRoute() {
   const { abbrev } = useParams();
   const { pack } = useOutletContext<ShellContext>();
@@ -268,6 +291,7 @@ const router = createBrowserRouter([
       { path: "standings", element: <StandingsRoute /> },
       { path: "schedule", element: <ScheduleRoute /> },
       { path: "teams/:abbrev", element: <RosterRoute /> },
+      { path: "teams/:abbrev/players/:playerId", element: <PlayerRoute /> },
       { path: "games/:gameId", element: <GameRoute /> },
     ],
   },
@@ -296,17 +320,13 @@ function Home({ pack, open }: { pack: Pack; open: (view: View) => void }) {
       </div>
       <div className="actions">
         {next && (
-          <button className="btn primary" data-testid="play-next" onClick={() => open({ page: "game", fixture: next, projected: true })}>
+          <Link className="btn primary" data-testid="play-next" to={PATHS.game(next.id)}>
             Play {next.away} at {next.home}
-          </button>
+          </Link>
         )}
-        <button className="btn" onClick={() => open({ page: "table" })}>Standings</button>
-        <button className="btn" onClick={() => open({ page: "schedule" })}>Schedule</button>
-        {club && (
-          <button className="btn" onClick={() => open({ page: "roster", abbrev: club.abbrev })}>
-            {club.city} roster
-          </button>
-        )}
+        <Link className="btn" to={PATHS.standings}>Standings</Link>
+        <Link className="btn" to={PATHS.schedule}>Schedule</Link>
+        {club && <Link className="btn" to={PATHS.team(club.abbrev)}>{club.city} roster</Link>}
       </div>
     </section>
   );
@@ -364,7 +384,7 @@ function Standings({
             <tbody>
               {rows.filter((row) => row.division === division).map((row) => (
                 <tr key={row.abbrev}>
-                  <td><button className="btn ghost" onClick={() => open({ page: "roster", abbrev: row.abbrev })}>{row.abbrev}</button></td>
+                  <td><Link to={PATHS.team(row.abbrev)}>{row.abbrev}</Link></td>
                   <td>{row.gp}</td><td>{row.w}</td><td>{row.l}</td><td>{row.otl}</td><td>{row.pts}</td><td>{row.gf}</td><td>{row.ga}</td>
                 </tr>
               ))}
@@ -414,11 +434,11 @@ function Schedule({
           const away = played ? game.awayScore : sim?.away;
           const home = played ? game.homeScore : sim?.home;
           return (
-            <button key={game.id} className="game-row" onClick={() => open({ page: "game", fixture: game, projected: !played })}>
+            <Link key={game.id} className="game-row" to={PATHS.game(game.id)}>
               <span className="muted">{game.date.slice(5)}</span>
               <span>{game.away} at {game.home}</span>
               <span>{away == null ? "—" : `${away}–${home}`} <i className={played ? "tag real" : "tag"}>{played ? game.outcome : sim ? "PROJ" : ""}</i></span>
-            </button>
+            </Link>
           );
         })}
       </div>
@@ -443,15 +463,41 @@ function Roster({ pack, abbrev }: { pack: Pack; abbrev: string }) {
         <div className="card">
           <h2>Forwards</h2>
           {night.lines.map((line, index) => (
-            <p key={index}>{index + 1}. {line.map((player) => `${player.last} ${player.g ?? 0}G`).join(" · ")}</p>
+            <p key={index}>
+              {index + 1}.{" "}
+              {line.map((player, spot) => (
+                <span key={player.id}>
+                  {spot > 0 ? " · " : ""}
+                  <Link to={PATHS.player(abbrev, player.id)}>{player.last} {player.g ?? 0}G</Link>
+                </span>
+              ))}
+            </p>
           ))}
         </div>
         <div className="card">
           <h2>Defense and goal</h2>
           {night.pairs.map((pair, index) => (
-            <p key={index}>Pair {index + 1}. {pair.map((player) => player.last).join(" · ")}</p>
+            <p key={index}>
+              Pair {index + 1}.{" "}
+              {pair.map((player, spot) => (
+                <span key={player.id}>
+                  {spot > 0 ? " · " : ""}
+                  <Link to={PATHS.player(abbrev, player.id)}>{player.last}</Link>
+                </span>
+              ))}
+            </p>
           ))}
-          <p>Goal. {night.goalies.map((goalie) => `${goalie.last}${goalie.heightCm ? `, ${goalie.heightCm} cm` : ""}${goalie.weightKg ? `, ${goalie.weightKg} kg` : ""}`).join(" · ")}</p>
+          <p>
+            Goal.{" "}
+            {night.goalies.map((goalie, spot) => (
+              <span key={goalie.id}>
+                {spot > 0 ? " · " : ""}
+                <Link to={PATHS.player(abbrev, goalie.id)}>
+                  {goalie.last}{goalie.heightCm ? `, ${goalie.heightCm} cm` : ""}{goalie.weightKg ? `, ${goalie.weightKg} kg` : ""}
+                </Link>
+              </span>
+            ))}
+          </p>
           <h2>Scratches</h2>
           <p className="muted">{night.scratches.map((player) => `${player.last} (${player.pos})`).join(", ") || "None"}</p>
         </div>
@@ -693,23 +739,6 @@ function GameView({
         {!playing ? <Button tone="primary" data-testid="play" onClick={start} disabled={!events}>Play</Button> : <Button onClick={pause}>Pause</Button>}
         <Button data-testid="final" onClick={() => { pause(); setCursor(events?.length ?? 0); }}>Final</Button>
         <Button onClick={() => setVoice((on) => !on)}>{voice ? "Booth on" : "Booth off"}</Button>
-        <label className="muted">Pace
-          <select
-            className="select"
-            aria-label="Pace"
-            value={String(watch.pace)}
-            onChange={(event) => {
-              const pace = Number(event.target.value);
-              const next = { ...watch, pace };
-              setWatch(next);
-              localStorage.setItem("blipit-ice:watch", JSON.stringify(next));
-            }}
-          >
-            <option value="1">Realistic</option>
-            <option value="0.65">Brisk</option>
-            <option value="0.35">Fast</option>
-          </select>
-        </label>
         <label className="muted">Sound
           <input
             aria-label="Sound"

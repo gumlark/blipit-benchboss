@@ -1,16 +1,16 @@
 import type { Spot } from "./spots";
 
-/** How long a line stays on screen, so the call can be read and the puck can arrive. */
+/** How long a line stays up. Long enough to skate the rush, not a caption. */
 export const paceMs = (kind: string): number => {
-  if (kind === "team-intro") return 7000;
-  if (kind === "goal" || kind === "game-end") return 5600;
-  if (kind === "penalty" || kind === "fight") return 4200;
-  if (kind === "period-start" || kind === "period-end") return 3200;
-  if (kind === "shot-on-goal") return 2800;
-  if (kind === "line-change" || kind === "goalie-pull" || kind === "injury") return 2600;
-  if (kind === "faceoff") return 2200;
-  if (kind === "hit") return 2000;
-  return 2400;
+  if (kind === "team-intro") return 12000;
+  if (kind === "goal" || kind === "game-end") return 11000;
+  if (kind === "penalty" || kind === "fight") return 10000;
+  if (kind === "shot-on-goal") return 9000;
+  if (kind === "faceoff") return 8000;
+  if (kind === "line-change" || kind === "goalie-pull" || kind === "injury") return 8000;
+  if (kind === "period-start" || kind === "period-end") return 7000;
+  if (kind === "hit") return 7000;
+  return 8000;
 };
 
 const wobble = (n: number) => ((n * 17) % 21) - 10;

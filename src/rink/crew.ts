@@ -5,8 +5,11 @@ import {
   Group,
   Mesh,
   MeshPhysicalMaterial,
+  NoColorSpace,
   Object3D,
-  type Material,
+  SRGBColorSpace,
+  TextureLoader,
+  type Texture,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -16,6 +19,18 @@ import face1 from "./assets/faces/sports-male-01.glb?url";
 import face2 from "./assets/faces/sports-male-02.glb?url";
 import face3 from "./assets/faces/sports-male-03.glb?url";
 import face4 from "./assets/faces/sports-male-04.glb?url";
+import armUrl from "./assets/maps/arm.webp?url";
+import armNormalUrl from "./assets/maps/arm-normal.webp?url";
+import clothUrl from "./assets/maps/cloth.webp?url";
+import clothNormalUrl from "./assets/maps/cloth-normal.webp?url";
+import faceColor1 from "./assets/maps/faces/sports-male-01.webp?url";
+import faceNormal1 from "./assets/maps/faces/sports-male-01-normal.webp?url";
+import faceColor2 from "./assets/maps/faces/sports-male-02.webp?url";
+import faceNormal2 from "./assets/maps/faces/sports-male-02-normal.webp?url";
+import faceColor3 from "./assets/maps/faces/sports-male-03.webp?url";
+import faceNormal3 from "./assets/maps/faces/sports-male-03-normal.webp?url";
+import faceColor4 from "./assets/maps/faces/sports-male-04.webp?url";
+import faceNormal4 from "./assets/maps/faces/sports-male-04-normal.webp?url";
 import { SKATER_HEIGHT } from "./body";
 import type { SkaterRole } from "./body";
 
@@ -23,18 +38,56 @@ import type { SkaterRole } from "./body";
 const CROWN = 30590 * 2;
 export const BODY_SCALE = SKATER_HEIGHT / CROWN;
 
-const SKIN = ["#e0ac86", "#c68642", "#8d5524", "#f1c9a5"];
-
 const loader = new GLTFLoader();
+const textures = new TextureLoader();
 const load = (url: string) => loader.loadAsync(url);
 
-type Library = { people: GLTF; gear: GLTF; faces: GLTF[] };
+const photo = async (url: string, colored: boolean) => {
+  const texture = await textures.loadAsync(url);
+  texture.colorSpace = colored ? SRGBColorSpace : NoColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+};
+
+type FaceShot = { color: Texture; normal: Texture };
+type Maps = { skin: Texture; skinNormal: Texture; cloth: Texture; clothNormal: Texture; faces: FaceShot[] };
+type Library = { people: GLTF; gear: GLTF; faces: GLTF[]; maps: Maps };
 
 let library: Promise<Library> | null = null;
 const books = () =>
-  (library ??= Promise.all([load(peopleUrl), load(gearUrl), load(face1), load(face2), load(face3), load(face4)]).then(
-    ([people, gear, ...faces]) => ({ people, gear, faces }),
-  ));
+  (library ??= (async () => {
+    const [people, gear, faceA, faceB, faceC, faceD, skin, skinNormal, clothMap, clothNormal, ...shots] =
+      await Promise.all([
+        load(peopleUrl),
+        load(gearUrl),
+        load(face1),
+        load(face2),
+        load(face3),
+        load(face4),
+        photo(armUrl, true),
+        photo(armNormalUrl, false),
+        photo(clothUrl, true),
+        photo(clothNormalUrl, false),
+        photo(faceColor1, true),
+        photo(faceNormal1, false),
+        photo(faceColor2, true),
+        photo(faceNormal2, false),
+        photo(faceColor3, true),
+        photo(faceNormal3, false),
+        photo(faceColor4, true),
+        photo(faceNormal4, false),
+      ]);
+    const faces: FaceShot[] = [0, 1, 2, 3].map((index) => ({
+      color: shots[index * 2]!,
+      normal: shots[index * 2 + 1]!,
+    }));
+    return {
+      people,
+      gear,
+      faces: [faceA, faceB, faceC, faceD],
+      maps: { skin, skinNormal, cloth: clothMap, clothNormal, faces },
+    };
+  })());
 
 const find = (root: Object3D, name: string) => {
   let found: Object3D | undefined;
@@ -55,13 +108,17 @@ const cloth = (color: string, roughness: number, metalness = 0) =>
     clearcoatRoughness: 0.4,
   });
 
-const paint = (node: Object3D, material: Material, mirror: boolean) => {
+const paint = (node: Object3D, material: MeshPhysicalMaterial, mirror: boolean) => {
   const worn = node.clone(true);
-  if (mirror) worn.scale.x *= -1;
+  const mat = mirror ? material.clone() : material;
+  if (mirror) {
+    worn.scale.x *= -1;
+    mat.normalScale.x = -1;
+  }
   worn.traverse((child) => {
     const mesh = child as Mesh;
     if (!mesh.isMesh) return;
-    mesh.material = material;
+    mesh.material = mat;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   });
@@ -81,33 +138,53 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole, face:
   person.userData.legs = [sway, new Group()];
 
   const jersey = role === "ref" ? "#f4f6f8" : color;
-  const pants = role === "ref" ? "#111111" : "#141820";
-  const skin = SKIN[face % SKIN.length]!;
+  const pants = role === "ref" ? "#111111" : "#1a1e28";
   const gear = lib.gear.scene;
   const people = lib.people.scene;
+  const shot = lib.maps.faces[face % lib.maps.faces.length]!;
+  const skinMat = new MeshPhysicalMaterial({
+    map: lib.maps.skin,
+    normalMap: lib.maps.skinNormal,
+    roughness: 0.55,
+    metalness: 0,
+  });
+  const faceMat = new MeshPhysicalMaterial({
+    map: shot.color,
+    normalMap: shot.normal,
+    roughness: 0.45,
+    metalness: 0,
+  });
+  const uniform = (tint: string) =>
+    new MeshPhysicalMaterial({
+      color: new Color(tint),
+      map: lib.maps.cloth,
+      normalMap: lib.maps.clothNormal,
+      roughness: 0.68,
+      metalness: 0,
+    });
 
-  const put = (root: Object3D, name: string, material: Material, mirror = false) => {
+  const put = (root: Object3D, name: string, material: MeshPhysicalMaterial, mirror = false) => {
     const node = find(root, name);
     if (node) rig.add(paint(node, material, mirror));
   };
 
-  put(gear, "jersey", cloth(jersey, 0.72));
-  put(gear, "pants", cloth(pants, 0.78));
+  put(gear, "jersey", uniform(jersey));
+  put(gear, "pants", uniform(pants));
   put(gear, "belt", cloth("#1a1a1a", 0.45));
   put(gear, "shoe", cloth("#141414", 0.38, 0.15));
   put(gear, "shoe", cloth("#141414", 0.38, 0.15), true);
-  put(gear, "sock", cloth(role === "ref" ? "#111111" : color, 0.7));
-  put(gear, "sock", cloth(role === "ref" ? "#111111" : color, 0.7), true);
-  put(people, "collar", cloth(jersey, 0.7));
-  put(people, "arm", cloth(skin, 0.52));
-  put(people, "arm", cloth(skin, 0.52), true);
-  put(people, "hand", cloth(skin, 0.5));
-  put(people, "hand", cloth(skin, 0.5), true);
-  put(people, "wrist", cloth(skin, 0.5));
-  put(people, "wrist", cloth(skin, 0.5), true);
+  put(gear, "sock", uniform(role === "ref" ? "#111111" : color));
+  put(gear, "sock", uniform(role === "ref" ? "#111111" : color), true);
+  put(people, "collar", uniform(jersey));
+  put(people, "arm", skinMat);
+  put(people, "arm", skinMat, true);
+  put(people, "hand", skinMat);
+  put(people, "hand", skinMat, true);
+  put(people, "wrist", skinMat);
+  put(people, "wrist", skinMat, true);
   put(people, "helmet", cloth(role === "ref" ? "#111111" : color, 0.32, 0.25));
   const head = lib.faces[face % lib.faces.length]!;
-  put(head.scene, "near", cloth(skin, 0.48));
+  put(head.scene, "near", faceMat);
 
   const stick = new Group();
   const black = cloth("#161616", 0.42);
