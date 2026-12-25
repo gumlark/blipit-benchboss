@@ -217,22 +217,12 @@ function Shell() {
       }
     : null;
 
-  const path = useLocation().pathname;
-  const atHome = path === "/";
-  const watching = path.startsWith("/play");
+  const watching = useLocation().pathname.startsWith("/play");
 
   return (
     <>
       <StudioIntro />
       <main className={watching ? "app watching" : "app"}>
-        {!atHome && !watching && (
-          <header className="top">
-            <Link className="brand" to={PATHS.home}>
-              <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
-              <span>Self-playing hockey simulator</span>
-            </Link>
-          </header>
-        )}
         {updateReady && (
           <p className="blipit-call">
             A new version is ready.{" "}

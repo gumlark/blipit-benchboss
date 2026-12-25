@@ -9,8 +9,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .app.watching { max-width: none; padding: 0; }
 .top { display: flex; justify-content: space-between; gap: 12px; align-items: end; padding: 16px 16px 0; }
 .brand { display: flex; flex-direction: column; gap: 2px; background: none; border: 0; padding: 0; text-align: left; color: inherit; text-decoration: none; }
-a.btn, a.game-row, a { color: inherit; }
-a.game-row { text-decoration: none; }
+a.btn, a.game-row { color: inherit; text-decoration: none; }
 .brand img { width: 96px; height: auto; display: block; }
 .brand span, .muted { color: var(--muted); }
 h1, h2 { letter-spacing: 0; font-weight: 600; margin: 0; }
@@ -42,6 +41,8 @@ h1 { font-size: 22px; line-height: 1.2; }
   color: var(--muted);
 }
 .menu { display: flex; flex-direction: column; gap: 10px; width: min(100%, 300px); }
+.field { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.field .select { width: 100%; text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--text); }
 .menu .btn, .menu .blipit-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .team-link { justify-content: flex-start; text-align: left; }
 .team-link i { width: 14px; height: 28px; border-radius: 2px; display: block; }

@@ -4,6 +4,7 @@ import type { Club } from "../../packages/league/src/index";
 import { newClub, rosterProblem } from "../../packages/league/src/index";
 import { dress } from "../../packages/league/src/index";
 import { PATHS } from "../routes";
+import { openRink } from "../rink/sounds";
 
 export function ClubHome() {
   return (
@@ -48,25 +49,23 @@ export function ExhibitionForm({ clubs }: { clubs: Club[] }) {
   const same = awayId === homeId;
   return (
     <section className="home-screen" data-testid="exhibition">
-      <div className="card">
-        <h1>New exhibition</h1>
-        <p>Pick two clubs. One game, in one building.</p>
-        <label className="muted">Away
+      <h1>New game</h1>
+      <p className="home-sub">Two clubs. One building.</p>
+      <div className="menu">
+        <label className="field">Away
           <select className="select" aria-label="Away" value={awayId} onChange={(event) => setAwayId(event.target.value)}>
             {clubs.map((club) => <option key={club.id} value={club.id}>{club.city} {club.nickname}</option>)}
           </select>
         </label>
-        <label className="muted">Home
+        <label className="field">Home
           <select className="select" aria-label="Home" value={homeId} onChange={(event) => setHomeId(event.target.value)}>
             {clubs.map((club) => <option key={club.id} value={club.id}>{club.city} {club.nickname}</option>)}
           </select>
         </label>
-        <div className="actions">
-          <button className="btn primary" data-testid="drop-puck" disabled={same || clubs.length < 2} onClick={() => navigate(PATHS.play(awayId, homeId))}>
-            Drop the puck
-          </button>
-          <Link className="btn" to={PATHS.home}>Back</Link>
-        </div>
+        <button className="btn primary" data-testid="drop-puck" disabled={same || clubs.length < 2} onClick={() => { openRink(); navigate(PATHS.play(awayId, homeId)); }}>
+          Drop the puck
+        </button>
+        <Link className="btn" to={PATHS.home}>Back</Link>
         {same && <p>A club cannot play itself.</p>}
       </div>
     </section>

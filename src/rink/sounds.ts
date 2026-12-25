@@ -253,6 +253,15 @@ const scrape = (ctx: AudioContext, when: number, peak: number, noise: AudioBuffe
   burst(ctx, noise, when, dur, peak, band);
 };
 
+let opened: AudioContext | null = null;
+
+/** Call this from the tap that starts a game, so a phone will allow the sound. */
+export const openRink = (): void => {
+  const Ctx = window.AudioContext;
+  opened = opened ?? new Ctx();
+  void opened.resume().catch(() => undefined);
+};
+
 export class RinkSound {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
@@ -347,7 +356,8 @@ export class RinkSound {
 
   private context(): AudioContext {
     const Ctx = window.AudioContext;
-    const ctx = this.ctx ?? (this.ctx = new Ctx());
+    const ctx = this.ctx ?? opened ?? (this.ctx = new Ctx());
+    this.ctx = ctx;
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
     return ctx;
   }
