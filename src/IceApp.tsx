@@ -42,6 +42,7 @@ type Fixture = {
   homeScore: number | null;
   outcome: "REG" | "OT" | "SO" | null;
   venue: string;
+  seed: number;
 };
 
 type Pack = {
@@ -146,7 +147,7 @@ function Shell() {
       const away = byAbbrev.get(fixture.away);
       if (!home || !away) continue;
       const counts = projectCounts({
-        seed: hashSeed(`20262027:${fixture.id}`),
+        seed: fixture.seed,
         home: rated(home.rates, pack.players.filter((player) => player.team === fixture.home)),
         away: rated(away.rates, pack.players.filter((player) => player.team === fixture.away)),
         league: pack.league,
@@ -544,11 +545,12 @@ function GameView({
     sounds.current = new RinkSound();
     const run = async () => {
       if (!home || !away) return;
-      const seed = hashSeed(`season-1:${fixture.id}`);
+      const homeRates = rated(home.rates, pack.players.filter((player) => player.team === fixture.home));
+      const awayRates = rated(away.rates, pack.players.filter((player) => player.team === fixture.away));
       const counts = projectCounts({
-        seed,
-        home: rated(home.rates, pack.players.filter((player) => player.team === fixture.home)),
-        away: rated(away.rates, pack.players.filter((player) => player.team === fixture.away)),
+        seed: fixture.seed,
+        home: homeRates,
+        away: awayRates,
         league: pack.league,
       });
       const skatersFor = (abbrev: string) => {
@@ -565,9 +567,9 @@ function GameView({
         }));
       };
       const tape = narrate({
-        seed,
-        home: home.rates,
-        away: away.rates,
+        seed: fixture.seed,
+        home: homeRates,
+        away: awayRates,
         league: pack.league,
         counts,
         skaters: { home: skatersFor(fixture.home), away: skatersFor(fixture.away) },
@@ -755,7 +757,7 @@ function GameView({
             }}
           />
         </label>
-        <span className="muted">{fixture.venue}</span>
+        <span className="muted">{fixture.venue} · seed {fixture.seed}</span>
       </div>
     </section>
   );

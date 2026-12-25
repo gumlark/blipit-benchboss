@@ -3,6 +3,7 @@
  * Nothing here is an NHL team, an NHL season, or a real player.
  */
 import type { Rates } from "../../engine/src/types";
+import { hashSeed } from "../../engine/src/random";
 import type { RosterPlayer } from "./roster";
 import type { Standing } from "./standings";
 
@@ -107,6 +108,8 @@ export type FictionGame = {
   homeScore: null;
   outcome: null;
   venue: string;
+  /** One number for the night. The score and the tape both come from it. */
+  seed: number;
 };
 
 const mix = (hash: number, value: number): number => {
@@ -265,32 +268,51 @@ export const makeLeague = (master = "blipit-ice:season-1") => {
   }
 
   const row = teams.map((team) => team.abbrev);
-  const rotation = row.slice(1);
   const games: FictionGame[] = [];
   let gameId = 1;
-  for (let round = 0; round < (row.length - 1) * 2; round++) {
+  const half = row.length - 1;
+  const pairRound = (rotation: string[]) => {
     const order = [row[0]!, ...rotation];
-    for (let i = 0; i < row.length / 2; i++) {
-      const left = order[i]!;
-      const right = order[order.length - 1 - i]!;
-      const home = round % 2 === 0 ? left : right;
-      const away = home === left ? right : left;
-      const club = teams.find((team) => team.abbrev === home)!;
-      games.push({
-        id: gameId,
-        date: dateOf(round),
-        state: "FUT",
-        away,
-        home,
-        awayScore: null,
-        homeScore: null,
-        outcome: null,
-        venue: `${club.city} Arena`,
-      });
-      gameId += 1;
+    const pairs: { left: string; right: string }[] = [];
+    for (let i = 0; i < order.length / 2; i++) {
+      pairs.push({ left: order[i]!, right: order[order.length - 1 - i]! });
     }
-    const last = rotation.pop()!;
-    rotation.unshift(last);
+    return pairs;
+  };
+  const turn = (rotation: string[]) => {
+    const next = [...rotation];
+    const last = next.pop()!;
+    next.unshift(last);
+    return next;
+  };
+  const add = (round: number, left: string, right: string, swap: boolean) => {
+    const home = swap ? right : left;
+    const away = swap ? left : right;
+    const date = dateOf(round);
+    const club = teams.find((team) => team.abbrev === home)!;
+    games.push({
+      id: gameId,
+      date,
+      state: "FUT",
+      away,
+      home,
+      awayScore: null,
+      homeScore: null,
+      outcome: null,
+      venue: `${club.city} Arena`,
+      seed: hashSeed(`${master}:${away}@${home}:${date}`),
+    });
+    gameId += 1;
+  };
+  let rotation = row.slice(1);
+  for (let round = 0; round < half; round++) {
+    for (const pair of pairRound(rotation)) add(round, pair.left, pair.right, round % 2 === 1);
+    rotation = turn(rotation);
+  }
+  rotation = row.slice(1);
+  for (let round = 0; round < half; round++) {
+    for (const pair of pairRound(rotation)) add(half + round, pair.left, pair.right, round % 2 === 0);
+    rotation = turn(rotation);
   }
 
   return {
