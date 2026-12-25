@@ -838,12 +838,11 @@ function GameView({
           clock={last?.tr ?? "20:00"}
           period={skate ? "SKATE" : last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}
         />
-        <div className="lower-third">
-          {beat && <p className="intro-card">{beat.title}</p>}
-          <Call clock={skate ? "SKATE" : beat ? "INTRO" : last?.tr}>{spoken}</Call>
-        </div>
       </div>
-      <div className="controls">
+      <div className="dock">
+        {beat && <p className="intro-card">{beat.title}</p>}
+        <Call clock={skate ? "SKATE" : beat ? "INTRO" : last?.tr}>{spoken}</Call>
+        <div className="controls">
         <Button data-testid="view-classic" onClick={() => setPicture("classic")} aria-pressed={picture === "classic"}>Classic</Button>
         <Button data-testid="view-3d" onClick={() => setPicture("3d")} aria-pressed={picture === "3d"}>3D</Button>
         {picture === "3d" && (
@@ -873,7 +872,8 @@ function GameView({
             }}
           />
         </label>
-        <span className="muted">{fixture.venue}</span>
+        <span className="muted venue">{fixture.venue}</span>
+      </div>
       </div>
       <div className="log" data-testid="log">
         {shown.slice(-3).reverse().map((event, index) => (
