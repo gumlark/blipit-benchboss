@@ -126,7 +126,7 @@ const paint = (node: Object3D, material: MeshPhysicalMaterial, mirror: boolean) 
 };
 
 /** One photographed body, standing on the ice, in meters. */
-export const buildPlayer = (lib: Library, color: string, role: SkaterRole, face: number): Group => {
+export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan", face: number): Group => {
   const person = new Group();
   const sway = new Group();
   const rig = new Group();
@@ -182,9 +182,13 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole, face:
   put(people, "hand", skinMat, true);
   put(people, "wrist", skinMat);
   put(people, "wrist", skinMat, true);
-  put(people, "helmet", cloth(role === "ref" ? "#111111" : color, 0.32, 0.25));
+  if (role !== "fan") put(people, "helmet", cloth(role === "ref" ? "#111111" : color, 0.32, 0.25));
   const head = lib.faces[face % lib.faces.length]!;
   put(head.scene, "near", faceMat);
+
+  if (role === "fan") {
+    return person;
+  }
 
   const stick = new Group();
   const black = cloth("#161616", 0.42);
@@ -203,6 +207,12 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole, face:
 };
 
 export const loadLibrary = books;
+
+export const dressFans = async (): Promise<Group[]> => {
+  const lib = await books();
+  const shirts = ["#1b2430", "#c8102e", "#0a3d91", "#efeae2", "#243528", "#6e3d2c", "#101318", "#d8c4a1"];
+  return shirts.map((color, index) => buildPlayer(lib, color, "fan", index));
+};
 
 export const dressPhoto = async (home: string, away: string) => {
   const lib = await books();

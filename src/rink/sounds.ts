@@ -256,17 +256,30 @@ const scrape = (ctx: AudioContext, when: number, peak: number, noise: AudioBuffe
 export class RinkSound {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
+  private bed: GainNode | null = null;
+  private volume = 0.7;
 
   /** Opens the context from a click, before any cue has played. */
   unlock(): void {
     this.context();
+    this.hum();
   }
 
   cue(kind: string, volume = 0.7): void {
-    if (volume <= 0) return;
+    this.volume = volume;
+    if (volume <= 0) {
+      if (this.bed) this.bed.gain.value = SILENT;
+      return;
+    }
     const ctx = this.context();
+    this.hum();
     const when = ctx.currentTime;
     const peak = LOUD * volume;
+    if (this.bed) {
+      const lift = kind === "goal" ? 0.16 : kind === "hit" || kind === "shot-on-goal" ? 0.09 : 0.05;
+      this.bed.gain.setTargetAtTime(lift * volume, when, 0.15);
+      this.bed.gain.setTargetAtTime(0.045 * volume, when + 1.4, 0.8);
+    }
     if (kind === "team-intro") {
       organ(ctx, when, peak);
       return;
@@ -301,6 +314,35 @@ export class RinkSound {
 
   stop(): void {
     void this.ctx?.suspend().catch(() => {});
+  }
+
+  private hum(): void {
+    if (this.bed) return;
+    const ctx = this.context();
+    const noise = this.buffer();
+    const master = ctx.createGain();
+    master.gain.value = 0.045 * this.volume;
+    master.connect(ctx.destination);
+    const layers: Array<[BiquadFilterType, number, number]> = [
+      ["lowpass", 420, 0.7],
+      ["bandpass", 1500, 0.28],
+    ];
+    for (const [type, freq, amount] of layers) {
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.value = freq;
+      filter.Q.value = 0.6;
+      const gain = ctx.createGain();
+      gain.gain.value = amount;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      src.start();
+    }
+    this.bed = master;
   }
 
   private context(): AudioContext {

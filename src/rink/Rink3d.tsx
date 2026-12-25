@@ -27,7 +27,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildSkater, type SkaterRole } from "./body";
-import { dressPhoto } from "./crew";
+import { dressFans, dressPhoto } from "./crew";
 import { FACEOFFS, RINK } from "./markings";
 import type { Sight } from "./spots";
 
@@ -84,9 +84,9 @@ const paintIce = () => {
     ctx.lineTo(X(x1), Y(42.5));
     ctx.stroke();
   };
-  line(0, "#c8102e", 1);
-  line(-RINK.blue, "#0a3d91", 1);
-  line(RINK.blue, "#0a3d91", 1);
+  line(0, "#c8102e", 2);
+  line(-RINK.blue, "#0a3d91", 2);
+  line(RINK.blue, "#0a3d91", 2);
   line(-RINK.goalLine, "#c8102e", 0.25);
   line(RINK.goalLine, "#c8102e", 0.25);
   const ring = (x: number, y: number, r: number, color: string) => {
@@ -155,10 +155,26 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
     camera.position.z += (z - camera.position.z) * damp;
     camera.lookAt(lookX, lookY, lookZ);
   };
-  if (mode === "overhead") return go(0, 42, 0.2, 0, 0, 0);
-  if (mode === "goal") return go(32, 2.4, 0.4, puckX, 1, puckZ);
-  if (mode === "glass") return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
-  go(puckX * 0.4, 8.2, 18, puckX, 1.05, puckZ * 0.35);
+  if (mode === "overhead") {
+    camera.fov = 32;
+    camera.updateProjectionMatrix();
+    return go(0, 42, 0.2, 0, 0, 0);
+  }
+  if (mode === "goal") {
+    camera.fov = 28;
+    camera.updateProjectionMatrix();
+    return go(32, 2.4, 0.4, puckX, 1, puckZ);
+  }
+  if (mode === "glass") {
+    camera.fov = 32;
+    camera.updateProjectionMatrix();
+    return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
+  }
+  if (Math.abs(camera.fov - 16) > 0.1) {
+    camera.fov = 16;
+    camera.updateProjectionMatrix();
+  }
+  go(puckX * 0.92, 5.6, 10.2, puckX, 1, puckZ * 0.15);
 };
 
 export function Rink3d({ sight, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
@@ -177,7 +193,7 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     const renderer = new WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.2;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFSoftShadowMap;
     const scene = new Scene();
@@ -224,10 +240,10 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
       new ExtrudeGeometry(iceShape, { depth: 0.05, bevelEnabled: false }),
       new MeshPhysicalMaterial({
         map: iceMap,
-        roughness: 0.04,
+        roughness: 0.16,
         metalness: 0,
-        clearcoat: 1,
-        clearcoatRoughness: 0.04,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.18,
       }),
     );
     ice.rotation.x = -Math.PI / 2;
@@ -331,7 +347,7 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     dress(buildSkater);
     let alive = true;
     void dressPhoto(home, away)
-      .then((crew) => {
+      .then(async (crew) => {
         if (!alive) return;
         const swap = (slot: Group, next: Group) => {
           slot.clear();
@@ -343,6 +359,22 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
         homeSkaters.forEach((slot, index) => swap(slot, crew.home[index]!));
         awaySkaters.forEach((slot, index) => swap(slot, crew.away[index]!));
         officials.forEach((slot, index) => swap(slot, crew.officials[index]!));
+        const fans = await dressFans();
+        if (!alive) return;
+        let n = 0;
+        const sit = (x: number, y: number, z: number) => {
+          const fan = fans[n % fans.length]!.clone(true);
+          fan.position.set(x, y, z);
+          fan.lookAt(0, 1.4, 0);
+          scene.add(fan);
+          n += 1;
+        };
+        for (let i = -14; i <= 14; i += 2) {
+          sit(i * 1.2, 2.15, W / 2 + 2.35);
+          sit(i * 1.2, 2.7, W / 2 + 3.2);
+          sit(i * 1.2, 2.15, -(W / 2 + 2.35));
+          sit(i * 1.2, 2.7, -(W / 2 + 3.2));
+        }
       })
       .catch(() => undefined);
 
