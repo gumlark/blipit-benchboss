@@ -3,7 +3,7 @@ import { createBrowserRouter, Link, Outlet, RouterProvider, useNavigate, useOutl
 import { callLine, clipIds, COLOR_LINES, forBroadcast, teamIntros, VOICED } from "../packages/broadcast/src/index";
 import type { NameBook } from "../packages/broadcast/src/index";
 import { Button, Call, Scorebug } from "@blipit/design";
-import { hashSeed, narrate, projectCounts, ratesWithBodies } from "../packages/engine/src/index";
+import { hashSeed, narrate, openSkating, projectCounts, ratesWithBodies, release, shove, skateSpeed, stepSkating } from "../packages/engine/src/index";
 import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types";
 import { applyFinal, dress, makeLeague, sortStandings } from "../packages/league/src/index";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
@@ -12,7 +12,7 @@ import { FACEOFFS, RINK } from "./rink/markings";
 import { paceMs, placeOf } from "./rink/place";
 import { Rink3d } from "./rink/Rink3d";
 import { RinkSound } from "./rink/sounds";
-import { sightOf } from "./rink/spots";
+import { sightOf, type Sight } from "./rink/spots";
 import { StudioIntro } from "./studio/StudioIntro";
 import "@blipit/design/tokens.css";
 import "@blipit/design/components.css";
@@ -487,6 +487,10 @@ function GameView({
   const cursorRef = useRef(0);
   const booth = useRef<Booth | null>(null);
   const sounds = useRef<RinkSound | null>(null);
+  const skating = useRef(openSkating());
+  const speedRef = useRef(29);
+  const driveRef = useRef<{ kind: string; side?: "home" | "away"; x: number; y: number }>({ kind: "", x: 0, y: 0 });
+  const [sight, setSight] = useState<Sight>(() => sightOf());
   const home = byAbbrev.get(fixture.home);
   const away = byAbbrev.get(fixture.away);
 
@@ -540,8 +544,53 @@ function GameView({
   }, [fixture.id, projected, home, away, pack, fixture.home, fixture.away]);
 
   useEffect(() => {
+    let frame = 0;
+    let then = performance.now();
+    let armed = "";
+    const loop = () => {
+      frame = requestAnimationFrame(loop);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - then) / 1000);
+      then = now;
+      const drive = driveRef.current;
+      const target = sightOf({ x: drive.x, y: drive.y });
+      const token = `${drive.kind}:${drive.x}:${drive.y}:${drive.side ?? ""}`;
+      if (token !== armed) {
+        if (drive.kind === "goal" || drive.kind === "shot-on-goal" || drive.kind === "missed-shot") {
+          release(skating.current.puck, target.puck, drive.kind === "goal" ? 78 : 64);
+        }
+        if (drive.kind === "hit") {
+          const hitter = drive.side === "away" ? skating.current.away[0]! : skating.current.home[0]!;
+          const victim = drive.side === "away" ? skating.current.home[0]! : skating.current.away[0]!;
+          shove(victim, hitter, 28);
+        }
+        armed = token;
+      }
+      stepSkating(
+        skating.current,
+        { puck: target.puck, home: target.home, away: target.away, officials: target.officials, speed: speedRef.current },
+        dt,
+      );
+      const mark = (body: { x: number; y: number }) => ({ x: body.x, y: body.y });
+      setSight({
+        puck: mark(skating.current.puck),
+        home: skating.current.home.map(mark),
+        away: skating.current.away.map(mark),
+        officials: skating.current.officials.map(mark),
+      });
+    };
+    loop();
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
     cursorRef.current = cursor;
   }, [cursor]);
+
+  const weights = pack.players
+    .filter((player) => (player.team === fixture.home || player.team === fixture.away) && player.weightKg)
+    .map((player) => player.weightKg!);
+  speedRef.current = skateSpeed(weights.length ? weights.reduce((sum, kg) => sum + kg, 0) / weights.length : 90);
 
   const book: NameBook = {
     player: (id) => {
@@ -621,6 +670,7 @@ function GameView({
   };
 
   const spot = placeOf(last, Math.max(0, cursor - 1));
+  driveRef.current = { kind: beat ? "team-intro" : last?.k ?? "", side: beat?.side ?? last?.side, x: spot.x, y: spot.y };
   const wash = beat ? (beat.side === "home" ? home?.colors.primary : away?.colors.primary) ?? "#3ec6ff" : null;
   const lamp: -1 | 0 | 1 = last?.k === "goal" ? (last.side === "home" ? 1 : -1) : 0;
   const flash = last?.k === "goal" ? (last.side === "home" ? home?.colors.primary : away?.colors.primary) ?? "#ff1d1d" : null;
@@ -640,7 +690,7 @@ function GameView({
         <div className="sheet">
         {picture === "3d" ? (
           <Rink3d
-            spot={spot}
+            sight={sight}
             home={home?.colors.primary ?? "#3ec6ff"}
             away={away?.colors.primary ?? "#ff4d6a"}
             camera={camera}
@@ -650,7 +700,7 @@ function GameView({
           />
         ) : (
           <Rink
-            spot={spot}
+            sight={sight}
             home={home?.colors.primary ?? "#3ec6ff"}
             away={away?.colors.primary ?? "#ff4d6a"}
             wash={wash}
@@ -721,24 +771,22 @@ function GameView({
 }
 
 function Rink({
-  spot,
+  sight,
   home,
   away,
   wash,
   flash,
   lamp,
 }: {
-  spot: { x: number; y: number };
+  sight: Sight;
   home: string;
   away: string;
   wash: string | null;
   flash: string | null;
   lamp: -1 | 0 | 1;
 }) {
-  const sight = sightOf(spot);
   const px = (point: { x: number }) => point.x + 100;
   const py = (point: { y: number }) => point.y + 42.5;
-  const glide = { transition: "transform 0.85s linear" };
   return (
     <svg className="rink" data-testid="rink" viewBox="0 0 200 85" role="img" aria-label="Hockey rink">
       <rect width="200" height="85" rx="28" fill="#f7fbff" />
@@ -760,16 +808,16 @@ function Rink({
         </g>
       ))}
       {sight.home.map((point, index) => (
-        <g key={`h${index}`} style={{ ...glide, transform: `translate(${px(point)}px, ${py(point)}px)` }}>
+        <g key={`h${index}`} style={{ transform: `translate(${px(point)}px, ${py(point)}px)` }}>
           <circle r={index === 5 ? 2.2 : 1.5} fill={home} />
         </g>
       ))}
       {sight.away.map((point, index) => (
-        <g key={`a${index}`} style={{ ...glide, transform: `translate(${px(point)}px, ${py(point)}px)` }}>
+        <g key={`a${index}`} style={{ transform: `translate(${px(point)}px, ${py(point)}px)` }}>
           <circle r={index === 5 ? 2.2 : 1.5} fill={away} />
         </g>
       ))}
-      <g style={{ ...glide, transform: `translate(${px(sight.puck)}px, ${py(sight.puck)}px)` }}>
+      <g style={{ transform: `translate(${px(sight.puck)}px, ${py(sight.puck)}px)` }}>
         <circle r="1.1" fill="#111" />
       </g>
     </svg>

@@ -28,7 +28,7 @@ import {
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildSkater, type SkaterRole } from "./body";
 import { FACEOFFS, RINK } from "./markings";
-import { sightOf } from "./spots";
+import type { Sight } from "./spots";
 
 const FEET = 0.3048;
 const L = RINK.length * FEET;
@@ -36,7 +36,7 @@ const W = RINK.width * FEET;
 const RAD = RINK.corner * FEET;
 
 type Props = {
-  spot: { x: number; y: number };
+  sight: Sight;
   home: string;
   away: string;
   camera: "broadcast" | "goal" | "glass" | "overhead";
@@ -166,12 +166,12 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
   camera.lookAt(puckX * 0.35, 0, puckZ * 0.1);
 };
 
-export function Rink3d({ spot, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
+export function Rink3d({ sight, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const spotRef = useRef(spot);
+  const sightRef = useRef(sight);
   const cameraRef = useRef(camera);
   const lightsRef = useRef({ wash, flash, lamp });
-  spotRef.current = spot;
+  sightRef.current = sight;
   cameraRef.current = camera;
   lightsRef.current = { wash, flash, lamp };
 
@@ -349,21 +349,20 @@ export function Rink3d({ spot, home, away, camera, wash = null, flash = null, la
       const now = performance.now();
       const dt = Math.min(0.05, (now - then) / 1000);
       then = now;
-      const sight = sightOf(spotRef.current);
-      const glide = (cur: number, next: number) => cur + (next - cur) * (1 - Math.exp(-dt * 2.2));
-      at.x = glide(at.x, sight.puck.x * FEET);
-      at.z = glide(at.z, sight.puck.y * FEET);
+      const sightNow = sightRef.current;
+      at.x = sightNow.puck.x * FEET;
+      at.z = sightNow.puck.y * FEET;
       puck.position.set(at.x, 0.03, at.z);
       const step = (groups: Group[], spots: { x: number; y: number }[]) => {
         groups.forEach((group, index) => {
           const where = spots[index];
           if (!where) return;
           const key = index + (groups === awaySkaters ? 6 : 0);
-          const prev = at.players[key] ?? { x: where.x * FEET, z: where.y * FEET };
-          const x = glide(prev.x, where.x * FEET);
-          const z = glide(prev.z, where.y * FEET);
+          const x = where.x * FEET;
+          const z = where.y * FEET;
+          const prev = at.players[key] ?? { x, z };
           at.players[key] = { x, z };
-          const moving = Math.hypot(where.x * FEET - x, where.y * FEET - z) > 0.04;
+          const moving = Math.hypot(x - prev.x, z - prev.z) > 0.02;
           group.position.set(x, 0, z);
           group.lookAt(at.x, 0, at.z);
           const legs = group.userData.legs as Group[] | undefined;
@@ -376,10 +375,10 @@ export function Rink3d({ spot, home, away, camera, wash = null, flash = null, la
           if (stick) stick.rotation.x = Math.sin(now / 150 + index) * (moving ? 0.18 : 0.04);
         });
       };
-      step(homeSkaters, sight.home);
-      step(awaySkaters, sight.away);
+      step(homeSkaters, sightNow.home);
+      step(awaySkaters, sightNow.away);
       officials.forEach((ref, index) => {
-        const where = sight.officials[index];
+        const where = sightNow.officials[index];
         if (!where) return;
         ref.position.set(where.x * FEET, 0, where.y * FEET);
         ref.lookAt(at.x, 0, at.z);
