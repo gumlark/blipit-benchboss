@@ -11,7 +11,7 @@ type Props = {
   picture: "classic" | "3d";
   home: string;
   away: string;
-  camera: "broadcast" | "goal" | "glass" | "overhead";
+  camera: "broadcast" | "center" | "goal" | "glass" | "overhead" | "reverse";
   wash: string | null;
   flash: string | null;
   lamp: -1 | 0 | 1;

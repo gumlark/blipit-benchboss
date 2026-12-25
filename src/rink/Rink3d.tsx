@@ -40,7 +40,7 @@ type Props = {
   sightRef: { current: Sight };
   home: string;
   away: string;
-  camera: "broadcast" | "goal" | "glass" | "overhead";
+  camera: "broadcast" | "center" | "goal" | "glass" | "overhead" | "reverse";
   wash?: string | null;
   flash?: string | null;
   lamp?: -1 | 0 | 1;
@@ -201,14 +201,25 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
     return go(0, 42, 0.2, 0, 0, 0);
   }
   if (mode === "goal") {
-    camera.fov = 28;
-    camera.updateProjectionMatrix();
-    return go(32, 2.4, 0.4, puckX, 1, puckZ);
-  }
-  if (mode === "glass") {
     camera.fov = 32;
     camera.updateProjectionMatrix();
-    return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
+    const end = puckX >= 0 ? 1 : -1;
+    return go(end * (L / 2 + 2.4), 3.2, end * 0.6, puckX, 1, puckZ);
+  }
+  if (mode === "glass") {
+    camera.fov = 36;
+    camera.updateProjectionMatrix();
+    return go(puckX * 0.65, 1.8, W / 2 + 0.4, puckX, 1, puckZ);
+  }
+  if (mode === "center") {
+    camera.fov = 26;
+    camera.updateProjectionMatrix();
+    return go(puckX * 0.72, 14, W / 2 + 10, puckX, 1, puckZ * 0.35);
+  }
+  if (mode === "reverse") {
+    camera.fov = 26;
+    camera.updateProjectionMatrix();
+    return go(puckX * 0.72, 14, -(W / 2 + 10), puckX, 1, puckZ * 0.35);
   }
   const stand = wideStand(camera);
   go(stand.x + puckX * 0.03, stand.y, stand.z, puckX * 0.05, 0, 0);

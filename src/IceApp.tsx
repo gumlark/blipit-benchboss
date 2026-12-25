@@ -619,7 +619,7 @@ function GameView({
   const watchRef = useRef(watch);
   watchRef.current = watch;
   const [picture, setPicture] = useState<"classic" | "3d">("3d");
-  const [camera, setCamera] = useState<"broadcast" | "goal" | "glass" | "overhead">("broadcast");
+  const [camera, setCamera] = useState<"broadcast" | "center" | "goal" | "glass" | "overhead" | "reverse">("broadcast");
   const playRef = useRef(false);
   const cursorRef = useRef(0);
   const booth = useRef<Booth | null>(null);
@@ -842,17 +842,27 @@ function GameView({
       <div className="dock">
         {beat && <p className="intro-card">{beat.title}</p>}
         <Call clock={skate ? "SKATE" : beat ? "INTRO" : last?.tr}>{spoken}</Call>
+        {picture === "3d" && (
+          <div className="cameras" role="group" aria-label="Camera">
+            {(
+              [
+                ["broadcast", "Wide"],
+                ["center", "Center ice"],
+                ["goal", "Goal"],
+                ["glass", "Glass"],
+                ["overhead", "Overhead"],
+                ["reverse", "Far side"],
+              ] as const
+            ).map(([id, label]) => (
+              <Button key={id} aria-pressed={camera === id} onClick={() => setCamera(id)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
         <div className="controls">
         <Button data-testid="view-classic" onClick={() => setPicture("classic")} aria-pressed={picture === "classic"}>Classic</Button>
         <Button data-testid="view-3d" onClick={() => setPicture("3d")} aria-pressed={picture === "3d"}>3D</Button>
-        {picture === "3d" && (
-          <select className="select" aria-label="Camera" value={camera} onChange={(event) => setCamera(event.target.value as typeof camera)}>
-            <option value="broadcast">Broadcast</option>
-            <option value="goal">Goal camera</option>
-            <option value="glass">Glass</option>
-            <option value="overhead">Overhead</option>
-          </select>
-        )}
         {!playing ? <Button tone="primary" data-testid="play" onClick={start} disabled={!events}>Play</Button> : <Button onClick={pause}>Pause</Button>}
         <Button data-testid="final" onClick={() => { pause(); setCursor(events?.length ?? 0); }}>Final</Button>
         <Button onClick={() => setVoice((on) => !on)}>{voice ? "Booth on" : "Booth off"}</Button>

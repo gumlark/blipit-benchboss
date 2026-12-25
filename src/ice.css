@@ -29,7 +29,8 @@ button:disabled { cursor: default; opacity: 0.45; }
   font-size: 14px;
 }
 .dock .blipit-call small { display: inline; margin-right: 8px; }
-.dock .intro-card { margin: 0; }
+.cameras { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
+.cameras .blipit-btn { flex: none; min-height: 36px; padding: 0 10px; font-size: 13px; }
 .watch .controls {
   position: static;
   display: flex;
