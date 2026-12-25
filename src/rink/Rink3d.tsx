@@ -36,7 +36,7 @@ const W = RINK.width * FEET;
 const RAD = RINK.corner * FEET;
 
 type Props = {
-  sight: Sight;
+  sightRef: { current: Sight };
   home: string;
   away: string;
   camera: "broadcast" | "goal" | "glass" | "overhead";
@@ -176,12 +176,10 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
   go(puckX * 0.4, 9.2, W / 2 + 12, puckX, 1, puckZ * 0.25);
 };
 
-export function Rink3d({ sight, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
+export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
   const host = useRef<HTMLDivElement>(null);
-  const sightRef = useRef(sight);
   const cameraRef = useRef(camera);
   const lightsRef = useRef({ wash, flash, lamp });
-  sightRef.current = sight;
   cameraRef.current = camera;
   lightsRef.current = { wash, flash, lamp };
 
@@ -189,17 +187,18 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     const el = host.current;
     if (!el) return;
     let frame = 0;
-    const renderer = new WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const phone = window.innerWidth < 900;
+    const renderer = new WebGLRenderer({ antialias: !phone, powerPreference: "high-performance" });
+    renderer.setPixelRatio(phone ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.2;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !phone;
     renderer.shadowMap.type = PCFSoftShadowMap;
     const scene = new Scene();
     scene.background = new Color("#05080e");
     renderer.setClearColor("#05080e");
-    const pmrem = new PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const pmrem = phone ? null : new PMREMGenerator(renderer);
+    if (pmrem) scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     const view = new PerspectiveCamera(32, 16 / 9, 0.1, 300);
     view.position.set(0, 9.2, W / 2 + 12);
     const letter = { x: 0, y: 0, w: 1, h: 1, fullW: 1, fullH: 1 };
@@ -220,6 +219,12 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     };
     resize();
     el.appendChild(renderer.domElement);
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      alive = false;
+      cancelAnimationFrame(frame);
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onLost);
     scene.add(new HemisphereLight("#d7e6f5", "#1a2433", 0.65));
     const bowls: PointLight[] = [];
     for (const x of [-16, -5, 5, 16]) {
@@ -344,15 +349,20 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     void dressPhoto(home, away)
       .then(async (crew) => {
         if (!alive) return;
-        const add = (groups: Group[], bodies: Group[]) => {
-          bodies.forEach((body) => {
+        const add = async (groups: Group[], bodies: Group[]) => {
+          for (const body of bodies) {
+            if (!alive) return;
             scene.add(body);
             groups.push(body);
-          });
+            await new Promise<void>((resolve) => {
+              requestAnimationFrame(() => resolve());
+            });
+          }
         };
-        add(homeSkaters, crew.home);
-        add(awaySkaters, crew.away);
-        add(officials, crew.officials);
+        await add(homeSkaters, crew.home);
+        await add(awaySkaters, crew.away);
+        await add(officials, crew.officials);
+        if (phone) return;
         const fans = await dressFans();
         if (!alive) return;
         let n = 0;
@@ -363,11 +373,9 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
           scene.add(fan);
           n += 1;
         };
-        for (let i = -14; i <= 14; i += 2) {
-          sit(i * 1.2, 2.15, W / 2 + 2.35);
-          sit(i * 1.2, 2.7, W / 2 + 3.2);
-          sit(i * 1.2, 2.15, -(W / 2 + 2.35));
-          sit(i * 1.2, 2.7, -(W / 2 + 3.2));
+        for (let i = -8; i <= 8; i += 4) {
+          sit(i * 1.6, 2.15, W / 2 + 2.35);
+          sit(i * 1.6, 2.15, -(W / 2 + 2.35));
         }
       })
       .catch(() => undefined);
@@ -449,7 +457,8 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
       alive = false;
       cancelAnimationFrame(frame);
       observed.disconnect();
-      pmrem.dispose();
+      renderer.domElement.removeEventListener("webglcontextlost", onLost);
+      pmrem?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === el) el.removeChild(renderer.domElement);
     };

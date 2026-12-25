@@ -23,7 +23,8 @@ const mark = (body: { x: number; y: number }) => ({ x: body.x, y: body.y });
 /** The ice moves every frame. The scoreboard does not. */
 export function LiveSheet({ driveRef, speedRef, picture, home, away, camera, wash, flash, lamp, classic }: Props) {
   const skating = useRef(openSkating());
-  const [sight, setSight] = useState<Sight>(() => sightOf());
+  const sightRef = useRef<Sight>(sightOf());
+  const [classicSight, setClassicSight] = useState<Sight>(() => sightOf());
 
   useEffect(() => {
     let frame = 0;
@@ -53,19 +54,31 @@ export function LiveSheet({ driveRef, speedRef, picture, home, away, camera, was
         { puck: target.puck, home: target.home, away: target.away, officials: target.officials, speed: speedRef.current },
         dt,
       );
-      setSight({
+      const next: Sight = {
         puck: mark(skating.current.puck),
         home: skating.current.home.map(mark),
         away: skating.current.away.map(mark),
         officials: skating.current.officials.map(mark),
-      });
+      };
+      sightRef.current = next;
+      if (picture === "classic") setClassicSight(next);
     };
     loop();
     return () => cancelAnimationFrame(frame);
-  }, [driveRef, speedRef]);
+  }, [driveRef, speedRef, picture]);
 
   if (picture === "3d") {
-    return <Rink3d sight={sight} home={home} away={away} camera={camera} wash={wash} flash={flash} lamp={lamp} />;
+    return (
+      <Rink3d
+        sightRef={sightRef}
+        home={home}
+        away={away}
+        camera={camera}
+        wash={wash}
+        flash={flash}
+        lamp={lamp}
+      />
+    );
   }
-  return <>{classic(sight)}</>;
+  return <>{classic(classicSight)}</>;
 }

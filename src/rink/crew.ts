@@ -4,7 +4,7 @@ import {
   CylinderGeometry,
   Group,
   Mesh,
-  MeshPhysicalMaterial,
+  MeshStandardMaterial,
   NoColorSpace,
   Object3D,
   SRGBColorSpace,
@@ -98,29 +98,19 @@ const find = (root: Object3D, name: string) => {
 };
 
 const cloth = (color: string, roughness: number, metalness = 0) =>
-  new MeshPhysicalMaterial({
-    color: new Color(color),
-    roughness,
-    metalness,
-    sheen: 0.35,
-    sheenColor: new Color("#ffffff"),
-    clearcoat: metalness > 0 ? 0.4 : 0.08,
-    clearcoatRoughness: 0.4,
-  });
+  new MeshStandardMaterial({ color: new Color(color), roughness, metalness });
 
-const paint = (node: Object3D, material: MeshPhysicalMaterial, mirror: boolean) => {
+const paint = (node: Object3D, material: MeshStandardMaterial, mirror: boolean) => {
   const worn = node.clone(true);
   const mat = mirror ? material.clone() : material;
   if (mirror) {
     worn.scale.x *= -1;
-    mat.normalScale.x = -1;
+    if (mat.normalScale) mat.normalScale.x = -1;
   }
   worn.traverse((child) => {
     const mesh = child as Mesh;
     if (!mesh.isMesh) return;
     mesh.material = mat;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
   });
   return worn;
 };
@@ -142,20 +132,20 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan
   const gear = lib.gear.scene;
   const people = lib.people.scene;
   const shot = lib.maps.faces[face % lib.maps.faces.length]!;
-  const skinMat = new MeshPhysicalMaterial({
+  const skinMat = new MeshStandardMaterial({
     map: lib.maps.skin,
     normalMap: lib.maps.skinNormal,
     roughness: 0.55,
     metalness: 0,
   });
-  const faceMat = new MeshPhysicalMaterial({
+  const faceMat = new MeshStandardMaterial({
     map: shot.color,
     normalMap: shot.normal,
     roughness: 0.45,
     metalness: 0,
   });
   const uniform = (tint: string) =>
-    new MeshPhysicalMaterial({
+    new MeshStandardMaterial({
       color: new Color(tint),
       map: lib.maps.cloth,
       normalMap: lib.maps.clothNormal,
@@ -163,7 +153,7 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan
       metalness: 0,
     });
 
-  const put = (root: Object3D, name: string, material: MeshPhysicalMaterial, mirror = false) => {
+  const put = (root: Object3D, name: string, material: MeshStandardMaterial, mirror = false) => {
     const node = find(root, name);
     if (node) rig.add(paint(node, material, mirror));
   };
