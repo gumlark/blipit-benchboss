@@ -50,6 +50,8 @@ h1 { font-size: 28px; line-height: 1.2; }
 }
 .play.intro .rink, .play.intro .rink3d { filter: brightness(0.62); }
 .sheet { display: grid; gap: 8px; align-content: start; }
+.booth-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.booth-col .log { flex: 1; max-height: 460px; }
 .intro-card { margin: 0; padding: 8px 12px; border-left: 4px solid #3ec6ff; background: #102033; }
 .log { max-height: 420px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .log p { margin: 0; padding: 8px 10px; border-radius: 6px; background: #102033; }

@@ -146,24 +146,18 @@ const net = (sign: number) => {
   return group;
 };
 
-const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, puckZ: number) => {
-  if (mode === "overhead") {
-    camera.position.set(0, 42, 0.2);
-    camera.lookAt(0, 0, 0);
-    return;
-  }
-  if (mode === "goal") {
-    camera.position.set(32, 2.4, 0.4);
-    camera.lookAt(puckX, 1, puckZ);
-    return;
-  }
-  if (mode === "glass") {
-    camera.position.set(puckX * 0.2, 1.7, 14);
-    camera.lookAt(puckX, 1, puckZ);
-    return;
-  }
-  camera.position.set(puckX * 0.12, 18, 11);
-  camera.lookAt(puckX * 0.35, 0, puckZ * 0.1);
+const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, puckZ: number, dt: number) => {
+  const damp = 1 - Math.exp(-dt * 2.4);
+  const go = (x: number, y: number, z: number, lookX: number, lookY: number, lookZ: number) => {
+    camera.position.x += (x - camera.position.x) * damp;
+    camera.position.y += (y - camera.position.y) * damp;
+    camera.position.z += (z - camera.position.z) * damp;
+    camera.lookAt(lookX, lookY, lookZ);
+  };
+  if (mode === "overhead") return go(0, 42, 0.2, 0, 0, 0);
+  if (mode === "goal") return go(32, 2.4, 0.4, puckX, 1, puckZ);
+  if (mode === "glass") return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
+  go(puckX * 0.15, 16, 9.5, puckX * 0.4, 0.6, puckZ * 0.15);
 };
 
 export function Rink3d({ sight, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
@@ -383,7 +377,7 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
         ref.position.set(where.x * FEET, 0, where.y * FEET);
         ref.lookAt(at.x, 0, at.z);
       });
-      aim(view, cameraRef.current, at.x, at.z);
+      aim(view, cameraRef.current, at.x, at.z, dt);
       const show = lightsRef.current;
       const introOn = Boolean(show.wash);
       bowls.forEach((light) => {

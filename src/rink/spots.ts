@@ -11,20 +11,47 @@ export type Sight = {
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-const around = (puck: Spot, dx: number, dy: number): Spot => ({
-  x: clamp(puck.x + dx, -96, 96),
-  y: clamp(puck.y + dy, -38, 38),
-});
+const at = (x: number, y: number): Spot => ({ x: clamp(x, -94, 94), y: clamp(y, -38, 38) });
 
-/** Five skaters and a goalie. The goalie stays in the crease they defend. */
+/**
+ * Home defends x=-83. Away defends x=83.
+ * Index 5 is the goalie and does not leave the crease.
+ * The other five are a set: the team in its own zone stays between the puck and the net,
+ * and the team attacking leaves its defense back of the play.
+ */
 const side = (puck: Spot, net: 1 | -1): Spot[] => {
   const goalie = { x: net * 83, y: 0 };
-  const defense = [
-    { x: net * 62, y: -18 },
-    { x: net * 62, y: 18 },
+  const neutral = Math.abs(puck.x) < 25;
+  const defending = Math.sign(puck.x) === net;
+  if (neutral) {
+    return [
+      at(net * -6, puck.y * 0.25),
+      at(net * -14, -18),
+      at(net * -14, 18),
+      at(net * -42, -14),
+      at(net * -42, 14),
+      goalie,
+    ];
+  }
+  if (defending) {
+    const between = puck.x * 0.4 + net * 83 * 0.6;
+    return [
+      at(puck.x + net * 4, puck.y * 0.2),
+      at(puck.x + net * 2, -14),
+      at(puck.x - net * 8, 16),
+      at(between, -12),
+      at(between, 12),
+      goalie,
+    ];
+  }
+  return [
+    at(puck.x + net * 8, puck.y * 0.15),
+    at(puck.x + net * 4, -15),
+    at(puck.x + net * 18, 12),
+    at(net * -6, -16),
+    at(net * 10, 16),
+    goalie,
   ];
-  const forwards = [around(puck, net * 8, 0), around(puck, net * 14, -16), around(puck, net * 14, 16)];
-  return [...forwards, ...defense, goalie];
 };
 
 /**

@@ -3,16 +3,16 @@ import { createBrowserRouter, Link, Outlet, RouterProvider, useNavigate, useOutl
 import { callLine, clipIds, COLOR_LINES, forBroadcast, teamIntros, VOICED } from "../packages/broadcast/src/index";
 import type { NameBook } from "../packages/broadcast/src/index";
 import { Button, Call, Scorebug } from "@blipit/design";
-import { hashSeed, narrate, openSkating, projectCounts, ratesWithBodies, release, shove, skateSpeed, stepSkating } from "../packages/engine/src/index";
+import { hashSeed, narrate, projectCounts, ratesWithBodies, skateSpeed } from "../packages/engine/src/index";
 import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types";
 import { applyFinal, dress, makeLeague, sortStandings } from "../packages/league/src/index";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
 import { Booth } from "./booth";
 import { FACEOFFS, RINK } from "./rink/markings";
 import { paceMs, placeOf } from "./rink/place";
-import { Rink3d } from "./rink/Rink3d";
+import { LiveSheet } from "./rink/LiveSheet";
 import { RinkSound } from "./rink/sounds";
-import { sightOf, type Sight } from "./rink/spots";
+import type { Sight } from "./rink/spots";
 import { StudioIntro } from "./studio/StudioIntro";
 import "@blipit/design/tokens.css";
 import "@blipit/design/components.css";
@@ -487,10 +487,8 @@ function GameView({
   const cursorRef = useRef(0);
   const booth = useRef<Booth | null>(null);
   const sounds = useRef<RinkSound | null>(null);
-  const skating = useRef(openSkating());
   const speedRef = useRef(29);
   const driveRef = useRef<{ kind: string; side?: "home" | "away"; x: number; y: number }>({ kind: "", x: 0, y: 0 });
-  const [sight, setSight] = useState<Sight>(() => sightOf());
   const home = byAbbrev.get(fixture.home);
   const away = byAbbrev.get(fixture.away);
 
@@ -544,46 +542,6 @@ function GameView({
   }, [fixture.id, projected, home, away, pack, fixture.home, fixture.away]);
 
   useEffect(() => {
-    let frame = 0;
-    let then = performance.now();
-    let armed = "";
-    const loop = () => {
-      frame = requestAnimationFrame(loop);
-      const now = performance.now();
-      const dt = Math.min(0.05, (now - then) / 1000);
-      then = now;
-      const drive = driveRef.current;
-      const target = sightOf({ x: drive.x, y: drive.y });
-      const token = `${drive.kind}:${drive.x}:${drive.y}:${drive.side ?? ""}`;
-      if (token !== armed) {
-        if (drive.kind === "goal" || drive.kind === "shot-on-goal" || drive.kind === "missed-shot") {
-          release(skating.current.puck, target.puck, drive.kind === "goal" ? 78 : 64);
-        }
-        if (drive.kind === "hit") {
-          const hitter = drive.side === "away" ? skating.current.away[0]! : skating.current.home[0]!;
-          const victim = drive.side === "away" ? skating.current.home[0]! : skating.current.away[0]!;
-          shove(victim, hitter, 28);
-        }
-        armed = token;
-      }
-      stepSkating(
-        skating.current,
-        { puck: target.puck, home: target.home, away: target.away, officials: target.officials, speed: speedRef.current },
-        dt,
-      );
-      const mark = (body: { x: number; y: number }) => ({ x: body.x, y: body.y });
-      setSight({
-        puck: mark(skating.current.puck),
-        home: skating.current.home.map(mark),
-        away: skating.current.away.map(mark),
-        officials: skating.current.officials.map(mark),
-      });
-    };
-    loop();
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  useEffect(() => {
     cursorRef.current = cursor;
   }, [cursor]);
 
@@ -627,6 +585,7 @@ function GameView({
 
   const start = () => {
     if (!events || playRef.current) return;
+    sounds.current?.unlock();
     playRef.current = true;
     setPlaying(true);
     const loop = async () => {
@@ -688,33 +647,36 @@ function GameView({
       />
       <div className={beat ? "play intro" : "play"} data-testid="game">
         <div className="sheet">
-        {picture === "3d" ? (
-          <Rink3d
-            sight={sight}
-            home={home?.colors.primary ?? "#3ec6ff"}
-            away={away?.colors.primary ?? "#ff4d6a"}
-            camera={camera}
-            wash={wash}
-            flash={flash}
-            lamp={lamp}
-          />
-        ) : (
-          <Rink
-            sight={sight}
-            home={home?.colors.primary ?? "#3ec6ff"}
-            away={away?.colors.primary ?? "#ff4d6a"}
-            wash={wash}
-            flash={flash}
-            lamp={lamp}
-          />
-        )}
+        <LiveSheet
+          driveRef={driveRef}
+          speedRef={speedRef}
+          picture={picture}
+          home={home?.colors.primary ?? "#3ec6ff"}
+          away={away?.colors.primary ?? "#ff4d6a"}
+          camera={camera}
+          wash={wash}
+          flash={flash}
+          lamp={lamp}
+          classic={(sight) => (
+            <Rink
+              sight={sight}
+              home={home?.colors.primary ?? "#3ec6ff"}
+              away={away?.colors.primary ?? "#ff4d6a"}
+              wash={wash}
+              flash={flash}
+              lamp={lamp}
+            />
+          )}
+        />
         {beat && <p className="intro-card" style={{ borderColor: wash ?? undefined }}>{beat.title}</p>}
         </div>
+        <div className="booth-col">
         <Call clock={beat ? "INTRO" : last?.tr}>{spoken}</Call>
         <div className="log" data-testid="log">
           {shown.slice(-4, -1).reverse().map((event, index) => (
             <p key={`${event.tr}-${index}`} className="muted">{event.tr} {callLine(event, book)}</p>
           ))}
+        </div>
         </div>
       </div>
       <div className="row">

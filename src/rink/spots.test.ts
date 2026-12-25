@@ -19,4 +19,17 @@ describe("sightOf", () => {
       expect(Math.abs(spot.y)).toBeLessThan(42);
     }
   });
+
+  it("defends the net the puck is attacking and holds the other defense back", () => {
+    const sight = sightOf({ x: 70, y: 4 });
+    const nearNet = (spot: { x: number }) => Math.abs(83 - spot.x);
+    for (const defender of [sight.away[3]!, sight.away[4]!]) {
+      for (const forward of sight.home.slice(0, 3)) {
+        expect(nearNet(defender)).toBeLessThan(nearNet(forward));
+      }
+    }
+    for (const defender of [sight.home[3]!, sight.home[4]!]) {
+      expect(Math.abs(defender.x)).toBeLessThan(Math.abs(sight.puck.x));
+    }
+  });
 });
