@@ -5,6 +5,7 @@ describe("routes", () => {
   it("starts at the clubs, then an exhibition, not a finished season", () => {
     expect(PATHS.home).toBe("/");
     expect(PATHS.exhibition).toBe("/exhibition");
+    expect(PATHS.teams).toBe("/teams");
     expect(PATHS.create).toBe("/teams/new");
     expect(PATHS.edit("demo-redhook")).toBe("/teams/demo-redhook/edit");
     expect(PATHS.team("RED")).toBe("/teams/RED");

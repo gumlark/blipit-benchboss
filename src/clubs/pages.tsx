@@ -5,41 +5,39 @@ import { newClub, rosterProblem } from "../../packages/league/src/index";
 import { dress } from "../../packages/league/src/index";
 import { PATHS } from "../routes";
 
-export function ClubHome({ clubs }: { clubs: Club[] }) {
-  const demos = clubs.filter((club) => club.demo);
-  const made = clubs.filter((club) => !club.demo);
+export function ClubHome() {
   return (
-    <section className="grid home-grid" data-testid="home">
-      <div className="card">
-        <p className="tag">Exhibition</p>
-        <h1>Two clubs. No season yet.</h1>
-        <p>
-          Redhook Iron and Marrow Fog are here so there is someone to skate. Make your own club,
-          then set up an exhibition. Nothing is already played.
-        </p>
-        <div className="actions">
-          <Link className="btn primary" data-testid="new-exhibition" to={PATHS.exhibition}>New exhibition</Link>
-          <Link className="btn" data-testid="new-club" to={PATHS.create}>Make a club</Link>
-        </div>
+    <section className="home-screen" data-testid="home-screen">
+      <img src={`${import.meta.env.BASE_URL || "/"}logo.svg`} width={280} height={200} alt="Blipit Ice" />
+      <p className="home-sub">Self-playing hockey simulator</p>
+      <p className="section-label">Exhibition</p>
+      <div className="menu">
+        <Link className="btn" data-testid="home-new-game-button" to={PATHS.exhibition}>New Exhibition Game</Link>
+        <Link className="btn" data-testid="home-manage-teams-button" to={PATHS.teams}>Manage Teams</Link>
       </div>
-      <ClubList title="Ready to skate" clubs={demos.length ? demos : clubs.slice(0, 2)} />
-      {made.length > 0 && <ClubList title="Your clubs" clubs={made} />}
+      <p className="home-credit">
+        <a href="https://gumlark.com/?utm_source=blipit" target="_blank" rel="noopener noreferrer">A Gumlark game</a>
+      </p>
     </section>
   );
 }
 
-function ClubList({ title, clubs }: { title: string; clubs: Club[] }) {
+export function ManageTeams({ clubs }: { clubs: Club[] }) {
   return (
-    <div className="card">
-      <h2>{title}</h2>
-      {clubs.map((club) => (
-        <p key={club.id} className="row">
-          <Link to={PATHS.team(club.abbrev)} style={{ color: club.colors.accent }}>{club.city} {club.nickname}</Link>
-          <span className="muted">{club.abbrev}</span>
-          <Link className="btn ghost" to={PATHS.edit(club.id)}>Edit</Link>
-        </p>
-      ))}
-    </div>
+    <section className="home-screen" data-testid="manage-teams">
+      <h1>Manage Teams</h1>
+      <div className="menu">
+        <Link className="btn primary" data-testid="create-team" to={PATHS.create}>Create Team</Link>
+        {clubs.map((club) => (
+          <Link key={club.id} className="btn team-link" to={PATHS.edit(club.id)}>
+            <i style={{ background: club.colors.primary }} />
+            {club.city} {club.nickname}
+            <span>{club.demo ? "Demo" : "Yours"}</span>
+          </Link>
+        ))}
+        <Link className="btn ghost" to={PATHS.home}>Back</Link>
+      </div>
+    </section>
   );
 }
 
@@ -157,7 +155,7 @@ export function ClubEditor({
         <div className="actions">
           <button className="btn primary" data-testid="save-club" onClick={save}>Save club</button>
           {editing && <button className="btn" onClick={remove}>Delete</button>}
-          <Link className="btn" to={PATHS.home}>Back</Link>
+          <Link className="btn" to={PATHS.teams}>Back to teams</Link>
         </div>
       </div>
       <div className="list">

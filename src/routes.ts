@@ -1,7 +1,8 @@
-/** The pages. A new install has clubs and an exhibition, not a season. */
+/** The pages. Home is the menu. Each line on it is an address. */
 export const PATHS = {
   home: "/",
   exhibition: "/exhibition",
+  teams: "/teams",
   create: "/teams/new",
   edit: (id: string) => `/teams/${id}/edit`,
   team: (abbrev: string) => `/teams/${abbrev}`,

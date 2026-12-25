@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createBrowserRouter, Link, NavLink, Outlet, RouterProvider, useNavigate, useOutletContext, useParams } from "react-router";
+import { createBrowserRouter, Link, Outlet, RouterProvider, useLocation, useNavigate, useOutletContext, useParams } from "react-router";
 import { callLine, clipIds, COLOR_LINES, forBroadcast, teamIntros, VOICED } from "../packages/broadcast/src/index";
 import type { NameBook } from "../packages/broadcast/src/index";
 import { Button, Call, Scorebug } from "@blipit/design";
@@ -8,7 +8,7 @@ import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types
 import { applyFinal, dress, sortStandings } from "../packages/league/src/index";
 import type { Club } from "../packages/league/src/index";
 import { EXHIBITION } from "../packages/league/src/index";
-import { ClubEditor, ClubHome, ExhibitionForm } from "./clubs/pages";
+import { ClubEditor, ClubHome, ExhibitionForm, ManageTeams } from "./clubs/pages";
 import { loadClubs, saveClubs } from "./clubs/store";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
 import { Booth } from "./booth";
@@ -217,20 +217,20 @@ function Shell() {
       }
     : null;
 
+  const atHome = useLocation().pathname === "/";
+
   return (
     <>
       <StudioIntro />
       <main className="app">
-        <header className="top">
-          <Link className="brand" to={PATHS.home}>
-            <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
-            <span>Exhibition · your clubs</span>
-          </Link>
-          <nav className="row" aria-label="Sections">
-            <NavLink className="btn ghost" data-testid="nav-exhibition" to={PATHS.exhibition}>Exhibition</NavLink>
-            <NavLink className="btn ghost" data-testid="nav-create" to={PATHS.create}>Make a club</NavLink>
-          </nav>
-        </header>
+        {!atHome && (
+          <header className="top">
+            <Link className="brand" to={PATHS.home}>
+              <img src={`${base()}logo.svg`} alt="Blipit Ice" width="120" height="86" />
+              <span>Self-playing hockey simulator</span>
+            </Link>
+          </header>
+        )}
         {updateReady && (
           <p className="blipit-call">
             A new version is ready.{" "}
@@ -254,8 +254,12 @@ function Shell() {
 }
 
 function HomeRoute() {
+  return <ClubHome />;
+}
+
+function ManageRoute() {
   const { clubs } = useOutletContext<ShellContext>();
-  return <ClubHome clubs={clubs} />;
+  return <ManageTeams clubs={clubs} />;
 }
 
 function ExhibitionRoute() {
@@ -380,6 +384,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <HomeRoute /> },
       { path: "exhibition", element: <ExhibitionRoute /> },
+      { path: "teams", element: <ManageRoute /> },
       { path: "teams/new", element: <EditorRoute /> },
       { path: "teams/:id/edit", element: <EditorRoute /> },
       { path: "teams/:abbrev", element: <RosterRoute /> },
