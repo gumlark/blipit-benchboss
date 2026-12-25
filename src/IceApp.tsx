@@ -481,7 +481,7 @@ function GameView({
   const [intro, setIntro] = useState<number | null>(null);
   const watchRef = useRef(watch);
   watchRef.current = watch;
-  const [picture, setPicture] = useState<"classic" | "3d">("classic");
+  const [picture, setPicture] = useState<"classic" | "3d">("3d");
   const [camera, setCamera] = useState<"broadcast" | "goal" | "glass" | "overhead">("broadcast");
   const playRef = useRef(false);
   const cursorRef = useRef(0);

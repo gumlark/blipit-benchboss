@@ -27,6 +27,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildSkater, type SkaterRole } from "./body";
+import { dressPhoto } from "./crew";
 import { FACEOFFS, RINK } from "./markings";
 import type { Sight } from "./spots";
 
@@ -157,7 +158,7 @@ const aim = (camera: PerspectiveCamera, mode: Props["camera"], puckX: number, pu
   if (mode === "overhead") return go(0, 42, 0.2, 0, 0, 0);
   if (mode === "goal") return go(32, 2.4, 0.4, puckX, 1, puckZ);
   if (mode === "glass") return go(puckX * 0.25, 1.7, 13.2, puckX, 1, puckZ);
-  go(puckX * 0.15, 16, 9.5, puckX * 0.4, 0.6, puckZ * 0.15);
+  go(puckX * 0.4, 8.2, 18, puckX, 1.05, puckZ * 0.35);
 };
 
 export function Rink3d({ sight, home, away, camera, wash = null, flash = null, lamp = 0 }: Props) {
@@ -183,7 +184,7 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     scene.background = new Color("#05080e");
     const pmrem = new PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    const view = new PerspectiveCamera(38, 1, 0.1, 300);
+    const view = new PerspectiveCamera(28, 1, 0.1, 300);
     const resize = () => {
       const width = el.clientWidth || 640;
       const height = el.clientHeight || 560;
@@ -193,7 +194,7 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     };
     resize();
     el.appendChild(renderer.domElement);
-    scene.add(new HemisphereLight("#d7e6f5", "#1a2433", 0.28));
+    scene.add(new HemisphereLight("#d7e6f5", "#1a2433", 0.65));
     const bowls: PointLight[] = [];
     for (const x of [-16, -5, 5, 16]) {
       for (const z of [-5, 5]) {
@@ -223,10 +224,10 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
       new ExtrudeGeometry(iceShape, { depth: 0.05, bevelEnabled: false }),
       new MeshPhysicalMaterial({
         map: iceMap,
-        roughness: 0.08,
+        roughness: 0.04,
         metalness: 0,
         clearcoat: 1,
-        clearcoatRoughness: 0.12,
+        clearcoatRoughness: 0.04,
       }),
     );
     ice.rotation.x = -Math.PI / 2;
@@ -328,6 +329,22 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
       }
     };
     dress(buildSkater);
+    let alive = true;
+    void dressPhoto(home, away)
+      .then((crew) => {
+        if (!alive) return;
+        const swap = (slot: Group, next: Group) => {
+          slot.clear();
+          while (next.children.length) slot.add(next.children[0]!);
+          slot.userData.legs = next.userData.legs;
+          slot.userData.stick = next.userData.stick;
+          slot.userData.photo = true;
+        };
+        homeSkaters.forEach((slot, index) => swap(slot, crew.home[index]!));
+        awaySkaters.forEach((slot, index) => swap(slot, crew.away[index]!));
+        officials.forEach((slot, index) => swap(slot, crew.officials[index]!));
+      })
+      .catch(() => undefined);
 
     const puck = new Mesh(
       new CylinderGeometry(0.038, 0.038, 0.025, 24),
@@ -361,7 +378,7 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
           group.lookAt(at.x, 0, at.z);
           const legs = group.userData.legs as Group[] | undefined;
           if (legs) {
-            const swing = moving ? Math.sin(now / 150 + index) * 0.55 : 0;
+            const swing = moving ? Math.sin(now / 180 + index) * (group.userData.photo ? 0.05 : 0.55) : 0;
             legs[0]!.rotation.x = swing;
             legs[1]!.rotation.x = -swing;
           }
@@ -396,6 +413,7 @@ export function Rink3d({ sight, home, away, camera, wash = null, flash = null, l
     const observed = new ResizeObserver(resize);
     observed.observe(el);
     return () => {
+      alive = false;
       cancelAnimationFrame(frame);
       observed.disconnect();
       pmrem.dispose();
