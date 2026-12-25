@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { callLine, clipIds, COLOR_LINES, VOICED } from "../packages/broadcast/src/index";
 import type { NameBook } from "../packages/broadcast/src/index";
+import { Button, Call, Scorebug } from "@blipit/design";
 import { hashSeed, narrate, projectCounts } from "../packages/engine/src/index";
 import type { LeagueRates, Rates, TapeEvent } from "../packages/engine/src/types";
 import { applyFinal, dress, makeLeague, sortStandings } from "../packages/league/src/index";
 import type { RosterPlayer, Standing } from "../packages/league/src/index";
 import { Booth } from "./booth";
+import { FACEOFFS, RINK } from "./rink/markings";
+import { paceMs, placeOf } from "./rink/place";
 import { Rink3d } from "./rink/Rink3d";
+import { RinkSound } from "./rink/sounds";
 import { sightOf } from "./rink/spots";
 import { StudioIntro } from "./studio/StudioIntro";
+import "@blipit/design/tokens.css";
+import "@blipit/design/components.css";
 import "./ice.css";
 
 type Team = {
@@ -354,12 +360,14 @@ function GameView({
   const playRef = useRef(false);
   const cursorRef = useRef(0);
   const booth = useRef<Booth | null>(null);
+  const sounds = useRef<RinkSound | null>(null);
   const home = byAbbrev.get(fixture.home);
   const away = byAbbrev.get(fixture.away);
 
   useEffect(() => {
     let cancel = false;
     booth.current = new Booth(base());
+    sounds.current = new RinkSound();
     const run = async () => {
       if (!home || !away) return;
       const seed = hashSeed(`season-1:${fixture.id}`);
@@ -396,6 +404,7 @@ function GameView({
       cancel = true;
       playRef.current = false;
       booth.current?.stop();
+      sounds.current?.stop();
     };
   }, [fixture.id, projected, home, away, pack, fixture.home, fixture.away]);
 
@@ -425,13 +434,17 @@ function GameView({
         const event = events[cursorRef.current]!;
         cursorRef.current += 1;
         setCursor(cursorRef.current);
+        sounds.current?.cue(event.k);
+        const started = Date.now();
         if (voice && VOICED.has(event.k)) {
           await booth.current?.play(clipIds(event, book));
           if (event.k === "goal") {
             const color = COLOR_LINES[Math.floor(hashSeed(`${fixture.id}:${cursorRef.current}`) % COLOR_LINES.length)]!;
             await booth.current?.play([`color/${COLOR_LINES.indexOf(color) + 1}`]);
           }
-        } else await wait(event.k === "hit" || event.k === "faceoff" ? 40 : 70);
+        }
+        const left = paceMs(event.k) - (Date.now() - started);
+        if (left > 0) await wait(left);
       }
       playRef.current = false;
       setPlaying(false);
@@ -445,43 +458,34 @@ function GameView({
     setPlaying(false);
   };
 
+  const spot = placeOf(last, Math.max(0, cursor - 1));
+
   return (
     <section className="grid">
-      <div className="card board" style={{ borderTop: `6px solid ${home?.colors.primary ?? "#e7f6ff"}` }}>
-        <div className="side away">
-          <span className="muted">{away?.name}</span>
-          <b className="score">{score.a}</b>
-        </div>
-        <div className="clock">
-          <b>{last?.tr ?? "20:00"}</b>
-          <span>{last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}</span>
-          <span className="tag">Invented</span>
-        </div>
-        <div className="side">
-          <span className="muted">{home?.name}</span>
-          <b className="score">{score.h}</b>
-        </div>
-      </div>
+      <Scorebug
+        away={away?.name ?? fixture.away}
+        home={home?.name ?? fixture.home}
+        awayScore={score.a}
+        homeScore={score.h}
+        clock={last?.tr ?? "20:00"}
+        period={last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}
+      />
       <div className="play" data-testid="game">
         {picture === "3d" ? (
-          <Rink3d
-            event={last}
-            home={home?.colors.primary ?? "#3ec6ff"}
-            away={away?.colors.primary ?? "#ff4d6a"}
-            camera={camera}
-          />
+          <Rink3d spot={spot} home={home?.colors.primary ?? "#3ec6ff"} away={away?.colors.primary ?? "#ff4d6a"} camera={camera} />
         ) : (
-          <Rink event={last} home={home?.colors.primary ?? "#3ec6ff"} away={away?.colors.primary ?? "#ff4d6a"} />
+          <Rink spot={spot} home={home?.colors.primary ?? "#3ec6ff"} away={away?.colors.primary ?? "#ff4d6a"} />
         )}
-        <div className="log" data-testid="log" aria-live="polite">
-          {shown.slice(-12).map((event, index) => (
-            <p key={`${event.p}-${event.tr}-${index}`} data-testid="log-line"><strong>{event.tr}</strong> {callLine(event, book)}</p>
+        <Call clock={last?.tr}>{last ? callLine(last, book) : "Waiting for the drop."}</Call>
+        <div className="log" data-testid="log">
+          {shown.slice(-4, -1).reverse().map((event, index) => (
+            <p key={`${event.tr}-${index}`} className="muted">{event.tr} {callLine(event, book)}</p>
           ))}
         </div>
       </div>
       <div className="row">
-        <button className="btn" data-testid="view-classic" onClick={() => setPicture("classic")} aria-pressed={picture === "classic"}>Classic</button>
-        <button className="btn" data-testid="view-3d" onClick={() => setPicture("3d")} aria-pressed={picture === "3d"}>3D</button>
+        <Button data-testid="view-classic" onClick={() => setPicture("classic")} aria-pressed={picture === "classic"}>Classic</Button>
+        <Button data-testid="view-3d" onClick={() => setPicture("3d")} aria-pressed={picture === "3d"}>3D</Button>
         {picture === "3d" && (
           <select className="select" aria-label="Camera" value={camera} onChange={(event) => setCamera(event.target.value as typeof camera)}>
             <option value="broadcast">Broadcast</option>
@@ -490,37 +494,51 @@ function GameView({
             <option value="overhead">Overhead</option>
           </select>
         )}
-        {!playing ? <button className="btn primary" data-testid="play" onClick={start} disabled={!events}>Play</button> : <button className="btn" onClick={pause}>Pause</button>}
-        <button className="btn" data-testid="final" onClick={() => { pause(); setCursor(events?.length ?? 0); }}>Final</button>
-        <button className="btn ghost" onClick={() => setVoice((on) => !on)}>{voice ? "Booth on" : "Booth off"}</button>
+        {!playing ? <Button tone="primary" data-testid="play" onClick={start} disabled={!events}>Play</Button> : <Button onClick={pause}>Pause</Button>}
+        <Button data-testid="final" onClick={() => { pause(); setCursor(events?.length ?? 0); }}>Final</Button>
+        <Button onClick={() => setVoice((on) => !on)}>{voice ? "Booth on" : "Booth off"}</Button>
         <span className="muted">{fixture.venue}</span>
       </div>
     </section>
   );
 }
 
-function Rink({ event, home, away }: { event?: TapeEvent; home: string; away: string }) {
-  const sight = sightOf(event);
-  const px = (spot: { x: number }) => ((spot.x + 100) / 200) * 200;
-  const py = (spot: { y: number }) => ((spot.y + 42.5) / 85) * 85;
+function Rink({ spot, home, away }: { spot: { x: number; y: number }; home: string; away: string }) {
+  const sight = sightOf(spot);
+  const px = (point: { x: number }) => point.x + 100;
+  const py = (point: { y: number }) => point.y + 42.5;
+  const glide = { transition: "transform 0.85s linear" };
   return (
-    <svg className="rink" data-testid="rink" viewBox="0 0 200 85" role="img" aria-label="Rink">
-      <rect width="200" height="85" rx="18" fill="#e7f6ff" />
-      <rect x="4" y="4" width="192" height="77" rx="16" fill="none" stroke="#d0dde8" strokeWidth="3" />
-      <line x1="100" y1="4" x2="100" y2="81" stroke="#ff3355" strokeWidth="2" />
-      <line x1="75" y1="4" x2="75" y2="81" stroke="#2f6fed" strokeWidth="2" />
-      <line x1="125" y1="4" x2="125" y2="81" stroke="#2f6fed" strokeWidth="2" />
-      <circle cx="100" cy="42.5" r="8" fill="none" stroke="#2f6fed" />
-      {sight.home.map((spot, index) => (
-        <circle key={`h${index}`} cx={px(spot)} cy={py(spot)} r={index === 5 ? 2.4 : 1.7} fill={home} />
+    <svg className="rink" data-testid="rink" viewBox="0 0 200 85" role="img" aria-label="Hockey rink">
+      <rect width="200" height="85" rx="28" fill="#f7fbff" />
+      <rect x="1.2" y="1.2" width="197.6" height="82.6" rx="28" fill="none" stroke="#f4f7fb" strokeWidth="2.4" />
+      <line x1={100 - RINK.blue} y1="2" x2={100 - RINK.blue} y2="83" stroke="#0a3d91" strokeWidth="1" />
+      <line x1={100 + RINK.blue} y1="2" x2={100 + RINK.blue} y2="83" stroke="#0a3d91" strokeWidth="1" />
+      <line x1="100" y1="2" x2="100" y2="83" stroke="#d10a0a" strokeWidth="1" />
+      <line x1={100 - RINK.goalLine} y1="2" x2={100 - RINK.goalLine} y2="83" stroke="#d10a0a" strokeWidth="0.4" />
+      <line x1={100 + RINK.goalLine} y1="2" x2={100 + RINK.goalLine} y2="83" stroke="#d10a0a" strokeWidth="0.4" />
+      <circle cx="100" cy="42.5" r={RINK.centerRadius} fill="none" stroke="#0a3d91" strokeWidth="0.4" />
+      {FACEOFFS.map((dot) => (
+        <g key={`${dot.x}${dot.y}`}>
+          {Math.abs(dot.x) > RINK.blue && (
+            <circle cx={px(dot)} cy={py(dot)} r={RINK.faceoffRadius} fill="none" stroke="#d10a0a" strokeWidth="0.35" />
+          )}
+          <circle cx={px(dot)} cy={py(dot)} r="0.7" fill="#d10a0a" />
+        </g>
       ))}
-      {sight.away.map((spot, index) => (
-        <circle key={`a${index}`} cx={px(spot)} cy={py(spot)} r={index === 5 ? 2.4 : 1.7} fill={away} />
+      {sight.home.map((point, index) => (
+        <g key={`h${index}`} style={{ ...glide, transform: `translate(${px(point)}px, ${py(point)}px)` }}>
+          <circle r={index === 5 ? 2.2 : 1.5} fill={home} />
+        </g>
       ))}
-      {sight.officials.map((spot, index) => (
-        <rect key={`o${index}`} x={px(spot) - 0.7} y={py(spot) - 0.7} width="1.4" height="1.4" fill={index % 2 ? "#111" : "#fff"} />
+      {sight.away.map((point, index) => (
+        <g key={`a${index}`} style={{ ...glide, transform: `translate(${px(point)}px, ${py(point)}px)` }}>
+          <circle r={index === 5 ? 2.2 : 1.5} fill={away} />
+        </g>
       ))}
-      <circle cx={px(sight.puck)} cy={py(sight.puck)} r="1.3" fill="#111" />
+      <g style={{ ...glide, transform: `translate(${px(sight.puck)}px, ${py(sight.puck)}px)` }}>
+        <circle r="1.1" fill="#111" />
+      </g>
     </svg>
   );
 }

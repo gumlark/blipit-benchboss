@@ -6,7 +6,8 @@
     "paths": {
       "@blipit/engine": ["packages/engine/src/index.ts"],
       "@blipit/league": ["packages/league/src/index.ts"],
-      "@blipit/broadcast": ["packages/broadcast/src/index.ts"]
+      "@blipit/broadcast": ["packages/broadcast/src/index.ts"],
+      "@blipit/design": ["packages/design/src/index.ts"]
     }
   },
   "include": ["src", "packages/*/src"]

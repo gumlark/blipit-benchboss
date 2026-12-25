@@ -12,6 +12,7 @@ export default defineConfig({
       "@blipit/engine": `${root}packages/engine/src/index.ts`,
       "@blipit/league": `${root}packages/league/src/index.ts`,
       "@blipit/broadcast": `${root}packages/broadcast/src/index.ts`,
+      "@blipit/design": `${root}packages/design/src/index.ts`,
     },
   },
   server: { host: "0.0.0.0", port: 5173 },

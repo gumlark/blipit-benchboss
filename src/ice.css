@@ -1,15 +1,6 @@
 :root {
-  --ink: #07111c;
-  --panel: #0e1c2e;
-  --panel-2: #13263c;
-  --line: #23415f;
-  --ice: #d7f3ff;
-  --muted: #8aa4b8;
-  --red: #ff3355;
-  --gold: #3ec6ff;
-  --good: #7dffa8;
-  font-family: Inter, "Segoe UI", sans-serif;
-  color: #f4fbff;
+  font-family: var(--font, Inter, "Segoe UI", sans-serif);
+  color: var(--text, #f4fbff);
   background: var(--ink);
 }
 
@@ -49,6 +40,7 @@ h1 { font-size: 28px; line-height: 1.2; }
 .clock { text-align: center; }
 .clock b { font-size: 48px; display: block; line-height: 0.9; }
 .rink { width: 100%; height: auto; background: #07111c; border-radius: 8px; }
+.rink g { transform-box: view-box; transform-origin: 0 0; }
 .rink3d { width: 100%; height: 420px; background: #07111c; border-radius: 8px; overflow: hidden; }
 .rink3d canvas { display: block; width: 100%; height: 420px; }
 .play { display: grid; grid-template-columns: 280px 1fr; gap: 12px; }

@@ -1165,6 +1165,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@blipit/design@workspace:*, @blipit/design@workspace:packages/design":
+  version: 0.0.0-use.local
+  resolution: "@blipit/design@workspace:packages/design"
+  languageName: unknown
+  linkType: soft
+
 "@blipit/engine@workspace:packages/engine":
   version: 0.0.0-use.local
   resolution: "@blipit/engine@workspace:packages/engine"
@@ -2585,6 +2591,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "blipit-ice@workspace:."
   dependencies:
+    "@blipit/design": "workspace:*"
     "@eslint/js": "npm:^9.17.0"
     "@playwright/test": "npm:1.58.2"
     "@types/react": "npm:^19.0.0"

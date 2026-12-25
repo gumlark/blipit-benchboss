@@ -25,6 +25,7 @@
     "voices": "node scripts/build-voices.mjs"
   },
   "dependencies": {
+    "@blipit/design": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router": "^8.5.5",

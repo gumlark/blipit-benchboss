@@ -1,0 +1,51 @@
+.blipit-btn {
+  min-height: 48px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: transparent;
+  padding: 0 16px;
+  color: var(--ice);
+  font: inherit;
+}
+.blipit-btn[data-tone="primary"] {
+  background: #083044;
+  color: var(--gold);
+  border-color: var(--gold);
+  font-weight: 600;
+}
+.blipit-btn[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.blipit-call {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--panel);
+  border-left: 4px solid var(--gold);
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+.blipit-call small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+.blipit-score {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.blipit-score b {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+.blipit-score .clock {
+  text-align: center;
+}

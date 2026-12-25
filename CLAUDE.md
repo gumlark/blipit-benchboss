@@ -25,6 +25,7 @@ yarn build        # production build
 | Invented league, dressed lines, points | `packages/league` |
 | Spoken lines | `packages/broadcast` |
 | The page | `src/` |
+| Theme and shared controls | `packages/design` — ice palette, swap by replacing the CSS variables |
 
 Use `draw(seed, key)`. Do not call `Math.random`.
 
