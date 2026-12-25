@@ -341,6 +341,7 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
     seats.count = count;
     seats.instanceMatrix.needsUpdate = true;
     scene.add(seats);
+    void renderer.compileAsync(scene, view).catch(() => undefined);
 
     const homeSkaters: Group[] = [];
     const awaySkaters: Group[] = [];
@@ -362,7 +363,6 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
         await add(homeSkaters, crew.home);
         await add(awaySkaters, crew.away);
         await add(officials, crew.officials);
-        if (phone) return;
         const fans = await dressFans();
         if (!alive) return;
         let n = 0;

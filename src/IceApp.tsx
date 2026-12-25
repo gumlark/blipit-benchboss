@@ -622,6 +622,8 @@ function GameView({
   const [voice, setVoice] = useState(true);
   const [watch, setWatch] = useState(watchOf);
   const [intro, setIntro] = useState<number | null>(null);
+  const loose = useRef({ on: false, x: 0, y: 0, line: "" });
+  const [skate, setSkate] = useState<string | null>(null);
   const watchRef = useRef(watch);
   watchRef.current = watch;
   const [picture, setPicture] = useState<"classic" | "3d">("3d");
@@ -734,6 +736,25 @@ function GameView({
     setPlaying(true);
     const loop = async () => {
       if (cursorRef.current === 0) {
+        loose.current.on = true;
+        sounds.current?.cue("team-intro", watchRef.current.volume);
+        const begun = performance.now();
+        while (playRef.current && performance.now() - begun < 16000) {
+          const t = (performance.now() - begun) / 1000;
+          const shooting = t > 8;
+          const line = shooting ? "Shots on the goalies before the drop." : "Both clubs are out for a skate.";
+          loose.current = {
+            on: true,
+            x: shooting ? Math.sin(t * 1.3) * 78 : Math.cos(t * 0.75) * 68,
+            y: shooting ? Math.sin(t * 2.4) * 10 : Math.sin(t * 1.25) * 30,
+            line,
+          };
+          driveRef.current = { kind: "practice", x: loose.current.x, y: loose.current.y };
+          setSkate(line);
+          await wait(120);
+        }
+        loose.current.on = false;
+        if (playRef.current) setSkate(null);
         for (let i = 0; i < beats.length; i++) {
           if (!playRef.current) break;
           setIntro(i);
@@ -775,17 +796,23 @@ function GameView({
 
   const pause = () => {
     playRef.current = false;
+    loose.current.on = false;
     booth.current?.stop();
     setIntro(null);
+    setSkate(null);
     setPlaying(false);
   };
 
   const spot = placeOf(last, Math.max(0, cursor - 1));
-  driveRef.current = { kind: beat ? "team-intro" : last?.k ?? "", side: beat?.side ?? last?.side, x: spot.x, y: spot.y };
+  if (loose.current.on) {
+    driveRef.current = { kind: "practice", x: loose.current.x, y: loose.current.y };
+  } else {
+    driveRef.current = { kind: beat ? "team-intro" : last?.k ?? "", side: beat?.side ?? last?.side, x: spot.x, y: spot.y };
+  }
   const wash = beat ? (beat.side === "home" ? home?.colors.primary : away?.colors.primary) ?? "#3ec6ff" : null;
   const lamp: -1 | 0 | 1 = last?.k === "goal" ? (last.side === "home" ? 1 : -1) : 0;
   const flash = last?.k === "goal" ? (last.side === "home" ? home?.colors.primary : away?.colors.primary) ?? "#ff1d1d" : null;
-  const spoken = beat ? beat.line : last ? callLine(last, book) : "Waiting for the drop.";
+  const spoken = skate ?? (beat ? beat.line : last ? callLine(last, book) : "Waiting for the drop.");
 
   return (
     <section className="grid">
@@ -795,7 +822,7 @@ function GameView({
         awayScore={score.a}
         homeScore={score.h}
         clock={last?.tr ?? "20:00"}
-        period={last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}
+        period={skate ? "SKATE" : last?.pt === "OT" ? "OT" : last?.pt === "SO" ? "SO" : `P${last?.p ?? 1}`}
       />
       <div className={beat ? "play intro" : "play"} data-testid="game">
         <div className="sheet">
@@ -822,7 +849,7 @@ function GameView({
         />
         <div className="lower-third">
           {beat && <p className="intro-card" style={{ borderColor: wash ?? undefined }}>{beat.title}</p>}
-          <Call clock={beat ? "INTRO" : last?.tr}>{spoken}</Call>
+          <Call clock={skate ? "SKATE" : beat ? "INTRO" : last?.tr}>{spoken}</Call>
         </div>
         </div>
         <div className="booth-col">
