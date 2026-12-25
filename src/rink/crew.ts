@@ -121,29 +121,7 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan
   const sway = new Group();
   const rig = new Group();
   rig.scale.setScalar(BODY_SCALE);
-  rig.rotation.x = role === "fan" ? 0 : 0.22;
-
-  const joint = (
-    root: Object3D,
-    names: string[],
-    material: MeshStandardMaterial,
-    pivot: [number, number, number],
-    rotation: [number, number, number],
-    mirror = false,
-  ) => {
-    const hinge = new Group();
-    hinge.position.set(pivot[0], pivot[1], pivot[2]);
-    hinge.rotation.set(rotation[0], rotation[1], rotation[2]);
-    for (const name of names) {
-      const node = find(root, name);
-      if (!node) continue;
-      const worn = paint(node, material, mirror);
-      worn.position.set(-pivot[0], -pivot[1], -pivot[2]);
-      hinge.add(worn);
-    }
-    rig.add(hinge);
-    return hinge;
-  };
+  rig.rotation.x = role === "fan" ? 0 : 0.12;
   sway.add(rig);
   person.add(sway);
   person.userData.photo = true;
@@ -181,70 +159,35 @@ export const buildPlayer = (lib: Library, color: string, role: SkaterRole | "fan
   };
 
   put(gear, "jersey", uniform(jersey));
+  put(gear, "pants", uniform(pants));
   put(gear, "belt", cloth("#1a1a1a", 0.45));
+  put(gear, "shoe", cloth("#141414", 0.38, 0.15));
+  put(gear, "shoe", cloth("#141414", 0.38, 0.15), true);
+  put(gear, "sock", uniform(role === "ref" ? "#111111" : color));
+  put(gear, "sock", uniform(role === "ref" ? "#111111" : color), true);
   put(people, "collar", uniform(jersey));
+  put(people, "arm", skinMat);
+  put(people, "arm", skinMat, true);
+  put(people, "wrist", skinMat);
+  put(people, "wrist", skinMat, true);
+  put(people, "hand", skinMat);
+  put(people, "hand", skinMat, true);
   if (role !== "fan") put(people, "helmet", cloth(role === "ref" ? "#111111" : color, 0.32, 0.25));
   const head = lib.faces[face % lib.faces.length]!;
   put(head.scene, "near", faceMat);
-
-  if (role === "fan") {
-    put(gear, "pants", uniform(pants));
-    put(gear, "shoe", cloth("#141414", 0.38, 0.15));
-    put(gear, "shoe", cloth("#141414", 0.38, 0.15), true);
-    put(gear, "sock", uniform(color));
-    put(gear, "sock", uniform(color), true);
-    joint(people, ["arm", "wrist", "hand"], skinMat, [0.15, 0.66, 0.04], [0, 0, 0]);
-    joint(people, ["arm", "wrist", "hand"], skinMat, [-0.15, 0.66, 0.04], [0, 0, 0], true);
-    return person;
-  }
-
-  const leg = () => {
-    const hip = new Group();
-    const hipAt: [number, number, number] = [0.09, 0.5, 0.02];
-    hip.position.set(...hipAt);
-    const thigh = new Mesh(new CylinderGeometry(0.055, 0.048, 0.24, 8), uniform(pants));
-    thigh.position.y = -0.12;
-    thigh.castShadow = true;
-    const knee = new Group();
-    const kneeAt: [number, number, number] = [0.09, 0.25, 0.02];
-    knee.position.set(kneeAt[0] - hipAt[0], kneeAt[1] - hipAt[1], kneeAt[2] - hipAt[2]);
-    knee.rotation.x = 0.55;
-    for (const name of ["sock", "shoe"]) {
-      const node = find(gear, name);
-      if (!node) continue;
-      const worn = paint(node, name === "shoe" ? cloth("#141414", 0.38, 0.15) : uniform(role === "ref" ? "#111111" : color), false);
-      worn.position.set(-kneeAt[0], -kneeAt[1], -kneeAt[2]);
-      knee.add(worn);
-    }
-    if (role === "goalie") {
-      const pad = new Mesh(new BoxGeometry(0.1, 0.28, 0.08), uniform("#f4f6f8"));
-      pad.position.set(0, -0.08, 0.04);
-      knee.add(pad);
-    }
-    hip.add(thigh, knee);
-    return hip;
-  };
-  const right = leg();
-  const left = leg();
-  const flip = new Group();
-  flip.scale.x = -1;
-  flip.add(left);
-  rig.add(right, flip);
-  person.userData.legs = [right, left];
-
-  joint(people, ["arm", "wrist", "hand"], skinMat, [0.15, 0.66, 0.04], [-0.7, 0.1, -0.2]);
-  joint(people, ["arm", "wrist", "hand"], skinMat, [-0.15, 0.66, 0.04], [-0.7, -0.1, 0.2], true);
+  if (role === "fan") return person;
 
   const stick = new Group();
-  const black = cloth("#161616", 0.42);
-  const shaft = new Mesh(new CylinderGeometry(0.011, 0.012, 0.85, 8), black);
-  shaft.position.set(0.02, 0.36, 0.22);
-  shaft.rotation.x = 0.85;
-  shaft.rotation.z = 0.12;
+  const black = cloth("#101010", 0.4);
+  stick.position.set(0.24, 0.52, 0.14);
+  const shaft = new Mesh(new CylinderGeometry(0.012, 0.014, 0.78, 8), black);
+  shaft.position.set(-0.06, -0.34, 0.16);
+  shaft.rotation.z = -0.18;
+  shaft.rotation.x = 0.35;
   shaft.castShadow = true;
-  const blade = new Mesh(new BoxGeometry(0.16, 0.012, 0.045), black);
-  blade.position.set(0.04, 0.04, 0.5);
-  blade.rotation.y = 0.4;
+  const blade = new Mesh(new BoxGeometry(0.2, 0.016, 0.055), black);
+  blade.position.set(-0.08, -0.7, 0.32);
+  blade.rotation.y = 0.5;
   stick.add(shaft, blade);
   rig.add(stick);
   person.userData.stick = stick;

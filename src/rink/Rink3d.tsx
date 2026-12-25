@@ -490,7 +490,7 @@ export function Rink3d({ sightRef, home, away, camera, wash = null, flash = null
           group.lookAt(at.x, 0, at.z);
           const legs = group.userData.legs as Group[] | undefined;
           if (legs) {
-            const swing = moving ? Math.sin(now / 200 + index) * (group.userData.photo ? 0.42 : 0.55) : 0;
+            const swing = moving ? Math.sin(now / 220 + index) * (group.userData.photo ? 0.08 : 0.55) : 0;
             legs[0]!.rotation.x = swing;
             legs[1]!.rotation.x = -swing;
           }
