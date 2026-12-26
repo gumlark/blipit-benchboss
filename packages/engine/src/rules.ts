@@ -252,7 +252,12 @@ export function bench(g: Game) {
                 ? "Penalty kill"
                 : g.strength[s] > g.strength[opp(s)]
                   ? "Power play"
-                  : behind && !c.timeout && g.period >= 3
+                  : behind &&
+                      !c.timeout &&
+                      g.period >= 3 &&
+                      g.phase === "faceoff" &&
+                      g.icing !== s &&
+                      g.active[s].some((i) => g.players[i].slot < 18 && g.players[i].energy < 0.8)
                     ? "Timeout"
                     : g.clock > g.rules.periodSeconds - 5
                       ? "Opening strategy"

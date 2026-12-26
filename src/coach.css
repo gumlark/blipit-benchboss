@@ -46,6 +46,12 @@
 }
 .bench-panel > *,
 .bench-panel label,
+.bench-panel .segments[aria-label="Strategy"] {
+  flex-wrap: wrap;
+}
+.bench-panel .segments[aria-label="Strategy"] button {
+  flex: 1 1 auto;
+}
 .bench-panel .segments,
 .bench-confirm,
 .bench-buttons button {

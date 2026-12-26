@@ -73,6 +73,55 @@ export function answerDecision(g: Game, side: Side, prompt: string, tick: number
   return true;
 }
 
+export const plans = ["Protect", "Counter", "Balanced", "Press", "Attack"] as const;
+type Plan = (typeof plans)[number];
+const outlook: Record<Plan, string> = {
+  Protect:
+    "Hold the blue line and reduce odd-man rushes. Expect fewer chances from your defenders.",
+  Counter:
+    "One forechecker stays high. Look for stretch passes on a turnover, at the risk of icing.",
+  Balanced: "Balance pressure with defensive cover.",
+  Press: "Send three skaters deep and challenge early. A clean exit can expose your defenders.",
+  Attack: "Defenders pinch more often to extend zone time. Cover the gap if you lose possession.",
+};
+export function gamePlan(staff: Coach): Plan {
+  if (
+    staff.strategy === "Balanced" &&
+    staff.pressure === 35 &&
+    staff.forecheck === 1 &&
+    staff.breakout === "Stretch"
+  )
+    return "Counter";
+  if (
+    staff.strategy === "Attack" &&
+    staff.pressure === 80 &&
+    staff.forecheck === 3 &&
+    staff.breakout === "Chip"
+  )
+    return "Press";
+  return staff.strategy;
+}
+// Express the two systems as actual coaching commands so old saves and
+// deterministic replay need no additional state or migration.
+export function planChange(staff: Coach, plan: Plan): Partial<Coach> {
+  if (plan === "Counter")
+    return { strategy: "Balanced", pressure: 35, forecheck: 1, breakout: "Stretch" };
+  if (plan === "Press") return { strategy: "Attack", pressure: 80, forecheck: 3, breakout: "Chip" };
+  const previous = gamePlan(staff);
+  if (
+    previous === "Counter" ||
+    previous === "Press" ||
+    gamePlan({ ...staff, strategy: plan }) !== plan
+  )
+    return {
+      strategy: plan,
+      forecheck: plan === "Protect" ? 1 : 2,
+      pressure: plan === "Protect" ? 30 : plan === "Attack" ? 65 : 50,
+      breakout: "Carry",
+    };
+  return { strategy: plan };
+}
+
 type BenchProps = {
   g: Game;
   season: boolean;
@@ -480,17 +529,11 @@ export function Bench(props: BenchProps) {
           <section {...panel(0)} className="bench-block">
             <Segments
               label="Strategy"
-              values={["Protect", "Balanced", "Attack"] as const}
-              value={staff.strategy}
-              change={(strategy) => change({ strategy })}
+              values={plans}
+              value={gamePlan(staff)}
+              change={(plan) => change(planChange(staff, plan))}
             />
-            <p className="bench-hint">
-              {staff.strategy === "Attack"
-                ? "Defenders pinch more often to extend zone time."
-                : staff.strategy === "Protect"
-                  ? "Hold the blue line and reduce odd-man rushes."
-                  : "Balance pressure with defensive cover."}
-            </p>
+            <p className="bench-hint">{outlook[gamePlan(staff)]}</p>
             <label>
               Forecheck
               <select

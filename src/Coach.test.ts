@@ -3,11 +3,33 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { applyInput, start } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
-import { answerDecision, applyAIRisk, Bench, promptPatch } from "./Coach";
+import {
+  plans,
+  planChange,
+  gamePlan,
+  answerDecision,
+  applyAIRisk,
+  Bench,
+  promptPatch,
+} from "./Coach";
 import { defaults } from "./store";
 
 const [away, home] = makeLeague();
 const fresh = (managed = -1) => start(away, home, "bench-check", { managed });
+it("all five game plans are distinct, reversible and replayable without a save migration", () => {
+  const g = fresh(0),
+    replay = structuredClone(g);
+  const seen = new Set<string>();
+  for (const plan of plans) {
+    const patch = planChange(g.coaches[0], plan);
+    expect(applyInput(g, { tick: g.tick, side: 0, source: "human", patch })).toBe(true);
+    expect(gamePlan(g.coaches[0])).toBe(plan);
+    seen.add(JSON.stringify(g.coaches[0]));
+  }
+  expect(seen.size).toBe(5);
+  for (const command of g.commands) expect(applyInput(replay, command)).toBe(true);
+  expect(g).toEqual(replay);
+});
 it("accepts one bench answer only for the original team, tick and prompt", () => {
   const g = fresh(0);
   g.prompt = "Opening strategy";
