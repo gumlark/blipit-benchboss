@@ -47,7 +47,7 @@ function finishPenalty(g: Game, p: Penalty, goal = false) {
   manpower(g, goal);
 }
 export function runPenalties(g: Game) {
-  for (const p of g.penalties.filter((p) => !p.queued)) {
+  for (const p of g.penalties.filter((p) => !p.queued && !g.penalties.some(other=> other.i===p.i && other!==p && other.remaining>0 && (p.kind==="Misconduct"&&other.kind!=="Misconduct"||p.offset&&p.kind==="Major"&&!other.offset&&other.kind==="Minor")))) {
     if (p.queued || p.remaining === 0) continue;
     p.remaining = Math.max(0, (Math.round(p.remaining * 5) - 1) / 5);
     if (p.remaining === 0 && !p.offset) finishPenalty(g, p);
@@ -170,9 +170,10 @@ export function whistle(g: Game, reason: string, spot: XY, scored = false, washe
     g.delayed = null;
     if (!washed || p.kind === "Major" || p.kind === "Misconduct" || p.kind === "Double")
       assess(g, p.i, washed && p.kind === "Double" ? "Minor" : p.kind, p.reason);
+    if(!scored&&!reason.includes(p.reason))reason+=" · "+p.reason;
     if (!scored) spot = { x: -69 * dir(g, p.side), y: g.puck.y > 0 ? 22 : -22 };
   }
-  for(const p of g.pendingDiscipline??[])assess(g,p.i,p.kind,p.reason,p.offset);g.pendingDiscipline=undefined;
+  for(const p of g.pendingDiscipline??[])if(p.eject){if(!g.ejected.includes(p.i)){g.ejected.push(p.i);g.stats[p.i].pim+=10;emit(g,"penalty",name(g,p.i)+" · "+p.reason+" · 10 min",p.i)}}else assess(g,p.i,p.kind,p.reason,p.offset);g.pendingDiscipline=undefined;
   g.penalties = g.penalties.filter((p) => p.remaining > 0);
   manpower(g, true);
   g.phase = "faceoff";

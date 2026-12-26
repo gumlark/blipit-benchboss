@@ -13,6 +13,7 @@ import type { Actor, Frame } from "@blipit/engine";
 import { artwork, Faces, Venue, lightStage, type Vec3 } from "@blipit/sports-core/stage";
 import { athlete } from "./kit";
 import { limit } from "./skate";
+import { exchange, official, called, penaltyBox } from "./crew";
 import { rink } from "./rink";
 import { Director, sample, type Eyes } from "./director";
 
@@ -25,13 +26,6 @@ type Props = {
   onError: (message: string) => void;
 };
 const end = (a: Actor, f: Frame) => ((a.side + f.period) % 2 ? 1 : -1);
-function official(f: Frame, j: number): Actor {
-  const dir = j === 40 ? 1 : -1;
-  const faceoff = j === 40 && f.players.some((p) => p.action === "faceoff");
-  const x = faceoff ? f.puck.x : limit(f.puck.x * 0.54 + dir * 36, -80, 80);
-  const y = faceoff ? f.puck.y - 3 : dir * 32;
-  return { i: j, x, y, vx: f.puck.vx * 0.5, vy: 0, side: 0, slot: 0, action: "official" };
-}
 const bench = (i: number): Actor => ({
   i,
   side: i >= 20 ? 1 : 0,
@@ -91,7 +85,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const side = i >= 20 && i < 40 ? 1 : 0,
       team = teams[side],
       p = team.players[i % 20];
-    const model = athlete(team, p, side === 0, faces, stage.invalidate, i >= 40);
+    const model = athlete(team, p, side === 0, faces, stage.invalidate, i >= 40, false, i >= 42);
     const shade = new Mesh(new PlaneGeometry(5.2, 3.5), shadow);
     shade.rotation.x = -Math.PI / 2;
     scene.add(model.root, shade);
@@ -105,6 +99,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       drop: 0,
       check: 0,
       bench: false,
+      box: false,
     };
   }
   let slow = 0;
@@ -170,9 +165,13 @@ function broadcast(stage: Venue, preferences: () => Props) {
     );
     ring.material.color.set(hot ? 0xdb402f : 0x004b7a);
     const active = new Map(f.players.map((a) => [a.i, a]));
+    const duel = exchange(f);
+    group.visible = !duel;
     eyes.clear();
-    for (let i = 0; i < 42; i++) {
-      const a = i >= 40 ? official(f, i) : (active.get(i) ?? bench(i));
+    for (let i = 0; i < 44; i++) {
+      const fighter = i === duel?.a.i ? duel.a : i === duel?.b.i ? duel.b : undefined;
+      const boxed = i < 40 && !active.has(i) ? penaltyBox(f, i) : undefined;
+      const a = i >= 40 ? official(f, i, duel) : (fighter ?? active.get(i) ?? boxed ?? bench(i));
       const isBench = a.action === "bench";
       const first = !squad.has(i);
       const model = squad.get(i) ?? cast(i);
@@ -180,18 +179,29 @@ function broadcast(stage: Venue, preferences: () => Props) {
 
       const { root, shade } = model;
       const goalie = i < 40 && model.p.position === "G";
-      const face = target(a, f),
-        snap = jumped || first || isBench !== model.bench;
+      const face = fighter && duel ? duel.yaw + (i === duel.a.i ? 0 : Math.PI) : target(a, f),
+        snap =
+          jumped || first || !!fighter || isBench !== model.bench || Boolean(boxed) !== model.box;
       const change = angle(face - model.yaw);
       const moving = Math.hypot(a.vx, a.vy);
       model.yaw = snap ? face : model.yaw + change * Math.min(1, simdt * 11);
       root.position.set(a.x, 0, a.y);
       root.rotation.y = model.yaw;
-      root.visible = !(isBench && simple && !mode.startsWith("Seat") && i % 20 >= 10);
-      shade.visible = !isBench;
+      // Freeze the discarded kit at the initial face-to-face spacing on the ice.
+      const turn = fighter && duel ? duel.turn : 0;
+      const distance = fighter && duel ? duel.separation : 1.53;
+      model.equipment.rotation.y = -turn;
+      model.equipment.position
+        .set(1.53 * Math.sin(turn), 0, distance - 1.53 * Math.cos(turn))
+        .divideScalar(root.scale.x);
+      root.visible =
+        (!!fighter || !f.ejected?.includes(i)) &&
+        !(isBench && !boxed && simple && !mode.startsWith("Seat") && i % 20 >= 10);
+      shade.visible = !isBench && root.visible;
       shade.position.set(a.x + 0.19, 0.025, a.y + 0.12);
       model.stick.group.visible = model.stick.blade.visible = !isBench && i < 40;
       model.bench = isBench;
+      model.box = Boolean(boxed);
       if (!isBench || first || snap) {
         model.gait += simdt * moving * 0.41;
         const bearing = angle(Math.atan2(p.x - a.x, p.y - a.y) - model.yaw);
@@ -216,7 +226,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
           ];
         }
         model.pose({
-          t: model.gait,
+          t: i >= 40 ? f.tick * 1.1 : model.gait,
           pace: limit(moving / 21, 0, 1),
           edge: limit(change, -1, 1) * limit(moving / 18, 0, 1),
           yaw: model.yaw,
@@ -229,7 +239,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
           check: model.check,
           blade,
           pose: isBench,
-          raise: i >= 40 && f.event === "delayed" ? 1 : 0,
+          signal: called(f, i),
+          fight: fighter ? duel?.t : undefined,
+          defend: i === duel?.b.i,
         });
       }
       eyes.set(i, { center: new Vector3(a.x, model.height * 5.18, a.y), player: a });

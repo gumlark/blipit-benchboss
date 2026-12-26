@@ -4,6 +4,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { LookControls, FreeCamera, type Vec3 } from "@blipit/sports-core/stage";
 import { namedView } from "./cameras";
 import { limit } from "./skate";
+import { exchange } from "./crew";
 
 const mix = (x: number, y: number, f: number) => x + (y - x) * f;
 /** Interpolate presentation only. Seek, a period change and the next faceoff are hard cuts. */
@@ -159,6 +160,23 @@ export class Director {
       camera.lookAt(p.x, 0.8, p.y);
       camera.updateProjectionMatrix();
       return focus;
+    }
+    const duel = station === "Director" ? exchange(frame) : undefined;
+    if (duel) {
+      const { center, t } = duel;
+      const viewY = center.y > 14 ? -1 : 1;
+      camera.position.set(
+        center.x - (center.x > 0 ? 1 : -1) * (13 - t),
+        12,
+        center.y + viewY * (23 - t),
+      );
+      camera.near = 0.4;
+      camera.fov = lens(Math.max(12, 23 / camera.aspect), 26);
+      this.aimed.set(center.x, 3.2, center.y);
+      camera.lookAt(this.aimed);
+      camera.updateProjectionMatrix();
+      this.cut = true;
+      return;
     }
     const goal = limit((Math.abs(p.x) - 40) / 34, 0, 1);
     this.tight = mix(this.tight, goal, fresh ? 1 : 1 - Math.exp(-seconds * 3.1));

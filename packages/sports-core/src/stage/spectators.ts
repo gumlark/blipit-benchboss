@@ -61,7 +61,7 @@ export async function loadFans(path: string) {
   );
   return (body: number, close = false) => {
     const { lods } = h.bodies[body];
-    const l = lods[close ? 1 : 3];
+    const l = lods[close ? 1 : 2];
     const pos = new Int16Array(wordsFrom(data, l.position, l.vertices, 4).buffer);
     const uv = wordsFrom(data, l.uv, l.vertices, 2);
     const skin = bytesFrom(data, l.skin, l.vertices, 4);
@@ -175,7 +175,7 @@ export function fillSeats(
       const group = fans.filter(
         (f, i) =>
           Math.floor(pick(seed, i, 62) * 15) === b &&
-          (f.seat.y < 12 && f.seat.z > 39 && Math.abs(f.seat.x) < 100
+          (f.seat.y < 3 || (f.seat.y < 12 && f.seat.z > 39 && Math.abs(f.seat.x) < 100)
             ? 4
             : Number(f.seat.x > 0) * 2 + Number(f.seat.z > 0)) === section,
       );

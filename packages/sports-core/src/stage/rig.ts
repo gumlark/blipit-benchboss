@@ -57,6 +57,10 @@ export class Wardrobe {
   private skin: number[] = [];
   private weights: number[] = [];
   private indices: number[] = [];
+  /** Mark the start of an optional, removable layer within this draw. */
+  get indexCount() {
+    return this.indices.length;
+  }
   add(
     geometry: BufferGeometry,
     bone: BoneName,

@@ -9,7 +9,12 @@ const reverse = process.argv[4] === "reverse";
 const wins = [0, 0],
   goals = [0, 0],
   shots = [0, 0];
-let overtime = 0,
+let fights = 0,
+  ejections = 0,
+  hits = 0,
+  penalties = 0,
+  bench = 0,
+  overtime = 0,
   shootout = 0,
   ticks = 0,
   events = 0;
@@ -49,6 +54,7 @@ for (let i = 0; i < games; i++) {
       );
       check(on.filter((j) => j % 20 >= 18).length <= 1, "two goalies", on);
       check(!g.penalties.some((v) => on.includes(v.i)), "on ice under penalty", on);
+      check(!g.ejected.some((i) => on.includes(i)), "ejected on ice", on);
       for (const j of on) {
         const q = g.players[j];
         check(q.energy >= 0 && q.energy <= 1, "energy", q.energy);
@@ -95,6 +101,12 @@ for (let i = 0; i < games; i++) {
     goals[s] += scored;
     shots[s] += g.shots[s];
   }
+  hits += g.events.filter((e) => e.kind === "hit").length;
+  fights +=
+    g.events.filter((e) => e.kind === "penalty" && e.text.includes(" · Fighting · ")).length / 2;
+  penalties += g.events.filter((e) => e.kind === "penalty").length;
+  bench += g.events.filter((e) => e.kind === "penalty" && e.text.includes("Too many men")).length;
+  ejections += g.ejected.length;
   wins[won]++;
   overtime += Number(g.period > 3);
   shootout += Number(g.attempts[0] > 0);
@@ -105,7 +117,24 @@ for (let i = 0; i < games; i++) {
 }
 console.log(
   JSON.stringify(
-    { games, seconds, reverse, wins, goals, shots, overtime, shootout, ticks, events, reports },
+    {
+      games,
+      seconds,
+      reverse,
+      wins,
+      goals,
+      shots,
+      overtime,
+      shootout,
+      ticks,
+      events,
+      fights,
+      hits,
+      penalties,
+      bench,
+      ejections,
+      reports,
+    },
     null,
     2,
   ),

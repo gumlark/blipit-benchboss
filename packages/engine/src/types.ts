@@ -5,7 +5,7 @@ export type XY = { x: number; y: number };
 export type Body = XY & { vx: number; vy: number };
 export type Actor = Body & { i: number; side: Side; slot: number; action: string };
 export type Puck = Body & { z: number; vz: number; owner: number };
-export type Frame = { fight?:Game['fight'];signal?:string;penalized?:number[];
+export type Frame = { fight?:Game['fight'];ejected?:number[];signal?:string;penalized?:number[];
   tick: number;
   period: number;
   clock: number;
@@ -94,7 +94,7 @@ export type Brain = Actor & {
   since: number;
 };
 export type Game = Omit<Box, "teams"> & {
-  pendingDiscipline?:{i:number;kind:Penalty['kind'];reason:string;offset:boolean}[];ejected:number[]; fight?:{a:number;b:number;until:number};
+  pendingDiscipline?:{eject?:boolean;i:number;kind:Penalty['kind'];reason:string;offset:boolean}[];ejected:number[]; fight?:{a:number;b:number;until:number};
   alternate?: boolean[];
   key: number;
   version: 1;

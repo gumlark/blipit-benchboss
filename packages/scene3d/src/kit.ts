@@ -67,12 +67,19 @@ const marks = (team: Team, p: Player, cloth: string, official: boolean) =>
     c.fillText(p.number.toString(), 384, 207, 216);
   });
 /** Uniform plates, sleeves, pads, trim, gloves, skates and helmet share a single skinned mesh. */
-function gear(team: Team, p: Player, away: boolean, rig: CharacterRig, official: boolean) {
+function gear(
+  team: Team,
+  p: Player,
+  away: boolean,
+  rig: CharacterRig,
+  official: boolean,
+  line: boolean,
+) {
   const w = new Wardrobe();
   const goalie = !official && p.position === "G";
   const cloth = official ? "#13181d" : away ? team.away : team.home;
   const helmet = official ? navy : away ? white : team.primary;
-  const trim = official ? "#ff802b" : away ? team.primary : team.secondary;
+  const trim = official ? (line ? white : "#ff802b") : away ? team.primary : team.secondary;
   const accent = official ? white : contrast(cloth);
   const build = (p.build - 3) * 0.036 + (goalie ? 0.09 : 0);
   const ball = (bone: BoneName, c: ColorRepresentation, at: Vec3, size: Vec3) => {
@@ -99,6 +106,7 @@ function gear(team: Team, p: Player, away: boolean, rig: CharacterRig, official:
       c,
     );
   };
+  const outerwear: (() => void)[] = [];
   const thick = 1 + build;
   const torso = (
     base: number,
@@ -177,22 +185,28 @@ function gear(team: Team, p: Player, away: boolean, rig: CharacterRig, official:
     span(lower, cloth, 0, 0.82, 0.093, 0.081);
     span(lower, official ? white : navy, 0.7, 0.96, 0.102, 0.093);
     span(lower, trim, 0.75, 0.82, 0.104);
-    const glove = goalie ? 0.133 : official ? 0.054 : 0.091;
-    ball(
-      wrist,
-      goalie ? white : official ? p.skin : navy,
-      [hand.x, hand.y, hand.z],
-      [glove, glove, glove * 1.18],
-    );
-    if (!official) {
-      for (let n = 0; n < 3; n++)
-        plate(
-          wrist,
-          goalie ? trim : team.primary,
-          [hand.x + k * glove * 0.73, hand.y + 0.046 - n * 0.036, hand.z + 0.023],
-          [glove * 0.55, 0.028, glove * 1.43],
-        );
+    if (!official && !goalie) {
+      ball(wrist, p.skin, [hand.x, hand.y, hand.z], [0.057, 0.052, 0.061]);
+      ball(wrist, p.skin, [hand.x - 0.035 * k, hand.y, hand.z + 0.031], [0.029, 0.028, 0.024]);
     }
+    outerwear.push(() => {
+      const glove = goalie ? 0.133 : official ? 0.054 : 0.091;
+      ball(
+        wrist,
+        goalie ? white : official ? p.skin : navy,
+        [hand.x, hand.y, hand.z],
+        [glove, glove, glove * 1.18],
+      );
+      if (!official) {
+        for (let n = 0; n < 3; n++)
+          plate(
+            wrist,
+            goalie ? trim : team.primary,
+            [hand.x + k * glove * 0.73, hand.y + 0.046 - n * 0.036, hand.z + 0.023],
+            [glove * 0.55, 0.028, glove * 1.43],
+          );
+      }
+    });
     const thigh = ("thigh_" + side) as BoneName,
       calf = ("calf_" + side) as BoneName,
       foot = ("foot_" + side) as BoneName;
@@ -261,7 +275,9 @@ function gear(team: Team, p: Player, away: boolean, rig: CharacterRig, official:
       );
     plate("head", white, [0, hy - 0.113, hz + 0.095], [0.157, 0.067, 0.061]);
   }
-  return w.dress(rig, marks(team, p, cloth, official));
+  const bareHands = w.indexCount;
+  for (const draw of outerwear) draw();
+  return { body: w.dress(rig, marks(team, p, cloth, official)), bareHands };
 }
 
 const shaft = (goalie: boolean, tape: string) => {
@@ -289,17 +305,20 @@ export function athlete(
   refresh: () => void,
   official = false,
   portrait = false,
+  line = false,
 ) {
   const goalie = p.position === "G" && !official;
   const rig = new CharacterRig(),
     root = new Group();
-  const body = gear(team, p, away, rig, official);
+  const { body, bareHands } = gear(team, p, away, rig, official, line);
   body.frustumCulled = true;
   root.add(body);
   body.computeBoundingSphere();
   if (body.boundingSphere) body.boundingSphere.radius += 1.8;
   const stick = shaft(goalie, p.tape);
-  root.add(stick.group, stick.blade);
+  const equipment = new Group();
+  equipment.add(stick.group, stick.blade);
+  root.add(equipment);
   stick.group.visible = stick.blade.visible = !official;
   const head = rig.bone("head");
   const fallback = new Mesh(
@@ -335,9 +354,36 @@ export function athlete(
     });
   const height = p.height / 72;
   root.scale.setScalar(height / 0.3048);
+  let dropped: Group | undefined;
   const pose = (params: Stride) => {
-    const { body, crown, toe } = skating(params);
-    rig.apply(body);
+    const fighting = params.fight !== undefined;
+    if (fighting && !dropped) {
+      dropped = new Group();
+      const cuff = new MeshPhongMaterial({ color: team.primary });
+      const shell = new MeshPhongMaterial({ color: navy });
+      for (const k of [-1, 1]) {
+        const glove = new Group();
+        glove.add(new Mesh(new SphereGeometry(1, 9, 6).scale(0.089, 0.077, 0.121), shell));
+        const trim = new Mesh(new BoxGeometry(0.166, 0.094, 0.068), cuff);
+        trim.position.set(0, 0.018, -0.084);
+        glove.add(trim);
+        for (let n = 0; n < 3; n++) {
+          const band = new Mesh(new BoxGeometry(0.038, 0.029, 0.111), cuff);
+          band.position.set(0.047 * (n - 1), 0.058, 0.022);
+          glove.add(band);
+        }
+        glove.position.set(0.47 * k, 0.092, k === 1 ? -0.31 : -0.84);
+        glove.rotation.y = k * 0.58;
+        dropped.add(glove);
+      }
+      equipment.add(dropped);
+    }
+    if (dropped) {
+      dropped.visible = fighting;
+      body.geometry.setDrawRange(0, fighting ? bareHands : Infinity);
+    }
+    const { body: stance, crown, toe } = skating(params);
+    rig.apply(stance);
     const a = vec(crown),
       b = vec(toe);
     stick.group.position.copy(a);
@@ -347,5 +393,5 @@ export function athlete(
     stick.blade.position.copy(b).add(new Vector3(-side * 0.118, 0, 0.072));
     stick.blade.rotation.y = -1.025 * side;
   };
-  return { root, pose, head, height, stick };
+  return { root, pose, head, height, stick, equipment };
 }

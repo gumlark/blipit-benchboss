@@ -1,7 +1,7 @@
-import type { Game, Brain, Side, XY, Penalty } from "./types";
+import {altercation,infraction,awayFromPuck,creaseInterference} from "./discipline";import type { Game, Brain, Side } from "./types";
 import { sides, side, opp, roll, info, name, dir, dist, emit, clamp } from "./base";
 import { restrict, lane } from "./brains";
-import { whistle, assess, penaltyShot, score } from "./rules";
+import { whistle, assess, score } from "./rules";
 export function zone(g: Game, s: Side, offense = false) {
   return { x: dir(g, s) * (offense ? 69 : -69), y: g.puck.y >= 0 ? 22 : -22 };
 }
@@ -18,10 +18,10 @@ function gain(g: Game, i: number) {
   }
   if (g.last >= 0 && side(g.last) !== s) {
     g.touches = [];
-    g.stats[i].takeaways++;
+    if(g.puck.owner>=0||g.flight==="pass")g.stats[i].takeaways++;
     emit(
       g,
-      "takeaway",
+      g.puck.owner>=0||g.flight==="pass"?"takeaway":"carry",
       name(g, i) + (g.flight === "pass" ? " intercepts" : " takes possession"),
       i,
       g.last,
@@ -86,7 +86,7 @@ function choose(g: Game, b: Brain) {
     0.17 * Number(range < 17) +
     (a.shot - 60) * 0.001 +
     urge * 0.25;
-  if (shot && roll(g, 31, b.i) < value * 0.066 * (pressed ? 1.15 : 1)) {
+  if (shot && roll(g, 31, b.i) < value * 0.058 * (pressed ? 1.15 : 1)) {
     const error =
       (roll(g, 32, b.i) - 0.5) *
       (5.3 + (96 - a.shot) * 0.05 + range * 0.023 + Number(pressed) * 1.1);
@@ -120,7 +120,7 @@ function choose(g: Game, b: Brain) {
   }
   if (
     g.held < 3 ||
-    (g.held < 24 && roll(g, 33, b.i) > (pressed ? 0.18 : 0.036) + a.creativity * 0.0007)
+    (g.held < 24 && roll(g, 33, b.i) > (pressed ? 0.092 : 0.018) + a.creativity * 0.00043)
   )
     return;
   let target: Brain | undefined,
@@ -187,7 +187,7 @@ function choose(g: Game, b: Brain) {
   }
 }
 function contact(g: Game, all: Brain[]) {
-  for (let k = 0; k < all.length; k++) {
+  if(creaseInterference(g))return;for (let k = 0; k < all.length; k++) {
     const a = all[k];
     if (a.slot >= 18) continue;
     for (let j = k + 1; j < all.length; j++) {
@@ -209,61 +209,27 @@ function contact(g: Game, all: Brain[]) {
       }
       if (a.side === b.side || gap > 5.4) continue;
       const carrier = g.puck.owner === a.i ? a : g.puck.owner === b.i ? b : null;
-      if (!carrier) continue;
+      if (!carrier){if(gap<3.3&&awayFromPuck(g,a.i,b.i))return;continue}
       const q = carrier === a ? b : a,
         v = info(g, q.i);
-      if (g.held < 2 || roll(g, 45, q.i) > 0.071 + v.defense * 0.00075 + v.aggression * 0.0005)
+      if (g.held < 4 || roll(g, 45, q.i) > 0.042 + v.defense * 0.00045 + v.aggression * 0.00032)
         continue;
-      if (!g.delayed && roll(g, 46, q.i) < 0.008 + (96 - v.discipline) * 0.00032) {
-        const r = roll(g, 48, q.i),
-          reason =
-            r < 0.24
-              ? "Hooking"
-              : r < 0.42
-                ? "Interference"
-                : r < 0.8
-                  ? "Tripping"
-                  : "High sticking";
-        if (
-          carrier.x * dir(g, carrier.side) > 58 &&
-          Math.abs(carrier.y) < 9 &&
-          q.x * dir(g, q.side) > carrier.x * dir(g, q.side)
-        ) {
-          penaltyShot(g, carrier.i);
-          return;
-        }
-        if (r > 0.96) {
-          const offset = g.penalties.length > 0 || g.period >= 4;
-          assess(g, q.i, "Minor", "Roughing", offset);
-          assess(g, carrier.i, "Minor", "Roughing", offset);
-          whistle(g, "Coincidental minors", zone(g, q.side));
-          return;
-        }
-        const kind: Penalty["kind"] =
-          r > 0.94 ? "Misconduct" : r > 0.92 ? "Major" : r > 0.85 ? "Double" : "Minor";
-        g.delayed = {
-          i: q.i,
-          side: q.side,
-          reason,
-          kind,
-          remaining: 0,
-          queued: false,
-          offset: false,
-        };
-        emit(g, "delayed", "Arm up · " + reason + " against " + name(g, q.i), q.i);
-        continue;
+      if (!g.delayed && roll(g, 46, q.i) < 0.011 + (96 - v.discipline) * 0.00046) {
+        infraction(g,q.i,carrier.i); if(g.phase!=='play')return; continue;
       }
       if (g.delayed?.side === q.side) {
         gain(g, q.i);
         return;
       }
-      if (gap < 3.3 && roll(g, 47, q.i) < 0.14 + v.aggression * 0.001) {
+      if (gap < 3.3 && roll(g, 47, q.i) < 0.22 + v.aggression * 0.0016) {
         g.stats[q.i].hits++;
         q.action = "check";
         emit(g, "hit", name(g, q.i) + " finishes the check", q.i, carrier.i);
-        launch(g, carrier, carrier.x + carrier.vx, carrier.y + carrier.vy, 17, "loose");
+        if(altercation(g,q.i,carrier.i))return;launch(g, carrier, carrier.x + carrier.vx, carrier.y + carrier.vy, 17, "loose");
         return;
       }
+      const behind=(q.x-carrier.x)*carrier.vx+(q.y-carrier.y)*carrier.vy<0
+      if(gap>(behind?2.7:4.2)||roll(g,410,q.i)>(behind?.19:.47)+(v.defense-info(g,carrier.i).skating)/180)continue
       gain(g, q.i);
       return;
     }
@@ -435,7 +401,7 @@ function flight(g: Game, all: Brain[]) {
       if (q.slot >= 18 || (q.i === g.last && g.loose < 3) || p.z > 5.7) continue;
       const gap = dist(p, q);
       if (g.flight === "shot") {
-        if (gap > 2.2 || g.loose > 5 || p.z > 4 || roll(g, 90 + k, q.i) > 0.12) continue;
+        if (gap > 3.5 || g.loose > 5 || p.z > 4 || roll(g, 90, q.i) > .37+info(g,q.i).defense*.004) continue;
         if (side(g.shotBy) !== q.side) {
           g.stats[q.i].blocks++;
           emit(g, "block", name(g, q.i) + " blocks the shot", q.i, g.shotBy);
@@ -454,7 +420,12 @@ function flight(g: Game, all: Brain[]) {
         }
         continue;
       }
-      if (gap > 4.4) continue;
+      const opposing=g.last>=0&&side(g.last)!==q.side
+      if(gap>(g.intended===q.i?5.4:4.2))continue
+      if(opposing&&g.flight==='pass'&&g.loose<6){
+        const a=info(g,q.i),reaching=(p.x-q.x)*q.vx+(p.y-q.y)*q.vy>=0
+        if(gap>(reaching?2.85:1.85)||roll(g,103,q.i)>.17+(a.awareness+a.defense)*.0026)continue
+      }
       const v =
         (g.intended === q.i ? 1 : 0) +
         roll(g, 110 + k, q.i) +
@@ -498,3 +469,4 @@ export function play(g: Game) {
   contact(g, all);
   if (g.phase === "play" && p.owner === b.i) choose(g, b);
 }
+

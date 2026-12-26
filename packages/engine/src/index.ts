@@ -8,7 +8,7 @@ export * from "./draw";
 export * from "./rules";
 export function step(g: Game) {
   if (g.phase === "final") return;
-  g.tick++;
+  g.tick++;if(g.fight&&g.tick>=g.fight.until)g.fight=undefined;
   if (g.phase !== "play") {
     if (g.phase === "faceoff" && (!g.active[0].length || g.wait === 5)) lineUp(g);
     if (--g.wait > 0) return;

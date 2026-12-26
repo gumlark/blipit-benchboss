@@ -5,6 +5,7 @@ import { frame, start, step } from "@blipit/engine";
 import { FrameGovernor, jointsOf } from "@blipit/sports-core/stage";
 import { frameShot, sample } from "./director";
 import { skating } from "./skate";
+import { exchange, official, called, penaltyBox } from "./crew";
 import { rim } from "./rink";
 import { cameraChoices, cameras } from "./cameras";
 
@@ -82,4 +83,72 @@ it("reduces render resolution on a slow device and restores it if the cut does n
   expect(resolution).toBeLessThan(2);
   for (let i = 0; i < 45; i++) speed.sample(0.07);
   expect(resolution).toBe(2);
+});
+
+it("routes only the relevant linesperson or referee through each whistle gesture", () => {
+  const [away, home] = makeLeague(),
+    g = start(away, home, "crew");
+  step(g);
+  const f = frame(g);
+  f.signal = "Icing · defending team cannot change";
+  expect(called(f, 43)).toContain("Icing");
+  expect(called(f, 40)).toBe("");
+  f.signal = "Delayed · Hooking";
+  expect(called(f, 40)).toContain("Hooking");
+  expect(called(f, 43)).toBe("");
+  const p = {
+    t: 0,
+    pace: 0,
+    yaw: 0,
+    edge: 0,
+    aim: 0,
+    swing: 0,
+    goalie: false,
+    official: true,
+    butterfly: 0,
+    check: 0,
+    hand: "L" as const,
+  };
+  const raised = skating({ ...p, signal: called(f, 40) });
+  expect(raised.body.handL[1]).toBeGreaterThan(1.95);
+  const crossed = skating({ ...p, signal: "Interference" });
+  expect(crossed.body.handL[0]).toBeLessThan(crossed.body.handR[0]);
+});
+it("animates the fight and approaching linesmen from snapshots while keeping the box and ejection separate", () => {
+  const [away, home] = makeLeague(),
+    g = start(away, home, "crew");
+  step(g);
+  const f = frame(g),
+    [one, two] = g.active.map((u) => u[0]);
+  f.fight = { a: one, b: two, until: f.tick + 20 };
+  f.penalized = [one, one, two];
+  f.ejected = [two];
+  const first = exchange(f)!;
+  const follow = { ...f, tick: f.tick + 16 };
+  const late = exchange(follow)!;
+  const a = official(f, 42, first),
+    b = official(follow, 42, late);
+  const gap = (v: typeof a) => Math.hypot(v.x - first.center.x, v.y - first.center.y);
+  expect(gap(b)).toBeLessThan(gap(a));
+  expect(first.a.x).not.toEqual(late.a.x);
+  expect(exchange({ ...f, tick: f.fight.until })).toBeUndefined();
+  expect(penaltyBox(f, two)).toBeUndefined();
+  expect(penaltyBox(f, one)?.y).toBeGreaterThan(42.5);
+  const p = {
+    t: 0,
+    pace: 0,
+    yaw: 0,
+    edge: 0,
+    aim: 0,
+    swing: 0,
+    goalie: false,
+    official: false,
+    butterfly: 0,
+    check: 0,
+    hand: "R" as const,
+  };
+  const strike = skating({ ...p, fight: 1 }),
+    settle = skating({ ...p, fight: 3.99 });
+  expect(strike.body.handR[2]).toBeGreaterThan(settle.body.handR[2]);
+  expect(strike.crown[1]).toBeLessThan(0.05);
 });

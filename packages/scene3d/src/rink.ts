@@ -8,6 +8,8 @@ import {
   Float32BufferAttribute,
   Fog,
   Group,
+  InstancedMesh,
+  Object3D,
   Mesh,
   MeshBasicMaterial,
   MeshPhongMaterial,
@@ -358,6 +360,22 @@ export function rink(scene: Scene, teams: readonly Team[], refresh: () => void) 
       bulb.material.emissive.set(0xccf4ff);
     }
   }
+  // Bench backs and seats stay put when a section rises after a goal.
+  const seatMaterial = new MeshPhongMaterial({ color: 0x1f3853 });
+  const backs = new InstancedMesh(new BoxGeometry(1.92, 1.97, 0.21), seatMaterial, seats.length);
+  const bottoms = new InstancedMesh(new BoxGeometry(1.89, 0.28, 1.46), seatMaterial, seats.length);
+  const seatPose = new Object3D();
+  for (const [n, seat] of seats.entries()) {
+    seatPose.rotation.set(0, seat.yaw, 0);
+    seatPose.position.set(seat.x, seat.y + 1.16, seat.z);
+    seatPose.updateMatrix();
+    bottoms.setMatrixAt(n, seatPose.matrix);
+    seatPose.position.y += 0.76;
+    seatPose.translateZ(-0.69);
+    seatPose.updateMatrix();
+    backs.setMatrixAt(n, seatPose.matrix);
+  }
+  scene.add(backs, bottoms);
   const audience = spectators(seats, teams, seedOf(team.id), 3.05, {
     path: "/people/fans",
     refresh,

@@ -14,7 +14,9 @@ export type Stride = {
   check: number;
   hand: "L" | "R";
   pose?: boolean;
-  raise?: number;
+  signal?: string;
+  fight?: number;
+  defend?: boolean;
 };
 export const limit = (n: number, a: number, b: number) => Math.max(a, Math.min(n, b));
 const between = (a: number, b: number, p: number) => a + (b - a) * p;
@@ -40,7 +42,9 @@ export function skating({
   check,
   hand,
   pose,
-  raise = 0,
+  signal = "",
+  fight,
+  defend,
 }: Stride) {
   const active = goalie ? pace * 0.24 : pace;
   const s = hand === "L" ? 1 : -1;
@@ -92,7 +96,7 @@ export function skating({
   const top = goalie ? crown : join(crown, toe, 0.025);
   const bottom = goalie ? crown : join(crown, toe, 0.325);
   const handL: Vec3 = official
-    ? [0.31, 0.97 + raise * 0.84, 0.23]
+    ? [0.31, 0.97, 0.23]
     : goalie && s === -1
       ? [0.435, 0.956 - 0.2 * d, 0.395]
       : s === 1
@@ -131,5 +135,83 @@ export function skating({
     gripL: 0.9,
     gripR: 0.9,
   };
+  if (fight !== undefined) {
+    // The supporting hand stays on the sweater. The other arm strikes and retracts
+    // while weight transfers between skates. Both bodies settle as the crew arrives.
+    const h = hand === "R" ? -1 : 1;
+    const engage = limit(fight * 3, 0, 1) * limit((4 - fight) * 2.2, 0, 1);
+    const cycle = 2 * Math.PI * (fight * 1.24 + (defend ? 0.46 : 0));
+    const punch = Math.pow(Math.max(0, Math.sin(cycle)), 3) * engage;
+    const duck = Math.max(0, -Math.sin(cycle)) * engage;
+    body.pelvis = [0.065 * h * duck, 0.91 - 0.095 * duck, -0.05 + 0.07 * punch];
+    body.footR = [-0.28, 0.16, -h * 0.16];
+    body.footL = [0.28, 0.16, h * 0.16];
+    body.chestRot = [h * (0.24 - 0.72 * punch), 0.08 + 0.24 * duck, -h * 0.12 * duck];
+    body.headRot = [-h * (0.18 - 0.33 * punch), -0.035 + 0.06 * duck, 0.06 * h * duck];
+    const striking: Vec3 = [
+      h * (0.24 - 0.15 * punch),
+      1.35 + 0.12 * engage - 0.1 * duck + 0.09 * punch,
+      0.24 + 0.41 * punch,
+    ];
+    const grip: Vec3 = [-h * 0.17, 1.32 - 0.12 * duck, 0.39 + 0.17 * engage];
+    body.handL = h === 1 ? striking : grip;
+    body.handR = h === 1 ? grip : striking;
+    body.handDirL = [0, 0.14, 1];
+    body.handDirR = [0, 0.14, 1];
+    // Dropped sticks rest beside each pair, out of the path of their skates.
+    return { body, crown: [-0.79, 0.04, -0.46] as Vec3, toe: [0.57, 0.04, -0.67] as Vec3 };
+  }
+  if (official && signal) signalCall(body, signal, t);
   return { body, toe, crown };
+}
+
+// Rule 29. A raised arm is held for the entire delay. The whistle switches to
+// the actual call, using the same arm targets for either skating direction.
+function signalCall(b: BodyPose, reason: string, t: number) {
+  const wave = 0.5 + 0.5 * Math.sin(t);
+  if (/^Delayed ·|^Delayed offside|^Possible icing/.test(reason)) {
+    b.handL = [0.23, 2.1, 0.04];
+    b.handDirL = [0, 1, 0];
+    b.gripL = 0;
+  } else if (/^Goal ·|^Offside/.test(reason)) {
+    b.handL = [0.21, 1.28, 0.73];
+    b.handDirL = [0, -0.28, 1];
+    b.gripL = 0;
+  } else if (/Icing|interference/i.test(reason)) {
+    b.handL = [-0.13, 1.48, 0.37];
+    b.handR = [0.11, 1.48, 0.26];
+  } else if (/Hooking/.test(reason)) {
+    b.handL = [0.14, 1.16 + 0.18 * wave, 0.36 + 0.28 * wave];
+    b.handR = [-0.14, 1.14 + 0.18 * wave, 0.34 + 0.28 * wave];
+  } else if (/Cross-checking|Checking from behind/.test(reason)) {
+    b.handL = [0.24, 1.39, 0.38 + 0.24 * wave];
+    b.handR = [-0.24, 1.39, 0.38 + 0.24 * wave];
+  } else if (/Holding/.test(reason)) {
+    b.handL = [-0.04, 1.25, 0.32];
+    b.handR = [0.02, 1.29, 0.4];
+  } else if (/Tripping|Clipping/.test(reason)) {
+    b.handL = [0.22, 0.86, 0.13 * wave];
+    b.chestRot = [b.chestRot[0], 0.22, b.chestRot[2]];
+  } else if (/Roughing/.test(reason)) {
+    b.handL = [0.82, 1.43, 0.12];
+    b.handDirL = [1, 0, 0];
+  } else if (/Slashing|Elbowing|Boarding/.test(reason)) {
+    b.handL = [-0.12, 1.25 + 0.18 * wave, 0.34];
+    b.handR = [0.11, 1.23, 0.34];
+  } else if (/High stick/.test(reason)) {
+    b.handL = [0.28, 1.83, 0.37];
+    b.handR = [0.13, 1.46, 0.36];
+  } else if (/Penalty shot/.test(reason)) {
+    b.handL = [0.02, 1.9, 0.22];
+    b.handR = [-0.02, 1.9, 0.22];
+  } else if (/Misconduct|Too many men/.test(reason)) {
+    b.handL = [0.22, 1.04, 0.03];
+    b.handR = [-0.22, 1.04, 0.03];
+  } else if (/Fighting/.test(reason)) {
+    b.handL = [0.25, 1.26, 0.52];
+    b.handR = [-0.25, 1.26, 0.52];
+    b.gripL = b.gripR = 0;
+  } else if (/Covered|Puck tied|Hand pass/.test(reason)) {
+    b.handL = [0.06, 1.59, 0.25];
+  }
 }

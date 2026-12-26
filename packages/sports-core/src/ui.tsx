@@ -204,7 +204,7 @@ export function Order<T>({
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            move(Number(e.dataTransfer.getData("text/plain")), i);
+            const text=e.dataTransfer.getData("text/plain");if(/^\d+$/.test(text)&&Number(text)<items.length)move(Number(text),i);
             set(-1);
           }}
           aria-pressed={picked === i}
