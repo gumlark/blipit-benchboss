@@ -18,7 +18,7 @@ import {
 } from "@gumlark/blipit-components/game";
 import { dynasty } from "./identity";
 import { playHomeMusic } from "@blipit/broadcast";
-import { switchView } from "./viewing";
+import { ExhibitionOptions } from "./ExhibitionOptions";
 import { Settings } from "./Settings";
 import { observeUpdates } from "./updateWatch";
 import { prepareBroadcast } from "./offlineBroadcast";
@@ -30,7 +30,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { Users, ChevronRight, ArrowRight, Shuffle, Dices, ArrowLeftRight } from "lucide-react";
 import StudioIntro from "@blipit/sports-core/studio";
-import { Dialog, Pick, TeamBadge, Toggle } from "@blipit/sports-core/ui";
+import { Dialog, TeamBadge, Toggle } from "@blipit/sports-core/ui";
 import { clock } from "@blipit/sports-core/playback";
 import {
   makeLeague,
@@ -43,7 +43,6 @@ import {
 import { start, type Game } from "@blipit/engine";
 import {
   openStore,
-  lightingOptions,
   readPrefs,
   writePrefs,
   remember,
@@ -300,6 +299,7 @@ function Setup({
       </div>
       {same && <StatusBanner variant="warn">Choose two different clubs.</StatusBanner>}
       <Exhibition.Settings>
+        <ExhibitionOptions {...{ prefs, update, pair, managed, manage }} />
         <div>
           <label htmlFor="game-seed">Game seed</label>
           <Exhibition.SeedRow>
@@ -319,37 +319,6 @@ function Setup({
             </Exhibition.Utility>
           </Exhibition.SeedRow>
         </div>
-        <label>
-          Manager Mode
-          <select value={managed} onChange={(e) => manage(+e.target.value)}>
-            <option value={-1}>Watch both teams</option>
-            {pair.map((t, i) => (
-              <option value={i} key={i}>
-                Coach {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Pick
-          label="How do you want to watch?"
-          values={["Classic", "3D", "Radio"] as const}
-          value={prefs.view}
-          change={(view) => update(switchView(prefs, view))}
-        />
-        {prefs.view === "3D" && (
-          <Pick
-            label="3D arena lighting"
-            values={lightingOptions}
-            value={prefs.lighting}
-            change={(lighting) => update({ lighting })}
-          />
-        )}
-        <Pick
-          label="Announcers"
-          values={["TV", "Radio", "Off"] as const}
-          value={prefs.audio.mode}
-          change={(mode) => update({ audio: { ...prefs.audio, mode } })}
-        />
         <Toggle label="Playoff overtime" value={playoff} change={toggle} />
       </Exhibition.Settings>
       <Exhibition.Actions>

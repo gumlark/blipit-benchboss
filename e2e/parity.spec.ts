@@ -228,8 +228,8 @@ test("fresh seed, exact rematch and an archived club after deletion", async ({ p
   await expect(seed).not.toHaveValue(firstSeed);
   await seed.fill("frozen-archives");
   const label = (name: string) => page.getByRole("combobox", { name, exact: true });
-  await expect(label("How do you want to watch?")).toHaveValue("Classic");
-  await expect(label("Manager Mode")).toHaveValue("-1");
+  await expect(page.getByRole("radio", { name: "Classic" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Watch only" })).toBeChecked();
   await button(page, "Swap home and away").click();
   const away = label("Away club"),
     home = label("Home club");

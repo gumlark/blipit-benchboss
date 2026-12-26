@@ -1,6 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.use({ trace: { mode: "retain-on-failure", screenshots: false } });
+
+// A disabled command must also leave the corresponding key unclaimed.
+const handlesNext = (page: Page) =>
+  page.evaluate(
+    () =>
+      !document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }),
+      ),
+  );
 
 test(
   "the shared TV controls keep a coaching decision and restore the mixer and focus across panels",
@@ -10,15 +19,20 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("winter0");
-    await page.getByLabel("Manager Mode").selectOption("0");
+    await page.getByRole("radio", { name: /^Away \(/ }).check();
     await page.getByRole("button", { name: "Drop the puck" }).click();
     await expect(page.getByRole("button", { name: "Press high" })).toBeVisible();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const next = page.getByRole("button", { name: "Next play", exact: true });
+    await expect(next).toBeDisabled();
+    expect(await handlesNext(page)).toBe(false);
     await page.getByRole("button", { name: "3D", exact: true }).click();
     const bar = page.getByRole("toolbar", { name: "Broadcast controls" });
     await expect(bar).toHaveClass(/blipit-transport/, { timeout: 35000 });
     const prompt = page.getByRole("group", { name: "Manager decision" });
     const timer = prompt.getByRole("progressbar");
+    await expect(next).toBeDisabled();
+    expect(await handlesNext(page)).toBe(false);
     await expect(timer).toHaveAttribute("aria-valuetext", /paused/);
     const remaining = await timer.getAttribute("value");
     const more = bar.getByRole("button", { name: "More", exact: true });
@@ -60,5 +74,33 @@ test(
     await prompt.getByRole("button", { name: "Keep current" }).press("Enter");
     await expect(prompt).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "Resume" })).toBeVisible();
+    await expect(next).toBeEnabled();
+    expect(await handlesNext(page)).toBe(true);
+  },
+);
+
+test(
+  "Radio can skip warmup and exit a replay while preserving the pending decision",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    await page.goto("/exhibition/new");
+    await page.getByLabel("Game seed").fill("winter0");
+    await page.getByRole("radio", { name: /^Away \(/ }).check();
+    await page.getByRole("radio", { name: "Radio", exact: true }).check();
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await button("Drop the puck").press("Enter");
+    await expect(button("Skip the introductions")).toBeEnabled();
+    await page.keyboard.press("n");
+    await expect(button("Press high")).toBeVisible();
+    await button("Pause").press("Enter");
+    await expect(button("Next play")).toBeDisabled();
+    expect(await handlesNext(page)).toBe(false);
+    await button("Replay").press("Enter");
+    await expect(button("End replay")).toBeEnabled();
+    await page.keyboard.press("n");
+    await expect(button("Resume")).toBeEnabled();
+    await expect(button("Press high")).toBeVisible();
+    await expect(button("Next play")).toBeDisabled();
+    expect(await handlesNext(page)).toBe(false);
   },
 );

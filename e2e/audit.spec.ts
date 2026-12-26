@@ -45,8 +45,8 @@ test("setup keeps the selected goalie with a swapped club, protects same club an
     ).toHaveCount(1);
   const seed = page.getByRole("textbox", { name: /Game seed/ });
   const launch = button(page, "Drop the puck");
-  await expect(page.getByLabel("How do you want to watch?")).toHaveValue("Classic");
-  await expect(page.getByLabel("Manager Mode")).toHaveValue("-1");
+  await expect(page.getByRole("radio", { name: "Classic" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Watch only" })).toBeChecked();
   const [first, last] = await Promise.all([away.inputValue(), home.inputValue()]);
   expect(first).not.toBe(last);
   await goalies.first().selectOption("19");
@@ -94,7 +94,7 @@ test("broadcast settings persist independent channel edits without touching matc
   page,
 }) => {
   await page.goto("/exhibition/new");
-  await page.getByLabel("How do you want to watch?").selectOption("Radio");
+  await page.getByRole("radio", { name: "Radio" }).check();
   await button(page, "Drop the puck").click();
   await expect(page.getByText("Ice Radio")).toBeVisible();
   await button(page, "Pause").click();

@@ -36,7 +36,7 @@ async function launch(p: Page, enable = false) {
     await button(p, "Close").click();
   }
   await p.getByLabel("Game seed").fill("winter0");
-  await p.getByLabel("Manager Mode").selectOption("0");
+  await p.getByRole("radio", { name: /^Away \(/ }).check();
   await button(p, "Drop the puck").click();
   await expect(button(p, "Press high")).toBeVisible();
   expect((await state(p)).sent).toHaveLength(0);

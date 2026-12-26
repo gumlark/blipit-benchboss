@@ -144,6 +144,7 @@ function trigger(g: Game, p: Prefs) {
   return true;
 }
 const where = (slot: Slot) => (slot.seasonId ? "/leagues/" + slot.seasonId : "/");
+const canAdvance = (g: Game) => g.phase !== "final" && !g.prompt;
 const rates = [2, 1, 0.5, 0.25].map((value) => ({ value, label: value + "x" }));
 
 export function Match({
@@ -370,6 +371,8 @@ export function Match({
     }
   }, [paused, replay, g, slot]);
   const run = (n: number, skip = false) => {
+    // A queued shortcut can still hold the previous render's callback.
+    if (!canAdvance(g)) return;
     let replayGoal = false;
     const eligible = tv && p.replays && !instant && !skip && mode !== "Fast" && !reduced;
     if (!eligible) pendingGoal.current = null;
@@ -407,17 +410,6 @@ export function Match({
       automatic.current = true;
       replayFrames(tape.frames);
     }
-  };
-  const skip = () => {
-    if (opening.active) {
-      opening.skip();
-      return;
-    }
-    if (replay) {
-      live();
-      return;
-    }
-    if (!over && !g.prompt) run(225, true);
   };
   // Start the booth once. Changing speeds later must not replay the first call.
   const startBooth = React.useEffectEvent(() => {
@@ -469,6 +461,15 @@ export function Match({
     booth,
     screen,
   });
+  // Leaving a replay never advances the game underneath it. A pending
+  // decision or a final score only blocks skipping through live play.
+  const skip = opening.active
+    ? opening.skip
+    : replay
+      ? live
+      : canAdvance(g)
+        ? () => run(225, true)
+        : null;
   React.useEffect(() => {
     if (g.prompt) booth.chime();
   }, [booth, g.prompt]);
@@ -531,7 +532,7 @@ export function Match({
         owed += (Math.min(5000, now - before) * (readingCall ? 2 : fps)) / 1000;
         before = now;
         const n = instant ? 750 : Math.floor(owed);
-        if (n > 0 && g.phase !== "final" && !g.prompt) {
+        if (n > 0 && canAdvance(g)) {
           owed -= n;
           advance(n);
         }
@@ -564,7 +565,7 @@ export function Match({
   ]);
   useShortcuts(p.keys && !panel && !updating && !popup && !settings, {
     k: over && !replay ? null : () => pause((x) => !x),
-    n: over && !replay ? null : skip,
+    n: skip,
     r: replay ? live : tape.frames.length ? () => replayFrames(tape.frames) : null,
     c: tv ? nextCamera : null,
     f: full,
@@ -631,7 +632,11 @@ export function Match({
       >
         {paused ? <Play size={18} /> : <Pause size={18} />}
       </button>
-      <button onClick={skip} aria-label="Next play" disabled={over && !replay}>
+      <button
+        onClick={skip ?? undefined}
+        aria-label={opening.active ? "Skip the introductions" : replay ? "End replay" : "Next play"}
+        disabled={!skip}
+      >
         <SkipForward size={18} />
       </button>
       <select
@@ -840,6 +845,7 @@ export function Match({
                   replay,
                   pause: () => pause(!paused),
                   skip,
+                  pregame: opening.active,
                   playReplay: () => (replay ? live() : replayFrames(tape.frames)),
                   canReplay: tape.frames.length > 0,
                   prefs: p,

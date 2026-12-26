@@ -35,7 +35,8 @@ export type TvControls = {
   over: boolean;
   replay: boolean;
   pause: () => void;
-  skip: () => void;
+  skip: (() => void) | null;
+  pregame: boolean;
   playReplay: () => void;
   canReplay: boolean;
   prefs: Prefs;
@@ -86,7 +87,9 @@ function IconButton(props: React.ComponentPropsWithoutRef<"button">) {
         ? "Return to live"
         : "Replay"
       : label === "Skip to the end of this play"
-        ? "Next play"
+        ? replay
+          ? "End replay"
+          : "Next play"
         : label;
   return (
     <button
@@ -106,6 +109,7 @@ export function TvMenu(props: TvControls) {
     replay,
     pause,
     skip,
+    pregame,
     playReplay,
     canReplay,
     prefs: p,
@@ -433,9 +437,9 @@ export function TvMenu(props: TvControls) {
             playback={{
               paused,
               onPausedChange: pause,
-              onSkip: finished ? null : skip,
+              onSkip: skip,
               onReplay: canReplay || replay ? playReplay : null,
-              pregame: null,
+              pregame,
             }}
             settings={{ watching: "tv", pacing: p.pace, camera }}
             pacingOptions={paces}
