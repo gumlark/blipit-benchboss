@@ -265,7 +265,7 @@ export function Telecast({
           </div>
         )}
       </div>
-      <TvMenu {...menu} />
+      <TvMenu {...menu} locked={locked} />
     </div>
   );
 }

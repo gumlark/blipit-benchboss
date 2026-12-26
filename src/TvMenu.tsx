@@ -82,17 +82,15 @@ function IconButton(props: React.ComponentPropsWithoutRef<"button">) {
   const { replay, panelId } = React.useContext(Controls);
   const label = props["aria-label"];
   const name =
-    label === "Skip the introductions"
-      ? "Skip intro and start play"
-      : label === "Replay the last play"
+    label === "Replay the last play"
+      ? replay
+        ? "Return to live"
+        : "Replay"
+      : label === "Skip to the end of this play"
         ? replay
-          ? "Return to live"
-          : "Replay"
-        : label === "Skip to the end of this play"
-          ? replay
-            ? "End replay"
-            : "Next play"
-          : label;
+          ? "End replay"
+          : "Next play"
+        : label;
   return (
     <button
       {...props}
@@ -103,7 +101,7 @@ function IconButton(props: React.ComponentPropsWithoutRef<"button">) {
   );
 }
 const slots = { Bar, QuickSelects, SelectBox, IconButton };
-export function TvMenu(props: TvControls) {
+export function TvMenu(props: TvControls & { locked: boolean }) {
   const {
     game: g,
     paused,
@@ -122,6 +120,7 @@ export function TvMenu(props: TvControls) {
     manager,
     panel,
     setPanel,
+    locked,
     full,
     fullscreen,
     pip,
@@ -180,10 +179,13 @@ export function TvMenu(props: TvControls) {
     shown.current = panel;
   }, [panel]);
   React.useEffect(() => {
-    if (!panel) return;
+    // A keyboard user can open a dialog above a drawer without clicking
+    // outside it first. Leave Escape and pointer input to the top layer.
+    if (!panel || locked) return;
     const hide = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
+        !event.defaultPrevented &&
         !(event.target instanceof Node && side.current?.contains(event.target))
       ) {
         event.preventDefault();
@@ -206,7 +208,7 @@ export function TvMenu(props: TvControls) {
       window.removeEventListener("keydown", hide, true);
       document.removeEventListener("pointerdown", outside, true);
     };
-  }, [panel, setPanel]);
+  }, [panel, setPanel, locked]);
   const cameraField = (
     <select aria-label="Camera" value={camera} onChange={(e) => choose(e.target.value)}>
       {["Broadcast", "Seats", "On the ice"].map((label, i) => (
