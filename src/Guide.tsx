@@ -591,7 +591,7 @@ export function Guide({ path, go }: Props) {
             <div className="row">
               <a href="/people/LICENSE-rocketbox.txt">Rocketbox license</a>
               <a href="https://github.com/gumlark/blipit-legends">Blipit Legends</a>
-              <a href="https://github.com/gumlark/blipit-ice/blob/main/LICENSE">Game license</a>
+              <a href="https://github.com/gumlark/blipit-dynasty/blob/main/LICENSE">Game license</a>
             </div>
           )}
           {topic.key === "contact" && (
@@ -601,8 +601,8 @@ export function Guide({ path, go }: Props) {
               >
                 Email me · hello@gumlark.com
               </a>
-              <a href="https://github.com/gumlark/blipit-ice/issues/new">Open a GitHub issue</a>
-              <a href="https://github.com/gumlark/blipit-ice">Game repository</a>
+              <a href="https://github.com/gumlark/blipit-dynasty/issues/new">Open a GitHub issue</a>
+              <a href="https://github.com/gumlark/blipit-dynasty">Game repository</a>
             </div>
           )}
           {topic.key === "rules" && (

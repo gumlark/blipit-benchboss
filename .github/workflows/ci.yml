@@ -3,19 +3,18 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.event.pull_request.number || github.ref }}
+  group: checks-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -26,6 +25,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
+      - run: node --test .github/scripts/deploy.test.mjs
       - run: node .yarn/releases/yarn-4.19.0.cjs format:check
       - run: node .yarn/releases/yarn-4.19.0.cjs lint
       - run: node .yarn/releases/yarn-4.19.0.cjs workspace @blipit/sports-core build
@@ -55,7 +55,7 @@ jobs:
       matrix:
         suite: [accessibility, gameplay]
         profile: [desktop, phone]
-    if: github.event.action != 'closed' && !github.event.pull_request.draft
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:

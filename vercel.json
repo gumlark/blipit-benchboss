@@ -2,8 +2,34 @@
   "version": 2,
   "framework": "vite",
   "installCommand": "node .yarn/releases/yarn-4.19.0.cjs install --immutable",
-  "buildCommand": "node .yarn/releases/yarn-4.19.0.cjs build",
+  "buildCommand": "node .yarn/releases/yarn-4.19.0.cjs build && node scripts/build-stamp.mjs",
   "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/version.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "value": "staging.dynasty.blipit.net",
+          "type": "host"
+        }
+      ],
+      "headers": [
+        {
+          "value": "noindex",
+          "key": "X-Robots-Tag"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!assets/|data/|voices/|people/|.*\\.(?:ico|json|txt|xml|mp3|svg|jpg|webp|webmanifest|png|js)$).*)",
@@ -11,6 +37,9 @@
     }
   ],
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
   }
 }

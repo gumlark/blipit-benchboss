@@ -51,5 +51,5 @@ it("keeps license attribution and bug reporting accessible from standalone URLs"
   expect(screen("/contact")).toContain(
     "mailto:hello@gumlark.com?subject=BlipIt%20Hockey%20Dynasty",
   );
-  expect(screen("/contact")).toContain('href="https://github.com/gumlark/blipit-ice"');
+  expect(screen("/contact")).toContain('href="https://github.com/gumlark/blipit-dynasty"');
 });

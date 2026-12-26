@@ -1,0 +1,14 @@
+name: Stop checks on closed pull requests
+# A skipped "check" on close would be accepted as a successful required check.
+on:
+  pull_request:
+    types: [closed]
+permissions: {}
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 0

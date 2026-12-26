@@ -8,7 +8,10 @@ test("Legends-style studio footer supports ordinary links, updates and offline r
   const footer = page.getByRole("contentinfo");
   const link = (name: string | RegExp) => footer.getByRole("link", { name });
   await expect(link("A Gumlark game")).toHaveAttribute("href", /^https:\/\/gumlark\.com\//);
-  await expect(link("Report a bug or idea")).toHaveAttribute("href", /blipit-ice\/issues\/new$/);
+  await expect(link("Report a bug or idea")).toHaveAttribute(
+    "href",
+    /blipit-dynasty\/issues\/new$/,
+  );
   await expect(footer.getByRole("link")).toHaveCount(6);
   const size = await footer
     .getByRole("link")

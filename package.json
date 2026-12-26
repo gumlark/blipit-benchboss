@@ -14,6 +14,8 @@
     "packages/*"
   ],
   "scripts": {
+    "release": "node scripts/release.ts cut",
+    "release:check": "node scripts/release.ts check",
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "node scripts/arena-files.mjs && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
