@@ -19,3 +19,9 @@ Node 24.24.0 with pinned Yarn install, node node_modules/vitest/vitest.mjs run (
 - The title is BlipIt Hockey Dynasty. Package IDs, database keys, Vercel project and repository retain Ice. Contact is hello@gumlark.com. Existing historical commits are preserved.
 - Integrated validated shootouts, TV controls on the rink, stats drilldowns, streak ordering on reload and interruption-safe calls. Five simulation sweeps in docs/realism.md. See docs/ci.md for browser commands. Local checks with Node 24, yarn lint, yarn typecheck and yarn test passed 168 tests. Browser checks use the Playwright container and one worker to avoid parallel software renderer contention.
 - Additional priorities after this push are human body geometry, skating, stick reach, screen captures and an editor comparison against the updated read-only master 00d250f25aeab8eeb336a0cc2c6f962565f20f8f. Keep investigating the longest recorded shifts.
+
+## 2026-12-25 through 6d16be0
+
+- Verified GitHub account attribution for 7efb9ba, direct push through 6d16be0 and the disabled deployment rule. No automatic deployment appeared on that push.
+- Integrated ef2a05a through 3522f59 for clash-safe kits, 30 faces, full-body rigs, suited bench staff, seated fans, skater and goalie helmets, editor details, goalie decision logic, calls and records. e9aa401 relieves overdue skaters. 5f8e92b adapts the league-led launch of Legends PR 584. 6d16be0 keeps saved units on replay and the result hidden.
+- Node 24 with yarn typecheck, yarn lint, yarn test (218 passed) and yarn build. Browser checks use the pinned Playwright container. Current assignments in swarm-status.md cover compact division editing, league cards, rendering cost, real-time motion, regression checks and accessibility. Recheck desktop and phone on exact pushed revision before publishing.

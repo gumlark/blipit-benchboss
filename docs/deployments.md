@@ -19,3 +19,7 @@ The CLI still listed 65ddbcb as the latest ready deployment after pushes through
 ## 2026-12-25, manual Git deployment blocked
 
 The push through 0f89913 passed both check and browser jobs in run 51877477529. No automatic build appeared. At 20:32 Eastern the owner manually requested a Git build. Vercel blocked dpl_8qTG19veSihpbrPbZ5C5YY1g1B3Y before a build because the public feedback address was unlinked to GitHub. Production still served 65ddbcb. Reinstated the authenticated account for new commits using its private GitHub address. Retained git.deploymentEnabled false. Removed the blanket exit-zero build command to allow owner-requested Git builds. Verify the next push and deployment independently.
+
+## 2026-12-25, Git identity and verification
+
+[Production](https://blipit-ice.vercel.app) served 7efb9ba20e73b04e9a349fdf746b0d8db22fdaad through dpl_Bm18UUcMDHZgWdiJseqxjoGyZpvV. GitHub resolved the owner account. Vercel recorded Git as the source and did not distinguish a dashboard request from a push in the returned metadata. CI run 51878274120 passed, along with desktop and phone intro, Classic, TV, instant final, replay, offline teams and contact checks against the clean build and production. Try the Hockey Dynasty title and TV controls. This build predates the human rig, editor overhaul and league-led home. The subsequent push through 6d16be0 left that production deployment unchanged.

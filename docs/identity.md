@@ -8,7 +8,7 @@ The Gumlark family wordmark outlines in scripts/brand/wordmark.svg and curled mo
 
 ## Camera still
 
-The title image is a clean high-quality render of real in-game play, with the ordinary scene, rig, crowd and skates. No generated person or external photo is used. With the app running in development, open [/scripts/cover.html?tick=1570&eye=-38,6,26&target=-53,2.3,16&fov=26&seed=winter0](http://localhost:5173/scripts/cover.html?tick=1570&eye=-38,6,26&target=-53,2.3,16&fov=26&seed=winter0) at 1220 × 510 with a scale of 1.6. Capture the rendered canvas as a JPEG at quality 95 after the play settles. The original frame was taken using the engine and scene of 6fcdb4a. A change to simulation behavior can move the players in later builds. The page's overlay gradients and responsive framing are in src/app.css.
+The title image is a clean high-quality render of real in-game play, with the ordinary scene, rig, crowd and skates. No generated person or external photo is used. With the app running in development, open [/scripts/cover.html?tick=1141&eye=20,3,0&target=-2,2.55,-12&fov=22&seed=winter0](http://localhost:5173/scripts/cover.html?tick=1141&eye=20,3,0&target=-2,2.55,-12&fov=22&seed=winter0) at 1220 × 510 with a scale of 1.6. Capture the rendered canvas as a JPEG at quality 95 after the play settles. The refreshed image in 5f8e92b shows the new player kit and real bench staff from 2baafe0. A change to simulation behavior can move the players in later builds. The page's overlay gradients and responsive framing are in src/app.css.
 
 ## Broadcast components
 
