@@ -25,7 +25,14 @@ import {
   Toggle,
 } from "@blipit/sports-core/ui";
 import { clock } from "@blipit/sports-core/playback";
-import { makeLeague, finalize, type Team, type Season, type Box } from "@blipit/league";
+import {
+  makeLeague,
+  matchUniforms,
+  finalize,
+  type Team,
+  type Season,
+  type Box,
+} from "@blipit/league";
 import { start, type Game } from "@blipit/engine";
 import {
   openStore,
@@ -57,7 +64,7 @@ const buttons = [
   ["/help", "Help", BookOpen],
 ] as const;
 const Brand = () => <img alt="BlipIt Hockey Dynasty" width={158} height={45} src="/logo.svg" />;
-import { matchUniforms } from "@blipit/league";
+import { homeLeagues, progress } from "./homeLeagues";
 function Home({
   go,
   slots,
@@ -69,8 +76,7 @@ function Home({
   seasons: Season[];
   launch: (g: Game, seasonId: string) => void;
 }) {
-  const live = slots.find((x) => x.game.phase !== "final"),
-    active = seasons.filter((s) => !s.champion);
+  const { active, solo, games, leagueLabel, leagueRoute } = homeLeagues(seasons, slots);
   return (
     <div className="stack home">
       <div className="hero">
@@ -81,32 +87,72 @@ function Home({
           <h1>
             <img src="/images/wordmark.svg" alt="BlipIt Hockey Dynasty" width="880" height="355" />
           </h1>
-          <p>Build a team. Call the lines. Chase the Cup.</p>
-          <div className="row">
-            <button className="primary" onClick={() => go("/exhibition/new")}>
-              <Play size={18} fill="currentColor" />
-              New exhibition game
+          <p>Build your roster. Coach a season. Chase the Cup.</p>
+          <div className="row league-ctas">
+            <button
+              className="primary league-first"
+              aria-label={leagueLabel}
+              onClick={() => go(leagueRoute)}
+            >
+              <Trophy size={20} />
+              <span>
+                {leagueLabel}
+                {solo && <small>{progress(solo)}</small>}
+              </span>
             </button>
-            <button onClick={() => go("/leagues/new")}>
-              <Trophy size={19} />
-              Start a league
+            <button onClick={() => go("/exhibition/new")}>
+              <Play size={17} fill="currentColor" /> New exhibition game
             </button>
           </div>
         </div>
       </div>
-      {live && (
-        <button className="between resume" onClick={() => launch(live.game, live.seasonId)}>
-          <Play size={18} /> Resume · {live.label} · {period(live.game.period)}{" "}
-          {clock(live.game.clock)}
-          <ChevronRight />
-        </button>
+      {games.length > 0 && (
+        <section className="home-games" aria-label="Games in progress">
+          <h2>Games in progress</h2>
+          <div className="ongoing">
+            {games.map(({ slot, league }) => {
+              const game = slot.game;
+              return (
+                <button
+                  key={game.id}
+                  className="resume"
+                  onClick={() => launch(game, slot.seasonId)}
+                >
+                  <Play size={18} fill="currentColor" />
+                  <span>
+                    <small>
+                      {league?.name ?? "Exhibition"} · {period(game.period)} {clock(game.clock)}
+                    </small>
+                    Resume · {slot.label}
+                  </span>
+                  <b>
+                    {game.teams[0].abbr} {game.score[0]} – {game.score[1]} {game.teams[1].abbr}
+                  </b>
+                  <ChevronRight size={18} />
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
-      {active.slice(0, 3).map((s) => (
-        <button key={s.id} className="between" onClick={() => go("/leagues/" + s.id)}>
-          Continue {s.name} · Day {s.day}
-          <ChevronRight />
-        </button>
-      ))}
+      {active.length > 1 && (
+        <section className="home-games" aria-label="Your leagues">
+          <h2>Your leagues</h2>
+          <div className="ongoing">
+            {active.slice(0, 3).map((s) => (
+              <button className="resume" key={s.id} onClick={() => go("/leagues/" + s.id)}>
+                <Trophy size={19} />
+                <span>
+                  Continue {s.name}
+                  <small>{progress(s)}</small>
+                </span>
+                <ChevronRight size={18} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="home-links">
         {buttons.slice(0, 4).map(([to, name, Icon], i) => (
           <button key={to} onClick={() => go(to)}>

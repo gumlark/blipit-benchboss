@@ -512,3 +512,73 @@ footer button {
     flex-wrap: wrap;
   }
 }
+
+.hero .league-ctas {
+  align-items: stretch;
+}
+.league-first span {
+  display: block;
+  max-width: 19ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.league-first small,
+.resume small {
+  display: block;
+  font-weight: 550;
+  font-size: 0.79rem;
+  opacity: 0.88;
+  line-height: 1.62;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-games h2 {
+  font-size: 1.45rem;
+  letter-spacing: 0.012em;
+  margin: 0 0 0.6rem;
+}
+.ongoing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 0.65rem;
+}
+.ongoing .resume {
+  text-align: left;
+  min-width: 0;
+  gap: 0.68rem;
+  border-color: #265373;
+  background: linear-gradient(105deg, #11344f, #0b1f34);
+}
+.ongoing .resume:hover {
+  border-color: var(--accent);
+}
+.ongoing .resume span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ongoing .resume small {
+  color: #c7d9eb;
+}
+.ongoing .resume b {
+  color: #fff;
+  white-space: nowrap;
+  font-family: var(--heading);
+  font-size: 1.18rem;
+  letter-spacing: 0.025em;
+}
+@media (max-width: 560px) {
+  .ongoing .resume {
+    padding: 0.75rem;
+  }
+  .ongoing .resume > svg:last-child {
+    display: none;
+  }
+  .league-first span {
+    max-width: 85%;
+  }
+  .hero .league-ctas {
+    gap: 0.55rem;
+  }
+}
