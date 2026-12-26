@@ -150,3 +150,7 @@ The editor checks used real Chrome keyboard events, touch emulation and changes 
 Pitch, runner and batting decisions become pressure, support, shot and substitution decisions. Ballpark weather does not alter indoor ice. Hockey players legally return after changes. Ice uses skater and goalie budgets instead of three baseball hitting/pitching attributes. A club cannot play short of the required dressed roster. Imported baseball saves are unrelated databases to leave intact. External analytics, session recording and production submission are outside the requested browser-local game.
 
 The Legends editor exposes no team or player file controls. `CustomTeamEditor.test.tsx` explicitly expects no import or export buttons. Its `src/features/customTeams/storage/customTeamStore.ts` includes JSON storage functions. The deletion section of `teams.mdx` explains that users cannot transfer teams between browsers. Ice similarly keeps rosters on the device.
+
+## Shared components follow-up on draft PR 3
+
+The [current screen comparison](shared-interface.md) follows Legends PR 587. Core 0.5.1 is integrated at 6582ac3. Both editors retain an editable 3D preview and a drawn fallback. Full and face resets passed desktop and mobile WebGL pixel comparisons. The Core 0.6 reader, keyboard search, direct topic URLs and in-match help with a live coaching decision passed the initial native Chrome pass. Final shared controls and the full accessibility suite need a repeat against the release. See [progress](implementation-status.md).

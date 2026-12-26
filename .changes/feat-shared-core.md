@@ -10,3 +10,4 @@ level: minor
 - Find teams by name and keep your edits if another tab saves first.
 - Protect previous exhibitions when storage fills up and recover a missing career record from a completed game.
 - See when you can switch goalies and when pulling one can cost a standings point.
+- Zoom in on a player’s face, turn the uniform and reset the view without losing your edits.
