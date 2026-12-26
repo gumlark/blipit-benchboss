@@ -1,7 +1,18 @@
+import { PlayerSheet } from "./PlayerSheet";
+import { Totals } from "./statGrid";
+export { Totals } from "./statGrid";
 import * as React from "react";
 import { Table, TeamBadge, Segments } from "@blipit/sports-core/ui";
 import { clock } from "@blipit/sports-core/playback";
-import { rates, sumStats, type Team, type Box, type Player, type Stats } from "@blipit/league";
+import {
+  rates,
+  sumStats,
+  type Team,
+  type Box,
+  type Season,
+  type Player,
+  type Stats,
+} from "@blipit/league";
 import type { RecordGame } from "./store";
 type Go = (path: string) => void;
 export const period = (n: number) => (n <= 3 ? "P" + n : n === 4 ? "OT" : n - 3 + "OT");
@@ -37,99 +48,7 @@ export function Score({
   );
 }
 
-const skaterHeaders = [
-  "G",
-  "A",
-  "PTS",
-  "SOG",
-  "+/−",
-  "PIM",
-  "PPG",
-  "SHG",
-  "TOI",
-  "FO",
-  "BLK",
-  "HIT",
-  "TA",
-  "Shifts",
-];
-const goalieHeaders = [
-  "SA",
-  "SV",
-  "GA",
-  "SV%",
-  "GAA",
-  "SO",
-  "TOI",
-  "G",
-  "A",
-  "PTS",
-  "SOG",
-  "PIM",
-  "TA",
-];
-function statCells(v: Stats, goalie: boolean) {
-  if (goalie)
-    return [
-      v.against,
-      v.saves,
-      v.against - v.saves,
-      v.against ? (rates(v).sv * 100).toFixed(1) : "—",
-      v.toi ? rates(v).gaa.toFixed(2) : "—",
-      v.shutouts,
-      clock(v.toi),
-      v.goals,
-      v.assists,
-      <b>{v.goals + v.assists}</b>,
-      v.shots,
-      v.pim,
-      v.takeaways,
-    ];
-  return [
-    v.goals,
-    v.assists,
-    <b>{v.goals + v.assists}</b>,
-    v.shots,
-    v.plus,
-    v.pim,
-    v.pp,
-    v.sh,
-    clock(v.toi),
-    v.fo + "/" + v.draws,
-    v.blocks,
-    v.hits,
-    v.takeaways,
-    v.shifts,
-  ];
-}
-type Row = { p: Player; v: Stats; games?: number };
-type Career = Row & { games: number; club: string };
-export function Totals({ rows, select }: { rows: Row[]; select: (p: Player) => void }) {
-  return (
-    <div className="stack">
-      {[false, true].map((goalie) => {
-        const group = rows.filter((r) => (r.p.position === "G") === goalie);
-        return group.length ? (
-          <Table
-            key={String(goalie)}
-            headers={[
-              goalie ? "Goalies" : "Skaters",
-              "GP",
-              ...(goalie ? goalieHeaders : skaterHeaders),
-            ]}
-            rows={group.map(({ p, v, games }) => [
-              <button className="link" onClick={() => select(p)}>
-                #{p.number} {p.name}
-              </button>,
-              games ?? +(v.toi > 0),
-              ...statCells(v, goalie),
-            ])}
-          />
-        ) : null;
-      })}
-    </div>
-  );
-}
+type Career = { p: Player; v: Stats; games: number; club: string };
 export function Scoring({ teams, box }: { teams: Team[]; box: Pick<Box, "goals"> }) {
   const player = (i: number) => teams[+(i >= 20)].players[i % 20].name;
   return (
@@ -278,11 +197,11 @@ export function leaders(rows: Career[], metric: Category) {
     .sort((a, b) => direction * (metrics[metric](a.v) - metrics[metric](b.v)) || b.v.toi - a.v.toi);
 }
 
-type Props = { path: string; records: RecordGame[]; go: Go; teams: Team[] };
+type Props = { seasons?: Season[]; path: string; records: RecordGame[]; go: Go; teams: Team[] };
 export function Records(props: Props) {
   return <RecordPage key={props.path} {...props} />;
 }
-function RecordPage({ path, records, go, teams }: Props) {
+function RecordPage({ path, records, go, teams, seasons = [] }: Props) {
   const [, , section, third, fourth] = path.split("/");
   const playerId = section === "players" ? third : third === "players" ? fourth : undefined;
   const clubId = section === "game" || section === "players" ? undefined : section;
@@ -367,26 +286,35 @@ function RecordPage({ path, records, go, teams }: Props) {
   }
   if (clubId && !club) return missing("This club is unavailable on this device.");
   if (playerId && !player) return missing("This player has no record for this selection.");
-  const gameLink = (g: RecordGame) => (
-    <button className="link" onClick={() => openGame(g)}>
-      {g.teams[0].abbr} at {g.teams[1].abbr}
-    </button>
-  );
+  if (player) {
+    const clubsForPlayer = [...available.values()].filter(
+      (t) =>
+        t.players.some((p) => p.id === player.id) ||
+        records.some((g) =>
+          g.teams.some((c) => c.id === t.id && c.players.some((p) => p.id === player.id)),
+        ),
+    );
+    const team = club ?? clubs.get(selected?.club ?? "") ?? clubsForPlayer[0];
+    if (!team) return missing("Club unavailable.");
+    return (
+      <PlayerSheet
+        team={team}
+        player={player}
+        records={records}
+        seasons={seasons}
+        club={clubId}
+        clubs={clubsForPlayer}
+        go={go}
+      />
+    );
+  }
   const scoreLine = (b: Box) =>
     b.score.join(" – ") + " · " + (b.shootout.some(Boolean) ? "SO" : period(b.period));
   return (
     <div className="stack">
       <div className="row between">
-        {player && club ? (
-          <button className="link" onClick={() => go(clubPath)}>
-            ← {club.name}
-          </button>
-        ) : club || player ? (
-          back
-        ) : (
-          <h1>Career stats</h1>
-        )}
-        {!player && (
+        {club ? back : <h1>Career stats</h1>}
+        {
           <label>
             Club
             <select
@@ -401,46 +329,17 @@ function RecordPage({ path, records, go, teams }: Props) {
               ))}
             </select>
           </label>
-        )}
+        }
       </div>
-      {player ? (
-        <section className="card stack">
-          <div className="row between">
-            <h1>{player.name}</h1>
-            <strong>
-              #{player.number} · {player.position} ·{" "}
-              {player.position === "G" ? "Catches" : "Shoots"} {player.hand}
-            </strong>
-          </div>
-          <div className="row">
-            {[...available.values()]
-              .filter(
-                (t) =>
-                  t.players.some((p) => p.id === player.id) ||
-                  records.some((g) =>
-                    g.teams.some((c) => c.id === t.id && c.players.some((p) => p.id === player.id)),
-                  ),
-              )
-              .map((t) => (
-                <button key={t.id} onClick={() => go("/stats/" + t.id + "/players/" + player.id)}>
-                  <TeamBadge team={t} size={30} />
-                </button>
-              ))}
-            {club && <button onClick={() => go("/stats/players/" + player.id)}>All clubs</button>}
-          </div>
-          {selected && <Totals rows={[selected]} select={() => go(clubPath)} />}
-        </section>
-      ) : (
-        club && (
-          <div className="row between">
-            <h1>
-              {club.city} {club.name}
-            </h1>
-            {teams.some((t) => t.id === club.id) && (
-              <button onClick={() => go("/teams/" + club.id + "/edit")}>Edit team</button>
-            )}
-          </div>
-        )
+      {club && (
+        <div className="row between">
+          <h1>
+            {club.city} {club.name}
+          </h1>
+          {teams.some((t) => t.id === club.id) && (
+            <button onClick={() => go("/teams/" + club.id + "/edit")}>Edit team</button>
+          )}
+        </div>
       )}
       <Segments
         label="Competition"
@@ -454,122 +353,99 @@ function RecordPage({ path, records, go, teams }: Props) {
       {!log.length ? (
         <div className="card stack">
           <p>
-            {player
-              ? "No ice time in this selection."
-              : scope === "All games"
-                ? "No completed games yet. Finish a game to start this record."
-                : "No completed games in this competition."}
+            {scope === "All games"
+              ? "No completed games yet. Finish a game to start this record."
+              : "No completed games in this competition."}
           </p>
           <button onClick={() => go("/exhibition/new")}>New exhibition game</button>
         </div>
       ) : (
         <>
-          {!player && (
-            <>
-              <section className="card stack">
-                <h2>{club ? "Club record" : "Team records"}</h2>
-                <Table
-                  headers={["Club", "GP", "W", "L", "OTL", "GF", "GA", "DIFF", "Streak", "Last 10"]}
-                  rows={totals.map(({ t, r }) => [
-                    <button className="link" onClick={() => go("/stats/" + t.id)}>
-                      {t.name}
-                    </button>,
-                    r.gp,
-                    r.w,
-                    r.l,
-                    r.ot,
-                    r.gf,
-                    r.ga,
-                    r.diff > 0 ? "+" + r.diff : r.diff,
-                    r.streak,
-                    r.last10,
-                  ])}
-                />
-                <small>Last 10 · Wins, losses, overtime losses</small>
-              </section>
-              <section className="card stack">
-                <div className="row between">
-                  <h2>Career leaders</h2>
-                  <label>
-                    Rank by
-                    <select value={metric} onChange={(e) => sort(e.target.value as Category)}>
-                      {Object.keys(metrics).map((m) => (
-                        <option key={m}>{m}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                {isRate(metric) && (
-                  <p className="muted">Minimum 20 minutes in goal and 20 shots faced.</p>
-                )}
-                {rankings.length ? (
-                  <Table
-                    headers={["Player", "Club", "GP", metric]}
-                    rows={rankings.slice(0, 8).map((row, i) => [
-                      <button className="link" onClick={() => showPlayer(row.p)}>
-                        {i + 1}. {row.p.name}
-                      </button>,
-                      available.get(row.club)?.abbr,
-                      row.games,
-                      <strong>{formatLeader(metric, metrics[metric](row.v))}</strong>,
-                    ])}
-                  />
-                ) : (
-                  <p>No qualifying games yet.</p>
-                )}
-              </section>
-              <section className="card stack">
-                <div className="row between">
-                  <h2>Player totals</h2>
-                  <Segments
-                    label="Player type"
-                    values={["Skaters", "Goalies"]}
-                    value={role}
-                    change={choose}
-                  />
-                </div>
-                <label>
-                  Find a player
-                  <input type="search" value={q} onChange={(e) => set(e.target.value)} />
-                </label>
-                {roster.length ? (
-                  <Totals rows={roster} select={showPlayer} />
-                ) : (
-                  <p>No matches in this group.</p>
-                )}
-              </section>
-            </>
-          )}
+          <section className="card stack">
+            <h2>{club ? "Club record" : "Team records"}</h2>
+            <Table
+              headers={["Club", "GP", "W", "L", "OTL", "GF", "GA", "DIFF", "Streak", "Last 10"]}
+              rows={totals.map(({ t, r }) => [
+                <button className="link" onClick={() => go("/stats/" + t.id)}>
+                  {t.name}
+                </button>,
+                r.gp,
+                r.w,
+                r.l,
+                r.ot,
+                r.gf,
+                r.ga,
+                r.diff > 0 ? "+" + r.diff : r.diff,
+                r.streak,
+                r.last10,
+              ])}
+            />
+            <small>Last 10 · Wins, losses, overtime losses</small>
+          </section>
+          <section className="card stack">
+            <div className="row between">
+              <h2>Career leaders</h2>
+              <label>
+                Rank by
+                <select value={metric} onChange={(e) => sort(e.target.value as Category)}>
+                  {Object.keys(metrics).map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {isRate(metric) && (
+              <p className="muted">Minimum 20 minutes in goal and 20 shots faced.</p>
+            )}
+            {rankings.length ? (
+              <Table
+                headers={["Player", "Club", "GP", metric]}
+                rows={rankings.slice(0, 8).map((row, i) => [
+                  <button className="link" onClick={() => showPlayer(row.p)}>
+                    {i + 1}. {row.p.name}
+                  </button>,
+                  available.get(row.club)?.abbr,
+                  row.games,
+                  <strong>{formatLeader(metric, metrics[metric](row.v))}</strong>,
+                ])}
+              />
+            ) : (
+              <p>No qualifying games yet.</p>
+            )}
+          </section>
+          <section className="card stack">
+            <div className="row between">
+              <h2>Player totals</h2>
+              <Segments
+                label="Player type"
+                values={["Skaters", "Goalies"]}
+                value={role}
+                change={choose}
+              />
+            </div>
+            <label>
+              Find a player
+              <input type="search" value={q} onChange={(e) => set(e.target.value)} />
+            </label>
+            {roster.length ? (
+              <Totals rows={roster} select={showPlayer} />
+            ) : (
+              <p>No matches in this group.</p>
+            )}
+          </section>
           <section className="card stack">
             <div className="row between">
               <h2>Game log</h2>
               <small>{log.length} games</small>
             </div>
-            {player ? (
-              <Table
-                headers={[
-                  "Matchup",
-                  "Final",
-                  ...(player.position === "G" ? goalieHeaders : skaterHeaders),
-                ]}
-                rows={log
-                  .slice(0, limit)
-                  .map((g) => [
-                    gameLink(g),
-                    scoreLine(g.box),
-                    ...statCells(appearance(g, player.id, clubId)!.v, player.position === "G"),
-                  ])}
-              />
-            ) : (
-              log.slice(0, limit).map((g) => (
-                <button key={g.box.id} className="row between" onClick={() => openGame(g)}>
-                  <span>
-                    {g.teams[0].name} at {g.teams[1].name}
-                  </span>
-                  <strong>{scoreLine(g.box)}</strong>
-                </button>
-              ))
-            )}
+            {log.slice(0, limit).map((g) => (
+              <button key={g.box.id} className="row between" onClick={() => openGame(g)}>
+                <span>
+                  {g.teams[0].name} at {g.teams[1].name}
+                </span>
+                <strong>{scoreLine(g.box)}</strong>
+              </button>
+            ))}
             {limit < log.length && (
               <button onClick={() => show((n) => n + 20)}>Show more games</button>
             )}

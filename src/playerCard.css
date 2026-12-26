@@ -1,0 +1,17 @@
+.player-report {
+  width: min(100%, 1010px);
+  margin: 0 auto;
+}
+.player-report .card-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.player-report .card-controls button {
+  min-height: 44px;
+}
+.player-report .card-controls strong {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,208 @@
+/* Legends CareerCard ink and stock. Only the top stripe takes the actual club color. */
+.career-card {
+  container-type: inline-size;
+  color-scheme: light;
+  --stock: #faedd2;
+  --alt-paper: #f2e3c5;
+  --ink: #0a2624;
+  --ink-label: #12605e;
+  --ink-accent: #994200;
+  --rule: #cdb98f;
+  background: var(--stock);
+  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-top: 8px solid;
+  border-radius: 14px;
+  padding: clamp(0.8rem, 2vw, 1.45rem);
+  box-shadow: 0 10px 22px #02091240;
+}
+.career-card header {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.6rem, 2.5cqw, 1.4rem);
+  padding-bottom: 1rem;
+  border-bottom: 2px solid var(--ink);
+}
+.career-card .card-number {
+  font-size: clamp(2.4rem, 10cqw, 4rem);
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  color: var(--ink-accent);
+}
+.career-card .card-who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.career-card h1 {
+  color: var(--ink);
+  font-size: clamp(1.7rem, 6cqw, 2.45rem);
+  line-height: 1.07;
+}
+.career-card header p {
+  color: var(--ink-label);
+  font-weight: 650;
+  line-height: 1.25;
+  margin-top: 0.25rem;
+}
+.career-card header svg {
+  width: clamp(44px, 16cqw, 74px);
+  height: auto;
+  flex-shrink: 0;
+}
+.card-grid {
+  overflow-x: auto;
+  padding: 2px 0;
+  scrollbar-width: thin;
+}
+.career-card :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.career-card table {
+  font-size: 1rem;
+}
+.career-card td,
+.career-card th {
+  color: inherit;
+  padding: 0.48rem min(0.5rem, 1cqw);
+  border-color: var(--rule);
+}
+.career-card thead th {
+  color: var(--ink-label);
+  font-weight: 750;
+  font-size: 0.86rem;
+}
+.career-card abbr {
+  text-decoration: none;
+}
+.career-card tbody th {
+  white-space: normal;
+  padding: 0.1rem 0;
+  min-width: 5rem;
+  overflow-wrap: anywhere;
+}
+.career-card .card-band th {
+  background: var(--ink-label);
+  color: var(--stock);
+  letter-spacing: 0.04em;
+  font-weight: 750;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.86rem;
+}
+.career-card tbody tr:nth-child(odd):not(.card-total) {
+  background: var(--alt-paper);
+}
+.career-card tr[data-active="true"] {
+  box-shadow: inset 4px 0 var(--ink-accent);
+  font-weight: 800;
+}
+.career-card .card-total {
+  color: var(--ink-accent);
+  border-top: 2px solid var(--ink);
+  font-weight: 800;
+}
+.career-card tbody button,
+.career-card tbody button:is(:hover, :active, [aria-pressed]) {
+  background: none;
+  color: inherit;
+  text-align: left;
+  justify-content: center;
+  align-items: start;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.3rem 0.65rem;
+  font: inherit;
+  font-weight: 750;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.career-card tbody button:hover {
+  background: #12605e14;
+}
+.career-card tbody button[aria-pressed="true"] {
+  text-decoration-thickness: 3px;
+}
+.career-card tbody button small {
+  display: block;
+  color: var(--ink-label);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.career-card .card-fact {
+  border: 1px solid var(--rule);
+  background: var(--alt-paper);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+}
+.career-card .card-fact strong {
+  color: var(--ink-accent);
+}
+.card-message {
+  margin-top: 0.8rem;
+}
+.card-more {
+  display: none;
+}
+.card-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+@container (max-width: 55rem) {
+  .career-card .card-extra {
+    display: none;
+  }
+  .card-more {
+    display: flex;
+    gap: 0.3rem 1rem;
+    flex-wrap: wrap;
+    margin: 0.9rem 0 0.25rem;
+    font-size: 0.92rem;
+  }
+  .card-more div {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .card-more dt {
+    color: var(--ink-label);
+    font-weight: 650;
+  }
+  .card-more dd {
+    font-weight: 750;
+    margin: 0;
+  }
+  .career-card td {
+    padding-inline: 1.05cqw;
+  }
+}
+@container (max-width: 23rem) {
+  .career-card table,
+  .career-card header p {
+    font-size: 0.9rem;
+  }
+  .career-card thead th {
+    font-size: 0.78rem;
+  }
+  .career-card tr button {
+    font-size: 0.85rem;
+  }
+  .career-card tbody th {
+    min-width: 4.4rem;
+  }
+}

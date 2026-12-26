@@ -1,4 +1,5 @@
 import * as React from "react";
+export { CareerCard, type CardColumn, type CardRow } from "./CareerCard";
 import { crestPath } from "./crests";
 export { useMediaQuery } from "./media";
 export { AppHeader, SaveName, VolumeRow } from "./controls";

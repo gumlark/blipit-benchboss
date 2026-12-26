@@ -1,6 +1,8 @@
 import type { Game } from "@blipit/engine";
 import type { Box, Season, Team } from "@blipit/league";
+import type { RecordGame } from "../store";
 export interface SeasonProps {
+  records: RecordGame[];
   path: string;
   teams: Team[];
   seasons: Season[];

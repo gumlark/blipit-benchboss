@@ -1,3 +1,4 @@
+import { PlayerSheet } from "../PlayerSheet";
 import * as React from "react";
 import { Trophy, Medal, ChevronRight, ArrowLeft } from "lucide-react";
 import { Crest, Dialog, Segments, Table, TeamBadge } from "@blipit/sports-core/ui";
@@ -391,6 +392,13 @@ const statColumns = (r: Stats, goalie: boolean) =>
         r.against ? (rates(r).sv * 100).toFixed(1) + "%" : "—",
         r.toi ? rates(r).gaa.toFixed(2) : "—",
         r.shutouts,
+        r.against - r.saves,
+        r.goals,
+        r.assists,
+        r.goals + r.assists,
+        r.shots,
+        r.pim,
+        r.takeaways,
       ]
     : [
         time(r.toi),
@@ -405,11 +413,13 @@ const statColumns = (r: Stats, goalie: boolean) =>
         r.blocks,
         r.hits,
         r.fo + "/" + r.draws,
+        r.takeaways,
+        r.shifts,
       ];
 const statLabels = (goalie: boolean) =>
   goalie
-    ? ["TOI", "SA", "SV", "SV%", "GAA", "SO"]
-    : ["TOI", "G", "A", "PTS", "S", "+/−", "PIM", "PP", "SH", "BLK", "HIT", "FO"];
+    ? ["TOI", "SA", "SV", "SV%", "GAA", "SO", "GA", "G", "A", "PTS", "SOG", "PIM", "TA"]
+    : ["TOI", "G", "A", "PTS", "S", "+/−", "PIM", "PP", "SH", "BLK", "HIT", "FO", "TA", "Shifts"];
 export function TeamReport({
   season: s,
   go,
@@ -417,7 +427,14 @@ export function TeamReport({
   playerId,
   save,
   seasons,
-}: Detail & { index: number; playerId?: string; save: SeasonProps["save"]; seasons: Season[] }) {
+  records,
+}: Detail & {
+  records: SeasonProps["records"];
+  index: number;
+  playerId?: string;
+  save: SeasonProps["save"];
+  seasons: Season[];
+}) {
   const [confirm, show] = React.useState(false);
   const phaseKey = "ice:report:" + s.id + ":" + index;
   const [phase, setPhase] = React.useState<string>(() => {
@@ -441,17 +458,10 @@ export function TeamReport({
   const slot = team?.players.findIndex((p) => p.id === playerId) ?? -1;
   const player = team?.players[slot];
   const completed = s.games.filter((g) => g.box && inGame(g, index));
-  const games = completed.filter(
-    (f) =>
-      !!f.series === (phase === "Playoffs") &&
-      (!player || (slot < 20 && f.box!.stats[(f.away === index ? 0 : 20) + slot].toi > 0)),
-  );
+  const games = completed.filter((f) => !!f.series === (phase === "Playoffs"));
   const totals = seasonTotals(s, phase === "Playoffs" ? "playoffs" : "regular").filter(
     (r) => r.team === index,
   );
-  const previous = player
-    ? seasons.filter((other) => other.teams.some((t) => t.players.some((p) => p.id === player.id)))
-    : [];
   if (!team || !recordRow || (playerId && !player))
     return (
       <div className="card stack">
@@ -459,19 +469,27 @@ export function TeamReport({
         <button onClick={() => go(root(s))}>Back to league</button>
       </div>
     );
-  const roster = (goalie: boolean) =>
-    totals.filter((r) => r.slot >= 18 === goalie && (!player || slot === r.slot));
+  if (player)
+    return (
+      <PlayerSheet
+        team={team}
+        player={player}
+        records={records}
+        seasons={seasons}
+        go={go}
+        origin={{ season: s, index, slot, playoffs: phase === "Playoffs", change }}
+      />
+    );
+  const roster = (goalie: boolean) => totals.filter((r) => r.slot >= 18 === goalie);
   const reason = nextStarter(s, index);
   return (
     <div className="stack">
       <div className="row between">
-        <button onClick={() => go(player ? clubPath(s, index) : root(s))}>
+        <button onClick={() => go(root(s))}>
           <ArrowLeft size={16} />
-          {player ? team.name : "League"}
+          League
         </button>
-        {player ? (
-          <button onClick={() => go("/stats/players/" + player.id)}>Career stats</button>
-        ) : !s.champion && s.managed < 0 ? (
+        {!s.champion && s.managed < 0 ? (
           <button className="primary" onClick={() => show(true)}>
             Manage this team
           </button>
@@ -483,49 +501,22 @@ export function TeamReport({
           {record(recordRow)} · {recordRow.points} points
         </strong>
       </div>
-      {player ? (
-        <section className="card stack">
-          <h1>
-            #{player.number} · {player.name}
-          </h1>
-          <small>
-            {player.position} · {player.hand === "L" ? "Left" : "Right"} handed
-          </small>
-          {previous.length > 1 && (
-            <div className="row">
-              {previous.map((other) => {
-                const ti = other.teams.findIndex((t) => t.players.some((p) => p.id === player.id));
-                return (
-                  <button
-                    key={other.id}
-                    aria-pressed={s.id === other.id}
-                    onClick={() => go(clubPath(other, ti) + "/players/" + player.id)}
-                  >
-                    {other.name} · {other.year}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      ) : (
-        <div className="card stack">
-          <div className="row between">
-            <strong>
-              {recordRow.gf} GF · {recordRow.ga} GA · {diff(recordRow.diff)} differential
-            </strong>
-            <button className="link" onClick={() => go("/stats/" + team.id)}>
-              Club history
-            </button>
-          </div>
-          {!s.champion && (
-            <p>
-              Projected starter · {team.players[reason].name}{" "}
-              {reason !== team.starter ? "(rotation)" : ""}
-            </p>
-          )}
+      <div className="card stack">
+        <div className="row between">
+          <strong>
+            {recordRow.gf} GF · {recordRow.ga} GA · {diff(recordRow.diff)} differential
+          </strong>
+          <button className="link" onClick={() => go("/stats/" + team.id)}>
+            Club history
+          </button>
         </div>
-      )}
+        {!s.champion && (
+          <p>
+            Projected starter · {team.players[reason].name}{" "}
+            {reason !== team.starter ? "(rotation)" : ""}
+          </p>
+        )}
+      </div>
       <Segments
         label="Stats period"
         values={["Regular season", "Playoffs"]}
@@ -549,7 +540,7 @@ export function TeamReport({
             />
           </section>
         ))}
-      {!player && team.players.length > 20 && (
+      {team.players.length > 20 && (
         <section className="card">
           <small>Scratches</small>
           <div className="row">
@@ -563,9 +554,9 @@ export function TeamReport({
       )}
       <section className="card stack">
         <h2>Game log</h2>
-        {games.length && slot < 20 ? (
+        {games.length ? (
           <Table
-            headers={["Day · Matchup", "Score", ...(player ? statLabels(slot >= 18) : [])]}
+            headers={["Day · Matchup", "Score"]}
             rows={games
               .slice()
               .reverse()
@@ -574,15 +565,10 @@ export function TeamReport({
                   {g.day} · {s.teams[g.away].abbr} at {s.teams[g.home].abbr}
                 </button>,
                 resultLabel(g),
-                ...(player
-                  ? statColumns(g.box!.stats[(g.away === index ? 0 : 20) + slot], slot >= 18)
-                  : []),
               ])}
           />
         ) : (
-          <p className="muted">
-            {slot >= 20 ? "Scratched for this season." : "No games in this section yet."}
-          </p>
+          <p className="muted">No games in this section yet.</p>
         )}
       </section>
       {confirm && (
