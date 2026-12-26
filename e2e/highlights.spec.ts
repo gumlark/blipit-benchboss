@@ -65,16 +65,20 @@ test(
       const clock = scoreboard.locator(tv ? ".bug-clock b" : ".time b");
       await expect(score).toHaveText(final);
       await enter("Highlights");
+      // Freeze playback before inspecting the opening score. Leave the
+      // initial focus alone so the focus assertion still checks the app.
+      await page.keyboard.press("k");
       await expect(button("Next highlight")).toBeFocused();
+      await expect(button("Resume")).toBeEnabled();
       await expect(heading("Final recap")).toHaveCount(0);
       await expect(chapter).toHaveAttribute("aria-atomic", "true");
       await expect(chapter).toContainText("Highlight 1/" + scorers.length);
       await expect(chapter).toContainText(scorers[0]);
       await expect(scoreboard).toContainText("Replay");
       await expect(score).toHaveText(["0", "0"]);
-      await enter("Pause");
-      await expect(button("Resume")).toBeEnabled();
       await enter("Start this highlight again");
+      await expect(score).toHaveText(["0", "0"]);
+      await expect(button("Resume")).toBeEnabled();
       const firstClock = await clock.innerText();
       await enter("Next highlight");
       await expect(chapter).toContainText("Highlight 2/" + scorers.length);
