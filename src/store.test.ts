@@ -1,4 +1,5 @@
 import "fake-indexeddb/auto";
+import { qualities } from "@blipit/sports-core/quality";
 import { afterEach, vi } from "vitest";
 import { defaults, readPrefs, writePrefs, type Slot } from "./store";
 import { createSeason, finalize } from "@blipit/league";
@@ -8,6 +9,17 @@ import { it, expect } from "vitest";
 import { openStore, remember, decode } from "./store";
 import { makeLeague } from "@blipit/league";
 import { simulate, start, box } from "@blipit/engine";
+it.each(qualities)("persists the %s graphics tier without changing the view", (quality) => {
+  let raw = "";
+  vi.stubGlobal("localStorage", {
+    getItem: () => raw,
+    setItem: (_: string, value: string) => {
+      raw = value;
+    },
+  });
+  expect(writePrefs({ ...defaults, view: "3D", quality })).toBe(true);
+  expect(readPrefs()).toEqual({ ...defaults, view: "3D", quality });
+});
 it("survives IndexedDB close and checks versions before reading data", async () => {
   const [a, b] = makeLeague("vault");
   const game = start(a, b, "night", { periodSeconds: 30, otSeconds: 10 });
@@ -31,7 +43,7 @@ it("salvages valid options without trusting arbitrary preferences", () => {
     speed: "hyper",
     pace: "Brisk",
     view: "Radio",
-    quality: "Ultra",
+    quality: "Unknown quality",
     alerts: "yes",
     keys: 0,
     captions: true,

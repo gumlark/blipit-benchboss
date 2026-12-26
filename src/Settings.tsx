@@ -2,6 +2,36 @@ import * as React from "react";
 import { Pick, Toggle, VolumeRow } from "@blipit/sports-core/ui";
 import type { Prefs } from "./store";
 import { Downloads } from "./Downloads";
+import { qualities, type Quality, resolveQuality } from "@blipit/sports-core/quality";
+
+function PictureInfo({ quality }: { quality: Quality }) {
+  const [size, setSize] = React.useState("");
+  React.useEffect(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(".arena canvas");
+    if (!canvas) return;
+    function measure() {
+      if (canvas) setSize(canvas.width + " × " + canvas.height);
+    }
+    const observer = new MutationObserver(measure);
+    observer.observe(canvas, { attributes: true, attributeFilter: ["width", "height"] });
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <p className="muted" data-testid="picture-info">
+      {quality === "Auto"
+        ? "Auto · " + resolveQuality(quality) + " detail with adaptive resolution"
+        : quality === "Ultra"
+          ? "Ultra · highest detail, uses more graphics memory"
+          : quality === "Low"
+            ? "Low · fewer crowd details and effects"
+            : quality === "Medium"
+              ? "Medium · lighter crowd detail with ice effects"
+              : "High · detailed crowd and ice effects"}
+      {size ? " · " + size + " px" : ""}
+    </p>
+  );
+}
 const channels = [
   ["voice", "Voice"],
   ["crowd", "Crowd"],
@@ -110,11 +140,12 @@ export function Settings({
       <h3>Picture</h3>
       <Pick
         label="Graphics quality"
-        values={["Auto", "High", "Low"] as const}
+        values={qualities}
         value={p.quality}
         change={(quality) => update({ quality })}
       />
 
+      <PictureInfo quality={p.quality} />
       <Downloads />
       <p role="status">{note}</p>
       {transport && p.keys && (

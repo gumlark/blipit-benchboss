@@ -184,6 +184,15 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     ).toHaveAttribute("aria-expanded", "true");
     await expect(button(panel, "Close broadcast settings")).toBeFocused();
     await panel.getByLabel("Game speed").selectOption("Brisk");
+    const quality = panel.getByLabel("Graphics quality");
+    const canvas = page.locator(".arena canvas");
+    for (const tier of ["Low", "Medium", "High", "Ultra"]) {
+      await quality.selectOption(tier);
+      await expect(canvas).toHaveAttribute("data-quality", tier);
+      await expect(panel.getByTestId("picture-info")).toContainText(/\d+ × \d+ px/);
+    }
+    await quality.selectOption("Auto");
+    await expect(panel.getByTestId("picture-info")).toContainText("adaptive resolution");
     await panel.getByLabel("Camera", { exact: true }).selectOption("Free");
     await audit(page, "tv-settings");
     await page.keyboard.press("Escape");

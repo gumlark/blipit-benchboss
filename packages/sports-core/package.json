@@ -9,6 +9,7 @@
   },
   "exports": {
     "./hash": "./src/hash.ts",
+    "./quality": "./src/quality.ts",
     "./ui": "./src/ui.tsx",
     "./sound": "./src/sound.ts",
     "./stage": "./src/stage.ts",

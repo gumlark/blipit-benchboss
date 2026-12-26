@@ -1,3 +1,4 @@
+import { qualities, type Quality } from "@blipit/sports-core/quality";
 import { createRxDatabase, type RxCollection } from "rxdb";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import {
@@ -24,7 +25,7 @@ export type Prefs = {
   speed: string;
   pace: string;
   audio: AudioSettings;
-  quality: "Auto" | "High" | "Low";
+  quality: Quality;
   captions: boolean;
   alerts: boolean;
   replays: boolean;
@@ -88,7 +89,7 @@ function preferences(raw: unknown): Prefs {
     viewing: readViewing(p.viewing),
     speed: choice(p.speed, ["Slow", "Normal", "Fast", "Instant"], d.speed),
     pace: choice(p.pace, ["Realistic", "Brisk", "Fast", "Instant"], d.pace),
-    quality: choice(p.quality, ["Auto", "High", "Low"], d.quality),
+    quality: choice(p.quality, qualities, d.quality),
     audio: {
       mode: choice(audio.mode, ["Off", "Radio", "TV"], d.audio.mode),
       voice: volume("voice"),

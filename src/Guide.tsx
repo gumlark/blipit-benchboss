@@ -115,7 +115,7 @@ const topics: Topic[] = [
       ],
       [
         "Trouble with 3D",
-        "The rink needs WebGL 2. If the browser blocks it, use Classic or Radio. Try low quality on a slow device. Download 3D while connected before you rely on it offline.",
+        "The rink needs WebGL 2. If the browser blocks it, use Classic or Radio. Auto chooses a detail level and adjusts resolution during play. Low reduces crowd and ice effects. Medium keeps ice effects, High adds detail and Ultra increases resolution on supported screens. Broadcast settings show the actual drawing size. Download 3D while connected before you rely on it offline.",
       ],
     ],
   },

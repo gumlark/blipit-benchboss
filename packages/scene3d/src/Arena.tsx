@@ -10,6 +10,7 @@ import {
 } from "three";
 import type { Team } from "@blipit/league";
 import type { Frame } from "@blipit/engine";
+import { stageDetail, type Quality } from "@blipit/sports-core/quality";
 import {
   artwork,
   CameraDirector,
@@ -39,7 +40,7 @@ type Props = {
   still?: { eye: Vec3; target: Vec3; fov: number };
   teams: readonly Team[];
   camera: string;
-  quality: "Auto" | "High" | "Low";
+  quality: Quality;
   reduced: boolean;
   onError: (message: string) => void;
 };
@@ -192,7 +193,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       reduced === options.reduced
     )
       return false;
-    stage.setQuality(options.quality);
+    const level = stage.setQuality(options.quality);
     quality = options.quality;
     mode = options.camera;
     lastReplay = options.replayStation;
@@ -208,8 +209,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const hot = age >= 0 && age < 4;
     const p = f.puck;
     staff.update(f);
-    if (!idle && changed) slow = limit(slow + (dt > 0.086 ? 1 : -0.25), 0, 24);
-    const simple = quality === "Low" || (quality === "Auto" && slow >= 8);
+    if (quality !== "Auto") slow = 0;
+    else if (!idle && changed) slow = limit(slow + (dt > 0.086 ? 1 : -0.25), 0, 24);
+    const detail = stageDetail(level, slow >= 8, mode.startsWith("Seat"), reduced);
     crowd.react(
       reduced ? 0 : f.tick / 5,
       reduced ? -1 : age,
@@ -227,7 +229,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const duel = exchange(f);
     group.visible = !duel;
     eyes.clear();
-    effects.begin(changed ? previous : current, current, !simple && !reduced && !jumped);
+    effects.begin(changed ? previous : current, current, detail.effects && !jumped);
     for (let i = 0; i < 44; i++) {
       const fighter = i === duel?.a.i ? duel.a : i === duel?.b.i ? duel.b : undefined;
       const boxed = i < 40 && !active.has(i) ? penaltyBox(f, i) : undefined;
@@ -375,7 +377,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     puck.scale.setScalar(
       options.still ? 1 : limit(camera.position.distanceTo(group.position) / 42, 1, 1.85),
     );
-    crowd.detail(!simple || mode.startsWith("Seat"), camera);
+    crowd.detail(detail.richCrowd, camera);
     if (locator.visible) {
       locator.material.color.set(hot ? 0xdb402f : 0x00618d);
       locator.quaternion.copy(camera.quaternion);

@@ -13,6 +13,7 @@ import {
   type Object3D,
   type ColorRepresentation,
 } from "three";
+import { pixelLimits, resolveQuality, type BufferLimit, type Quality } from "../quality";
 import { FrameGovernor } from "./FrameGovernor";
 
 export function artwork(
@@ -61,14 +62,15 @@ export class Venue {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(45, 1, 0.08, 600);
   readonly renderer: WebGLRenderer;
-  private governor: FrameGovernor;
+  private governor?: FrameGovernor;
+  private readonly limit: BufferLimit;
   private observer: ResizeObserver;
   private request = 0;
   private last = 0;
   private failed = false;
   private stale = true;
-  private quality = "Auto";
-  private ratio = 1;
+  private quality: Quality = "Auto";
+  private level = resolveQuality(this.quality);
   constructor(
     readonly canvas: HTMLCanvasElement,
     private error: (message: string) => void,
@@ -81,14 +83,9 @@ export class Venue {
     if (!context)
       throw new Error("This view needs WebGL 2. Enable hardware acceleration or use Classic.");
     this.renderer = new WebGLRenderer({ canvas, context, antialias: true });
-    this.governor = new FrameGovernor(
-      { min: 0.65, max: Math.min(devicePixelRatio, 1.65) },
-      (ratio) => {
-        this.ratio = ratio;
-        this.resize();
-      },
-    );
-    this.ratio = this.governor.ratio;
+    const size = context.getParameter(context.MAX_RENDERBUFFER_SIZE) as number;
+    const viewport = context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array;
+    this.limit = { width: Math.min(size, viewport[0]), height: Math.min(size, viewport[1]) };
     this.observer = new ResizeObserver(this.resize);
     this.observer.observe(canvas);
     this.resize();
@@ -101,25 +98,29 @@ export class Venue {
   invalidate = () => {
     this.stale = true;
   };
-  setQuality(level: "Low" | "Auto" | "High") {
-    if (this.quality === level) return;
-    this.quality = level;
-    this.resize();
+  setQuality(quality: Quality) {
+    if (this.quality !== quality) {
+      this.quality = quality;
+      this.resize();
+    }
+    return this.level;
   }
   private resize = () => {
-    const w = Math.max(1, this.canvas.clientWidth),
-      h = Math.max(1, this.canvas.clientHeight);
-    this.renderer.setPixelRatio(
-      this.quality === "Auto"
-        ? this.ratio
-        : this.quality === "High"
-          ? Math.min(2, devicePixelRatio)
-          : 0.75,
-    );
-    this.renderer.setSize(w, h, false);
+    const w = Math.max(2, this.canvas.clientWidth),
+      h = Math.max(2, this.canvas.clientHeight);
+    const adaptive = this.quality === "Auto";
+    this.level = resolveQuality(this.quality);
+    this.canvas.dataset.quality = this.level;
+    const limits = pixelLimits(this.level, adaptive, devicePixelRatio, w, h, this.limit);
+    // Update size and ratio together, avoiding an oversized allocation at the previous size.
+    const apply = (ratio: number) => {
+      this.renderer.setDrawingBufferSize(w, h, ratio);
+      this.stale = true;
+    };
+    this.governor = adaptive ? new FrameGovernor(limits, apply) : undefined;
+    apply(limits.max);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.stale = true;
   };
   start(draw: (now: number, delta: number, dirty: boolean) => boolean) {
     const step = (now: number) => {
@@ -130,8 +131,8 @@ export class Venue {
         const fresh = draw(now, Math.min(0.1, delta), this.stale);
         if (fresh || this.stale) {
           this.renderer.render(this.scene, this.camera);
-          if (this.quality === "Auto") this.governor.sample(delta);
           this.stale = false;
+          this.governor?.sample(delta);
         }
       } catch {
         this.error("The graphics device could not draw this view. Try lower quality or Classic.");
