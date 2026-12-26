@@ -1,5 +1,11 @@
 # Blipit Ice progress
 
+## December 26 · protected shared UI branch
+
+Draft PR 3 uses the five official Core 0.6.1 packages. At 69cb58a the full GitHub matrix passed. The signed-in preview uses a separate origin from permanent staging. See [swarm status](swarm-status.md) for follow-up results and [deployments](deployments.md) for access and revision history. Portable .blipit restore verifies and opens a separate library, keeping the original. App upgrades preserve the origin, manifest id and existing database selection.
+
+The next changes are 1240201 for optional league replay settings, fb901e5 for Core 0.6.1, 9a00537 for staging identity, fdf6468 for continuous menu playback and 7652d20 for grips and skating. Keep contact and personal data out of shared preferences. The cross-sport audio investigation must separate music from alert volume and never send saves. Staging and production must remain isolated.
+
 Ice main cb9087db5ca217a7d74a8772604bb1c089736ecb was clean. Isolated feature/ice-rink. Removed tracked src and packages by path without reading them. Legends separate clean master checkout, commit in legends-parity.md. Node 24.24.0, pinned Yarn 4.19.0. Manager Mode follows the brief over the old CLAUDE file.
 
 Start with the engine and Classic. Follow with league, teams, audio, arena and acceptance evidence. Commands from ice with Node 24 use node .yarn/releases/yarn-4.19.0.cjs in place of yarn if needed. See legends-parity.md for pending checks.
@@ -38,7 +44,7 @@ Node 24.24.0 with pinned Yarn install, node node_modules/vitest/vitest.mjs run (
 - 0e9be92 pushed and verified against origin/main. The 280-test clean checkout reported 59.13% statements and 88.70% branches in the unit coverage run. The main entry was 249.69 kB gzip. Arena and Three load separately at 213.05 and 179.79 kB gzip. See docs/realism.md for retained seeds, shots, effects and measurement limits.
 - Repeatable real-shot covers are documented in docs/identity.md. Matched 390 and 1360 CSS pixel references from the Legends session and checked the Ice home at 320 and 768 as well. Header and title now share the same landmarks, league action and overflow navigation. The official goal diagram informs both meshes. See the [NHL rulebook](https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf#page=6).
 - Native review found the landscape toolbar was cut off, immediate pause needed starting players, a marker could cover a frozen glove and officials needed to physically release the puck. The menu test exposed a paused video stream without an initial frame. Address these in the next integrated revision. Validate production startup as well as typecheck because an earlier local split put a synchronous camera helper inside the lazy arena chunk.
-- Home music is First Shift, an original 32-bar stereo piece synthesized offline by packages/broadcast/src/homeMusic.ts. It waits for the studio sound, honors the music mixer and releases resources on navigation.
+- Menu music is [First Shift](hockey-music.md). It follows music volume, waits for the studio, continues during navigation and suspends during a game.
 
 ## December 25, 22:22 Eastern
 

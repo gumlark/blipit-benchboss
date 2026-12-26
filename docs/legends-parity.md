@@ -1,5 +1,9 @@
 # BlipIt Hockey Dynasty parity matrix
 
+## Shared UI checkpoint · December 26
+
+The [screen comparison](shared-interface.md) and [swarm checks](swarm-status.md) supplement the older reference below. Core 0.6.1 supplies components, TV, saves, config and the sport directory. Verified the shared help reader, editor look controls and backup review on desktop and phone. A shared league wizard, common editor navigation, recorded booth identity, board placement and physical PWA testing remain under review. The hockey adaptation retains team generation before the division draw, origin-specific saves, its own rink coordinates, coverage, bench actions and points rules.
+
 The source is [Legends master 1c3832f](https://github.com/gumlark/blipit-legends/tree/1c3832f0ce59842c7b61b225787442f6e1cbc9e8). [Reference audit](reference-audit.md) distinguishes running the application from reading its tests. Routes are in `src/router.tsx`. Below, a single slug in the source column denotes `e2e/tests/<slug>.spec.ts`, a help filename denotes `help-site/src/content/docs/`, and package names denote `packages/<name>/src/`. Ice paths are targets until verified. A row stays open if any named behavior lacks evidence.
 
 The club editor comparisons also include [Legends master 00d250f](https://github.com/gumlark/blipit-legends/tree/00d250f25aeab8eeb336a0cc2c6f962565f20f8f). The league-first home comparison follows [Legends proposal 584](https://github.com/gumlark/blipit-legends/pull/584) at `7372b59b`. A second pass at `2497ab30e` compared the transport, Settings, More, view switcher, idle controls, manager dock and decision values. These later comparisons supplement the first audit.

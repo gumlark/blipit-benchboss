@@ -13,3 +13,7 @@ level: minor
 - Zoom in on a player’s face, turn the uniform and reset the view without losing your edits.
 - Search Help and look up a rule during a game without using up your decision time.
 - Download a .blipit backup from Saves and restore it into a separate library on another device.
+- Skip the seed fields when starting a league. Advanced options still let you repeat a draw.
+- Hear a new arrangement of the BlipIt theme across menus and Help. Music pauses when you enter a game.
+- Spot staging by its labeled install icon, page title and test banner.
+- See new goalie catches, padded grips and planted blades at faceoffs.

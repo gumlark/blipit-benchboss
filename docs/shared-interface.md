@@ -1,10 +1,10 @@
 # Shared interface review
 
-[Legends PR 587](https://github.com/gumlark/blipit-legends/pull/587) is the reference for navigation, responsive layout and interaction order. Its review snapshot uses Core 0.4 and local implementations of several screens. This inventory compares Dynasty with the **Core 0.5.1 release** declared in its package manifests. The earlier Core UI source checkout is useful for reading the components. The published package declarations establish which APIs are available.
+[Legends PR 587](https://github.com/gumlark/blipit-legends/pull/587) is the reference for navigation, responsive layout and interaction order. The original reference used Core 0.4. Current adapters also use HelpReader, LookControls and BackupPanel from Core 0.6.1. This inventory compares Dynasty with the **Core 0.6.1 release** declared in its package manifests. The earlier Core UI source checkout is useful for reading the components. The published package declarations establish which APIs are available.
 
 ## Shared components in use
 
-- `@gumlark/blipit-core/progress` supplies the sports directory used in `src/identity.ts`. The shell and guide use Dynasty's identity. Portable progress export, import and browser handoff remain separate work.
+- `@gumlark/blipit-core/progress` supplies the sports directory used in `src/identity.ts`. The shell and guide use Dynasty's identity. The shared saves codec and BackupPanel support offline file export and reviewed restore in a separate library. Browser handoff remains separate work.
 - `@gumlark/blipit-components/react` provides `Brand` for the horizontal hockey logo. The `/game` entry point supplies the theme provider, navigation, page components and controls. `src/siteChrome.tsx` supplies hockey colors, scalable type and destinations.
 - `@blipit/sports-core` is the local workspace. Its studio adapter uses the shared intro, sound and completion hooks. Its UI adapter wraps `ModalShell`, re-exports shared choices, steps and tables, and supplies club artwork. Its career adapter maps hockey records to `CareerCard` and `StatTable`.
 - `@gumlark/blipit-tv` supplies transport, broadcast and More panels, the seat picker, binoculars, audio mixer, replay bar, fullscreen, shortcuts and idle controls. Dynasty passes hockey camera choices, arena geometry, replay events and management actions.
