@@ -76,7 +76,7 @@ export function frameShot(
       focus = [p.x, 1.2, z];
       width = 42;
     } else if (camera === "Goal line") {
-      eye = [sign * 87, 11, 44];
+      eye = [sign * 87, 11, 35.2];
       focus = [p.x, 1.7, z];
       width = 30;
     } else {

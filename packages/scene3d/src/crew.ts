@@ -1,5 +1,6 @@
 import type { Actor, Frame } from "@blipit/engine";
 import { limit } from "./skate";
+import { dropOfficial, officialHeight, drawPosition } from "./puckDrop";
 const smooth = (v: number) => v * v * (3 - 2 * v);
 
 export function exchange(frame: Frame) {
@@ -30,14 +31,15 @@ export function official(f: Frame, j: number, duel?: ReturnType<typeof exchange>
   const dir = j % 2 === 0 ? 1 : -1;
   const line = j >= 42;
   const faceoff = f.players.some((p) => p.action === "faceoff");
-  const dropping = faceoff && (f.puck.x === 0 ? 40 : f.puck.x > 0 ? 42 : 43) === j;
+  const dropping = faceoff && dropOfficial(f.puck.x) === j;
+  const placement = drawPosition(f, j);
   const x = dropping
-    ? f.puck.x
+    ? placement.x
     : line
       ? dir * 25 + limit((f.puck.x - dir * 25) * 0.18, -8, 8)
       : limit(f.puck.x * 0.64 + dir * 36, -88, 88);
   const y = dropping
-    ? f.puck.y - 3
+    ? placement.y
     : line
       ? -dir * 36
       : dir * (31 - Math.max(0, Math.abs(x) - 64) * 0.42);
@@ -104,7 +106,7 @@ export function officialPerson(i: number, base: import("@blipit/league").Player)
     skin: ["#dcad86", "#87583e", "#ebbd98", "#c98c63"][n],
     hair: ["#382b22", "#231e1a", "#895f36", "#29211f"][n],
     build: [3, 2, 3, 2][n],
-    height: [72, 74, 70, 73][n],
+    height: officialHeight[n],
     muscle: 3,
     helmet: undefined,
     gloves: undefined,

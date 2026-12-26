@@ -19,6 +19,8 @@ import {
   type Vec3,
 } from "@blipit/sports-core/stage";
 import { coverage, cameraEnd, resetShot } from "./coverage";
+import { puckDrop } from "./puckDrop";
+import { goalPuck, heldByGoalie } from "./goalPuck";
 import { iceEffects } from "./iceEffects";
 import { athlete } from "./kit";
 import { keeperRead } from "./athlete/goalie";
@@ -147,6 +149,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     quality = "",
     mode = "",
     reduced = false;
+  canvas.addEventListener("capture-frame", stage.invalidate);
   stage.start((now, dt, dirty) => {
     const options = preferences();
     const next = options.frame;
@@ -190,6 +193,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     reduced = options.reduced;
     const alpha = duration === 0 ? 1 : limit((now - stamp) / duration, 0, 1);
     const f = sample(previous, current, alpha);
+    const drop = puckDrop(f, current.tick);
     idle = alpha === 1;
     const simdt = jumped ? 0 : limit((f.tick - sampled) / 5, 0, 0.45);
     sampled = f.tick;
@@ -232,8 +236,14 @@ function broadcast(stage: Venue, preferences: () => Props) {
 
       const { root, shade } = model;
       const goalie = i < 40 && model.p.position === "G";
+      const dropping = drop?.official === i;
       const snap =
-        jumped || first || !!fighter || isBench !== model.bench || Boolean(boxed) !== model.box;
+        jumped ||
+        first ||
+        !!fighter ||
+        isBench !== model.bench ||
+        Boolean(boxed) !== model.box ||
+        dropping;
       const save = goalie ? keeperRead(f, a, model.p.hand, model.height) : undefined;
       const lock =
         fighter && duel
@@ -248,6 +258,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
         const turn = save.front - model.yaw;
         model.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * save.drive;
       }
+      if (dropping) model.yaw = 0;
       root.rotation.y = model.yaw;
       // Freeze the discarded kit at the initial face-to-face spacing on the ice.
       const turn = fighter && duel ? duel.turn : 0;
@@ -282,6 +293,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
           ];
         }
         const hit = model.pose({
+          drop: dropping ? drop : undefined,
           t: model.gait,
           seated: isBench,
           drive: model.drive,
@@ -317,6 +329,10 @@ function broadcast(stage: Venue, preferences: () => Props) {
       if (shade.visible) for (const foot of model.feet) effects.foot(root, foot);
       eyes.set(i, { center: new Vector3(a.x, model.height * 5.18, a.y), player: a });
     }
+    const inNet = goalPuck(f, current.tick);
+    if (inNet) group.position.set(inNet.x, inNet.y, inNet.z);
+    if (drop) group.position.set(drop.x, drop.height, drop.z);
+    puck.visible = !!drop || !heldByGoalie(f);
     effects.finish(f.tick, group.position);
     const station = coverage(f, mode, reduced, lastReplay, f.tick - drawTick);
     if (canvas.dataset.shot !== station) canvas.dataset.shot = station;
@@ -329,8 +345,10 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const looking = !!pov || mode.startsWith("Seat");
     scoreboard(f, looking || mode === "Free");
     const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
-    locator.visible = looking || crowded || mode === "Wide" || mode === "Overhead";
-    ring.visible = !locator.visible;
+    const covered =
+      !!inNet || !!drop || (f.saveContact?.response === "freeze" && f.tick >= f.saveContact.tick);
+    locator.visible = !covered && (looking || crowded || mode === "Wide" || mode === "Overhead");
+    ring.visible = !covered && !locator.visible;
     if (options.still) {
       const { eye, target, fov } = options.still;
       camera.position.set(...eye);
@@ -361,6 +379,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     return true;
   });
   return () => {
+    canvas.removeEventListener("capture-frame", stage.invalidate);
     director.dispose();
     crowd.dispose();
     faces.dispose();

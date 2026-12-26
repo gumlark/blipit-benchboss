@@ -1,3 +1,4 @@
+import { releasePose, type PuckDrop } from "./puckDrop";
 import type { BodyPose, Vec3 } from "@blipit/sports-core/stage";
 import { keeperPose, type Read } from "./athlete/goalie";
 
@@ -20,6 +21,7 @@ export type Stride = {
   backward?: number;
   drive?: number;
   signal?: string;
+  drop?: PuckDrop;
   fight?: number;
   defend?: boolean;
 };
@@ -52,6 +54,7 @@ export function skating({
   backward = 0,
   drive = 1,
   signal = "",
+  drop: draw,
   fight,
   defend,
 }: Stride) {
@@ -203,7 +206,8 @@ export function skating({
     // Dropped sticks rest beside each pair, out of the path of their skates.
     return { body, crown: [-0.79, 0.04, -0.46] as Vec3, toe: [0.57, 0.04, -0.67] as Vec3 };
   }
-  if (official && signal) signalCall(body, signal, t);
+  if (official && draw) releasePose(body, draw);
+  else if (official && signal) signalCall(body, signal, t);
   return { body, toe, crown };
 }
 
