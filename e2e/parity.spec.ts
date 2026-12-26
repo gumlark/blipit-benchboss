@@ -324,29 +324,69 @@ test("an empty club library stays empty and leads back to creation", async ({ pa
   await fits(page);
 });
 
+test(
+  "typing stays visible when a phone keyboard shrinks the editor",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    const visible = async (field: Locator) => {
+      await expect(field).toBeFocused();
+      await expect
+        .poll(() =>
+          field.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const view = window.visualViewport!;
+            return (
+              box.top >= view.offsetTop &&
+              box.bottom <= view.offsetTop + view.height &&
+              document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el
+            );
+          }),
+        )
+        .toBe(true);
+      await fits(page);
+    };
+    // Keep the same focus. A click or manual scroll here would mask a covered field.
+    const type = async (field: Locator) => {
+      await visible(field);
+      await page.keyboard.press("End");
+      await page.keyboard.type("X");
+      await visible(field);
+      await page.keyboard.press("Backspace");
+    };
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.goto("/teams/new");
+    const name = page.getByLabel("Team name", { exact: true });
+    await name.fill("Cedar Owls");
+    await button(page, "Make the whole team for me").click();
+    await name.focus();
+    await page.setViewportSize({ width: 320, height: 410 });
+    await type(name);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await button(page, "Review 23 players").click();
+    await page.locator(".club-open").first().click();
+    const player = page.getByLabel("Player name");
+    await player.fill("Ash Cedar");
+    await page.setViewportSize({ width: 390, height: 410 });
+    await type(player);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await visible(player);
+    // Some phones resize only the visual viewport. Simulate the keyboard
+    // while leaving innerHeight and all height media queries unchanged.
+    await page.evaluate(() => {
+      const view = window.visualViewport!;
+      Object.defineProperty(view, "height", { configurable: true, value: 325 });
+      view.dispatchEvent(new Event("resize"));
+    });
+    await type(player);
+  },
+);
+
 test("a short roster can be filled from the list without disturbing the dressed lineup", async ({
   page,
 }) => {
   await page.goto("/teams");
   const club = clubs(page).first();
   await button(club, "Edit").click();
-  const input = page.getByLabel("Team name", { exact: true });
-  await input.focus();
-  const viewport = page.viewportSize()!;
-  // Approximate the lost space when an on-screen keyboard opens in a narrow browser.
-  await page.setViewportSize({ width: 320, height: 410 });
-  await expect(input).toBeFocused();
-  await input.scrollIntoViewIfNeeded();
-  await expect
-    .poll(() =>
-      input.evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el;
-      }),
-    )
-    .toBe(true);
-  await fits(page);
-  await page.setViewportSize(viewport);
   await button(page, "Review 23 players").click();
   const lineup = page.locator(".club-open");
   const starters = () =>

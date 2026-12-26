@@ -257,8 +257,19 @@ function promptBox(question: Confirm | null, setQuestion: (q: Confirm | null) =>
 // Keep drafts and the current route intact until the browser has committed the write.
 function useTeamSave(save: Props["save"]) {
   const [saving, setSaving] = React.useState(false);
+  const [failure, reportFailure] = React.useReducer((n: number) => n + 1, 0);
+  const announced = React.useRef(0);
   const pending = React.useRef(false);
   const page = React.useRef<HTMLElement>(null);
+  // Wait for the commit that mounts the alert and removes inert. An animation
+  // frame can run before either change, particularly on a busy device.
+  React.useLayoutEffect(() => {
+    if (saving || failure === announced.current) return;
+    const alert = page.current?.querySelector<HTMLElement>("[data-save-error]");
+    if (!alert) return;
+    announced.current = failure;
+    alert.focus();
+  }, [saving, failure]);
   const commit = async (prepare: () => Team, onFailure: (message: string) => void) => {
     if (pending.current) return false;
     pending.current = true;
@@ -273,9 +284,7 @@ function useTeamSave(save: Props["save"]) {
           ? "Could not save this team. Free space on this device and try again."
           : "Could not save this team. Check browser storage and try again.",
       );
-      requestAnimationFrame(() =>
-        page.current?.querySelector<HTMLElement>("[data-save-error]")?.focus(),
-      );
+      reportFailure();
       return false;
     } finally {
       pending.current = false;
@@ -1429,16 +1438,35 @@ function Roster({
 }
 
 // Chromium can focus a control that's inside the viewport but behind a sticky panel.
-function revealFocus({ target, currentTarget }: React.FocusEvent<HTMLElement>) {
+function revealFocus(event: React.FocusEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) {
+  const { target, currentTarget } = event;
+  if (!(target instanceof HTMLElement)) return;
+  // A slider picked with the pointer can subsequently be adjusted by
+  // keyboard without firing another focus event. Never move a drag in progress.
+  const keyAdjustment = "key" in event;
+  if (
+    keyAdjustment &&
+    (!target.matches('input[type="range"]') || !/^(Arrow|Page|Home|End)/.test(event.key))
+  )
+    return;
   if (
     !currentTarget.contains(target) ||
-    !target.matches(":focus-visible") ||
+    (!keyAdjustment && !target.matches(":focus-visible")) ||
     target.tagName === "H1"
   )
     return;
+  revealControl(currentTarget, target);
+}
+
+function revealControl(currentTarget: HTMLElement, target: HTMLElement) {
   const rect = target.getBoundingClientRect();
-  let top = 7,
-    bottom = window.innerHeight - 7;
+  const header = document.querySelector(".sports-header");
+  const viewport = window.visualViewport;
+  const start = viewport?.offsetTop ?? 0;
+  const clearTop = Math.max(start, header?.getBoundingClientRect().bottom ?? 0) + 7;
+  const clearBottom = start + (viewport?.height ?? window.innerHeight) - 7;
+  let top = clearTop,
+    bottom = clearBottom;
   const overlays = currentTarget.querySelectorAll<HTMLElement>(
     ".club-actions,.club-tabs,.club-view,.club-hint.active",
   );
@@ -1459,14 +1487,74 @@ function revealFocus({ target, currentTarget }: React.FocusEvent<HTMLElement>) {
   const view = group && group.height <= bottom - top ? group : rect;
   // On a phone place the complete uniform options below the sticky tabs, with
   // a clean break between the color palette and the first group of samples.
-  const alignUniforms = top > 7 && group === view && target.closest(".club-styles");
-  const offset =
-    alignUniforms || view.top < top ? view.top - top : Math.max(0, view.bottom - bottom);
+  const alignUniforms = top > clearTop && group === view && target.closest(".club-styles");
+  let offset = alignUniforms || view.top < top ? view.top - top : Math.max(0, view.bottom - bottom);
+  // When jumping through ratings, avoid leaving a sliver of another row's
+  // buttons under the header. Keep the focused row and its label together.
+  const rating = target.closest(".club-slider");
+  if (rating && group === view) {
+    const list = rating.parentElement!;
+    for (const row of Array.from(list.querySelectorAll(".club-slider"))) {
+      if (row === rating) break;
+      const prior = row.getBoundingClientRect();
+      const visible = prior.bottom - offset - (top - 7);
+      if (visible <= 0 || visible >= 24) continue;
+      // Keep the whole group when possible. In the narrow space between
+      // pinned bars, start flush with a row instead of cutting through it.
+      const first = !row.previousElementSibling?.matches(".club-slider");
+      if ((first || bottom < clearBottom) && view.bottom - prior.top <= bottom - top)
+        offset = prior.top - top + (first ? 0 : 7);
+      else if (view.top - offset - visible - 12 >= top) offset += visible + 12;
+    }
+  }
   if (Math.abs(offset) >= 1) window.scrollBy({ top: offset, behavior: "instant" });
 }
 
 function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Team }) {
   const { saving, commit, page } = useTeamSave(save);
+  // The pinned workspace fits between two bars. Either can grow when type
+  // scales, the device rotates or the action buttons wrap onto a new row.
+  React.useLayoutEffect(() => {
+    const root = page.current;
+    const header = document.querySelector(".sports-header");
+    const actions = root?.querySelector(".club-actions");
+    if (!root || !header || !actions) return;
+    const viewport = window.visualViewport;
+    let frame = 0;
+    const measure = () => {
+      root.style.setProperty("--club-top", header.getBoundingClientRect().height + "px");
+      root.style.setProperty("--club-bottom", actions.getBoundingClientRect().height + "px");
+      // A soft keyboard can shrink only the visible part of the page. In that
+      // case height media queries still describe the full layout viewport.
+      cancelAnimationFrame(frame);
+      if (viewport && viewport.scale !== 1) return;
+      const height = viewport?.height ?? window.innerHeight;
+      root.toggleAttribute("data-short-view", height < 620);
+      // Even a short form needs enough scroll range to clear the keyboard.
+      root.style.setProperty("--club-inset", Math.max(0, window.innerHeight - height) + "px");
+      frame = requestAnimationFrame(() => {
+        const field = document.activeElement;
+        if (
+          field instanceof HTMLInputElement &&
+          (field.type === "text" || field.type === "number") &&
+          root.contains(field)
+        )
+          revealControl(root, field);
+      });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    viewport?.addEventListener("resize", measure);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(header);
+    observer?.observe(actions);
+    return () => {
+      window.removeEventListener("resize", measure);
+      viewport?.removeEventListener("resize", measure);
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [page]);
   const locked = busy.includes(id);
   const [cached] = React.useState(() => {
     const draft = readDraft(id);
@@ -1716,6 +1804,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       aria-busy={saving}
       inert={saving}
       onFocusCapture={revealFocus}
+      onKeyDownCapture={revealFocus}
     >
       <div className="club-rail">
         <div>
