@@ -44,6 +44,39 @@ test.use({ trace: { mode: "retain-on-failure", screenshots: false } });
 
 test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
   test.describe.configure({ timeout: 240000 });
+  test("keyboard playback commands respect the viewer's shortcut preference", async ({ page }) => {
+    await start(page);
+    const clock = page.locator(".time b");
+    const shortcuts = page.getByRole("checkbox", { name: "Keyboard shortcuts", exact: true });
+    const initial = await clock.innerText();
+    await button(page, "Broadcast settings").press("Enter");
+    await shortcuts.uncheck();
+    await expect(page.getByText("Shortcut keys", { exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    for (const key of ["k", "n", "f"]) await page.keyboard.press(key);
+    await expect(button(page, "Resume")).toBeVisible();
+    await expect(clock).toHaveText(initial);
+    const expanded = () => page.evaluate(() => Boolean(document.fullscreenElement));
+    expect(await expanded()).toBe(false);
+    await button(page, "Broadcast settings").press("Enter");
+    await shortcuts.check();
+    await page.keyboard.press("Escape");
+    // Opening events can be faceoffs and substitutions at the same clock reading.
+    for (let i = 0; i < 6 && (await clock.innerText()) === initial; i++)
+      await page.keyboard.press("n");
+    await expect(clock).not.toHaveText(initial);
+    await expect(button(page, "Resume")).toBeVisible();
+    await page.keyboard.press("k");
+    await expect(button(page, "Pause")).toBeVisible();
+    await page.keyboard.press("k");
+    await expect(button(page, "Resume")).toBeVisible();
+    if (await page.evaluate(() => document.fullscreenEnabled)) {
+      await page.keyboard.press("f");
+      await expect.poll(expanded).toBe(true);
+      await page.keyboard.press("f");
+      await expect.poll(expanded).toBe(false);
+    }
+  });
   test("spectator style, confirmed reset and manager controls share the same bench", async ({
     page,
   }) => {
@@ -244,7 +277,7 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     await expect(choice).toHaveCount(0);
     await expect(button(transport, "Resume")).toBeVisible();
   });
-  test("the picture expands, restores and switches to Classic without resuming", async ({
+  test("the paused picture supports PiP or reports an unavailable browser, expands, then returns to Classic", async ({
     page,
   }) => {
     await start(page);
@@ -255,6 +288,27 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     const expanded = () => page.evaluate(() => document.fullscreenElement !== null);
     await more.click();
     await expect(button(extras, "Picture in Picture")).toHaveAttribute("aria-pressed", "false");
+    await button(extras, "Picture in Picture").click();
+    const pip = () => page.evaluate(() => Boolean(document.pictureInPictureElement));
+    const unsupported = page.getByText(/Picture-in-Picture needs a supported browser/);
+    await expect
+      .poll(async () => (await pip()) || (await unsupported.isVisible()), {
+        message: "A paused stream must either open PiP or explain the fallback.",
+        timeout: 14000,
+      })
+      .toBe(true);
+    const opened = await pip();
+    test
+      .info()
+      .annotations.push({ type: "PiP", description: opened ? "Opened" : "Unsupported fallback" });
+    if (opened) {
+      await more.click();
+      await expect(button(extras, "Picture in Picture")).toHaveAttribute("aria-pressed", "true");
+      await button(extras, "Picture in Picture").click();
+      await expect.poll(pip).toBe(false);
+    } else await expect(unsupported).toBeVisible();
+    await expect(button(transport, "Resume")).toBeVisible();
+    await more.click();
     if (await page.evaluate(() => document.fullscreenEnabled)) {
       await button(extras, "Full screen").click();
       await expect.poll(expanded).toBe(true);

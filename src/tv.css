@@ -48,9 +48,10 @@
   top: var(--inset);
   left: var(--inset);
   filter: drop-shadow(0 3px 5px #02182540);
-  max-width: calc(100% - 118px);
+  max-width: calc(100% - 2 * var(--inset));
 }
 .telecast .score-dial {
+  white-space: nowrap;
   display: flex;
   align-items: stretch;
   justify-content: stretch;
@@ -411,10 +412,10 @@
     max-height: 60dvh;
   }
 }
-@media (max-height: 540px) and (orientation: landscape) {
-  .watch.tv .arena {
-    height: calc(100dvh - 24px);
-    max-height: none;
+@media (max-height: 760px) and (orientation: landscape) {
+  .watch.tv .arena:not(:fullscreen) {
+    max-height: calc(100dvh - var(--header-height, 76px) - 16px - env(safe-area-inset-bottom));
+    min-height: 0;
   }
 }
 
@@ -433,6 +434,7 @@
     max-width: 170px;
   }
   .bug-teams {
+    width: max-content;
     min-width: 105px;
   }
   .tv-team {
@@ -450,6 +452,8 @@
     font-size: 1rem;
   }
   .bug-clock {
+    flex-shrink: 0;
+    padding: 0 4px;
     min-width: 65px;
   }
   .bug-clock b {
@@ -492,6 +496,12 @@
   .telecast .segments button {
     font-size: 0.78rem;
     padding: 0.4rem;
+  }
+}
+@container (max-width:350px) {
+  .telecast .watermark,
+  .telecast[data-panel] .linestrip {
+    display: none;
   }
 }
 @container (max-height:370px) and (min-width:540px) {

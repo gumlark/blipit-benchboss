@@ -325,6 +325,25 @@
   height: 0.62rem;
   accent-color: var(--gold);
 }
+.bench-choice .decision.bench-decision {
+  max-height: calc(100cqh - 110px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: #081d32;
+}
+@container (max-width: 710px) {
+  .bench-choice .decision.bench-decision {
+    max-height: max(145px, calc(100cqh - 172px));
+    padding: 0.5rem 0.65rem;
+  }
+  .bench-count {
+    flex-wrap: wrap;
+  }
+  .bench-count span {
+    white-space: normal;
+  }
+}
 @container bench (width < 20rem) {
   .bench-team h3 {
     font-size: 1.14rem;
@@ -339,10 +358,35 @@
     font-size: 0.8rem;
   }
 }
+/* At large text sizes give the selected value and each player's name a full line. */
+@container bench (width < 14rem) {
+  .tv-bench .bench-panel label.bench-mode {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bench-team,
+  .bench-between,
+  .bench-scale {
+    flex-wrap: wrap;
+  }
+  .bench-team > div {
+    flex: 1 1 70%;
+  }
+  .bench-team b {
+    font-size: 1.15rem;
+  }
+  .bench-player {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bench-player span {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .bench-player meter {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 740px), (max-height: 500px) {
   .bench-choice .bench-decision {
     gap: 0.3rem;
-    padding: 0.5rem 0.65rem;
   }
   .bench-choice .bench-decision p {
     margin: 0;

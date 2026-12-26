@@ -143,6 +143,7 @@ export function Match({
   const decision = React.useRef<HTMLDivElement>(null);
   const unseen = useOutOfSight(decision, !!g.prompt && !replay);
   const automatic = React.useRef(false);
+  const pendingGoal = React.useRef<number | null>(null);
   const blocked =
     paused ||
     (tv && !!panel && (!!g.prompt || panel === "manager")) ||
@@ -156,11 +157,13 @@ export function Match({
   const pausedBeforeReplay = React.useRef(false);
   const live = () => {
     automatic.current = false;
+    pendingGoal.current = null;
     if (replay) pause(pausedBeforeReplay.current);
     showClips([]);
     seek(0);
   };
   const replayFrames = (frames: Frame[]) => {
+    pendingGoal.current = null;
     if (frames.length) {
       if (!replay) {
         pausedBeforeReplay.current = paused;
@@ -218,6 +221,8 @@ export function Match({
     return releaseVideo;
   }, [tv, releaseVideo]);
   const float = async () => {
+    let timeout: number | undefined;
+    let opening: HTMLVideoElement | undefined;
     try {
       if (document.pictureInPictureElement) {
         await document.exitPictureInPicture();
@@ -225,8 +230,10 @@ export function Match({
       }
       const canvas = screen.current?.querySelector("canvas");
       if (!canvas || !document.pictureInPictureEnabled) throw Error();
+      if (floatingVideo.current) return;
       const video = document.createElement("video"),
         stream = canvas.captureStream(30);
+      opening = video;
       floatingVideo.current = video;
       video.srcObject = stream;
       video.muted = true;
@@ -235,17 +242,30 @@ export function Match({
         pop(false);
         releaseVideo();
       };
-      await video.play();
+      // An idle WebGL canvas has no new frame to deliver until invalidated.
+      video.playsInline = true;
+      const ready = video.play();
+      (stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined)?.requestFrame?.();
+      canvas.dispatchEvent(new Event("capture-frame"));
+      const deadline = new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => reject(new Error("No video frame")), 4200);
+      });
+      await Promise.race([ready, deadline]);
       if (video !== floatingVideo.current) return;
-      await video.requestPictureInPicture();
-      pop(true);
+      await Promise.race([video.requestPictureInPicture(), deadline]);
+      if (floatingVideo.current === video) pop(true);
     } catch {
+      if (opening && floatingVideo.current !== opening) return;
       releaseVideo();
       warn("Picture-in-Picture needs a supported browser and an active 3D picture.");
+    } finally {
+      window.clearTimeout(timeout);
     }
   };
   const run = (n: number, skip = false) => {
     let replayGoal = false;
+    const eligible = tv && p.replays && !instant && !skip && mode !== "Fast" && !reduced;
+    if (!eligible) pendingGoal.current = null;
     for (let i = 0; i < n && g.phase !== "final"; i++) {
       const before = g.events.length;
       step(g);
@@ -257,7 +277,14 @@ export function Match({
         second(10);
         break;
       }
-      if (tv && goal && p.replays && !instant && !skip && mode !== "Fast" && !reduced) {
+      // Leave the live score and scorer on screen for the start of the
+      // celebration. Use match ticks so pausing also pauses the lead-in.
+      if (eligible && goal) pendingGoal.current = g.tick;
+      if (
+        pendingGoal.current !== null &&
+        (g.tick - pendingGoal.current >= 7 || events.some((event) => event.kind === "final"))
+      ) {
+        pendingGoal.current = null;
         replayGoal = true;
         break;
       }
@@ -407,13 +434,35 @@ export function Match({
   });
   React.useEffect(() => {
     if (!tv) return;
+    // On short landscape screens the sticky masthead and the complete
+    // score-to-transport range must fit together, even after a rotation.
+    const header = document.querySelector(".sports-header");
+    let request = 0;
     const align = () => {
-      if (matchMedia("(orientation: landscape) and (max-height:540px)").matches)
-        screen.current?.scrollIntoView({ block: "start" });
+      cancelAnimationFrame(request);
+      request = requestAnimationFrame(() => {
+        const element = screen.current;
+        if (
+          !element ||
+          document.fullscreenElement ||
+          !matchMedia("(orientation: landscape) and (max-height:760px)").matches
+        )
+          return;
+        const height = header?.getBoundingClientRect().height ?? 0;
+        element.style.setProperty("--header-height", height + "px");
+        const box = element.getBoundingClientRect();
+        if (box.top < height || box.bottom > innerHeight - 4)
+          window.scrollBy({ top: box.top - height - 8, behavior: "instant" });
+      });
     };
     align();
-    window.addEventListener("orientationchange", align);
-    return () => window.removeEventListener("orientationchange", align);
+    window.addEventListener("resize", align);
+    document.addEventListener("fullscreenchange", align);
+    return () => {
+      cancelAnimationFrame(request);
+      window.removeEventListener("resize", align);
+      document.removeEventListener("fullscreenchange", align);
+    };
   }, [tv]);
   const all = g.events;
   const filtered = (replay ? all.filter((e) => e.tick <= f.tick) : all)

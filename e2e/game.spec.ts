@@ -45,6 +45,7 @@ test("studio intro, live bench decisions, named save, reload, replay and career"
   await expect(p.getByText("Final recap")).toBeVisible();
   await button(p, "Box score").click();
   await expect(p.getByText("Scoring summary")).toBeVisible();
+  if (await button(p, "More sections").isVisible()) await button(p, "More sections").click();
   await button(p, "Career stats").click();
   await expect(p.locator("table").first().locator("tbody tr")).toHaveCount(2);
   await p.reload();
