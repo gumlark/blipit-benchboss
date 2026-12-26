@@ -40,6 +40,29 @@ type Layout = {
   unitsPerMetre: number;
   bodies: { lods: Model[]; cloth: number }[];
 };
+/** Validate every source index before pairing the repair with the archives.
+ * Changing an offline spectator pack cannot silently scramble a different rig. */
+export function repairedLevels(data: ArrayBuffer, counts: number[]) {
+  if (data.byteLength % 2) return;
+  const words = new Uint16Array(data);
+  if (words[0] !== 0x4246 || words[1] !== 1 || words[2] !== counts.length) return;
+  let at = 3;
+  const all: Uint16Array[][] = [];
+  for (const count of counts) {
+    if (words[at++] !== count) return;
+    const levels: Uint16Array[] = [];
+    for (let t = 0; t < 2; t++) {
+      const n = words[at++];
+      if (!n || n % 3 || at + n > words.length) return;
+      const indices = words.subarray(at, at + n);
+      if (indices.some((i) => i >= count)) return;
+      at += n;
+      levels.push(indices);
+    }
+    all.push(levels);
+  }
+  return at === words.length ? all : undefined;
+}
 async function photo(url: string) {
   const image = new Image();
   image.src = url;
@@ -53,10 +76,15 @@ async function photo(url: string) {
   return pen.getImageData(0, 0, image.width, image.height);
 }
 export async function loadFans(path: string) {
-  const [buffer, faces, cloth] = await Promise.all([
+  const [buffer, faces, cloth, patch] = await Promise.all([
     fetch(path + "/crowd.bin").then((res) => res.arrayBuffer()),
     photo(path + "/faces.webp"),
     photo(path + "/cloth.webp"),
+    // Older offline installs can lack the new low-detail index. Use the intact
+    // second tier there until the viewer refreshes their saved arena.
+    fetch(path + "/repaired.bin")
+      .then((res) => (res.ok ? res.arrayBuffer() : undefined))
+      .catch(() => undefined),
   ]);
   const view = new DataView(buffer);
   if (view.getUint32(0, true) !== 0x43504c42) throw Error("Wrong crowd file");
@@ -86,16 +114,37 @@ export async function loadFans(path: string) {
   atlas.minFilter = LinearMipmapLinearFilter;
   atlas.generateMipmaps = true;
   atlas.needsUpdate = true;
+  const repaired = patch
+    ? repairedLevels(
+        patch,
+        h.bodies.map((b) => b.lods[1].vertices),
+      )
+    : undefined;
   const build = (body: number, tier: number) => {
-    const l = h.bodies[body].lods[tier];
+    const l = h.bodies[body].lods[Math.min(tier, 1)];
     const pos = new Int16Array(wordsFrom(data, l.position, l.vertices, 4).buffer);
     const uv = wordsFrom(data, l.uv, l.vertices, 2);
     const skin = bytesFrom(data, l.skin, l.vertices, 4);
-    const tri = wordsFrom(data, l.index, l.triangles, 3);
-    const coords: number[] = [],
-      wear: number[] = [],
+    const tri = repaired?.[body]?.[tier - 2] ?? wordsFrom(data, l.index, l.triangles, 3);
+    // Compact each draw so a distant spectator uploads only the surviving
+    // vertices in all five poses. Drop optional ballpark props as a unit.
+    const source: number[] = [],
       index: number[] = [];
-    for (let i = 0; i < l.vertices; i++) {
+    const remap = new Int32Array(l.vertices).fill(-1);
+    for (let k = 0; k < tri.length; k += 3) {
+      if ((pos[4 * tri[k] + 3] & 31) < 16) continue;
+      for (let j = 0; j < 3; j++) {
+        const id = tri[k + j];
+        if (remap[id] < 0) {
+          remap[id] = source.length;
+          source.push(id);
+        }
+        index.push(remap[id]);
+      }
+    }
+    const coords: number[] = [],
+      wear: number[] = [];
+    for (const i of source) {
       const s = uv[2 * i] / 65536,
         t = uv[2 * i + 1] / 65536;
       const u = Math.floor(s * faces.width),
@@ -105,13 +154,12 @@ export async function loadFans(path: string) {
       const dyed = (pos[4 * i + 3] & 31) === 17 ? cloth.data[j] / 255 : 0;
       wear.push(dyed);
     }
-    for (let k = 0; k < tri.length; k += 3) {
-      if ((pos[4 * tri[k] + 3] & 31) >= 16) index.push(tri[k], tri[k + 1], tri[k + 2]);
-    }
+
     const pose = (name: string) => {
       const base = (body * h.poses.length + h.poses.indexOf(name)) * h.bones * 12;
       const points: number[] = [];
-      for (let i = 0; i < l.vertices * 4; i += 4) {
+      for (const vertex of source) {
+        const i = vertex * 4;
         const weight = skin[i + 2] / 255;
         for (let axis = 0; axis < 3; axis++) {
           const m = base + axis * 4;
@@ -277,6 +325,12 @@ export function fillSeats(
     camera.updateMatrixWorld();
     view.setFromProjectionMatrix(clip.multiplyMatrices(projection, camera.matrixWorldInverse));
     quality = rich;
+    // A telephoto lens can put the upper bowl right behind a goalie's face.
+    // Scale the distance thresholds by focal length, relative to a 60° view.
+    const lens = Math.max(1, camera.projectionMatrix.elements[5] / Math.sqrt(3));
+    const close = ((rich ? 28 : 16) * lens) ** 2;
+    const middle = ((rich ? 56 : 33) * lens) ** 2;
+    const far = (75 * lens) ** 2;
     for (const { people, meshes } of batches) {
       for (const { mesh } of meshes) mesh.count = 0;
       for (const f of people) {
@@ -284,14 +338,7 @@ export function fillSeats(
         bounds.center.set(f.seat.x, f.seat.y + f.h, f.seat.z);
         bounds.radius = 1.7 * f.h + 2.2 + 0.025 * Math.sqrt(d);
         if (!view.intersectsSphere(bounds)) continue;
-        const level =
-          d < (rich ? 28 : 16) ** 2
-            ? 0
-            : d < (rich ? 56 : 33) ** 2
-              ? 1
-              : rich || d < 75 ** 2
-                ? 2
-                : 3;
+        const level = d < close ? 0 : d < middle ? 1 : rich || d < far ? 2 : 3;
         const { mesh, energy } = meshes[level];
         const j = mesh.count++;
         mesh.setMatrixAt(j, f.matrix);

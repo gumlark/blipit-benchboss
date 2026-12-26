@@ -27,21 +27,23 @@ const red = "#d94757",
 const arc = (TAU * 28) / 4;
 const perimeter = 2 * (144 + 29) + 4 * arc;
 /** A rail leaving the long side at the right-hand corner, with a 28 foot turning radius. */
-export function rim(t: number, offset = 0): [number, number] {
-  const d = (t % 1) * perimeter,
-    r = 28 + offset;
+export function rim(t: number, offset = 0, uniform = false): [number, number] {
+  const r = 28 + offset;
+  const radius = uniform ? r : 28;
+  const turn = uniform ? (TAU * r) / 4 : arc;
+  const d = (t % 1) * (uniform ? perimeter + TAU * offset : perimeter);
   const corner = (x: number, y: number, a: number): [number, number] => [
     x + r * Math.cos(a),
     y + r * Math.sin(a),
   ];
   if (d < 144) return [-72 + d, -42.5 - offset];
-  if (d < 144 + arc) return corner(72, -14.5, (d - 144) / 28 - Math.PI / 2);
-  if (d < 173 + arc) return [100 + offset, d - 144 - arc - 14.5];
-  if (d < 173 + 2 * arc) return corner(72, 14.5, (d - 173 - arc) / 28);
-  if (d < 317 + 2 * arc) return [72 - (d - 173 - 2 * arc), 42.5 + offset];
-  if (d < 317 + 3 * arc) return corner(-72, 14.5, (d - 317 - 2 * arc) / 28 + Math.PI / 2);
-  if (d < 346 + 3 * arc) return [-100 - offset, 14.5 - (d - 317 - 3 * arc)];
-  return corner(-72, -14.5, (d - 346 - 3 * arc) / 28 + Math.PI);
+  if (d < 144 + turn) return corner(72, -14.5, (d - 144) / radius - Math.PI / 2);
+  if (d < 173 + turn) return [100 + offset, d - 144 - turn - 14.5];
+  if (d < 173 + 2 * turn) return corner(72, 14.5, (d - 173 - turn) / radius);
+  if (d < 317 + 2 * turn) return [72 - (d - 173 - 2 * turn), 42.5 + offset];
+  if (d < 317 + 3 * turn) return corner(-72, 14.5, (d - 317 - 2 * turn) / radius + Math.PI / 2);
+  if (d < 346 + 3 * turn) return [-100 - offset, 14.5 - (d - 317 - 3 * turn)];
+  return corner(-72, -14.5, (d - 346 - 3 * turn) / radius + Math.PI);
 }
 const N = 256;
 function surface(
@@ -297,8 +299,13 @@ export function rink(scene: Scene, teams: readonly Team[], refresh: () => void) 
     const n = 226 + row * 8;
     for (let j = 0; j < n; j++) {
       if (j % 19 < 2 || pick(751, j, row) < 0.08) continue;
-      const [x, z] = rim((j + 0.5) / n, off);
-      seats.push({ x, y: h, z, yaw: Math.atan2(-x, -z), visitors: x < 0 && z < 0 ? 0.48 : 0.11 });
+      // Equal physical spacing along this tier's own circumference. A seat
+      // faces across its row, so a neighbour's backrest cannot slice its arms.
+      const [x, z] = rim((j + 0.5) / n, off, true);
+      const dx = Math.min(72, Math.max(-72, x)) - x;
+      const dz = Math.min(14.5, Math.max(-14.5, z)) - z;
+      const yaw = Math.atan2(dx - x * 0.065, dz - z * 0.065);
+      seats.push({ x, y: h, z, yaw, visitors: x < 0 && z < 0 ? 0.48 : 0.11 });
     }
   }
   surface(scene, 42, 13, 42, 17, ribbon(team, true));
@@ -314,7 +321,7 @@ export function rink(scene: Scene, teams: readonly Team[], refresh: () => void) 
   }
   // Bench backs and seats stay put when a section rises after a goal.
   const seatMaterial = new MeshPhongMaterial({ color: 0x1f3853 });
-  const backs = new InstancedMesh(new BoxGeometry(1.92, 1.97, 0.21), seatMaterial, seats.length);
+  const backs = new InstancedMesh(new BoxGeometry(1.89, 1.8, 0.19), seatMaterial, seats.length);
   const bottoms = new InstancedMesh(new BoxGeometry(1.89, 0.28, 1.46), seatMaterial, seats.length);
   const seatPose = new Object3D();
   for (const [n, seat] of seats.entries()) {
@@ -322,8 +329,8 @@ export function rink(scene: Scene, teams: readonly Team[], refresh: () => void) 
     seatPose.position.set(seat.x, seat.y + 1.16, seat.z);
     seatPose.updateMatrix();
     bottoms.setMatrixAt(n, seatPose.matrix);
-    seatPose.position.y += 0.76;
-    seatPose.translateZ(-0.69);
+    seatPose.position.y += 0.64;
+    seatPose.translateZ(-0.79);
     seatPose.updateMatrix();
     backs.setMatrixAt(n, seatPose.matrix);
   }
