@@ -114,6 +114,56 @@ export function frameShot(
   const width = 100 - 45 * atNet;
   return { eye, target, fov: lens(Math.max(49 - 14 * atNet, width / Math.max(0.8, aspect)), dist) };
 }
+/** Keep the keeper and the skater together from pickup through release.
+ * Aim between their sight lines. The goal is much closer to this end camera
+ * than the shooter, so aiming halfway down the ice crowds the bottom edge. */
+export function approachShot(f: Frame, aspect: number): CameraShot {
+  const shooter = f.players.find((a) => a.i === f.approach?.shooter);
+  const keeper = f.players.find((a) => a.i === f.approach?.goalie);
+  const sign = Math.sign(keeper?.x || f.puck.x) || 1;
+  const eye: Vec3 = [sign * 109, 25, 8];
+  const front = 89 * sign;
+  const x = shooter?.x ?? f.puck.x;
+  const z = shooter?.y ?? f.puck.y;
+  const near = Math.hypot(eye[0] - front, eye[1] - 2, eye[2]);
+  const far = Math.hypot(eye[0] - x, eye[1] - 3, eye[2] - z);
+  const t = near / (near + far);
+  const target: Vec3 = [mix(front, x, t), mix(2, 3, t), z * t];
+  // Project the endpoints onto a unit-depth viewing plane. A margin leaves
+  // space for sticks, pads and the small lag in the broadcast zoom.
+  const dx = target[0] - eye[0],
+    dy = target[1] - eye[1],
+    dz = target[2] - eye[2];
+  const flat = Math.hypot(dx, dz),
+    len = Math.hypot(flat, dy);
+  let slope = 0.19;
+  function include(px: number, py: number, pz: number) {
+    const ax = px - eye[0],
+      ay = py - eye[1],
+      az = pz - eye[2];
+    const depth = (ax * dx + ay * dy + az * dz) / len;
+    const right = (az * dx - ax * dz) / flat;
+    const up = (ay * flat - ((ax * dx + az * dz) * dy) / flat) / len;
+    slope = Math.max(
+      slope,
+      Math.abs(right) / (depth * Math.max(0.2, aspect)),
+      Math.abs(up) / depth,
+    );
+  }
+  for (const post of [-3.2, 3.2]) {
+    include(front, 0, post);
+    include(front, 4.2, post);
+    include(sign * 92.3, 0, post);
+  }
+  for (const actor of [shooter, keeper])
+    if (actor) {
+      include(actor.x, 0, actor.y);
+      include(actor.x, 6.6, actor.y);
+    }
+  include(f.puck.x, f.puck.z, f.puck.y);
+  return { eye, target, fov: (Math.atan(slope * 1.22) * 360) / Math.PI };
+}
+
 /** Track the threatened goal from above the hash marks. Keep the keeper
  * and both posts visible through a save, including a freeze or outlet. */
 export function creaseShot(f: Frame, aspect: number, end?: number): CameraShot {
@@ -134,6 +184,40 @@ export function creaseShot(f: Frame, aspect: number, end?: number): CameraShot {
     fov: lens(Math.max(8.5 + open * 21, (14 + open * 33) / Math.max(0.55, aspect)), dist),
   };
 }
+// Pick an unobstructed line to the player's chest from the broadcast
+// side. The frame is stationary during the whistle, so the choice holds
+// through the call and is reproducible when seeking.
+export function penaltyEye(frame: Frame, offender: Actor): Vec3 {
+  const x = offender.x,
+    z = offender.y;
+  const towardMiddle = x > 0 ? -1 : 1;
+  let best = Infinity;
+  let camera: Vec3 = [x + 23 * towardMiddle, 15, limit(z, -32, 32)];
+  for (const angle of [0.32, -0.32, 0.78, -0.78, 1.18, -1.18, 1.51, -1.51, 1.88, -1.88]) {
+    const dx = towardMiddle * 24 * Math.sin(angle),
+      dz = 24 * Math.cos(angle);
+    const cx = x + dx,
+      cz = z + dz;
+    if (Math.hypot(Math.max(0, Math.abs(cx) - 72), Math.max(0, Math.abs(cz) - 14.5)) > 26) continue;
+    let cost = Math.abs(angle) * 0.12;
+    for (const other of frame.players) {
+      if (other.i === offender.i) continue;
+      const ax = other.x - x,
+        az = other.y - z;
+      const t = (ax * dx + az * dz) / (24 * 24);
+      if (t <= 0 || t >= 0.6) continue;
+      const side = Math.abs(ax * dz - az * dx) / 24;
+      const above = Math.max(0, 3 + 8 * t - 6.65);
+      cost += Math.max(0, 3 - Math.hypot(side, above)) ** 2;
+    }
+    if (cost < best) {
+      best = cost;
+      camera = [cx, 11, cz];
+    }
+  }
+  return camera;
+}
+
 export type Eyes = { center: Vector3; player: Actor };
 /** Keep skating geometry, crease distance, player slots and fight direction here.
  * Shared stage code owns the choice, lens, interpolation and input lifecycle. */
@@ -163,6 +247,9 @@ export function hockeyCameras(
       "High slot",
       "Rinkside",
       "Goal line",
+      "Away bench",
+      "Home bench",
+      "Penalty call",
     ]),
     outside: new Set(["Free", "Wide", "Overhead"]),
     seats: { has: (name) => !!seatEye(name) },
@@ -187,10 +274,38 @@ export function hockeyCameras(
     },
     emphasis: (frame) => limit((Math.abs(frame.puck.x) - 40) / 34, 0, 1),
     shot(station, frame, aspect, tight) {
+      if (station === "Away bench" || station === "Home bench") {
+        const side = station === "Home bench" ? 1 : -1;
+        const eye: Vec3 = [side * 13, 9, -24];
+        const target: Vec3 = [side * 19, 4.75, -47];
+        return { eye, target, fov: lens(Math.max(9, 21 / Math.max(0.45, aspect)), 24) };
+      }
+      if (station === "Penalty call") {
+        const offender = frame.players.find((p) => p.i === frame.infraction);
+        if (offender) {
+          const x = offender.x,
+            z = offender.y;
+          const eye = penaltyEye(frame, offender);
+          const target: Vec3 = [x, 3, z];
+          const distance = Math.hypot(eye[0] - x, eye[1] - 3, eye[2] - z);
+          return { eye, target, fov: lens(Math.max(13.5, 16 / Math.max(0.45, aspect)), distance) };
+        }
+      }
+      if (station === "High slot" && frame.approach) return approachShot(frame, aspect);
       if (station === "Crease") return creaseShot(frame, aspect, end());
       const p = frame.puck;
       const view = frameShot(station, p, aspect, tight, end());
-      view.tracking = { point: [p.x, Math.max(1, p.z), p.y], margin: [13, 4, 10] };
+      // A near-board rush fills a portrait seat's horizontal field much
+      // sooner than a far-side one. Bound follow lag by the viewing distance.
+      const slack = seatEye(station)
+        ? Math.hypot(view.eye[0] - p.x, view.eye[1] - p.z, view.eye[2] - p.y) *
+          Math.min(aspect, 1) *
+          0.22
+        : Infinity;
+      view.tracking = {
+        point: [p.x, Math.max(1, p.z), p.y],
+        margin: [Math.min(13, slack), 4, Math.min(10, slack)],
+      };
       return view;
     },
     follow(frame, _id, pov) {

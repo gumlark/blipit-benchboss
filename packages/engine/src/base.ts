@@ -219,6 +219,17 @@ export const frame = (g: Game): Frame => ({
           : ""
       : g.stoppage,
   penalized: g.penalties.map((p) => p.i),
+  ...(g.phase === "faceoff" &&
+  !g.approach &&
+  g.wait > 4 &&
+  g.wait <= 8 &&
+  !g.stoppage.startsWith("Goal ·")
+    ? {
+        infraction: g.penalties.find(
+          (p) => p.assessedAt === g.tick - (8 - g.wait) && g.active[p.side].includes(p.i),
+        )?.i,
+      }
+    : {}),
   event: g.events.at(-1)?.tick === g.tick ? g.events.at(-1)!.kind : "",
   players: framePlayers(g),
 });

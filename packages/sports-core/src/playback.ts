@@ -2,11 +2,20 @@
 export class Tape<T> {
   frames: T[] = [];
   highlights: T[][] = [];
-  constructor(readonly length = 45) {}
+  private remaining = 0;
+  constructor(
+    readonly length = 45,
+    readonly postRoll = 0,
+  ) {}
   capture(frame: T, highlight = false) {
     this.frames.push(frame);
     if (this.frames.length > this.length) this.frames.shift();
+    if (!highlight && this.remaining > 0) {
+      this.highlights.at(-1)?.push(frame);
+      this.remaining--;
+    }
     if (highlight) {
+      this.remaining = this.postRoll;
       this.highlights.push(this.frames.slice());
       if (this.highlights.length > 18) this.highlights.shift();
     }

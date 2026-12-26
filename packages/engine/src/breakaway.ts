@@ -7,6 +7,7 @@ import type { Approach, Brain, Game } from "./types";
 const SETUP = 4;
 const RELEASE = SETUP + 19;
 const RESULT = RELEASE + 2;
+export const approachResultTick = (a: Approach) => a.started + RESULT;
 const stageAt = (elapsed: number) =>
   elapsed < SETUP ? "setup" : elapsed < RELEASE ? "skate" : "release";
 export const resolved = (a: Approach) => a.stage === "goal" || a.stage === "save";

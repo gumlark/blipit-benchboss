@@ -26,10 +26,11 @@ import {
   type Game,
   type Side,
 } from "@blipit/engine";
+import { captureReplay, newTape, attemptRole } from "./replay";
 import { createBooth } from "@blipit/broadcast";
 import { restoreCamera, switchCamera, switchView } from "./viewing";
 import { cameraChoices, replayAngle } from "@blipit/scene3d/cameras";
-import { clock, keyAction, Tape, useOutOfSight } from "@blipit/sports-core/playback";
+import { clock, keyAction, useOutOfSight } from "@blipit/sports-core/playback";
 import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports-core/ui";
 import { Rink } from "./Board";
 import { period, Scoring, Score } from "./Records";
@@ -114,7 +115,7 @@ export function Match({
     [pip, pop] = React.useState(false);
   const [view, setFrame] = React.useState(() => frame(g)),
     [logCount, more] = React.useState(60);
-  const [tape] = React.useState(() => new Tape<Frame>(44)),
+  const [tape] = React.useState(newTape),
     [booth] = React.useState(() => createBooth(say));
   const uniforms = React.useMemo(() => matchUniforms(g.teams), [g.teams]);
   const [camera, setCamera] = clips.length
@@ -273,7 +274,7 @@ export function Match({
       step(g);
       const events = g.events.slice(before);
       const goal = events.some((e) => e.kind === "goal");
-      tape.capture(frame(g), goal);
+      captureReplay(tape, frame(g), goal);
       if (!instant && !skip) for (const e of events) booth.play(e, g);
       if (trigger(g, p)) {
         second(10);
@@ -391,7 +392,15 @@ export function Match({
     const id = setInterval(
       () => {
         const now = performance.now();
-        owed += (Math.min(5000, now - before) * fps) / 1000;
+        // The official has stopped the game clock. Give the live TV
+        // call two seconds before the lineup, without changing simulation ticks.
+        const readingCall =
+          tv &&
+          mode === "Realistic" &&
+          !reduced &&
+          liveCamera === "Director" &&
+          view.infraction !== undefined;
+        owed += (Math.min(5000, now - before) * (readingCall ? 2 : fps)) / 1000;
         before = now;
         const n = instant ? 750 : Math.floor(owed);
         if (n > 0 && g.phase !== "final" && !g.prompt) {
@@ -402,7 +411,24 @@ export function Match({
       instant ? 8 : Math.min(100, 1000 / fps),
     );
     return () => clearInterval(id);
-  }, [unseen, blocked, replay, over, g.prompt, count, hidden, mode, pos, rate, clips, p.disabled]);
+  }, [
+    unseen,
+    blocked,
+    replay,
+    over,
+    g.prompt,
+    count,
+    hidden,
+    mode,
+    pos,
+    rate,
+    clips,
+    p.disabled,
+    tv,
+    reduced,
+    liveCamera,
+    view.infraction,
+  ]);
   React.useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       if (!p.keys || popup || settings || (panel && e.key === "Escape")) return;
@@ -573,7 +599,10 @@ export function Match({
   return (
     <div className="stack game">
       <div className="row between">
-        <button className="subtle" onClick={() => go(where(slot))}>
+        <button
+          className="subtle"
+          onClick={() => go(slot.seasonId ? where(slot) + "/schedule" : "/")}
+        >
           <ArrowLeft size={16} />
           {slot.seasonId ? "Schedule" : "Home"}
         </button>
@@ -775,7 +804,13 @@ export function Match({
               <div className="card" key={s}>
                 <h3>
                   {g.teams[s].abbr} ·{" "}
-                  {replay ? (
+                  {f.approach ? (
+                    f.approach.shooter < 20 === (s === 0) ? (
+                      "Shooter"
+                    ) : (
+                      "Goalie"
+                    )
+                  ) : replay ? (
                     "On ice"
                   ) : (
                     <>
@@ -794,7 +829,11 @@ export function Match({
                       #{info(g, i).number} {info(g, i).name}
                     </span>
                     <small>
-                      {replay ? f.players.find((a) => a.i === i)?.action : g.players[i].intent}
+                      {f.approach
+                        ? attemptRole(f.approach, i)
+                        : replay
+                          ? f.players.find((a) => a.i === i)?.action
+                          : g.players[i].intent}
                     </small>
                   </button>
                 ))}

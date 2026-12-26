@@ -32,6 +32,8 @@ export type Frame = {
   ejected?: number[];
   signal?: string;
   penalized?: number[];
+  /** Newly assessed skater before the next lineup. */
+  infraction?: number;
   tick: number;
   period: number;
   clock: number;

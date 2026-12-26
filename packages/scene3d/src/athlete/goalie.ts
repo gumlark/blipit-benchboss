@@ -1,4 +1,4 @@
-import type { Actor, Frame } from "@blipit/engine";
+import { approachResultTick, type Actor, type Frame } from "@blipit/engine";
 import { jointsOf, type BodyPose, type Vec3 } from "@blipit/sports-core/stage";
 import { smooth } from "./shape";
 
@@ -28,18 +28,25 @@ export function keeperRead(f: Frame, a: Actor, hand: "L" | "R", height: number):
   const d = (a.side + (f.approach?.kind === "shootout" ? 1 : f.period)) % 2 ? 1 : -1;
   const p = f.puck;
   const record = f.saveContact?.goalie === a.i ? f.saveContact : undefined;
-  const dt = record ? (f.tick - record.tick) / 5 : 0;
+  const approach = f.approach?.goalie === a.i ? f.approach : undefined;
+  const result = approach && (approach.stage === "save" || approach.stage === "goal");
+  const dt = record
+    ? (f.tick - record.tick) / 5
+    : result
+      ? (f.tick - approachResultTick(approach)) / 5
+      : 0;
   const front = (d * Math.PI) / 2;
   const caught =
-    record?.response === "freeze" || (!!f.signal?.startsWith("Covered by") && (f.wait ?? 5) > 4);
-  const approach = f.approach?.goalie === a.i ? f.approach : undefined;
+    approach?.stage === "save" ||
+    record?.response === "freeze" ||
+    (!!f.signal?.startsWith("Covered by") && (f.wait ?? 5) > 4);
   const held =
     approach?.stage === "save" || (!approach && a.action === "save" && (caught || p.owner !== a.i));
   const actual = record !== undefined || held;
   const eta = p.vx !== 0 ? (a.x + d - p.x) / p.vx : Infinity;
   const incoming = p.owner < 0 && d * p.vx < -24 && eta > -0.04 && eta < 0.39 && Math.abs(a.x) > 65;
-  if (!actual && !incoming) return;
-  const time = actual ? 0 : Math.max(0, eta);
+  if (!actual && !incoming && !result) return;
+  const time = actual || result ? 0 : Math.max(0, eta);
   const offset = record?.y ?? p.y + p.vy * time;
   const scale = 0.3048 / height;
   const X = (a.y - offset) * scale * d;
@@ -58,11 +65,12 @@ export function keeperRead(f: Frame, a: Actor, hand: "L" | "R", height: number):
         : side > 0
           ? "glove"
           : "blocker";
-  const windup = record
-    ? smooth((dt + 0.37) / 0.34)
-    : actual
-      ? 1
-      : 0.66 * smooth((0.39 - time) / 0.29);
+  const windup =
+    record || result
+      ? smooth((dt + 0.37) / 0.34)
+      : actual
+        ? 1
+        : 0.66 * smooth((0.39 - time) / 0.29);
   const stand =
     record?.response === "outlet"
       ? smooth((dt - 0.045) / 0.43)
@@ -70,8 +78,10 @@ export function keeperRead(f: Frame, a: Actor, hand: "L" | "R", height: number):
         ? 0
         : smooth((dt - 0.16) / 0.64);
   const drive = windup * (1 - stand);
-  const contact = actual ? smooth((dt + 0.115) / 0.115) * (caught ? 1 : 1 - smooth(dt / 0.2)) : 0;
-  const cover = caught ? (record ? smooth((dt + 0.015) / 0.29) : 1) : 0;
+  const contact = actual
+    ? smooth((dt + 0.115) / 0.115) * (caught && !result ? 1 : 1 - smooth(dt / 0.2))
+    : 0;
+  const cover = caught ? (record || result ? smooth((dt + 0.015) / 0.29) : 1) : 0;
   const drop = drive * blend(1, 0.29, smooth((y - 0.54) / 0.68));
   return { piece, x, y, front, drive, drop, contact, cover };
 }

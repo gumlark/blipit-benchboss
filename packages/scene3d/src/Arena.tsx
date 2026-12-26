@@ -337,7 +337,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const station = coverage(f, mode, reduced, lastReplay, f.tick - drawTick);
     if (canvas.dataset.shot !== station) canvas.dataset.shot = station;
     const priorEnd = end;
-    end = cameraEnd(end, f.puck.x, jumped);
+    const keeperX = f.approach ? f.players.find((a) => a.i === f.approach?.goalie)?.x : undefined;
+    end = cameraEnd(end, f.puck.x, jumped, keeperX);
     const switchEnd = end !== priorEnd && ["Goal line", "High slot", "Crease"].includes(station);
     const focus = director.show(station, f, eyes, jumped || switchEnd, dt);
     const pov = focus !== undefined ? squad.get(focus) : undefined;
@@ -346,7 +347,12 @@ function broadcast(stage: Venue, preferences: () => Props) {
     scoreboard(f, looking || mode === "Free");
     const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
     const covered =
-      !!inNet || !!drop || (f.saveContact?.response === "freeze" && f.tick >= f.saveContact.tick);
+      station === "Penalty call" ||
+      f.phase === "intermission" ||
+      !!inNet ||
+      !!drop ||
+      f.approach?.stage === "save" ||
+      (f.saveContact?.response === "freeze" && f.tick >= f.saveContact.tick);
     locator.visible = !covered && (looking || crowded || mode === "Wide" || mode === "Overhead");
     ring.visible = !covered && !locator.visible;
     if (options.still) {

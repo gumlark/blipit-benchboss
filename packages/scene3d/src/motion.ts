@@ -45,6 +45,12 @@ export function orient(
   let face = travel;
   if (bench) face = a.y > 0 ? Math.PI : 0;
   else if (a.action === "faceoff") face = front;
+  else if (
+    goalie &&
+    f.approach?.goalie === a.i &&
+    (f.approach.stage === "goal" || f.approach.stage === "save")
+  )
+    face = front;
   else if (goalie && a.action === "track") face = front + limit(angle(bearing - front), -1, 1);
   else if (speed < 1.6 || (possession && range < 3) || backwards) face = bearing;
   else if (!possession && speed < 16)

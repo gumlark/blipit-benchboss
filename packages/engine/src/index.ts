@@ -1,5 +1,5 @@
 import { closeApproach, resolved } from "./breakaway";
-export { validApproach } from "./breakaway";
+export { validApproach, approachResultTick } from "./breakaway";
 import { advanceApproach, bench, horn, restart, runPenalties, shootout } from "./rules";
 import { drop, lineUp, skate, units } from "./brains";
 import { play } from "./play";
