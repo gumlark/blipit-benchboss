@@ -260,12 +260,18 @@ function twine(diameter: number) {
   for (let i = 0; i < rgba.length; i += 4) {
     const u = (((i / 4) % size) + 0.5) / size,
       v = (Math.floor(i / 4 / size) + 0.5) / size;
-    const d = Math.min(distance(u + v), distance(u - v));
-    const edge = (d - thickness * 0.5) * size;
-    const shade = edge > 1 ? 0 : 140 * Math.min(1, Math.max(0, (edge + 1.9) / 2.1));
-    rgba[i] = 255 - shade;
-    rgba[i + 1] = 255 - 0.87 * shade;
-    rgba[i + 2] = 251 - 0.72 * shade;
+    const rising = distance(u + v),
+      falling = distance(u - v);
+    // Wrap the joining knot around the two cords. Keep the shaded edge
+    // colour in transparent texels. Otherwise filtered texels pick up the
+    // white background and the entire net vanishes against bright ice.
+    const knot = Math.hypot(rising, falling) - thickness * 0.94;
+    const cord = Math.min(rising, falling) - thickness * 0.5;
+    const edge = Math.min(cord, knot) * size;
+    const shade = Math.min(1, Math.max(0, 1 + edge / (size * thickness * 0.45)));
+    rgba[i] = 255 - 189 * shade;
+    rgba[i + 1] = 255 - 166 * shade;
+    rgba[i + 2] = 252 - 147 * shade;
     rgba[i + 3] = 255 * Math.max(0, Math.min(1, 1 - edge));
   }
   const texture = new DataTexture(rgba, size, size);

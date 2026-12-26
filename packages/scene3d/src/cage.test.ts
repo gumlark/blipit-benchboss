@@ -11,6 +11,31 @@ import {
 } from "three";
 import { net, netPoint } from "./cage";
 const point = (x: number, y: number, z: number) => new Vector3(x, y, z);
+it("keeps a white braid and shaded edges when the mesh is minified against ice", () => {
+  const cage = net(new Scene(), 1);
+  for (const name of ["White nylon", "Fine roof"]) {
+    const mesh = cage.getObjectByName(name) as Mesh;
+    const { data } = ((mesh.material as MeshBasicMaterial).map as DataTexture).image;
+    if (!data) throw Error(`Missing ${name} pixels`);
+    let white = 0,
+      holes = 0,
+      dark = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const red = Number(data[i]),
+        alpha = Number(data[i + 3]);
+      if (alpha === 255 && red >= 235) white++;
+      if (alpha === 0) holes++;
+      if (red < 120) dark++;
+    }
+    const size = data.length / 4;
+    expect(white).toBeGreaterThan(size * 0.005);
+    expect(holes / size).toBeGreaterThan(0.65);
+    expect(holes / size).toBeLessThan(0.92);
+    // Transparent pixels are part of the filtered colour at a distance.
+    expect(dark).toBeGreaterThanOrEqual(holes);
+  }
+});
+
 it("matches the dimensions of the two distinct return hoops and the official center rake", () => {
   expect(netPoint(0.5, 0).x * 12).toBeCloseTo(40);
   expect(netPoint(0.5, 1).x * 12).toBeCloseTo(18);
