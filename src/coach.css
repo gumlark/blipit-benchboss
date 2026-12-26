@@ -256,6 +256,33 @@
   margin: 0;
   font-size: 0.87rem;
 }
+.tv-bench .bench-panel {
+  gap: 0.5rem;
+}
+.tv-bench .bench-hold {
+  padding: 0.35rem 0.65rem;
+}
+.tv-bench .bench-panel label.bench-mode {
+  grid-template-columns: minmax(4.5rem, 28%) minmax(0, 1fr);
+  align-items: center;
+}
+.tv-bench .bench-panel .bench-hold + label.bench-mode {
+  display: none;
+}
+.tv-bench .bench-team {
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+}
+.tv-bench .bench-team svg {
+  width: 28px;
+  height: 28px;
+}
+.tv-bench .bench-team small {
+  display: none;
+}
+.tv-bench .bench-team h3 {
+  font-size: 1.35rem;
+}
 .bench-decision {
   display: grid;
   gap: 0.5rem;

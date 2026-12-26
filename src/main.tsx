@@ -1,3 +1,4 @@
+import { switchView } from "./viewing";
 import { Settings } from "./Settings";
 import { applyAIRisk } from "./Coach";
 import { Footer } from "./Footer";
@@ -76,6 +77,10 @@ function Home({
     <div className="stack home">
       <div className="hero">
         <picture>
+          <source
+            media="(max-width: 559px), (max-width: 680px) and (min-height: 501px)"
+            srcSet="/rush-phone.jpg"
+          />
           <img width={1952} height={816} src="/rush.jpg" alt="" fetchPriority="high" />
         </picture>
         <div className="hero-copy">
@@ -98,9 +103,7 @@ function Home({
                 {solo && <small>{progress(solo)}</small>}
               </span>
             </button>
-            <button onClick={() => go("/exhibition/new")}>
-              <Play size={17} fill="currentColor" /> New exhibition game
-            </button>
+            <button onClick={() => go("/exhibition/new")}>New exhibition game</button>
           </div>
         </div>
       </div>
@@ -162,7 +165,7 @@ function Home({
                   [
                     active.length ? active.length + " in play" : "Seasons & playoffs",
                     "Rosters & uniforms",
-                    slots.length ? slots.length + " on this device" : "Saved games",
+                    slots.length ? slots.length + " on this device" : "Load saved games",
                     "Records & leaders",
                   ][i]
                 }
@@ -311,7 +314,7 @@ function Setup({
           label="How do you want to watch?"
           values={["Classic", "3D", "Radio"] as const}
           value={prefs.view}
-          change={(view) => update({ view })}
+          change={(view) => update(switchView(prefs, view))}
         />
         <Pick
           label="Announcers"

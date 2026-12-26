@@ -201,11 +201,16 @@ function Range({
 const styles = ["Cautious", "Balanced", "Bold"] as const;
 function Tuning({ g, prefs, update, changed }: BenchProps) {
   const watch = g.managed < 0;
+  // Another game can change the device preference while this slot is saved.
+  const benches = g.coaches.filter((_, side) => side !== g.managed);
+  const selectedRisk = benches[0].risk;
+  const split = benches.some((coach) => coach.risk !== selectedRisk);
   const [confirming, confirm] = React.useState(false);
   const reset = React.useRef<HTMLButtonElement>(null);
   const cancel = React.useRef<HTMLButtonElement>(null);
   const initial =
-    prefs.aiRisk === defaults.aiRisk &&
+    !split &&
+    selectedRisk === defaults.aiRisk &&
     (watch || (prefs.threshold === defaults.threshold && !prefs.disabled.length));
   const risk = (value: number) => {
     if (g.phase === "final") return;
@@ -239,13 +244,14 @@ function Tuning({ g, prefs, update, changed }: BenchProps) {
       </div>
       <Range
         label="AI risk"
-        value={prefs.aiRisk}
+        value={selectedRisk}
         ends={styles}
         onChange={risk}
         hint={
-          "Applies to " +
-          (watch ? "both benches" : "the other bench") +
-          ". Bolder teams take more chances and may pull their goalie earlier."
+          (split
+            ? `Saved values are ${g.teams[0].abbr} ${selectedRisk} and ${g.teams[1].abbr} ${benches[1].risk}. Adjust both benches here.`
+            : "Applies to " + (watch ? "both benches." : "the other bench.")) +
+          " Bolder teams take more chances and may pull their goalie earlier."
         }
       />
       {!watch && (
@@ -323,7 +329,7 @@ function Tuning({ g, prefs, update, changed }: BenchProps) {
 }
 
 export function Bench(props: BenchProps) {
-  const { g, season, prefs, changed } = props;
+  const { g, season, changed } = props;
   const [error, report] = React.useState("");
   const [tab, select] = React.useState(0);
   const tabs = ["Game plan", "Lines", "Decision tuning"] as const;
@@ -370,19 +376,20 @@ export function Bench(props: BenchProps) {
       {waiting && (
         <div className="bench-hold" role="status">
           <strong>{waiting} · Timer paused</strong>
-          <p>Close this panel to answer the pending decision.</p>
+          <p>Close this panel to answer.</p>
         </div>
       )}
       {!season && (
-        <label>
+        <label className="bench-mode">
           Manager Mode
           <select
             value={side}
             disabled={!!waiting}
             onChange={(e) => {
+              const activeRisk = g.coaches[side === 0 ? 1 : 0].risk;
               if (setManager(g, +e.target.value)) {
                 select(0);
-                applyAIRisk(g, prefs.aiRisk);
+                applyAIRisk(g, activeRisk);
                 report("");
                 changed();
               }

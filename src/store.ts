@@ -12,11 +12,13 @@ import {
 } from "@blipit/league";
 import { validApproach, type Game, type Coach, type Penalty } from "@blipit/engine";
 import { defaultAudio, type AudioSettings } from "@blipit/broadcast";
+import { readViewing, type Viewing } from "./viewing";
 export type Slot = { game: Game; label: string; seasonId: string; time: number };
 export type RecordGame = { box: Box; teams: [Team, Team]; seasonId: string };
 export type Library = { teams: Team[]; seasons: Season[]; slots: Slot[]; history: RecordGame[] };
 export type Prefs = {
   view: "Classic" | "3D" | "Radio";
+  viewing: Viewing;
   speed: string;
   pace: string;
   audio: AudioSettings;
@@ -32,6 +34,7 @@ export type Prefs = {
 };
 export const defaults: Prefs = {
   view: "Classic",
+  viewing: readViewing(null),
   speed: "Normal",
   pace: "Realistic",
   audio: defaultAudio,
@@ -80,6 +83,7 @@ function preferences(raw: unknown): Prefs {
   };
   return {
     view: choice(p.view, ["Classic", "3D", "Radio"], d.view),
+    viewing: readViewing(p.viewing),
     speed: choice(p.speed, ["Slow", "Normal", "Fast", "Instant"], d.speed),
     pace: choice(p.pace, ["Realistic", "Brisk", "Fast", "Instant"], d.pace),
     quality: choice(p.quality, ["Auto", "High", "Low"], d.quality),

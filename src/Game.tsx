@@ -27,7 +27,8 @@ import {
   type Side,
 } from "@blipit/engine";
 import { createBooth } from "@blipit/broadcast";
-import { cameraChoices } from "@blipit/scene3d/cameras";
+import { restoreCamera, switchCamera, switchView } from "./viewing";
+import { cameraChoices, replayAngle } from "@blipit/scene3d/cameras";
 import { clock, keyAction, Tape, useOutOfSight } from "@blipit/sports-core/playback";
 import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports-core/ui";
 import { Rink } from "./Board";
@@ -97,7 +98,10 @@ export function Match({
     [popup, open] = React.useState(""),
     [notice, warn] = React.useState(""),
     [label, rename] = React.useState(slot.label);
-  const [camera, cam] = React.useState("Director"),
+  const [liveCamera, setLiveCamera] = React.useState(() =>
+      restoreCamera(p, cameraChoices(g.teams)),
+    ),
+    [replayCamera, setReplayCamera] = React.useState("Director"),
     [caption, say] = React.useState(""),
     [count, second] = React.useState(10),
     [stats, showStats] = React.useState<Side>(0),
@@ -111,6 +115,13 @@ export function Match({
   const [tape] = React.useState(() => new Tape<Frame>(44)),
     [booth] = React.useState(() => createBooth(say));
   const uniforms = React.useMemo(() => matchUniforms(g.teams), [g.teams]);
+  const [camera, setCamera] = clips.length
+    ? ([replayCamera, setReplayCamera] as const)
+    : ([liveCamera, setLiveCamera] as const);
+  const cam = (next: string) => {
+    setCamera(next);
+    if (!clips.length) update(switchCamera(p, next));
+  };
   const cameras = React.useMemo(() => cameraChoices(g.teams, camera), [g.teams, camera]);
   const [panel, setPanel] = React.useState<Panel>(null);
   const [hidden, hide] = React.useState(document.hidden);
@@ -151,7 +162,10 @@ export function Match({
   };
   const replayFrames = (frames: Frame[]) => {
     if (frames.length) {
-      if (!replay) pausedBeforeReplay.current = paused;
+      if (!replay) {
+        pausedBeforeReplay.current = paused;
+        setReplayCamera(liveCamera);
+      }
       showClips(frames.slice());
       seek(0);
       pause(false);
@@ -173,7 +187,7 @@ export function Match({
   const onFail = React.useCallback(
     (msg: string) => {
       warn("3D unavailable. " + msg);
-      update({ view: "Classic" });
+      update(switchView(last.current.prefs, "Classic"));
     },
     [update],
   );
@@ -518,7 +532,7 @@ export function Match({
           value={p.view}
           change={(view) => {
             warn("");
-            update({ view });
+            update(switchView(p, view));
           }}
         />
         <div className="row">
@@ -584,6 +598,7 @@ export function Match({
               <React.Suspense fallback={<div>Lighting the arena…</div>}>
                 <Arena
                   frame={f}
+                  replayStation={replay ? replayAngle(clips, pos) : undefined}
                   teams={uniforms}
                   camera={camera}
                   quality={p.quality}

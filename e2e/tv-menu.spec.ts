@@ -6,6 +6,7 @@ const button = (target: Page | Locator, name: string) =>
 const controls = (page: Page) => page.getByRole("toolbar", { name: "Broadcast controls" });
 const bench = (page: Page) => page.getByTestId("broadcast-manager-panel");
 async function start(page: Page, managed = false) {
+  page.setDefaultTimeout(35000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/exhibition/new");
   await page.getByLabel("Game seed").fill("winter0");
@@ -38,8 +39,11 @@ async function audit(page: Page, label: string) {
     .toEqual([]);
 }
 
+// Keep the DOM and action trace without repeated GPU readbacks on software WebGL.
+test.use({ trace: { mode: "retain-on-failure", screenshots: false } });
+
 test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
-  test.describe.configure({ timeout: 150000 });
+  test.describe.configure({ timeout: 240000 });
   test("spectator style, confirmed reset and manager controls share the same bench", async ({
     page,
   }) => {
@@ -175,7 +179,7 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     await expect(panel.getByLabel("Game speed")).toHaveValue("Brisk");
     await button(panel, "Close broadcast settings").click();
     await more.click();
-    await button(extras, "Radio").click();
+    await watching.selectOption("radio");
     await expect(page.getByText("Ice Radio")).toBeVisible();
     await expect(button(page, "Resume")).toBeVisible();
   });
@@ -239,5 +243,86 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     await button(choice, "Keep current").click();
     await expect(choice).toHaveCount(0);
     await expect(button(transport, "Resume")).toBeVisible();
+  });
+  test("the picture expands, restores and switches to Classic without resuming", async ({
+    page,
+  }) => {
+    await start(page);
+    await button(page, "3D").click();
+    const transport = controls(page);
+    const more = button(transport, "More");
+    const extras = page.getByRole("region", { name: "More", exact: true });
+    const expanded = () => page.evaluate(() => document.fullscreenElement !== null);
+    await more.click();
+    await expect(button(extras, "Picture in Picture")).toHaveAttribute("aria-pressed", "false");
+    if (await page.evaluate(() => document.fullscreenEnabled)) {
+      await button(extras, "Full screen").click();
+      await expect.poll(expanded).toBe(true);
+      await more.click();
+      await button(extras, "Exit full screen").click();
+      await expect.poll(expanded).toBe(false);
+      await more.click();
+    }
+    await extras.getByRole("combobox", { name: "Watch from" }).selectOption("classic");
+    await expect(transport).toHaveCount(0);
+    await expect(page.locator(".bug")).toBeVisible();
+    await expect(button(page, "Resume")).toBeVisible();
+  });
+  test("announcers follow the chosen picture and the last seat and skater can be revisited", async ({
+    page,
+  }) => {
+    await start(page);
+    await button(page, "3D").click();
+    const transport = controls(page);
+    const settings = button(transport, "Broadcast settings");
+    const panel = page.getByRole("region", { name: "Broadcast settings" });
+    const camera = panel.getByLabel("Camera", { exact: true });
+    const announcers = panel.getByRole("combobox", { name: "Announcers", exact: true });
+    const watch = async (picture: string) => {
+      await page.keyboard.press("Escape");
+      await button(transport, "More").click();
+      await page.getByRole("combobox", { name: "Watch from" }).selectOption(picture);
+    };
+    await settings.click();
+    await expect(announcers).toHaveValue("TV");
+    await panel.getByText("Shortcut keys", { exact: true }).click();
+    await expect(panel.getByText("Pause or resume")).toBeVisible();
+    for (const label of [
+      /^Ice sounds.*effects volume/,
+      /^Alerts.*chime volume/,
+      /^Arena PA volume/,
+    ])
+      await expect(panel.getByRole("slider", { name: label })).toBeVisible();
+    await audit(page, "tv-keys");
+    const skater = await camera
+      .locator("option")
+      .filter({ hasText: / #\d+ · / })
+      .first()
+      .innerText();
+    await camera.selectOption(skater);
+    await expect(announcers).toHaveValue("Off");
+    await announcers.selectOption("Radio");
+    await watch("seat");
+    const seat = page.getByRole("region", { name: "Seat map" });
+    const section = seat.getByLabel("Section", { exact: true });
+    const row = seat.getByRole("slider", { name: "Row, front to back" });
+    await section.selectOption("I");
+    await row.press("End");
+    await page.keyboard.press("Escape");
+    await settings.click();
+    await expect(announcers).toHaveValue("Off");
+    await camera.selectOption("Director");
+    await expect(announcers).toHaveValue("TV");
+    await watch("eyes");
+    await expect(
+      page.getByRole("region", { name: "Whose eyes" }).getByRole("button", { pressed: true }),
+    ).toContainText(skater.split(" · ")[1]);
+    await page.keyboard.press("Escape");
+    await settings.click();
+    await expect(camera).toHaveValue(skater);
+    await expect(announcers).toHaveValue("Radio");
+    await watch("seat");
+    await expect(section).toHaveValue("I");
+    await expect(row).toHaveValue("14");
   });
 });

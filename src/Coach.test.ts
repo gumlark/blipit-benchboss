@@ -1,0 +1,56 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { applyInput, start } from "@blipit/engine";
+import { makeLeague } from "@blipit/league";
+import { applyAIRisk, Bench, promptPatch } from "./Coach";
+import { defaults } from "./store";
+
+const [away, home] = makeLeague();
+const fresh = (managed = -1) => start(away, home, "bench-check", { managed });
+
+it.each([-1, 0, 1])(
+  "records each AI risk change once and preserves the managed bench %i",
+  (side) => {
+    const g = fresh(side);
+    const replay = structuredClone(g);
+    if (side >= 0) replay.prompt = g.prompt = "Opening strategy";
+    applyAIRisk(g, 50);
+    expect(g.commands).toHaveLength(0);
+    applyAIRisk(g, 85);
+    applyAIRisk(g, 85);
+    expect(g.commands).toHaveLength(side < 0 ? 2 : 1);
+    expect(g.coaches.map((c) => c.risk)).toEqual([side === 0 ? 50 : 85, side === 1 ? 50 : 85]);
+    expect(g.prompt).toBe(replay.prompt);
+    for (const command of g.commands) expect(applyInput(replay, command)).toBe(true);
+    expect(g).toEqual(replay);
+  },
+);
+
+it("displays the risk saved with the game even after changing a different game", () => {
+  const g = fresh();
+  applyAIRisk(g, 25);
+  const snapshot = structuredClone(g);
+  const html = renderToStaticMarkup(
+    createElement(Bench, {
+      g,
+      prefs: { ...defaults, aiRisk: 85 },
+      season: false,
+      changed: vi.fn(),
+      update: vi.fn(),
+    }),
+  );
+  expect(html).toContain('aria-valuetext="Cautious, 25"');
+  expect(html).toContain("Custom");
+  expect(g).toEqual(snapshot);
+});
+
+it("proposes the best shot first without reordering a saved shootout unit", () => {
+  const g = fresh(0);
+  g.prompt = "Shootout order";
+  const unit = [...g.coaches[0].order];
+  const proposed = promptPatch(g, 0).order!;
+  const rating = (slot: number) => g.teams[0].players[slot].shot;
+  expect(proposed).toEqual([...unit].sort((a, b) => rating(b) - rating(a)));
+  expect(g.coaches[0].order).toEqual(unit);
+});

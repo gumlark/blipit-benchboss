@@ -19,6 +19,7 @@ import {
   Armchair,
   Camera as CameraIcon,
 } from "lucide-react";
+import { remembered, switchView } from "./viewing";
 import { Settings } from "./Settings";
 import { SeatPicker, SeatBar } from "./SeatPicker";
 import type { Prefs } from "./store";
@@ -108,7 +109,7 @@ export function TvMenu(props: TvControls) {
   const leavePicture = (view: Prefs["view"]) => {
     close();
     if (document.fullscreenElement) void document.exitFullscreen()?.catch(() => {});
-    update({ view });
+    update(switchView(p, view));
   };
   const shown = React.useRef(false);
   React.useLayoutEffect(() => {
@@ -179,10 +180,10 @@ export function TvMenu(props: TvControls) {
       return;
     }
     if (v === "tv") {
-      choose("Director");
+      choose(remembered(p, "tv", cameras));
       return;
     }
-    choose(v === "seat" ? "Seat · center" : "Home goalie");
+    choose(remembered(p, v === "seat" ? "seat" : "eyes", cameras));
     setPanel(v === "seat" ? "seat" : "eyes");
   };
   const panelButton = (name: Name, icon: React.ReactNode, text = false) => (
@@ -261,7 +262,7 @@ export function TvMenu(props: TvControls) {
               </label>
               <button
                 onClick={() => {
-                  if (!seated) choose("Seat · center");
+                  if (!seated) choose(remembered(p, "seat", cameras));
                   setPanel("seat");
                 }}
               >

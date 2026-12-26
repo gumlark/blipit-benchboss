@@ -1,6 +1,22 @@
 import * as React from "react";
 import { Pick, Toggle, VolumeRow } from "@blipit/sports-core/ui";
 import type { Prefs } from "./store";
+const channels = [
+  ["voice", "Voice"],
+  ["crowd", "Crowd"],
+  ["effects", "Ice sounds", "Ice sounds and effects volume"],
+  ["music", "Music"],
+  ["pa", "Arena PA"],
+  ["chime", "Alerts", "Alerts and chime volume"],
+] as const;
+const shortcuts = [
+  ["K", "Pause or resume"],
+  ["N", "Next play"],
+  ["R", "Replay or return to live"],
+  ["Esc", "Close a panel or exit replay"],
+  ["C", "Change camera or look at the arena screen from a seat"],
+  ["F", "Enter or exit full screen"],
+];
 export function Settings({
   prefs: p,
   transport,
@@ -40,6 +56,22 @@ export function Settings({
         change={(replays) => update({ replays })}
       />
       <Toggle label="Keyboard shortcuts" value={p.keys} change={(keys) => update({ keys })} />
+      {p.keys && (
+        <details>
+          <summary>Shortcut keys</summary>
+          <dl>
+            {shortcuts.map(([key, action]) => (
+              <div className="row" key={key}>
+                <dt>
+                  <kbd>{key}</kbd>
+                </dt>
+                <dd style={{ margin: 0, flex: "1 1 9rem" }}>{action}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="muted">Single-letter keys pause while you edit a field.</p>
+        </details>
+      )}
       <button
         onClick={async () => {
           if (p.alerts) {
@@ -63,11 +95,11 @@ export function Settings({
         {p.alerts ? "Disable" : "Enable"} decision alerts
       </button>
       <h3>Sound</h3>
-      {(["voice", "crowd", "effects", "music", "pa", "chime"] as const).map((k, i) => (
+      {channels.map(([k, label, sliderLabel]) => (
         <VolumeRow
           key={k}
-          label={["Voice", "Crowd", "Ice sounds", "Music", "Arena PA", "Alerts"][i]}
-          sliderLabel={k + " volume"}
+          label={label}
+          sliderLabel={sliderLabel}
           value={a[k]}
           change={(value) => update({ audio: { ...a, [k]: value } })}
         />
