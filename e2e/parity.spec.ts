@@ -28,17 +28,22 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("offline home music produces a stereo loop, mutes, resumes and stops on navigation", async ({
+test("offline music continues through menus and Help and yields to the game", async ({
   page,
   context,
 }) => {
-  type AudioPage = Window & { menuTrack?: AudioBufferSourceNode };
+  page.setDefaultTimeout(9000);
+  type AudioPage = Window & { menuTrack?: AudioBufferSourceNode; starts?: number };
   // Retain the actual browser source so the checks can inspect playback and PCM data.
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = Reflect.apply(start, this, args);
-      if (this.loop && this.buffer) (window as AudioPage).menuTrack = this;
+      if (this.loop && this.buffer && this.buffer.duration > 30) {
+        const win = window as AudioPage;
+        win.menuTrack = this;
+        win.starts = (win.starts ?? 0) + 1;
+      }
       return result;
     };
   });
@@ -63,7 +68,24 @@ test("offline home music produces a stereo loop, mutes, resumes and stops on nav
       };
     });
     expect(track).toMatchObject({ channels: 2, left: true, right: true });
-    expect(track.duration).toBeGreaterThan(30);
+    expect(track.duration).toBeCloseTo(64, 1);
+    expect(
+      await page.evaluate(
+        async () =>
+          (await caches.keys()).length > 0 &&
+          (
+            await Promise.all(
+              (await caches.keys()).map(async (k) =>
+                (await (await caches.open(k)).keys()).some((r) => /homeScore-.*mp3/.test(r.url)),
+              ),
+            )
+          ).some(Boolean),
+      ),
+    ).toBe(true);
+    await open(page, "Help");
+    await expect(page).toHaveURL(/\/help$/);
+    await expect(heading(page, "How to Play")).toBeFocused();
+    await expect.poll(music).toBe("running");
     await open(page, "Settings");
     const dialog = page.getByRole("region", { name: "Settings", exact: true });
     await button(dialog, "Mute Music").click();
@@ -71,10 +93,22 @@ test("offline home music produces a stereo loop, mutes, resumes and stops on nav
     await button(dialog, "Mute Music").click();
     await expect.poll(music).toBe("running");
     await page.keyboard.press("Escape");
+    await open(page, "Teams");
+    await expect.poll(music).toBe("running");
+    await open(page, "Home");
     await button(page, "New Exhibition Game").click();
-    await expect.poll(music).toBe("closed");
+    await expect.poll(music).toBe("running");
+    await button(page, "Drop the puck").click();
+    await expect.poll(music).toBe("suspended");
+    await open(page, "Help");
+    await expect(page.getByRole("dialog", { name: "How to Play" })).toBeVisible();
+    await expect.poll(music).toBe("suspended");
+    await page.keyboard.press("Escape");
+    await button(page, "Home").click();
+    await expect.poll(music).toBe("running");
+    expect(await page.evaluate(() => (window as AudioPage).starts)).toBe(1);
   } finally {
-    await context.setOffline(false);
+    if (!page.isClosed()) await context.setOffline(false);
   }
 });
 

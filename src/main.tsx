@@ -74,8 +74,20 @@ type Go = (path: string) => void;
 const randomSeed = () => crypto.randomUUID().slice(0, 8);
 import { SeasonConflict, same } from "./synchronizedSeason";
 import { homeLeagues, mostRecentChampion } from "./homeLeagues";
+function useMenuMusic(music: number) {
+  const score = React.useRef<ReturnType<typeof playHomeMusic> | null>(null);
+  const initialVolume = React.useRef(music);
+  React.useEffect(() => {
+    const theme = playHomeMusic(initialVolume.current);
+    score.current = theme;
+    return () => {
+      score.current = null;
+      theme.dispose();
+    };
+  }, []);
+  React.useEffect(() => score.current?.setVolume(music), [music]);
+}
 function Home({
-  music,
   records,
   go,
   slots,
@@ -83,7 +95,6 @@ function Home({
   launch,
 }: {
   go: Go;
-  music: number;
   records: Library["history"];
   slots: Slot[];
   seasons: Season[];
@@ -97,17 +108,6 @@ function Home({
     saves: slots.length ? slots.length + " on this device" : "Load saved games",
     stats: records.length ? "Records & leaders" : "After a full game",
   };
-  const score = React.useRef<ReturnType<typeof playHomeMusic> | null>(null);
-  const initialVolume = React.useRef(music);
-  React.useEffect(() => {
-    const theme = playHomeMusic(initialVolume.current);
-    score.current = theme;
-    return () => {
-      score.current = null;
-      theme.dispose();
-    };
-  }, []);
-  React.useEffect(() => score.current?.setVolume(music), [music]);
   const lastSeason = mostRecentChampion(seasons, records);
   const winner = lastSeason?.teams.find((t) => t.id === lastSeason.champion);
   return (
@@ -529,6 +529,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     (finished && finished.game.id === id && Boolean(finished.seasonId) === Boolean(leagueGame)
       ? finished
       : undefined);
+  useMenuMusic(active ? 0 : prefs.audio.music);
   // Keep the match, replay position and current decision mounted. Help
   // navigation never pushes the live game out of the browser history.
   const navigate = (to: string) => {
@@ -708,13 +709,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   else if (/^\/(help|contact|credits)/.test(path)) page = <Guide path={path} go={go} />;
   else
     page = (
-      <Home
-        {...{ go, launch }}
-        music={prefs.audio.music}
-        records={data.history}
-        seasons={data.seasons}
-        slots={data.slots}
-      />
+      <Home {...{ go, launch }} records={data.history} seasons={data.seasons} slots={data.slots} />
     );
   return (
     <>

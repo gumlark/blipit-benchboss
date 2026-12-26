@@ -56,6 +56,7 @@ export default defineConfig({
         globPatterns: [
           "**/*.{js,css,html,svg,webmanifest,woff2,png,jpg,webp}",
           "big-chew.mp3",
+          "assets/homeScore-*.mp3",
           "arena-files.json",
         ],
         globIgnores: ["people/**", "assets/arena-*", "assets/three-*"],
