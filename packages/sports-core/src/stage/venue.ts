@@ -39,6 +39,7 @@ export function lightStage(scene: Scene, bounce: ColorRepresentation = 0xbbcede)
   const rim = new DirectionalLight(0x92caff, 1.15);
   rim.position.set(2, 4, -6);
   scene.add(key, rim, fill);
+  return { key, rim, fill };
 }
 export function recycle(root: Object3D) {
   const resources = new Set<{ dispose(): void }>();

@@ -216,6 +216,13 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
       await expect(panel.getByTestId("picture-info")).toContainText(/\d+ × \d+ px/);
     }
     await quality.selectOption("Auto");
+    const lighting = panel.getByLabel("3D arena lighting");
+    await expect(lighting).toHaveValue("Evening");
+    for (const level of ["Matinee", "Night", "Evening"]) {
+      await lighting.selectOption(level);
+      await expect(lighting).toHaveValue(level);
+      await expect(canvas).toHaveAttribute("data-lighting", level);
+    }
     await expect(panel.getByTestId("picture-info")).toContainText("adaptive resolution");
     await panel.getByLabel("Camera", { exact: true }).selectOption("Free");
     await audit(page, "tv-settings");

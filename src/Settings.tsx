@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Pick, Toggle, VolumeRow } from "@blipit/sports-core/ui";
-import type { Prefs } from "./store";
+import { lightingOptions, type Prefs } from "./store";
 import { Downloads } from "./Downloads";
 import { qualities, type Quality, resolveQuality } from "@blipit/sports-core/quality";
 
@@ -146,6 +146,12 @@ export function Settings({
       />
 
       <PictureInfo quality={p.quality} />
+      <Pick
+        label="3D arena lighting"
+        values={lightingOptions}
+        value={p.lighting}
+        change={(lighting) => update({ lighting })}
+      />
       <Downloads />
       <p role="status">{note}</p>
       {transport && p.keys && (

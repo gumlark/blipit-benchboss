@@ -767,6 +767,7 @@ export function Match({
                 teams={uniforms}
                 camera={camera}
                 quality={p.quality}
+                lighting={p.lighting}
                 reduced={reduced}
                 onError={onFail}
               />

@@ -19,6 +19,7 @@ import { readViewing, type Viewing } from "./viewing";
 export type Slot = { game: Game; label: string; seasonId: string; time: number };
 export type RecordGame = { box: Box; teams: [Team, Team]; seasonId: string };
 export type Library = { teams: Team[]; seasons: Season[]; slots: Slot[]; history: RecordGame[] };
+export const lightingOptions = ["Matinee", "Evening", "Night"] as const;
 export type Prefs = {
   view: "Classic" | "3D" | "Radio";
   viewing: Viewing;
@@ -26,6 +27,7 @@ export type Prefs = {
   pace: string;
   audio: AudioSettings;
   quality: Quality;
+  lighting: (typeof lightingOptions)[number];
   captions: boolean;
   alerts: boolean;
   replays: boolean;
@@ -42,6 +44,7 @@ export const defaults: Prefs = {
   pace: "Realistic",
   audio: defaultAudio,
   quality: "Auto",
+  lighting: "Evening",
   captions: false,
   alerts: false,
   replays: true,
@@ -90,6 +93,7 @@ function preferences(raw: unknown): Prefs {
     speed: choice(p.speed, ["Slow", "Normal", "Fast", "Instant"], d.speed),
     pace: choice(p.pace, ["Realistic", "Brisk", "Fast", "Instant"], d.pace),
     quality: choice(p.quality, qualities, d.quality),
+    lighting: choice(p.lighting, lightingOptions, d.lighting),
     audio: {
       mode: choice(audio.mode, ["Off", "Radio", "TV"], d.audio.mode),
       voice: volume("voice"),

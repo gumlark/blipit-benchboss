@@ -11,14 +11,8 @@ import {
 import type { Team } from "@blipit/league";
 import type { Frame } from "@blipit/engine";
 import { stageDetail, type Quality } from "@blipit/sports-core/quality";
-import {
-  artwork,
-  CameraDirector,
-  Faces,
-  Venue,
-  lightStage,
-  type Vec3,
-} from "@blipit/sports-core/stage";
+import { artwork, CameraDirector, Faces, Venue, type Vec3 } from "@blipit/sports-core/stage";
+import { arenaLighting, type Lighting } from "./lighting";
 import { coverage, cameraEnd, resetShot } from "./coverage";
 import { puckDrop } from "./puckDrop";
 import { goalPuck, heldByGoalie } from "./goalPuck";
@@ -43,6 +37,7 @@ type Props = {
   teams: readonly Team[];
   camera: string;
   quality: Quality;
+  lighting?: Lighting;
   reduced: boolean;
   onError: (message: string) => void;
 };
@@ -54,10 +49,10 @@ function broadcast(stage: Venue, preferences: () => Props) {
   const initial = preferences();
   const { teams } = initial;
   const crowd = rink(scene, teams, stage.invalidate);
+  const lights = arenaLighting(scene, crowd.crowd);
   const scoreboard = board(scene, teams);
   const hands = handCam(camera);
   if (!camera.parent) scene.add(camera);
-  lightStage(scene);
   const faces = new Faces();
   const staff = benchStaff(teams, faces, stage.invalidate);
   scene.add(staff.group);
@@ -153,6 +148,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
   canvas.addEventListener("capture-frame", stage.invalidate);
   stage.start((now, dt, dirty) => {
     const options = preferences();
+    const relit = lights(options.lighting);
+    if (relit) canvas.dataset.lighting = options.lighting ?? "Evening";
     const next = options.frame;
     const lineup = changedLineup(current, next);
     const discontinuity = lineup || resetShot(current, next);
@@ -193,6 +190,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     if (
       idle &&
       !dirty &&
+      !relit &&
       !shot.redraw &&
       options.camera === mode &&
       lastReplay === options.replayStation &&

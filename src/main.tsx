@@ -34,6 +34,7 @@ import {
 import { start, type Game } from "@blipit/engine";
 import {
   openStore,
+  lightingOptions,
   readPrefs,
   writePrefs,
   remember,
@@ -350,6 +351,14 @@ function Setup({
           value={prefs.view}
           change={(view) => update(switchView(prefs, view))}
         />
+        {prefs.view === "3D" && (
+          <Pick
+            label="3D arena lighting"
+            values={lightingOptions}
+            value={prefs.lighting}
+            change={(lighting) => update({ lighting })}
+          />
+        )}
         <Pick
           label="Announcers"
           values={["TV", "Radio", "Off"] as const}

@@ -9,6 +9,20 @@ import { it, expect } from "vitest";
 import { openStore, remember, decode } from "./store";
 import { makeLeague } from "@blipit/league";
 import { simulate, start, box } from "@blipit/engine";
+it.each(["Matinee", "Evening", "Night"] as const)(
+  "retains %s arena lighting through reload",
+  (lighting) => {
+    let raw = "";
+    vi.stubGlobal("localStorage", {
+      getItem: () => raw,
+      setItem: (_: string, value: string) => {
+        raw = value;
+      },
+    });
+    expect(writePrefs({ ...defaults, lighting })).toBe(true);
+    expect(readPrefs().lighting).toBe(lighting);
+  },
+);
 it.each(qualities)("persists the %s graphics tier without changing the view", (quality) => {
   let raw = "";
   vi.stubGlobal("localStorage", {
@@ -44,6 +58,7 @@ it("salvages valid options without trusting arbitrary preferences", () => {
     pace: "Brisk",
     view: "Radio",
     quality: "Unknown quality",
+    lighting: "Outside",
     alerts: "yes",
     keys: 0,
     captions: true,
