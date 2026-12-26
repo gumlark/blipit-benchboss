@@ -13,7 +13,7 @@ Normal development and deployment use the checked-in MP3 banks. Regeneration is 
 
 ## Playback
 
-The pack has 494 clips in seven banks totaling about 5.2 MB before the crowd. Classic opens the audio graph only on unlock. The offline worker caches the assets separately from JavaScript. Narration prefers complete recordings, then an English local device voice and exact captions. Custom names without local speech can use a generic recorded alternative and the event log retains full names. Device voices and pronunciation vary. No club data goes to a remote speech service. PA, crowd, music, effects and alerts have separate levels. Replay suppresses live calls. Fast skips routine calls and analysis.
+The pack has 523 clips in eight banks totaling about 5.7 MB before the crowd. Classic opens the audio graph only on unlock. The offline worker caches the assets separately from JavaScript. Narration prefers complete recordings, then an English local device voice and exact captions. Custom names without local speech can use a generic recorded alternative and the event log retains full names. Device voices and pronunciation vary. No club data goes to a remote speech service. PA, crowd, music, effects and alerts have separate levels. Replay suppresses live calls. Fast skips routine calls and analysis.
 
 The radio writer includes rink direction, zone, team, time checks and score. Goals and penalties preempt routine speech. One critical follow-up can wait. No rivalry is assumed without previous-meeting data. The engine supplies stoppages and wave-offs rather than a separate video review feed.
 

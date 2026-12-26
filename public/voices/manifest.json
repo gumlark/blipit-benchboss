@@ -1002,1478 +1002,1623 @@
     801527,
     36063
    ],
-   "ashby": [
+   "misses the net": [
     2,
     840790,
+    27168
+   ],
+   "off target": [
+    2,
+    871158,
+    20765
+   ],
+   "that one misses": [
+    2,
+    895123,
+    30435
+   ],
+   "five for fighting": [
+    2,
+    928758,
+    32381
+   ],
+   "a fighting major": [
+    2,
+    964339,
+    30298
+   ],
+   "the feed goes to": [
+    2,
+    997837,
+    27606
+   ],
+   "settled by": [
+    2,
+    1028643,
+    22806
+   ],
+   "across to": [
+    2,
+    1054649,
+    22965
+   ],
+   "taken by": [
+    2,
+    1080814,
+    19908
+   ],
+   "ashby": [
+    2,
+    1103922,
     13734
    ],
    "berg": [
     2,
-    857724,
+    1120856,
     13624
    ],
    "chen": [
     2,
-    874548,
+    1137680,
     12683
    ],
    "dube": [
     2,
-    890431,
+    1153563,
     14523
    ],
    "eriksen": [
     2,
-    908154,
+    1171286,
     15959
    ],
    "fontaine": [
     2,
-    927313,
+    1190445,
     19004
    ],
    "grant": [
     2,
-    949517,
+    1212649,
     12566
    ],
    "hall": [
     2,
-    965283,
+    1228415,
     10495
    ],
    "ivers": [
     2,
-    978978,
+    1242110,
     15829
    ],
    "jost": [
     2,
-    998007,
+    1261139,
     15823
    ],
    "kim": [
     2,
-    1017030,
+    1280162,
     10198
    ],
    "lorne": [
     2,
-    1030428,
+    1293560,
     13181
    ],
    "martel": [
     2,
-    1046809,
+    1309941,
     14417
    ],
    "nowak": [
     2,
-    1064426,
+    1327558,
     14478
    ],
    "orris": [
     2,
-    1082104,
+    1345236,
     13113
    ],
    "pavlov": [
     2,
-    1098417,
+    1361549,
     14294
    ],
    "qadir": [
     2,
-    1115911,
+    1379043,
     13520
    ],
    "ross": [
     2,
-    1132631,
+    1395763,
     14894
    ],
    "singh": [
     2,
-    1150725,
+    1413857,
     12624
    ],
    "tremblay": [
     2,
-    1166549,
+    1429681,
     17636
    ],
    "ulrich": [
     2,
-    1187385,
+    1450517,
     14890
    ],
    "vega": [
     2,
-    1205475,
+    1468607,
     14175
    ],
    "wells": [
     2,
-    1222850,
+    1485982,
     13798
    ],
    "xu": [
     2,
-    1239848,
+    1502980,
     10469
    ],
    "yates": [
     2,
-    1253517,
+    1516649,
     13945
    ],
    "zoric": [
     2,
-    1270662,
+    1533794,
     15140
    ],
    "roux": [
     2,
-    1289002,
+    1552134,
     10704
    ],
    "mcneil": [
     2,
-    1302906,
+    1566038,
     20856
    ],
    "han": [
     2,
-    1326962,
+    1590094,
     11967
    ],
    "koivu": [
     2,
-    1342129,
+    1605261,
     13444
    ],
    "inoue": [
     2,
-    1358773,
+    1621905,
     13624
    ],
    "silva": [
     2,
-    1375597,
+    1638729,
     15475
    ],
    "sund": [
     2,
-    1394272,
+    1657404,
     13301
    ],
    "danner": [
     2,
-    1410773,
+    1673905,
     13156
    ],
    "roy": [
     2,
-    1427129,
+    1690261,
     11827
    ],
    "anand": [
     2,
-    1442156,
+    1705288,
     14193
    ],
    "otis": [
     2,
-    1459549,
+    1722681,
     14411
    ],
    "kaur": [
     2,
-    1477160,
+    1740292,
     11544
    ],
    "duran": [
     2,
-    1491904,
+    1755036,
     14063
    ],
    "flores": [
     2,
-    1509167,
+    1772299,
     15667
    ],
    "price": [
     2,
-    1528034,
+    1791166,
     13241
    ],
    "ramos": [
     2,
-    1544475,
+    1807607,
     16363
    ],
    "dubois": [
     2,
-    1564038,
+    1827170,
     15942
    ],
    "havel": [
     2,
-    1583180,
+    1846312,
     13014
    ],
    "jensen": [
     2,
-    1599394,
+    1862526,
     17186
    ],
    "west": [
     2,
-    1619780,
+    1882912,
     12795
    ],
    "rios": [
     2,
-    1635775,
+    1898907,
     16311
    ],
    "peltier": [
     2,
-    1655286,
+    1918418,
     14736
    ],
    "toma": [
     2,
-    1673222,
+    1936354,
     13124
    ],
    "sharp": [
     2,
-    1689546,
+    1952678,
     12567
    ],
    "knox": [
     2,
-    1705313,
+    1968445,
     15057
    ],
    "burke": [
     2,
-    1723570,
+    1986702,
     12810
    ],
    "ryder": [
     2,
-    1739580,
+    2002712,
     13249
    ],
    "wolf": [
     2,
-    1756029,
+    2019161,
     12582
    ],
    "blanc": [
     2,
-    1771811,
+    2034943,
     13539
    ],
    "summit": [
     2,
-    1788550,
+    2051682,
     14264
    ],
    "bolts": [
     2,
-    1806014,
+    2069146,
     15306
    ],
    "comets": [
     2,
-    1824520,
+    2087652,
     15459
    ],
    "talons": [
     2,
-    1843179,
+    2106311,
     17416
    ],
    "monarchs": [
     2,
-    1863795,
+    2126927,
     16843
    ],
    "breakers": [
     2,
-    1883838,
+    2146970,
     18325
    ],
    "eclipse": [
     2,
-    1905363,
+    2168495,
     15651
    ],
    "spruce": [
     2,
-    1924214,
+    2187346,
     18505
    ],
    "wolves": [
     2,
-    1945919,
+    2209051,
     14967
    ],
    "forge": [
     2,
-    1964086,
+    2227218,
     14710
    ],
    "arrows": [
     2,
-    1981996,
+    2245128,
     15356
    ],
    "steam": [
     2,
-    2000552,
+    2263684,
     14995
    ],
    "ospreys": [
     2,
-    2018747,
+    2281879,
     19561
    ],
    "otters": [
     2,
-    2041508,
+    2304640,
     14847
    ],
    "lights": [
     2,
-    2059555,
+    2322687,
     13538
    ],
    "falcons": [
     2,
-    2076293,
+    2339425,
     17936
    ],
    "pulsars": [
     2,
-    2097429,
+    2360561,
     18281
    ],
    "quasars": [
     2,
-    2118910,
+    2382042,
     19200
    ],
    "novas": [
     2,
-    2141310,
+    2404442,
     16979
    ],
    "orbits": [
     2,
-    2161489,
+    2424621,
     15601
    ],
    "droids": [
     2,
-    2180290,
+    2443422,
     15859
    ],
    "vectors": [
     2,
-    2199349,
+    2462481,
     18229
    ],
    "moons": [
     2,
-    2220778,
+    2483910,
     15183
    ],
    "horizons": [
     2,
-    2239161,
+    2502293,
     21087
    ],
    "jetsites": [
     2,
-    2263448,
+    2526580,
     21916
    ],
    "relays": [
     2,
-    2288564,
+    2551696,
     17582
    ],
    "zenith": [
     2,
-    2309346,
+    2572478,
     14064
    ],
    "voyagers": [
     2,
-    2326610,
+    2589742,
     20798
    ],
    "photons": [
     2,
-    2350608,
+    2613740,
     19112
    ],
    "ionics": [
-    2,
-    2372920,
+    3,
+    1600,
     17594
    ],
    "galaxies": [
-    2,
-    2393714,
+    3,
+    22394,
     21360
    ],
    "lasers": [
-    2,
-    2418274,
+    3,
+    46954,
     17659
    ],
    "mittens": [
-    2,
-    2439133,
+    3,
+    67813,
     11955
    ],
    "waffles": [
-    2,
-    2454288,
+    3,
+    82968,
     16035
    ],
    "sprinkles": [
-    2,
-    2473523,
+    3,
+    102203,
     18789
    ],
    "puffins": [
-    2,
-    2495512,
+    3,
+    124192,
     15136
    ],
    "marmalade": [
-    2,
-    2513848,
+    3,
+    142528,
     18121
    ],
    "bubbles": [
-    2,
-    2535169,
+    3,
+    163849,
     15616
    ],
    "noodles": [
-    2,
-    2553985,
+    3,
+    182665,
     16825
    ],
    "gnomes": [
-    2,
-    2574010,
+    3,
+    202690,
     15979
    ],
    "raccoons": [
-    2,
-    2593189,
+    3,
+    221869,
     18045
    ],
    "pickles": [
-    2,
-    2614434,
+    3,
+    243114,
     15741
    ],
    "moose": [
     3,
-    1600,
+    262055,
     14236
    ],
    "pretzels": [
     3,
-    19036,
+    279491,
     18368
    ],
    "pancakes": [
     3,
-    40604,
+    301059,
     18115
    ],
    "cacti": [
     3,
-    61919,
+    322374,
     15814
    ],
    "turnips": [
     3,
-    80933,
+    341388,
     13591
    ],
    "slippers": [
     3,
-    97724,
+    358179,
     18893
    ],
    "visitors zero": [
     3,
-    119817,
+    380272,
     33489
    ],
    "visitors one": [
     3,
-    156506,
+    416961,
     29683
    ],
    "visitors two": [
     3,
-    189389,
+    449844,
     28859
    ],
    "visitors three": [
     3,
-    221448,
+    481903,
     31129
    ],
    "visitors four": [
     3,
-    255777,
+    516232,
     31924
    ],
    "visitors five": [
     3,
-    290901,
+    551356,
     33884
    ],
    "visitors six": [
     3,
-    327985,
+    588440,
     32053
    ],
    "visitors seven": [
     3,
-    363238,
+    623693,
     31501
    ],
    "visitors eight": [
     3,
-    397939,
+    658394,
     26334
    ],
    "visitors nine": [
     3,
-    427473,
+    687928,
     33068
    ],
    "visitors ten": [
     3,
-    463741,
+    724196,
     33900
    ],
    "visitors eleven": [
     3,
-    500841,
+    761296,
     33268
    ],
    "visitors twelve": [
     3,
-    537309,
+    797764,
     33344
    ],
    "visitors thirteen": [
     3,
-    573853,
+    834308,
     35002
    ],
    "visitors fourteen": [
     3,
-    612055,
+    872510,
     33678
    ],
    "visitors fifteen": [
     3,
-    648933,
+    909388,
     36152
    ],
    "visitors sixteen": [
     3,
-    688285,
+    948740,
     36551
    ],
    "visitors seventeen": [
     3,
-    728036,
+    988491,
     38247
    ],
    "visitors eighteen": [
     3,
-    769483,
+    1029938,
     31460
    ],
    "visitors nineteen": [
     3,
-    804143,
+    1064598,
     33995
    ],
    "visitors twenty": [
     3,
-    841338,
+    1101793,
     34009
    ],
    "home team zero": [
     3,
-    878547,
+    1139002,
     32147
    ],
    "home team one": [
     3,
-    913894,
+    1174349,
     31892
    ],
    "home team two": [
     3,
-    948986,
+    1209441,
     31849
    ],
    "home team three": [
     3,
-    984035,
+    1244490,
     31069
    ],
    "home team four": [
     3,
-    1018304,
+    1278759,
     30168
    ],
    "home team five": [
     3,
-    1051672,
+    1312127,
     31453
    ],
    "home team six": [
     3,
-    1086325,
+    1346780,
     33274
    ],
    "home team seven": [
     3,
-    1122799,
+    1383254,
     34238
    ],
    "home team eight": [
     3,
-    1160237,
+    1420692,
     27685
    ],
    "home team nine": [
     3,
-    1191122,
+    1451577,
     31610
    ],
    "home team ten": [
     3,
-    1225932,
+    1486387,
     33412
    ],
    "home team eleven": [
     3,
-    1262544,
+    1522999,
     33212
    ],
    "home team twelve": [
     3,
-    1298956,
+    1559411,
     36463
    ],
    "home team thirteen": [
     3,
-    1338619,
+    1599074,
     36056
    ],
    "home team fourteen": [
     3,
-    1377875,
+    1638330,
     35870
    ],
    "home team fifteen": [
     3,
-    1416945,
+    1677400,
     34303
    ],
    "home team sixteen": [
     3,
-    1454448,
+    1714903,
     34772
    ],
    "home team seventeen": [
     3,
-    1492420,
+    1752875,
     37964
    ],
    "home team eighteen": [
     3,
-    1533584,
+    1794039,
     34947
    ],
    "home team nineteen": [
     3,
-    1571731,
+    1832186,
     36164
    ],
    "home team twenty": [
     3,
-    1611095,
+    1871550,
     34172
    ],
    "one minute": [
     3,
-    1648467,
+    1908922,
     16485
    ],
    "three minutes": [
     3,
-    1668152,
+    1928607,
     22123
    ],
    "four minutes": [
     3,
-    1693475,
+    1953930,
     19331
    ],
    "five minutes": [
     3,
-    1716006,
+    1976461,
     21346
    ],
    "six minutes": [
     3,
-    1740552,
+    2001007,
     21741
    ],
    "seven minutes": [
     3,
-    1765493,
+    2025948,
     25638
    ],
    "eight minutes": [
     3,
-    1794331,
+    2054786,
     20779
    ],
    "nine minutes": [
     3,
-    1818310,
+    2078765,
     22801
    ],
    "ten minutes": [
     3,
-    1844311,
+    2104766,
     19091
    ],
    "eleven minutes": [
     3,
-    1866602,
+    2127057,
     29737
    ],
    "twelve minutes": [
     3,
-    1899539,
+    2159994,
     28105
    ],
    "thirteen minutes": [
     3,
-    1930844,
+    2191299,
     30544
    ],
    "fourteen minutes": [
     3,
-    1964588,
+    2225043,
     30339
    ],
    "fifteen minutes": [
     3,
-    1998127,
+    2258582,
     29336
    ],
    "sixteen minutes": [
     3,
-    2030663,
+    2291118,
     26127
    ],
    "seventeen minutes": [
     3,
-    2059990,
+    2320445,
     30528
    ],
    "eighteen minutes": [
     3,
-    2093718,
+    2354173,
     29214
    ],
    "nineteen minutes": [
     3,
-    2126132,
+    2386587,
     31129
    ],
    "twenty minutes": [
     3,
-    2160461,
+    2420916,
     27259
    ],
    "zero seconds left": [
     3,
-    2190920,
+    2451375,
     38337
    ],
    "one second left": [
     3,
-    2232457,
+    2492912,
     32849
    ],
    "two seconds left": [
     3,
-    2268506,
+    2528961,
     33157
    ],
    "three seconds left": [
     3,
-    2304863,
+    2565318,
     31918
    ],
    "four seconds left": [
     3,
-    2339981,
+    2600436,
     34970
    ],
    "five seconds left": [
-    3,
-    2378151,
+    4,
+    1600,
     36663
    ],
    "six seconds left": [
-    3,
-    2418014,
+    4,
+    41463,
     31378
    ],
    "seven seconds left": [
-    3,
-    2452592,
+    4,
+    76041,
     35463
    ],
    "eight seconds left": [
-    3,
-    2491255,
+    4,
+    114704,
     32495
    ],
    "nine seconds left": [
-    3,
-    2526950,
+    4,
+    150399,
     37143
    ],
    "ten seconds left": [
-    3,
-    2567293,
+    4,
+    190742,
     34119
    ],
    "eleven seconds left": [
     4,
-    1600,
+    228061,
     37684
    ],
    "twelve seconds left": [
     4,
-    42484,
+    268945,
     35438
    ],
    "thirteen seconds left": [
     4,
-    81122,
+    307583,
     34778
    ],
    "fourteen seconds left": [
     4,
-    119100,
+    345561,
     35397
    ],
    "fifteen seconds left": [
     4,
-    157697,
+    384158,
     36177
    ],
    "sixteen seconds left": [
     4,
-    197074,
+    423535,
     35837
    ],
    "seventeen seconds left": [
     4,
-    236111,
+    462572,
     41956
    ],
    "eighteen seconds left": [
     4,
-    281267,
+    507728,
     36177
    ],
    "nineteen seconds left": [
     4,
-    320644,
+    547105,
     38767
    ],
    "twenty seconds left": [
     4,
-    362611,
+    589072,
     33128
    ],
    "twenty one seconds left": [
     4,
-    398939,
+    625400,
     39540
    ],
    "twenty two seconds left": [
     4,
-    441679,
+    668140,
     39053
    ],
    "twenty three seconds left": [
     4,
-    483932,
+    710393,
     39997
    ],
    "twenty four seconds left": [
     4,
-    527129,
+    753590,
     39026
    ],
    "twenty five seconds left": [
     4,
-    569355,
+    795816,
     40084
    ],
    "twenty six seconds left": [
     4,
-    612639,
+    839100,
     41571
    ],
    "twenty seven seconds left": [
     4,
-    657410,
+    883871,
     43989
    ],
    "twenty eight seconds left": [
     4,
-    704599,
+    931060,
     38807
    ],
    "twenty nine seconds left": [
     4,
-    746606,
+    973067,
     40192
    ],
    "thirty seconds left": [
     4,
-    789998,
+    1016459,
     34252
    ],
    "thirty one seconds left": [
     4,
-    827450,
+    1053911,
     39511
    ],
    "thirty two seconds left": [
     4,
-    870161,
+    1096622,
     39235
    ],
    "thirty three seconds left": [
     4,
-    912596,
+    1139057,
     40243
    ],
    "thirty four seconds left": [
     4,
-    956039,
+    1182500,
     38081
    ],
    "thirty five seconds left": [
     4,
-    997320,
+    1223781,
     40282
    ],
    "thirty six seconds left": [
     4,
-    1040802,
+    1267263,
     41767
    ],
    "thirty seven seconds left": [
     4,
-    1085769,
+    1312230,
     45130
    ],
    "thirty eight seconds left": [
     4,
-    1134099,
+    1360560,
     40005
    ],
    "thirty nine seconds left": [
     4,
-    1177304,
+    1403765,
     38452
    ],
    "forty seconds left": [
     4,
-    1218956,
+    1445417,
     33661
    ],
    "forty one seconds left": [
     4,
-    1255817,
+    1482278,
     39304
    ],
    "forty two seconds left": [
     4,
-    1298321,
+    1524782,
     39157
    ],
    "forty three seconds left": [
     4,
-    1340678,
+    1567139,
     37840
    ],
    "forty four seconds left": [
     4,
-    1381718,
+    1608179,
     39183
    ],
    "forty five seconds left": [
     4,
-    1424101,
+    1650562,
     40472
    ],
    "forty six seconds left": [
     4,
-    1467773,
+    1694234,
     41396
    ],
    "forty seven seconds left": [
     4,
-    1512369,
+    1738830,
     42026
    ],
    "forty eight seconds left": [
     4,
-    1557595,
+    1784056,
     37343
    ],
    "forty nine seconds left": [
     4,
-    1598138,
+    1824599,
     40979
    ],
    "fifty seconds left": [
     4,
-    1642317,
+    1868778,
     33612
    ],
    "fifty one seconds left": [
     4,
-    1679129,
+    1905590,
     39276
    ],
    "fifty two seconds left": [
     4,
-    1721605,
+    1948066,
     39781
    ],
    "fifty three seconds left": [
     4,
-    1764586,
+    1991047,
     39469
    ],
    "fifty four seconds left": [
     4,
-    1807255,
+    2033716,
     39683
    ],
    "fifty five seconds left": [
     4,
-    1850138,
+    2076599,
     41374
    ],
    "fifty six seconds left": [
     4,
-    1894712,
+    2121173,
     42063
    ],
    "fifty seven seconds left": [
     4,
-    1939975,
+    2166436,
     43749
    ],
    "fifty eight seconds left": [
     4,
-    1986924,
+    2213385,
     38421
    ],
    "fifty nine seconds left": [
     4,
-    2028545,
+    2255006,
     41595
    ]
   },
   "color": {
    "keep an eye on the weak side a winger can disappear over there": [
     4,
-    2073340,
+    2299801,
     93687
    ],
    "the first pass out of the zone tells you a lot about a forecheck": [
     4,
-    2170227,
+    2396688,
     80425
    ],
    "i'm watching the centers tonight a clean draw buys a lot of space": [
     4,
-    2253852,
+    2480313,
     89924
    ],
    "watch how high the defenders step up when the play turns": [
     4,
-    2346976,
+    2573437,
     63252
    ],
    "in that tight you have to get the pads down in a hurry": [
-    4,
-    2413428,
+    5,
+    1600,
     63744
    ],
    "that's where a goalie needs a little help right on the doorstep": [
-    4,
-    2480372,
+    5,
+    68544,
     81966
    ],
    "from there you hardly have time to pick a corner": [
-    4,
-    2565538,
+    5,
+    153710,
     53988
    ],
    "from that range you're reading the blade not the puck": [
     5,
-    1600,
+    210898,
     60668
    ],
    "every inch you come out cuts down the angle": [
     5,
-    65468,
+    274766,
     54370
    ],
    "watch the feet you've got to set those edges before the shot": [
     5,
-    123038,
+    332336,
     80771
    ],
    "for a shooter a quick release can be worth more than raw power": [
     5,
-    207009,
+    416307,
     80263
    ],
    "at this level the second shot is often the one that hurts you": [
     5,
-    290472,
+    499770,
     65128
    ],
    "the tricky part is picking up the release through all those bodies": [
     5,
-    358800,
+    568098,
     77010
    ],
    "a goalie wants to steer that puck wide of the slot": [
     5,
-    439010,
+    648308,
     67458
    ],
    "that's a busy night in goal thirty saves already": [
     5,
-    509668,
+    718966,
     67328
    ],
    "thirty stops and counting some workload": [
     5,
-    580196,
+    789494,
     66818
    ],
    "take the draw much safer than leaving a rebound": [
     5,
-    650214,
+    859512,
     59865
    ],
    "that's one way to take the scramble out of the crease": [
     5,
-    713279,
+    922577,
     62424
    ],
    "no second chance there good time to get a breather": [
     5,
-    778903,
+    988201,
     71997
    ],
    "now it's on the center to get that puck out of danger": [
     5,
-    854100,
+    1063398,
     63616
    ],
    "now watch the next shift that's when a team can get caught celebrating": [
     5,
-    920916,
+    1130214,
     95081
    ],
    "if you're on the bench you want to get right back on the ice": [
     5,
-    1019197,
+    1228495,
     69060
    ],
    "i want to see what the coaches do with the matchups now": [
     5,
-    1091457,
+    1300755,
     58649
    ],
    "tough moment for a goalie you have to let that one go": [
     5,
-    1153306,
+    1362604,
     75118
    ],
    "when a goal goes in the whole building feels different": [
     5,
-    1231624,
+    1440922,
     57548
    ],
    "what a night three goals by one player": [
     5,
-    1292372,
+    1501670,
     62640
    ],
    "three in one game that's a special performance": [
     5,
-    1358212,
+    1567510,
     69229
    ],
    "two goals now one more for the hat trick": [
     5,
-    1430641,
+    1639939,
     65500
    ],
    "that's two on the night i'd keep a close eye on that stick": [
     5,
-    1499341,
+    1708639,
     78753
    ],
    "they've pulled even now both benches have a decision to make": [
     5,
-    1581294,
+    1790592,
     78269
    ],
    "all that work and we're right back where we started": [
     5,
-    1662763,
+    1872061,
     44940
    ],
    "down two and now they're even quite a comeback": [
     5,
-    1710903,
+    1920201,
     50677
    ],
    "think how far they've come two goals down earlier": [
     5,
-    1764780,
+    1974078,
     68731
    ],
    "with a one goal lead it's easy to sit back too far": [
     5,
-    1836711,
+    2046009,
     69225
    ],
    "the lead changes the pressure on the next faceoff": [
     5,
-    1909136,
+    2118434,
     58309
    ],
    "time is the problem you've got to get that puck to the net": [
     5,
-    1970645,
+    2179943,
     80717
    ],
    "one goal either way now when do you risk the extra attacker": [
     5,
-    2054562,
+    2263860,
     96794
    ],
    "that extra passing lane makes such a difference": [
     5,
-    2154556,
+    2363854,
     61371
    ],
    "give up time and space on a kill and you pay for it": [
     5,
-    2219127,
+    2428425,
     60036
    ],
    "a goal against your own power play that's a tough one to swallow": [
     5,
-    2282363,
+    2491661,
     92537
    ],
    "you need the nerve to get into that shooting lane": [
     5,
-    2378100,
+    2587398,
     49202
    ],
    "that's a shot the goalie never has to handle": [
-    5,
-    2430502,
+    6,
+    1600,
     46954
    ],
    "you can take away the net with good stick position": [
-    5,
-    2480656,
+    6,
+    51754,
     64753
    ],
    "now check the matchups who do you want out for this draw": [
-    5,
-    2548609,
+    6,
+    119707,
     74371
    ],
    "time in the box means extra work for the rest of that bench": [
     6,
-    1600,
+    197278,
     79669
    ],
    "the penalty killers need short shifts here": [
     6,
-    84469,
+    280147,
     52079
    ],
    "on the power play move the puck before the box can set": [
     6,
-    139748,
+    335426,
     57904
    ],
    "you want to pull a defender out of the middle make that seam open up": [
     6,
-    200852,
+    396530,
     91161
    ],
    "that's a long way back for a defensive zone draw": [
     6,
-    295213,
+    490891,
     55119
    ],
    "no free change after that icing tough on tired legs": [
     6,
-    353532,
+    549210,
     76244
    ],
    "it's the timing at the blue line let the puck get there first": [
     6,
-    432976,
+    628654,
     83326
    ],
    "a little patience on the entry and you can keep the rush alive": [
     6,
-    519502,
+    715180,
     70629
    ],
    "look at that gap in shots the other bench needs more time in the offensive zone": [
     6,
-    593331,
+    789009,
     109896
    ],
    "still level neither side has much margin for error": [
     6,
-    706427,
+    902105,
     80784
    ],
    "a tie game makes the next line change really interesting": [
     6,
-    790411,
+    986089,
     78609
    ],
    "that's when you get the whiteboard out a few adjustments before the next draw": [
     6,
-    872220,
+    1067898,
     98766
    ],
    "a chance to get those legs back under you": [
     6,
-    974186,
+    1169864,
     55478
    ],
    "plenty of open ice with three a side possession is everything": [
     6,
-    1032864,
+    1228542,
     93104
    ],
    "three against three lose your check and there's nobody behind you": [
     6,
-    1129168,
+    1324846,
     89520
    ],
    "in the playoffs it takes a goal to end this no shootout coming": [
     6,
-    1221888,
+    1417566,
     99313
    ],
    "overtime with a penalty on the board every pass matters": [
     6,
-    1324401,
+    1520079,
     91264
    ],
    "you can see the whole net on the way in then the goalie takes it away": [
     6,
-    1418865,
+    1614543,
     80645
    ],
    "a shutout that's the kind of night every goalie wants": [
     6,
-    1502710,
+    1698388,
     81063
    ],
-   "that's a game the winning bench will be happy to take home": [
+   "that's where a center can help out get low and give the defense an outlet": [
     6,
-    1586973,
+    1782651,
+    89662
+   ],
+   "the hardest part of a breakout is that first turn up ice": [
+    6,
+    1875513,
+    76405
+   ],
+   "the boards are the safer play here the pass up the middle has to be perfect": [
+    6,
+    1955118,
+    95966
+   ],
+   "you can beat a forecheck with a quick pass back across your own end": [
+    6,
+    2054284,
+    81568
+   ],
+   "watch the far winger stay wide and you open up the middle": [
+    6,
+    2139052,
+    79445
+   ],
+   "through center the trick is hitting that blue line with speed": [
+    6,
+    2221697,
+    68372
+   ],
+   "a short pass here can catch a defender skating forward": [
+    6,
+    2293269,
+    71280
+   ],
+   "it's easy to give up the line if you back in too early": [
+    6,
+    2367749,
+    67936
+   ],
+   "i like a low shot here give somebody a chance at a rebound": [
+    6,
+    2438885,
+    88521
+   ],
+   "keep a forward high in the zone somebody has to cover the points": [
+    6,
+    2530606,
+    90650
+   ],
+   "watch the sticks around the net just a touch can change everything": [
+    7,
+    1600,
+    94733
+   ],
+   "that back door can open up if you get the goalie moving": [
+    7,
+    99533,
+    50708
+   ],
+   "behind the net the goalie has to pick a shoulder to look over": [
+    7,
+    153441,
+    64805
+   ],
+   "you're looking for a stick in the slot from back there": [
+    7,
+    221446,
+    64156
+   ],
+   "that's a long shift somebody needs to get to the bench": [
+    7,
+    288802,
+    67702
+   ],
+   "tired legs now i'd be looking for a safe change": [
+    7,
+    359704,
+    60665
+   ],
+   "through a screen you have to find that puck before the release": [
+    7,
+    423569,
+    75972
+   ],
+   "watch the goalie lean around the bodies to pick up the puck": [
+    7,
+    502741,
+    69054
+   ],
+   "both benches need to settle down here the next penalty could be costly": [
+    7,
+    574995,
+    103815
+   ],
+   "those two will have time to cool off": [
+    7,
+    682010,
+    39436
+   ],
+   "that's a game the winning bench will be happy to take home": [
+    7,
+    724646,
     62764
    ],
    "the coaches will have plenty to look at on video": [
-    6,
-    1652937,
+    7,
+    790610,
     50513
    ]
   },
   "pa": {
    "welcome hockey fans": [
-    6,
-    1706650,
+    7,
+    844323,
     44431
    ],
    "home team goal": [
-    6,
-    1754281,
+    7,
+    891954,
     33467
    ],
    "fans please stay clear of the glass": [
-    6,
-    1790948,
+    7,
+    928621,
     61854
    ],
    "please stay in your seats for overtime": [
-    6,
-    1856002,
+    7,
+    993675,
     68792
    ],
    "thank you for joining us have a safe trip home": [
-    6,
-    1927994,
+    7,
+    1065667,
     78894
    ]
   }
@@ -2481,10 +2626,11 @@
  "banks": [
   "c9d54a4c066646c5.mp3",
   "251ae956bfae89eb.mp3",
-  "e28ec092e4d30d4c.mp3",
-  "84917c0d1015dcc7.mp3",
-  "ac8dcf48f9a2101c.mp3",
-  "18d56ed4a599526b.mp3",
-  "0357012223a3307b.mp3"
+  "882f5371b17f119c.mp3",
+  "740e60955f7700d7.mp3",
+  "18cea052120f3327.mp3",
+  "ddcb036a50a61f4f.mp3",
+  "1021b02134abb204.mp3",
+  "53cd7cc0e1f1f7a4.mp3"
  ]
 }

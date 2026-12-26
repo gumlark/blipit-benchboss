@@ -58,14 +58,14 @@ export function createNarrator(url: string, onCaption: Caption) {
     }
   };
   function say(lines: Cue[]) {
-    if (!lines.length || gone || paused) return;
+    if (!lines.length || gone || paused) return false;
     const priority = lines[0].priority;
     if (current) {
       if (priority >= 5 && current.priority >= 5) {
         queued = lines;
-        return;
+        return true;
       }
-      if (priority < 3 || priority <= current.priority || queued) return;
+      if (priority < 3 || priority <= current.priority || queued) return false;
       current.abort.abort();
     }
     const turn = { priority, abort: new AbortController() };
@@ -88,6 +88,7 @@ export function createNarrator(url: string, onCaption: Caption) {
         if (next) say(next);
         else onCaption(null);
       });
+    return true;
   }
   return {
     say,

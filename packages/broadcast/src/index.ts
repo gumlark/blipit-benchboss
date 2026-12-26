@@ -32,10 +32,10 @@ export function createBooth(onCaption: (text: string) => void) {
     paused = false,
     disposed = false;
   let ctx: AudioContext | undefined, arena: ReturnType<typeof createArena> | undefined;
-  const writer = createWriter();
   const narrator = createNarrator("/voices/", (line) => {
     if (!disposed) onCaption(line ? names[line.speaker] + " · " + line.text : "");
   });
+  const writer = createWriter(narrator.say);
   const unlock = () => {
     if (disposed || typeof AudioContext === "undefined") return;
     try {
@@ -62,7 +62,7 @@ export function createBooth(onCaption: (text: string) => void) {
     play(event: GameEvent, game: Game) {
       if (disposed || paused) return;
       arena?.play(event, settings.fast);
-      narrator.say(writer(event, game, settings.mode, settings.fast));
+      writer(event, game, settings.mode, settings.fast);
     },
     chime() {
       if (settings.chime > 0) {

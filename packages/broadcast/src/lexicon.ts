@@ -136,6 +136,9 @@ export const calls = {
   totals: ["The score.", "Here's the score."],
   lastMinute: ["Under a minute to go.", "Inside the final minute."],
   lastTen: ["Inside ten seconds!", "Less than ten seconds!"],
+  wide: ["Misses the net.", "Off target!", "That one misses.", "Off the boards."],
+  fighting: ["Five for fighting.", "A fighting major."],
+  receiver: ["The feed goes to", "Settled by", "Across to", "Taken by"],
 };
 export const analysis = {
   start: [
@@ -243,6 +246,40 @@ export const analysis = {
   sudden: ["Overtime with a penalty on the board. Every pass matters."],
   shootout: ["You can see the whole net on the way in. Then the goalie takes it away."],
   shutout: ["A shutout. That's the kind of night every goalie wants."],
+  defending: [
+    "That's where a center can help out. Get low and give the defense an outlet.",
+    "The hardest part of a breakout is that first turn up ice.",
+    "The boards are the safer play here. The pass up the middle has to be perfect.",
+    "You can beat a forecheck with a quick pass back across your own end.",
+  ],
+  neutral: [
+    "Watch the far winger. Stay wide and you open up the middle.",
+    "Through center, the trick is hitting that blue line with speed.",
+    "A short pass here can catch a defender skating forward.",
+    "It's easy to give up the line if you back in too early.",
+  ],
+  attack: [
+    "I like a low shot here. Give somebody a chance at a rebound.",
+    "Keep a forward high in the zone. Somebody has to cover the points.",
+    "Watch the sticks around the net. Just a touch can change everything.",
+    "That back door can open up if you get the goalie moving.",
+  ],
+  behind: [
+    "Behind the net, the goalie has to pick a shoulder to look over.",
+    "You're looking for a stick in the slot from back there.",
+  ],
+  tired: [
+    "That's a long shift. Somebody needs to get to the bench.",
+    "Tired legs now. I'd be looking for a safe change.",
+  ],
+  traffic: [
+    "Through a screen, you have to find that puck before the release.",
+    "Watch the goalie lean around the bodies to pick up the puck.",
+  ],
+  fight: [
+    "Both benches need to settle down here. The next penalty could be costly.",
+    "Those two will have time to cool off.",
+  ],
   final: [
     "That's a game the winning bench will be happy to take home.",
     "The coaches will have plenty to look at on video.",

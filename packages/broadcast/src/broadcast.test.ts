@@ -100,6 +100,45 @@ it("records a custom-club alternative and falls through to exact captions withou
   expect(captions.at(-1)).toContain("Skating Chocolates");
   booth.dispose();
 });
+it("keeps the greeting short and gives the opening draw the air", () => {
+  const game = fixture(),
+    writer = createWriter();
+  const hello = writer(game.events[0], game, "Radio");
+  expect(hello).toHaveLength(1);
+  expect(hello[0].parts).toHaveLength(1);
+  const opening = writer({ ...draw, period: 1, tick: 10, clock: 1200 }, game, "Radio");
+  expect(opening[0].priority).toBeGreaterThan(hello[0].priority);
+  expect(opening[0].parts[0]).toBe(surname(away.players[3].name));
+  expect(opening[0].parts.join(" ")).not.toContain("seconds");
+});
+it("calls a missed shot hitting the boards but never after a save or block", () => {
+  const game = fixture(),
+    writer = createWriter();
+  const shot: GameEvent = { ...draw, kind: "shot" };
+  const boards: GameEvent = { ...draw, kind: "boards", tick: 15 };
+  writer(shot, game, "TV");
+  const missed = writer(boards, game, "TV");
+  expect(calls.wide).toContain(missed[0].parts.at(-1));
+  for (const kind of ["save", "block", "post"] as const) {
+    writer(shot, game, "TV");
+    writer({ ...draw, kind, tick: 14 }, game, "TV");
+    expect(writer(boards, game, "TV")).toEqual([]);
+  }
+});
+it("returns to rink-specific analysis during sustained passing and retries rejected turns", () => {
+  const game = fixture();
+  let available = false;
+  const writer = createWriter(() => available);
+  const pass: GameEvent = { ...draw, kind: "pass", tick: 110, x: -60 };
+  expect(writer(pass, game, "TV")).toHaveLength(0);
+  available = true;
+  const line = writer({ ...pass, tick: 115 }, game, "TV");
+  expect(line[0].speaker).toBe("color");
+  expect(analysis.attack).toContain(line[0].parts[0]);
+  expect(writer({ ...pass, tick: 120 }, game, "TV").some((cue) => cue.speaker === "color")).toBe(
+    false,
+  );
+});
 it("an urgent call replaces a live one, then hands off to color without retaining stale lines", async () => {
   vi.useFakeTimers();
   const log: string[] = [];

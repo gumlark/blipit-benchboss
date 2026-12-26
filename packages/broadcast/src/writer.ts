@@ -161,6 +161,7 @@ function write(
   pick: Pick,
   lastClock: number,
   lastAnalysis: number,
+  missed: boolean,
 ) {
   const { tick, kind, score, side, player, period, text } = event;
   const pa = announce(event);
@@ -188,8 +189,9 @@ function write(
   const chance = (oneIn: number) => indexFrom(game.seed + "|" + tick + "|" + kind, oneIn) === 0;
   switch (kind) {
     case "start":
-      facts.push(label("start"), label("away"), club(0), label("home"), club(1));
-      comment = "start";
+      // Two seconds until the opening draw. The first draw establishes possession.
+      facts.push(label("start"));
+      importance = 1;
       break;
     case "final":
       facts.push(label("final"), team, ...totals);
@@ -232,15 +234,22 @@ function write(
       comment = result.response;
       break;
     }
-    case "faceoff":
-      if (due) importance = 3;
+    case "faceoff": {
+      const opening = period === 1 && tick <= 12;
+      if (due || opening) importance = 3;
       facts.push(name, label(kind));
       if (radio) {
         facts.push(team, direction);
-        if (due) facts.push(...clockCall(event));
+        if (due && !opening) facts.push(...clockCall(event));
       }
       break;
+    }
     case "penalty": {
+      if (/fighting/i.test(text)) {
+        facts.push(name, label("fighting"));
+        comment = "fight";
+        break;
+      }
       const detail = penaltyDetail(text);
       facts.push(name, label(detail.kind));
       if (detail.reason) facts.push(label(detail.reason));
@@ -288,8 +297,10 @@ function write(
     }
     case "save":
     case "block": {
+      importance = 3;
       facts.push(name, label(kind));
       if (kind === "save" && game.stats[player]?.saves === 30) comment = "wall";
+      else if (kind === "save" && explain && /traffic/i.test(text)) comment = "traffic";
       else if (explain && chance(3))
         comment =
           kind === "save" &&
@@ -316,13 +327,48 @@ function write(
       break;
     case "post":
     case "boards":
+      if (missed) {
+        importance = 3;
+        facts.push(name, label("wide"));
+        break;
+      }
       if (kind === "boards" && !radio) return [];
       facts.push(label(kind));
       break;
     default:
+      if ((kind === "pass" || kind === "carry") && explain && side >= 0) {
+        const tired = game.active[side].some(
+          (i) =>
+            game.players[i].slot < 18 &&
+            game.players[i].shift > 300 &&
+            game.players[i].energy < 0.4,
+        );
+        const detail: Insight = tired
+          ? "tired"
+          : game.strength[side] > game.strength[1 - side]
+            ? "advantage"
+            : zone === "attack"
+              ? "attack"
+              : zone === "defense"
+                ? "defending"
+                : zone === "behind"
+                  ? "behind"
+                  : "neutral";
+        return [
+          {
+            speaker: "color",
+            parts: [pick(analysis[detail])],
+            priority: 1,
+            energy: "calm",
+          } satisfies Cue,
+        ];
+      }
       if (!radio && kind === "carry" && !chance(3)) return [];
+      if (!radio && kind === "pass" && !chance(2)) return [];
       if (radio && side >= 0) facts.push(team);
-      facts.push(name, label(kind));
+      if (kind === "carry" && /settles the pass/i.test(text) && chance(2))
+        facts.push(label("receiver"), name);
+      else facts.push(name, label(kind));
       if (radio && side >= 0) {
         facts.push(label(zone));
         if (zone !== "behind") facts.push(label(lane));
@@ -333,11 +379,13 @@ function write(
     const fallback = parts.flatMap((piece) =>
       piece === name
         ? []
-        : piece === club(0)
-          ? calls.visitors
-          : piece === club(1)
-            ? calls.hosts
-            : [piece],
+        : calls.receiver.includes(piece)
+          ? [label("carry")]
+          : piece === club(0)
+            ? calls.visitors
+            : piece === club(1)
+              ? calls.hosts
+              : [piece],
     );
     lines.push({
       speaker: "play_by_play",
@@ -349,18 +397,32 @@ function write(
   }
   if (comment && full)
     lines.push({ speaker: "color", parts: [pick(analysis[comment])], priority: 1, energy: "calm" });
-  if (pa && full) lines.push({ speaker: "pa", parts: [pick(pa)], priority: 0 });
+  if (pa && full && kind !== "start") lines.push({ speaker: "pa", parts: [pick(pa)], priority: 0 });
   return lines;
 }
 
 /** Rotation is presentation-only. An unplayed line does not reserve airtime. */
-export function createWriter() {
+export function createWriter(offer: (cues: Cue[]) => boolean = () => true) {
   const rotate = createRotation<{ id: string }>("Blipit Ice");
   const pick: Pick = (options) => rotate(options.map((id) => ({ id }))).id;
   let lastClock = -Infinity,
-    lastAnalysis = -Infinity;
+    lastAnalysis = 0;
+  let shot: GameEvent | undefined;
   return (event: GameEvent, game: Game, mode: BroadcastMode, fast = false): Cue[] => {
-    const lines = write(event, game, mode, fast, pick, lastClock, lastAnalysis);
+    // A deflection to the boards can follow a save, block, post or a genuine
+    // miss. Only call the miss while the original shot is still unresolved.
+    const missed = !!(
+      event.kind === "boards" &&
+      shot &&
+      event.tick - shot.tick < 10 &&
+      event.player === shot.player
+    );
+    if (event.kind === "shot" || event.kind === "tip") shot = event;
+    else if (event.kind !== "coach" && event.kind !== "change" && event.kind !== "delayed")
+      shot = undefined;
+    const lines = write(event, game, mode, fast, pick, lastClock, lastAnalysis, missed);
+    if (!offer(lines)) return [];
+    if (event.kind === "faceoff" && event.period === 1 && event.tick <= 12) lastClock = event.tick;
     if (lines.some((line) => line.speaker === "color")) lastAnalysis = event.tick;
     if (lines.some((line) => line.parts.some((part) => /seconds? left\./.test(part))))
       lastClock = event.tick;
