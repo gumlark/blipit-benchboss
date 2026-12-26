@@ -587,6 +587,12 @@
   .telecast[data-panel] .broadcast-controls {
     visibility: hidden;
   }
+  .telecast[data-panel]:has(.power-strip) .linestrip {
+    display: none;
+  }
+  .telecast[data-panel]:has(.power-strip) .tv-panel {
+    max-height: calc(100% - 126px);
+  }
   .tv-panel {
     width: calc(100% - 2 * var(--inset));
     max-height: calc(100% - 105px);
