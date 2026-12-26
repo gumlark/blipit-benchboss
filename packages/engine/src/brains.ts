@@ -523,6 +523,27 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
           ? wing * 14
           : wing * 6;
     if (pressure) ty += (p.y > 0 ? -1 : 1) * 12;
+    // Commit only after actually beating the last defender at speed.
+    // A backchecker recovering shoulder-to-shoulder cancels the move.
+    const committed = g.held > 0 && (p.intent === "breakaway" || p.intent === "deke");
+    const clean =
+      !needTag &&
+      u >= 30 &&
+      u < (committed ? 84 : 62) &&
+      p.vx * d > (committed ? 5 : 16) &&
+      Math.abs(y) < 20 &&
+      foes.some((q) => q.slot >= 18) &&
+      !foes.some((q) => q.slot < 18 && Math.abs(q.y) < 25 && q.x * d > u - (committed ? 1 : 6));
+    if (clean) {
+      const deke = committed
+        ? p.intent === "deke"
+        : roll(g, 716, p.i) < (a.creativity * 0.006 + a.skating * 0.002 + risk * 0.17) * p.energy;
+      intent = deke ? "deke" : "breakaway";
+      const stick = d * (a.hand === "L" ? -1 : 1);
+      tx = 83;
+      // Show the puck on the forehand, then cut across the goalie.
+      ty = deke ? (u < 61 ? 7 : -5) * stick : (p.y > 0 ? 1 : -1) * 3;
+    }
     if (u > 87) {
       intent = "cycle";
       tx = 72;
@@ -532,6 +553,23 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
     intent = "tag up";
     tx = 16;
     ty = p.y;
+  } else if (
+    defender &&
+    !attack &&
+    !pk &&
+    u > -54 &&
+    u < 60 &&
+    (sight.vx * d < -6 || u < 30) &&
+    !(separation < 8 && chaser === p.i)
+  ) {
+    // Start the pivot while a rush is still in neutral ice. Close the
+    // middle on a recovery instead of racing the puck to the boards.
+    const beaten = p.x * d > u - 4;
+    const retreat = clamp(-sight.vx * d, 0, 26);
+    const cushion = 15 + (1 - risk) * 8 + retreat * 0.58;
+    intent = beaten ? "recover inside" : "hold gap";
+    tx = clamp(u - cushion, -76, 20);
+    ty = wing * (beaten ? 4 : 8) + y * 0.29;
   } else if (!own && chaser === p.i && (!pk || u < -29 || sight.side < 0)) {
     intent = sight.side < 0 ? "retrieve" : "pressure";
     const look = 0.11 + (a.awareness / 100) * 0.12;
@@ -544,6 +582,12 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
       intent = pinch ? "pinch" : "hold point";
       tx = pinch ? 58 : clamp(u - 26, -79, 32);
       ty = wing * 21;
+      // The weak-side defender stays goal-side of a turnover while the
+      // partner supports the puck. Close the middle against a stretch pass.
+      if (!pinch && Math.sign(y || 1) !== wing) {
+        tx = Math.min(tx, clamp(u - 41 + risk * 9, -79, 25));
+        ty = wing * 12;
+      }
     } else if (
       a.position === "C" &&
       mates.some((q) => q.slot >= 12 && q.slot < 18 && q.intent === "pinch")

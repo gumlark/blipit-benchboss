@@ -76,7 +76,7 @@ function choose(g: Game, b: Brain) {
   const foes = g.active[other].filter((i) => i % 20 < 18).map((j) => g.players[j]),
     nearest = Math.min(...foes.map((q) => dist(q, b)));
   const pressed = nearest < 9,
-    net = { x: 89 * d, y: 0 },
+    net = { x: 89.125 * d, y: 0 },
     range = dist(net, b),
     opening = lane(b, net, foes);
   const urge =
@@ -90,34 +90,53 @@ function choose(g: Game, b: Brain) {
     0.17 * Number(range < 17) +
     (a.shot - 60) * 0.001 +
     urge * 0.25;
-  if (shot && roll(g, 31, b.i) < value * 0.058 * (pressed ? 1.15 : 1)) {
+  const rush = b.intent === "breakaway" || b.intent === "deke";
+  const deke = b.intent === "deke";
+  const oneOnOne = rush && opening > 4 && u < 84 && g.active[other].some((i) => i % 20 >= 18);
+  if (oneOnOne && range > (deke ? 14 : 22) + (pressed ? 5 : 0)) return;
+  if (shot && (oneOnOne || roll(g, 31, b.i) < value * 0.058 * (pressed ? 1.15 : 1))) {
     const error =
       (roll(g, 32, b.i) - 0.5) *
       (5.3 + (96 - a.shot) * 0.05 + range * 0.023 + Number(pressed) * 1.1);
-    const speed = 78 + a.shot * 0.42;
-    launch(
-      g,
-      b,
-      net.x,
-      error,
-      speed,
-      "shot",
-      Math.min(15, 2 + (16 * range) / speed + roll(g, 72) * 5),
-    );
+    const distance = Math.hypot(net.x - b.x, error - b.y);
+    const elevation = roll(g, 72, b.i);
+    // Pick a spot on the net. A short release can only get so much lift.
+    const target =
+      elevation < 0.36
+        ? 0.09 + elevation * 1.75
+        : elevation < 0.75
+          ? 0.85 + (elevation - 0.36) * 4.2
+          : 2.6 + (elevation - 0.75) * 4.28;
+    const speed =
+      53 +
+      a.shot * 0.42 +
+      (roll(g, 710, b.i) - 0.5) * 21 +
+      (range > 30 ? 16 + roll(g, 711, b.i) * 17 : 0);
+    const time = Math.max(0.04, distance / speed);
+    const lift = Math.min(35, target / time + 16 * time);
+    launch(g, b, net.x, error, speed, "shot", lift);
     g.shotBy = b.i;
     g.shotQuality = clamp(
       0.019 +
         0.084 * (1 - range / 65) +
         (a.shot - 70) * 0.0014 +
         (b.confidence - 0.5) * 0.06 +
-        (g.tick - g.lastPass < 10 ? 0.031 : 0),
+        (g.tick - g.lastPass < 10 ? 0.031 : 0) +
+        (oneOnOne ? 0.17 + (deke ? a.creativity * 0.0008 : a.shot * 0.0006) : 0),
       0.022,
       0.41,
     );
     emit(
       g,
       "shot",
-      name(g, b.i) + (range < 28 ? " snaps it from the slot" : " fires from distance"),
+      name(g, b.i) +
+        (oneOnOne
+          ? deke
+            ? " dekes and shoots"
+            : " shoots on a breakaway"
+          : range < 28
+            ? " snaps it from the slot"
+            : " fires from distance"),
       b.i,
     );
     return;
@@ -330,34 +349,43 @@ function atNet(g: Game, sign: number, all: Brain[]) {
         b.slot < 18 &&
         isScreen(goalie, g.releasePoint ?? g.players[shooter], b),
     );
+    // A potential save is the closest point on the incoming segment, just
+    // in front of the equipment. A goalie beaten laterally cannot teleport.
+    const speed = Math.hypot(p.vx, p.vy);
+    const rewind = clamp(
+      ((p.x - goalie.x) * p.vx + (p.y - goalie.y) * p.vy) / Math.max(1, speed * speed) +
+        0.45 / Math.max(1, speed),
+      Math.min(0.2, 0.13 / Math.abs(p.vx)),
+      Math.min(0.2, Math.max(0, (p.x - (g.releasePoint?.x ?? 0)) / p.vx)),
+    );
+    const contact = {
+      tick: g.tick,
+      goalie: goalie.i,
+      x: p.x - p.vx * rewind,
+      y: p.y - p.vy * rewind,
+      z: Math.max(0, p.z - p.vz * rewind - 16 * rewind * rewind),
+    };
+    const gap = dist(goalie, contact);
+    const reach = (contact.z < 1.2 ? 3.95 : 3.7) + (keeper.reflexes - 70) * 0.006;
     const quality =
       g.flight === "dump"
         ? 0.007
         : g.shotQuality +
           (screen ? 0.032 : 0) +
-          0.007 * Math.abs(goalie.y - p.y) +
+          0.007 * gap +
           (70 - keeper.reflexes) * 0.0019 +
           (1 - goalie.energy) * 0.045;
     if (
-      dist(goalie, p) < 12 &&
+      gap <= reach &&
+      Math.abs(contact.y - goalie.y) <= (3.36 * keeper.height) / 72 &&
+      contact.z <= Math.min(4.5, (4.29 * keeper.height) / 72) &&
       goalie.x * sign <= 89.5 &&
-      roll(g, 55, shooter) >
-        clamp(quality * 0.84 + Math.max(0, dist(goalie, p) - 8) * 0.095, 0.005, 1)
+      roll(g, 55, shooter) > clamp(quality * 0.84, 0.005, 1)
     ) {
       g.stats[goalie.i].saves++;
       goalie.action = "save";
       goalie.confidence = clamp(goalie.confidence + 0.01, 0, 1);
-      // The final substep can pass the save plane before the response changes velocity.
-      const plane = clamp(goalie.x * sign - 1, 82, 88);
-      const rewind = clamp((p.x * sign - plane) / Math.max(1, p.vx * sign), 0, 0.2);
-      const contact = {
-        tick: g.tick,
-        goalie: goalie.i,
-        x: sign * plane,
-        y: p.y - p.vy * rewind,
-        z: clamp(p.z - p.vz * rewind - 16 * rewind * rewind, 0, 4.5),
-      };
-      const response = saveResponse(g, goalie, screen);
+      const response = saveResponse(g, goalie, screen, contact);
       g.saveContact = { ...contact, response };
       emit(
         g,
@@ -386,7 +414,7 @@ function flight(g: Game, all: Brain[]) {
     const old = p.x;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    p.z += p.vz * dt;
+    p.z += p.vz * dt - 16 * dt * dt;
     p.vz -= 32 * dt;
     if (p.z <= 0) {
       p.z = 0;
@@ -395,6 +423,13 @@ function flight(g: Game, all: Brain[]) {
     checkBlue(g, old);
     if (g.phase !== "play") return;
     if (Math.abs(old) < 89.125 && Math.abs(p.x) >= 89.125) {
+      // Interpolate to the actual goal plane so a crossing between
+      // substeps is judged at the line even on angled shots.
+      const overshoot = (p.x - Math.sign(p.x) * 89.125) / p.vx;
+      p.x = Math.sign(p.x) * 89.125;
+      p.y -= overshoot * p.vy;
+      p.z = Math.max(0, p.z - overshoot * p.vz - 16 * overshoot * overshoot);
+      p.vz += 32 * overshoot;
       atNet(g, Math.sign(p.x), all);
       if (g.phase !== "play" || g.flight === "rebound" || p.owner >= 0) return;
     }
@@ -468,11 +503,14 @@ function flight(g: Game, all: Brain[]) {
           p.vz = 1;
           return;
         }
-        if (Math.abs(q.x) > 62 && q.i !== g.shotBy) {
+        if (Math.abs(q.x) > 62 && q.i !== g.shotBy && g.shotBy === g.touches[0]) {
           emit(g, "tip", name(g, q.i) + " gets a touch", q.i, g.shotBy);
           g.shotBy = g.last = q.i;
-          p.vy += roll(g, 92) * 9 - 4;
-          g.shotQuality += 0.09;
+          g.releasePoint = { x: p.x, y: p.y };
+          p.vx *= 0.89;
+          p.vy += (roll(g, 92) - 0.5) * 12;
+          p.vz = p.vz * 0.72 + (roll(g, 712, q.i) - 0.5) * 12;
+          g.shotQuality += 0.1;
         }
         continue;
       }

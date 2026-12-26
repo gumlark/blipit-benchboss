@@ -19,6 +19,39 @@ function situation() {
 }
 
 describe("individual decisions", () => {
+  it("retreats early on a rush, then recovers inside when beaten", () => {
+    const { g, read } = situation();
+    const back = g.players[12];
+    Object.assign(g.puck, { owner: 20, x: 1, y: 5, vx: -20 });
+    Object.assign(back, { x: -13, y: 1 });
+    expect(read(12, 12).intent).toBe("hold gap");
+    expect(back.target.x).toBeLessThan(-24);
+    Object.assign(back, { x: 5, y: 3 });
+    expect(read(12).intent).toBe("recover inside");
+    expect(Math.abs(back.target.y)).toBeLessThan(7);
+    expect(back.target.x).toBeLessThan(-24);
+    Object.assign(g.puck, { x: 3 });
+    expect(read(12, 12).intent).toBe("pressure");
+  });
+
+  it("can carry a clean breakaway but abandons the deke when a backchecker catches up", () => {
+    const { g, read } = situation();
+    const carrier = g.players[0];
+    Object.assign(carrier, { x: 42, y: 4, vx: 20 });
+    Object.assign(g.puck, { x: 43, y: 3, vx: 20, owner: 0 });
+    for (const i of g.active[1]) if (i % 20 < 18) g.players[i].x = 30;
+    g.held = 5;
+    expect(["deke", "breakaway"]).toContain(read(0).intent);
+    expect(carrier.target.x).toBe(83);
+    carrier.intent = "deke";
+    expect(read(0).intent).toBe("deke");
+    const side = Math.sign(carrier.target.y);
+    carrier.x = g.puck.x = 63;
+    expect(read(0).intent).toBe("deke");
+    expect(Math.sign(carrier.target.y)).toBe(-side);
+    Object.assign(g.players[32], { x: 65, y: 4 });
+    expect(read(0).intent).toBe("evade");
+  });
   it("waits at the blue line then finds space on the open flank", () => {
     const { g, read } = situation();
     const wing = g.players[1];
@@ -312,7 +345,7 @@ describe("long-shift relief", () => {
     const [away, home] = makeLeague("clubs-959", 2, "Mix", 80);
     // Short regulation keeps this pair's three-on-three regression reachable
     // after the goalie model changed the full-length game to a regulation win.
-    const g = start(away, home, "realism-959", { periodSeconds: 5 });
+    const g = start(away, home, "realism-959", { periodSeconds: 43 });
     let peak = 0;
     const reachedBench = new Set<number>();
     while (g.phase !== "final" && g.tick < 22000) {

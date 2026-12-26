@@ -30,7 +30,7 @@ const result = (g: Game) => g.approach?.stage === "goal" || g.approach?.stage ==
 
 it("stages a real foul and goal during regulation, without advance results or live clock time", () => {
   const [a, b] = makeLeague();
-  const g = start(a, b, "rush-31");
+  const g = start(a, b, "rush-2577");
   advance(g, (g) => !!g.approach, 100);
   const first = frame(g),
     a0 = first.approach!;
@@ -138,7 +138,7 @@ it("holds the period horn through a penalty shot on the last playing tick", () =
 });
 
 it("steps a real six-round shootout, with first-period ends and only completed results in each frame", () => {
-  const g = quick("rush-0");
+  const g = quick("rush-17");
   advance(g, (g) => g.phase === "shootout");
   const frozen = (state: Game) =>
     state.stats.map((p) => [p.goals, p.shots, p.saves, p.against, p.toi]);
@@ -252,16 +252,16 @@ it("rejects malformed persisted shooters, goals from the future and foreign prio
   expect(validApproach({ ...g, wait: 200 })).toBe(false);
 });
 
-it.each(["rush-31", "rush-3", "rush-44"])(
+it.each(["rush-2577", "rush-3", "rush-361"])(
   "replays %s from real setup, release and goal checkpoints with identical clocks, workload and events",
   (seed) => {
     const [a, b] = makeLeague();
     // Different save choices changed the ending of full-length rush-3.
     // This clock still reaches the same five-round result on that seed.
-    // Full-length rush-44 now supplies a four-round shootout. The initial
-    // rush-94 and rush-3 games still exercise full replays in goalie.test.ts.
+    // Full-length rush-361 supplies a four-round shootout. The initial
+    // rush-94, -3, -31 and -44 games still exercise full replays in goalie.test.ts.
     const g = start(a, b, seed, seed === "rush-3" ? { periodSeconds: 49, otSeconds: 6 } : {}),
-      shootout = seed !== "rush-31";
+      shootout = seed !== "rush-2577";
     advance(g, (g) => g.approach?.kind === (shootout ? "shootout" : "penaltyShot"), 21000);
     const snapshots = new Map<string, Game>();
     const workload = (g: Game) => g.players.map((p) => [p.energy, p.shift, g.stats[p.i].toi]);

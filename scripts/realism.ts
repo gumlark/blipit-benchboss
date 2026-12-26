@@ -95,6 +95,36 @@ function observe(g: Game, pair: number, flip: number): Row {
     previousActive = -1;
   const moments = new Map<number, { tick: number; vx: number; vy: number; x: number; y: number }>();
   const reported = new Set<string>();
+  const audit: Row = {
+    contacts: 0,
+    ankle: 0,
+    low: 0,
+    high: 0,
+    totalHeight: 0,
+    totalLateral: 0,
+    maxLateral: 0,
+    glove: 0,
+    blocker: 0,
+    chest: 0,
+    stick: 0,
+    pad: 0,
+    gloveRebounds: 0,
+    blockerRebounds: 0,
+    chestRebounds: 0,
+    stickRebounds: 0,
+    padRebounds: 0,
+    reboundLift: 0,
+    reboundSpeed: 0,
+    releaseMph: 0,
+    releaseMax: 0,
+    releases: 0,
+    retreat: 0,
+    recoverInside: 0,
+    dekes: 0,
+    quickShots: 0,
+    rushGoals: 0,
+    rushShots: 0,
+  };
   const fightTicks = new Set<number>();
   const fail = (reason: string) => {
     if (reported.has(reason)) return;
@@ -107,6 +137,50 @@ function observe(g: Game, pair: number, flip: number): Row {
       break;
     }
     step(g);
+    // A cover can end the play on the tick of the impact.
+    const c = g.saveContact;
+    if (c && c.tick === g.tick) {
+      const goalie = g.players[c.goalie];
+      const player = g.teams[goalie.side].players[goalie.slot];
+      const offset = (c.y - goalie.y) * dir(g, goalie.side) * (player.hand === "L" ? -1 : 1);
+      const piece = goalie.trace.split(" · ")[1];
+      if (!["glove", "blocker", "pad", "chest", "stick"].includes(piece))
+        fail("missing save surface");
+      if ((piece === "glove" && offset <= 0) || (piece === "blocker" && offset > 0))
+        fail("wrong catching side");
+      if (
+        !Number.isFinite(c.x + c.y + c.z) ||
+        c.z < 0 ||
+        c.z > 4.5 ||
+        Math.abs(offset) > (3.36 * player.height) / 72
+      )
+        fail("out of reach");
+      audit.contacts++;
+      audit[piece]++;
+      if (c.z <= 0.5) audit.ankle++;
+      if (c.z <= 1.5) audit.low++;
+      if (c.z > 2.5) audit.high++;
+      audit.totalHeight += c.z;
+      audit.totalLateral += Math.abs(offset);
+      audit.maxLateral = Math.max(audit.maxLateral, Math.abs(offset));
+      if (c.response === "rebound") {
+        audit[piece + "Rebounds"]++;
+        if (g.phase === "play") {
+          const p = g.puck;
+          if (p.z !== c.z || p.x !== c.x || p.y !== c.y || p.vx * c.x >= 0)
+            fail("disconnected rebound");
+          audit.reboundSpeed += Math.hypot(p.vx, p.vy, p.vz);
+          audit.reboundLift += p.vz;
+        }
+      }
+    }
+    if (g.flight === "shot" && g.tick === g.releaseAt) {
+      const p = g.puck;
+      const mph = (Math.hypot(p.vx, p.vy, p.vz) * 3600) / 5280;
+      audit.releases++;
+      audit.releaseMph += mph;
+      audit.releaseMax = Math.max(audit.releaseMax, mph);
+    }
     if (g.phase !== "play") continue;
     const { active, puck, players } = g;
     if (!Number.isFinite(puck.x + puck.y + puck.z)) fail("puck nonfinite");
@@ -198,6 +272,8 @@ function observe(g: Game, pair: number, flip: number): Row {
         if (p.intent === "pressure" || p.intent === "retrieve") chasers++;
         if (p.intent === "create space") space++;
         if (p.intent === "pinch") pinch++;
+        if (p.intent === "hold gap") audit.retreat++;
+        if (p.intent === "recover inside") audit.recoverInside++;
         if (p.intent === "cover pinch") cover++;
         if (p.intent === "protect slot") guards++;
         if (p.intent === "screen") screen++;
@@ -248,6 +324,7 @@ function observe(g: Game, pair: number, flip: number): Row {
     freeze = 0,
     fights = 0;
   let target = -1,
+    onRush = false,
     from = -1,
     transfers = 0,
     rapidTransfer = 0,
@@ -287,9 +364,19 @@ function observe(g: Game, pair: number, flip: number): Row {
     } else if (["whistle", "faceoff", "dump", "shot"].includes(e.kind)) target = from = -1;
     if (e.kind === "dump" && e.player % 20 >= 18) keeperRims++;
     if (e.kind === "shot") {
+      onRush = /dekes and shoots|shoots on a breakaway/.test(e.text);
+      if (onRush) {
+        if (e.text.includes("dekes")) audit.dekes++;
+        else audit.quickShots++;
+      }
       shotRanges++;
       shotDistance += Math.sqrt((89 - Math.abs(e.x)) ** 2 + e.y * e.y);
     }
+    if (onRush && (e.kind === "save" || e.kind === "goal")) {
+      audit.rushShots++;
+      if (e.kind === "goal") audit.rushGoals++;
+    }
+    if (onRush && !["shot", "tip", "change"].includes(e.kind)) onRush = false;
     if (e.kind === "takeaway") {
       turnovers++;
       if (e.tick - previous < 5) rapid++;
@@ -329,6 +416,8 @@ function observe(g: Game, pair: number, flip: number): Row {
     awayShots: g.shots[0],
     homeShots: g.shots[1],
     faceoffs: counts.faceoff ?? 0,
+    ...audit,
+    tips: counts.tip ?? 0,
     shotsAttempted: shotRanges,
     shotDistance: shotDistance / Math.max(1, shotRanges),
     faced,

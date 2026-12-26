@@ -90,24 +90,50 @@ export function keeperCanTrap(g: Game, b: Brain) {
   return dist(p, b) <= 2.6 + info(g, b.i).defense * 0.01;
 }
 
-export function saveResponse(g: Game, b: Brain, screen: boolean) {
+export function saveResponse(
+  g: Game,
+  b: Brain,
+  screen: boolean,
+  touch: XY & { z: number } = g.puck,
+) {
   const a = info(g, b.i),
     p = g.puck,
     d = dir(g, b.side);
   const glove = catchingSide(g, b),
-    offset = (p.y - b.y) * glove;
+    offset = (touch.y - b.y) * glove;
+  // Target in metres at the same scale as the keeper's equipment.
+  const scale = (0.3048 * 72) / a.height;
+  const x = Math.abs(offset) * scale,
+    z = touch.z * scale;
+  const surface =
+    z < 0.305
+      ? x < 0.203 && z < 0.136
+        ? "stick"
+        : "pad"
+      : z > 0.51 && x < 0.142
+        ? "chest"
+        : offset > 0
+          ? "glove"
+          : "blocker";
   const clean = clamp(
     0.53 +
       (a.defense - 66) * 0.004 +
       (a.awareness - 66) * 0.0015 +
-      clamp(offset * 0.08, -0.11, 0.11) -
+      (surface === "glove"
+        ? 0.17
+        : surface === "chest"
+          ? 0.16
+          : surface === "blocker"
+            ? -0.145
+            : -0.055) +
+      clamp(offset * 0.025, -0.04, 0.04) -
       (screen ? 0.16 : 0) -
       Math.max(0, Math.abs(offset) - 1.5) * 0.07 -
       (1 - b.energy) * 0.23,
     0.12,
     0.9,
   );
-  const control = roll(g, 58) < clean && dist(p, b) < 8;
+  const control = roll(g, 58) < clean && dist(touch, b) < 4.5;
   const coach = g.coaches[b.side];
   const protect =
     coach.strategy === "Protect" ||
@@ -134,17 +160,17 @@ export function saveResponse(g: Game, b: Brain, screen: boolean) {
   b.trace =
     b.intent +
     " · " +
-    (offset >= 0 ? "glove" : "blocker") +
+    surface +
     " · " +
     (screen ? "screen" : crowded ? "pressure" : urgent ? "late deficit" : "clear sight");
   // A clean catch is set down for a stick pass. Otherwise send the puck
   // out of the middle if the pad angle and rebound control allow.
-  p.x = d * clamp(b.x * d + 1, -88, -82);
-  p.y = clamp(b.y + clamp(p.y - b.y, -1.7, 1.7), -5, 5);
-  p.z = control ? 0 : 0.3;
-  p.vz = control ? 0 : 4;
-  const angle = Math.sign(p.y - b.y || -glove);
-  p.vx = control ? 0 : d * (14 + roll(g, 56) * 16);
+  const angle = Math.sign(touch.y - b.y || -glove);
+  p.x = control ? d * clamp(b.x * d + 1, -88, -82) : touch.x;
+  p.y = control ? b.y + clamp(touch.y - b.y, -1.7, 1.7) : touch.y;
+  p.z = control ? 0 : touch.z;
+  p.vz = control ? 0 : z < 0.305 ? 1 + 5 * roll(g, 715) : (roll(g, 715) - 0.58) * 12;
+  p.vx = control ? 0 : d * (10 + roll(g, 56) * 20 + (surface === "blocker" ? 6 : 0));
   p.vy = control ? 0 : angle * (roll(g, 57) * 23 + (a.defense - 48) * 0.18);
   return freeze ? "freeze" : control ? "outlet" : "rebound";
 }
