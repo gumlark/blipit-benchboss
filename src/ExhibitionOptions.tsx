@@ -10,6 +10,7 @@ import {
 import { ArenaDownload, BroadcastDownload } from "./Downloads";
 import { lightingOptions, type Prefs } from "./store";
 import { switchView } from "./viewing";
+import "./exhibition.css";
 
 const { RadioRow, RadioOption } = ChoicesStyles;
 
@@ -55,7 +56,11 @@ export function ExhibitionOptions({
           })}
         </RadioRow>
       </FieldGroup>
-      <FieldGroup role="radiogroup" aria-labelledby={id + "-time"}>
+      <FieldGroup
+        role="radiogroup"
+        aria-labelledby={id + "-time"}
+        aria-description="Sets the lighting in the 3D arena."
+      >
         <FieldLabel as="span" id={id + "-time"}>
           Time of day
         </FieldLabel>
@@ -73,29 +78,28 @@ export function ExhibitionOptions({
             </RadioOption>
           ))}
         </RadioRow>
-        <FieldHint>Sets the lighting in the 3D arena.</FieldHint>
       </FieldGroup>
-      <FieldGroup>
-        <div role="radiogroup" aria-labelledby={id + "-view"}>
-          <FieldLabel as="span" id={id + "-view"}>
-            How do you want to watch?
-          </FieldLabel>
-          <RadioRow>
-            {(["Classic", "3D", "Radio"] as const).map((view) => (
-              <RadioOption key={view}>
-                <input
-                  type="radio"
-                  name="game-view"
-                  value={view}
-                  checked={prefs.view === view}
-                  onChange={() => update(switchView(prefs, view))}
-                />
-                {view}
-              </RadioOption>
-            ))}
-          </RadioRow>
-          <FieldHint>You can switch at any time during the game.</FieldHint>
-        </div>
+      <FieldGroup className="exhibition-watch" role="radiogroup" aria-labelledby={id + "-view"}>
+        <FieldLabel as="span" id={id + "-view"}>
+          How do you want to watch?
+        </FieldLabel>
+        <RadioRow>
+          {(["Classic", "3D", "Radio"] as const).map((view) => (
+            <RadioOption key={view}>
+              <input
+                type="radio"
+                name="game-view"
+                value={view}
+                checked={prefs.view === view}
+                onChange={() => update(switchView(prefs, view))}
+              />
+              {view}
+            </RadioOption>
+          ))}
+        </RadioRow>
+        <FieldHint>You can switch at any time during the game.</FieldHint>
+      </FieldGroup>
+      <FieldGroup className="exhibition-call">
         <Pick
           label="Announcers"
           values={["TV", "Radio", "Off"] as const}

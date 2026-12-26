@@ -14,29 +14,6 @@ main.wrap {
   font-size: 1rem;
   min-height: 54px;
 }
-.matchup {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  position: relative;
-}
-.matchup .swap {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 100%;
-  padding: 0;
-  width: 46px;
-  height: 46px;
-  background: #102d44;
-}
-.matchup .swap span {
-  display: none;
-}
-.matchup .team-badge strong {
-  font-size: 2.2rem;
-}
 .game {
   gap: 0.8rem;
 }
@@ -220,24 +197,6 @@ main.wrap {
   }
   main.wrap {
     padding: 1rem 0;
-  }
-  .matchup {
-    grid-template-columns: 1fr;
-  }
-  .matchup .swap {
-    position: static;
-    transform: none;
-    border-radius: 0.65rem;
-    width: 100%;
-    height: auto;
-    min-height: 46px;
-    padding: 0.5rem;
-  }
-  .matchup .swap span {
-    display: inline;
-  }
-  .matchup .card {
-    padding: 1.25rem;
   }
   .side-score svg {
     width: 30px;

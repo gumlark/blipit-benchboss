@@ -213,47 +213,83 @@ function Setup({
   const kits = matchUniforms(pair);
   return (
     <Exhibition.SetupForm
+      className="exhibition-setup"
+      onFocus={({ target }) => {
+        // A native focus change can leave part of a large field offscreen.
+        // Only move when a focused control would be clipped.
+        requestAnimationFrame(() => {
+          if (document.activeElement !== target) return;
+          const rect = target.getBoundingClientRect();
+          const top = document.querySelector(".sports-header")?.getBoundingClientRect().bottom ?? 0;
+          if (rect.top < top || rect.bottom > window.innerHeight)
+            target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        });
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (!same && seed.trim())
           launch(start(pair[0], pair[1], seed, { playoff, managed, id: crypto.randomUUID() }), "");
       }}
     >
-      <div className="row between">
-        <Exhibition.PageTitle>New exhibition game</Exhibition.PageTitle>
-        <button type="button" onClick={() => go("/teams")}>
-          <Users size={17} />
+      <Exhibition.PageHeader className="exhibition-header">
+        <Exhibition.BackBtn type="button" onClick={() => go("/")}>
+          ← Back to Home
+        </Exhibition.BackBtn>
+        <Exhibition.Utility type="button" onClick={() => go("/teams")}>
+          <Users size={17} aria-hidden="true" />
           Manage teams
-        </button>
-      </div>
-      <div className="matchup">
+        </Exhibition.Utility>
+      </Exhibition.PageHeader>
+      <Exhibition.PageTitle>New exhibition game</Exhibition.PageTitle>
+      <div className="exhibition-pair">
         {pair.map((t, s) => (
-          <div
-            className="stack card"
-            key={s}
-            role="group"
-            aria-label={(s ? "Home" : "Away") + " lineup · " + t.name}
-            style={{ borderTop: "4px solid " + t.primary }}
-          >
-            <small className="row">
-              <span
-                style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: 5,
-                  background: s ? kits[1].home : kits[0].away,
-                  border: "1px solid #ffffff70",
-                }}
-              />
-              {s ? "Home" : "Away"}
-              {!s && !same && kits[0].away !== t.away
-                ? " · Alternate jersey to avoid a color clash"
-                : ""}
-            </small>
-            <TeamBadge team={t} size={72} />
-            <label>
-              {s ? "Home" : "Away"} club
+          <React.Fragment key={s}>
+            {s === 1 && (
+              <button
+                type="button"
+                className="exhibition-swap"
+                title="Swap home and away"
+                aria-label="Swap home and away"
+                onClick={() => setPair([...pair].reverse())}
+              >
+                <ArrowLeftRight size={19} aria-hidden="true" />
+              </button>
+            )}
+            <div
+              className="card exhibition-club"
+              role="group"
+              aria-label={(s ? "Home" : "Away") + " lineup · " + t.name}
+              style={{ borderTop: "4px solid " + t.primary }}
+            >
+              <label className="exhibition-side" htmlFor={s ? "home-club" : "away-club"}>
+                <span
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: 5,
+                    background: s ? kits[1].home : kits[0].away,
+                    border: "1px solid #ffffff70",
+                  }}
+                />
+                {s ? "Home" : "Away"} club
+              </label>
+              <div className="exhibition-identity">
+                <TeamBadge team={t} size={52} />{" "}
+                {teams.some((team) => team.id === t.id) ? (
+                  <button
+                    type="button"
+                    className="subtle customize-club"
+                    aria-label={"Customize " + t.name}
+                    onClick={() => go("/teams/" + t.id + "/edit")}
+                  >
+                    Customize <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <small>Archived team · Saved lineup</small>
+                )}
+              </div>
               <select
+                id={s ? "home-club" : "away-club"}
                 value={t.id}
                 onChange={(e) =>
                   replace(
@@ -269,47 +305,30 @@ function Setup({
                   </option>
                 ))}
               </select>
-            </label>
-            <label>
-              Starting goalie
-              <select
-                value={t.starter}
-                onChange={(e) => replace(s, { ...t, starter: +e.target.value })}
-              >
-                {[18, 19].map((j) => (
-                  <option key={j} value={j}>
-                    #{t.players[j].number} {t.players[j].name} · REF {t.players[j].reflexes}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {teams.some((team) => team.id === t.id) ? (
-              <button
-                type="button"
-                className="subtle"
-                onClick={() => go("/teams/" + t.id + "/edit")}
-              >
-                Customize {t.name} <ChevronRight size={16} />
-              </button>
-            ) : (
-              <small>Archived team · Saved lineup</small>
-            )}
-          </div>
+              <label>
+                Starting goalie
+                <select
+                  value={t.starter}
+                  onChange={(e) => replace(s, { ...t, starter: +e.target.value })}
+                >
+                  {[18, 19].map((j) => (
+                    <option key={j} value={j}>
+                      #{t.players[j].number} {t.players[j].name} · REF {t.players[j].reflexes}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </React.Fragment>
         ))}
-        <button
-          type="button"
-          className="swap"
-          aria-label="Swap home and away"
-          onClick={() => setPair([...pair].reverse())}
-        >
-          <ArrowLeftRight size={19} aria-hidden="true" />
-          <span>Swap home and away</span>
-        </button>
       </div>
+      {!same && kits[0].away !== pair[0].away && (
+        <small role="status">Away · Alternate jersey to avoid a color clash</small>
+      )}
       {same && <StatusBanner variant="warn">Choose two different clubs.</StatusBanner>}
-      <Exhibition.Settings>
+      <Exhibition.Settings className="exhibition-options">
         <ExhibitionOptions {...{ prefs, update, pair, managed, manage }} />
-        <div>
+        <div className="exhibition-seed">
           <label htmlFor="game-seed">Game seed</label>
           <Exhibition.SeedRow>
             <TextInput
@@ -330,7 +349,7 @@ function Setup({
         </div>
         <Toggle label="Playoff overtime" value={playoff} change={toggle} />
       </Exhibition.Settings>
-      <Exhibition.Actions>
+      <Exhibition.Actions className="exhibition-actions">
         <Exhibition.Utility
           type="button"
           onClick={() => {
@@ -339,7 +358,7 @@ function Setup({
             setPair([pool[i], pool[(i + 1 + (a[1] % (pool.length - 1))) % pool.length]]);
           }}
         >
-          <Shuffle size={16} />
+          <Shuffle size={16} aria-hidden="true" />
           Random matchup
         </Exhibition.Utility>
         <PrimaryButton type="submit" className="big" disabled={same || !seed.trim()}>
