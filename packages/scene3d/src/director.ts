@@ -7,7 +7,7 @@ import {
   type DirectorAdapter,
   type CameraShot,
 } from "@blipit/sports-core/stage";
-import { namedView, seats } from "./cameras";
+import { namedView, seatEye } from "./cameras";
 import { limit } from "./skate";
 import { exchange } from "./crew";
 
@@ -48,7 +48,7 @@ export function frameShot(camera: string, p: Puck, aspect: number, atNet: number
   const leadX = limit(p.x + p.vx * 0.22, -91, 91);
   const leadZ = limit(p.y + p.vy * 0.13, -35, 35);
   const target: Vec3 = [leadX, 1.5, leadZ];
-  const section = seats.get(camera);
+  const section = seatEye(camera);
   if (section)
     return {
       eye: [section.x, section.y, section.z],
@@ -71,6 +71,26 @@ export function frameShot(camera: string, p: Puck, aspect: number, atNet: number
   const width = 100 - 45 * atNet;
   return { eye, target, fov: lens(Math.max(49 - 14 * atNet, width / Math.max(0.8, aspect)), dist) };
 }
+/** Track the threatened goal from above the hash marks. Keep the keeper
+ * and both posts visible through a save, including a freeze or outlet. */
+export function creaseShot(f: Frame, aspect: number): CameraShot {
+  const puck = f.puck;
+  const keeper = f.players.find((a) => a.i === (f.saveContact?.goalie ?? f.approach?.goalie));
+  const sign = Math.sign(keeper?.x ?? puck.x + puck.vx * 0.12) || 1;
+  const anchor = keeper ?? f.players.find((a) => a.slot >= 18 && a.x * sign > 52);
+  const z = limit(anchor?.y ?? 0, -3, 3);
+  const gap = Math.max(0, 80 - puck.x * sign);
+  const open = keeper ? 0 : limit(gap / 20, 0, 1);
+  const dx = 14 + open * 26;
+  const eye: Vec3 = [sign * (84 - dx), 5.35 + 11 * open, -6.8 - 10 * open];
+  const target: Vec3 = [sign * (84.5 - open * 12), 2.06, z * 0.84];
+  const dist = Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]);
+  return {
+    eye,
+    target,
+    fov: lens(Math.max(8.5 + open * 21, (14 + open * 33) / Math.max(0.55, aspect)), dist),
+  };
+}
 export type Eyes = { center: Vector3; player: Actor };
 /** Keep skating geometry, crease distance, player slots and fight direction here.
  * Shared stage code owns the choice, lens, interpolation and input lifecycle. */
@@ -87,9 +107,21 @@ export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, nu
   }
   return {
     automatic: "Director",
-    fixed: new Set(["Wide", "Overhead", "End zone"]),
+    fixed: new Set(["Wide", "Overhead", "End zone", "Crease"]),
     outside: new Set(["Free", "Wide", "Overhead"]),
-    seats,
+    seats: { has: (name) => !!seatEye(name) },
+    seatScreen(station, _frame, aspect) {
+      const section = seatEye(station)!;
+      const { x, y, z } = section;
+      const target: Vec3 =
+        Math.abs(x) > Math.abs(z) ? [Math.sign(x) * 12.25, 29, 0] : [0, 29, Math.sign(z) * 12.25];
+      const distance = Math.hypot(x - target[0], y - target[1], z - target[2]);
+      return {
+        eye: [x, y, z],
+        target,
+        fov: lens(Math.max(20, 36 / Math.max(0.5, aspect)), distance),
+      };
+    },
     subjects,
     seatLabel:
       "Stands. Drag or use the arrow keys to turn. Pinch, scroll or press plus or minus to zoom. Press Home to follow the puck.",
@@ -99,6 +131,7 @@ export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, nu
     },
     emphasis: (frame) => limit((Math.abs(frame.puck.x) - 40) / 34, 0, 1),
     shot(station, frame, aspect, tight) {
+      if (station === "Crease") return creaseShot(frame, aspect);
       const p = frame.puck;
       const view = frameShot(station, p, aspect, tight);
       view.tracking = { point: [p.x, 1, p.y], margin: [13, 4, 10] };

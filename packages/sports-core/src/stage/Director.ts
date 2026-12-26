@@ -18,6 +18,7 @@ export type DirectorAdapter<Frame, ID extends Key, Subject> = {
   fixed?: Choices;
   seats?: Choices;
   seatLabel?: string;
+  seatScreen?(name: string, frame: Frame, aspect: number): CameraShot;
   free?: { name: string; home: FreeView };
   /** Set of views outside the building. Venue layer 1 contains overhead obstructions. */
   outside?: Choices;
@@ -71,6 +72,24 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
   private free?: FreeCamera;
   private seat?: LookControls;
   private station?: string;
+  private attention: "play" | "screen" | "manual" = "play";
+  private watchingScreen = false;
+  private notifySeat(next: "play" | "screen" | "manual") {
+    this.attention = next;
+    this.canvas.setAttribute("data-seat-look", next);
+    this.canvas.dispatchEvent(new Event("seat-look", { bubbles: true }));
+  }
+  private seatAim = (event: Event) => {
+    const mode = (event as CustomEvent<string>).detail;
+    if (mode === "play") this.reset();
+    else if (mode === "screen" && this.adapter.seatScreen) {
+      this.watchingScreen = true;
+      this.yaw = this.pitch = 0;
+      this.zoom = 1;
+      this.notifySeat("screen");
+      this.invalidate();
+    }
+  };
   private kind?: CameraProgram<ID>["kind"];
   private zoom = 1;
   private yaw = 0;
@@ -85,6 +104,8 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
     private invalidate: () => void,
   ) {}
   private reset = () => {
+    this.watchingScreen = false;
+    if (this.seat) this.notifySeat("play");
     this.zoom = 1;
     this.yaw = 0;
     this.pitch = 0;
@@ -106,6 +127,7 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
           lens: () => ({ fov: this.camera.fov, zoom: this.zoom }),
           onHome: this.reset,
           onTurn: (x, y) => {
+            if (this.attention !== "manual") this.notifySeat("manual");
             this.yaw += x;
             this.pitch = limit(this.pitch + y, -1.2, 1.2);
             this.invalidate();
@@ -116,6 +138,8 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
           },
         },
       );
+      this.notifySeat("play");
+      this.canvas.addEventListener("seat-aim", this.seatAim);
       this.canvas.addEventListener("dblclick", this.reset);
     }
   }
@@ -139,12 +163,19 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
       this.free?.update();
       return;
     }
-    const v = program.shot;
+    const onScreen = program.kind === "seat" && this.watchingScreen;
+    const v =
+      (onScreen && this.adapter.seatScreen?.(station, frame, camera.aspect)) || program.shot;
     const cut = fresh || change || program.kind === "subject" || program.kind === "insert";
     const speed = cut ? 1 : 1 - Math.exp(-Math.max(0, seconds) * 6.2);
     camera.position.lerp(this.desired.set(...v.eye), speed);
-    this.aimed.lerp(this.desired.set(...v.target), program.kind === "fixed" ? 1 : speed);
-    if (v.tracking && program.kind !== "fixed") {
+    const held = program.kind === "seat" && this.attention === "manual";
+    if (!held)
+      this.aimed.lerp(
+        this.desired.set(...v.target),
+        program.kind === "fixed" || onScreen ? 1 : speed,
+      );
+    if (!held && v.tracking && program.kind !== "fixed") {
       const { point, margin } = v.tracking;
       for (let axis = 0; axis < 3; axis++)
         this.aimed.setComponent(
@@ -171,6 +202,8 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
     this.free = undefined;
     if (this.seat) {
       this.seat.dispose();
+      this.canvas.removeAttribute("data-seat-look");
+      this.canvas.removeEventListener("seat-aim", this.seatAim);
       this.canvas.removeEventListener("dblclick", this.reset);
       this.seat = undefined;
     }
