@@ -1,3 +1,4 @@
+import { channels } from "./channelLevels";
 import {
   originalLibrary,
   scopedKey,
@@ -52,6 +53,7 @@ import { start, type Game } from "@blipit/engine";
 import {
   openStore,
   readPrefs,
+  readMixer,
   writePrefs,
   remember,
   type Prefs,
@@ -388,15 +390,33 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   const [otherLibrary, setOtherLibrary] = React.useState(false);
   React.useEffect(() => {
     const check = () => setOtherLibrary(selectedLibrary() !== tabLibrary);
+    const syncLevels = (event?: StorageEvent) => {
+      const levels = readMixer(event);
+      if (!levels) return;
+      preferences((previous) => {
+        if (
+          channels.every(
+            ([name]) => levels[name] === undefined || previous.audio[name] === levels[name],
+          )
+        )
+          return previous;
+        return { ...previous, audio: { ...previous.audio, ...levels } };
+      });
+    };
     const changed = (e: StorageEvent) => {
       if (e.key === selectionKey || !e.key) check();
+      syncLevels(e);
+    };
+    const resume = (event: PageTransitionEvent) => {
+      check();
+      if (event.persisted) syncLevels();
     };
     check();
     window.addEventListener("storage", changed);
-    window.addEventListener("pageshow", check);
+    window.addEventListener("pageshow", resume);
     return () => {
       window.removeEventListener("storage", changed);
-      window.removeEventListener("pageshow", check);
+      window.removeEventListener("pageshow", resume);
     };
   }, []);
   const current = React.useRef<string | null>(null);

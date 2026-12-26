@@ -1,3 +1,4 @@
+import { channels } from "./channelLevels";
 import { qualities, type Quality } from "@blipit/sports-core/quality";
 import { createRxDatabase, type RxCollection } from "rxdb";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
@@ -127,6 +128,27 @@ function preferences(raw: unknown): Prefs {
     threshold: within(p.threshold, 100) ? p.threshold : d.threshold,
   };
 }
+
+/** Read the latest committed levels rather than a queued, possibly stale event.
+ * A different game, broadcast mode or camera stays local to its own tab. */
+export function readMixer(event?: StorageEvent) {
+  if (event && (event.key !== key || !event.newValue)) return;
+  try {
+    if (event && event.storageArea !== localStorage) return;
+    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (!object(raw) || !object(raw.audio)) return;
+    const levels: Partial<Record<(typeof channels)[number][0], number>> = {};
+    for (const [name] of channels) {
+      const level = raw.audio[name];
+      if (within(level, 1)) levels[name] = level;
+    }
+    return levels;
+  } catch {
+    // An invalid or inaccessible setting must never unmute a quiet tab.
+    return;
+  }
+}
+
 export function readPrefs(): Prefs {
   try {
     return preferences(JSON.parse(localStorage.getItem(key) ?? "null"));

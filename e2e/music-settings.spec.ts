@@ -1,5 +1,20 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+function soundControls(mixer: Locator) {
+  const music = mixer.getByRole("slider", { name: "Music volume", exact: true });
+  const alerts = mixer.getByRole("slider", { name: "Alerts and chime volume", exact: true });
+  const muteMusic = mixer.getByRole("button", { name: "Mute Music", exact: true });
+  const muteAlerts = mixer.getByRole("button", { name: "Mute Alerts", exact: true });
+  const checkMix = async (musicLevel: number, alertsLevel: number) => {
+    await expect(music).toHaveValue(String(musicLevel));
+    await expect(alerts).toHaveValue(String(alertsLevel));
+    await expect(muteMusic).toHaveAttribute("aria-pressed", String(musicLevel === 0));
+    await expect(muteAlerts).toHaveAttribute("aria-pressed", String(alertsLevel === 0));
+  };
+
+  return { music, alerts, muteMusic, muteAlerts, checkMix };
+}
 
 async function openHelpSettings(page: Page) {
   const bar = page.getByRole("banner");
@@ -58,16 +73,7 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/help");
     const { mixer } = await openHelpSettings(page);
-    const music = mixer.getByRole("slider", { name: "Music volume", exact: true });
-    const alerts = mixer.getByRole("slider", { name: "Alerts and chime volume", exact: true });
-    const muteMusic = mixer.getByRole("button", { name: "Mute Music", exact: true });
-    const muteAlerts = mixer.getByRole("button", { name: "Mute Alerts", exact: true });
-    const checkMix = async (musicLevel: number, alertsLevel: number) => {
-      await expect(music).toHaveValue(String(musicLevel));
-      await expect(alerts).toHaveValue(String(alertsLevel));
-      await expect(muteMusic).toHaveAttribute("aria-pressed", String(musicLevel === 0));
-      await expect(muteAlerts).toHaveAttribute("aria-pressed", String(alertsLevel === 0));
-    };
+    const { music, alerts, muteMusic, muteAlerts, checkMix } = soundControls(mixer);
 
     await music.press("End");
     await music.press("ArrowLeft");
@@ -92,5 +98,62 @@ test(
     await checkMix(98, 0);
     await muteAlerts.press("Enter");
     await checkMix(98, 2);
+  },
+);
+
+test(
+  "Help and a game share sound levels and mute memory without changing the live broadcast",
+  { tag: "@accessibility" },
+  async ({ page: help, context }) => {
+    await help.emulateMedia({ reducedMotion: "reduce" });
+    await help.goto("/help");
+    const helpMix = soundControls((await openHelpSettings(help)).mixer);
+    const helpMode = help.getByRole("combobox", { name: "Announcers", exact: true });
+
+    const game = await context.newPage();
+    await game.emulateMedia({ reducedMotion: "reduce" });
+    await game.goto("/exhibition/new");
+    await game.getByRole("radio", { name: "Radio", exact: true }).check();
+    const button = (name: string) => game.getByRole("button", { name, exact: true });
+    await button("Drop the puck").press("Enter");
+    await expect(game.getByText("Ice Radio")).toBeVisible();
+    await button("Pause").click();
+    const clock = await game.locator(".time b").innerText();
+    await button("Broadcast settings").click();
+    const panel = game.getByRole("dialog");
+    const gameMix = soundControls(panel);
+    const gameMode = panel.getByRole("combobox", { name: "Announcers", exact: true });
+    await expect(gameMode).toHaveValue("Radio");
+    await expect(helpMode).toHaveValue("TV");
+
+    // Changing a fader from either page must preserve the other page's choices.
+    await helpMode.selectOption("Off");
+    await helpMix.music.press("End");
+    await helpMix.music.press("ArrowLeft");
+    await expect(gameMix.music).toHaveValue("99");
+    await expect(gameMode).toHaveValue("Radio");
+    await gameMix.alerts.press("Home");
+    await gameMix.alerts.press("ArrowRight");
+    await helpMix.checkMix(99, 1);
+    await expect(helpMode).toHaveValue("Off");
+
+    await helpMix.muteMusic.press("Space");
+    await gameMix.checkMix(0, 1);
+    await gameMix.muteAlerts.press("Space");
+    await helpMix.checkMix(0, 0);
+    await help.reload();
+    await openHelpSettings(help);
+    await helpMix.checkMix(0, 0);
+
+    // Restore each channel from the opposite tab, including the reloaded one.
+    await gameMix.muteMusic.press("Enter");
+    await helpMix.checkMix(99, 0);
+    await helpMix.muteAlerts.press("Enter");
+    await gameMix.checkMix(99, 1);
+    await expect(gameMode).toHaveValue("Radio");
+    await game.keyboard.press("Escape");
+    await expect(button("Resume")).toBeVisible();
+    await expect(game.getByText("Ice Radio")).toBeVisible();
+    await expect(game.locator(".time b")).toHaveText(clock);
   },
 );
