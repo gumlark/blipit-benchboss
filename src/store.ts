@@ -495,7 +495,7 @@ function inspect(id: string, value: unknown): Entry {
   }
   throw Error("Incompatible save. Its original data is still stored.");
 }
-function readRow(row: Row) {
+export function readRow(row: Row) {
   if (row.v !== 1) throw Error("Unsupported data version. Open with a compatible copy of Ice.");
   return inspect(row.id, JSON.parse(row.value));
 }
@@ -503,24 +503,13 @@ export function decode(row: Row) {
   return readRow(row).data;
 }
 
-export async function openStore(name = "blipiticev1") {
+// Reading a backup must not run startup repairs or generate replacement teams.
+export async function openItems(name: string) {
   const db = await createRxDatabase<{ items: RxCollection<Row> }>({
     name,
     storage: getRxStorageDexie(),
     multiInstance: true,
   });
-  const data: Library = { teams: [], seasons: [], slots: [], history: [] };
-  let error = "",
-    first = true;
-  // Keep unreadable rows in place. Do not let a later autosave or initial team
-  // generation replace data the current build could not understand.
-  const protectedIds = new Set<string>();
-  // null remembers a local deletion until this tab closes. A late page-hide
-  // callback must not turn a save into a fresh insert.
-  const savedSlots = new Map<string, (Exhibition & { seasonId: string }) | null>();
-  let clubs: Team[] | undefined;
-  const seasonRows: { entry: Season; time: number }[] = [];
-  const records: { entry: RecordGame; time: number }[] = [];
   try {
     await db.addCollections({
       items: {
@@ -537,6 +526,28 @@ export async function openStore(name = "blipiticev1") {
         },
       },
     });
+    return db;
+  } catch (cause) {
+    await db.close();
+    throw cause;
+  }
+}
+
+export async function openStore(name = "blipiticev1") {
+  const db = await openItems(name);
+  const data: Library = { teams: [], seasons: [], slots: [], history: [] };
+  let error = "",
+    first = true;
+  // Keep unreadable rows in place. Do not let a later autosave or initial team
+  // generation replace data the current build could not understand.
+  const protectedIds = new Set<string>();
+  // null remembers a local deletion until this tab closes. A late page-hide
+  // callback must not turn a save into a fresh insert.
+  const savedSlots = new Map<string, (Exhibition & { seasonId: string }) | null>();
+  let clubs: Team[] | undefined;
+  const seasonRows: { entry: Season; time: number }[] = [];
+  const records: { entry: RecordGame; time: number }[] = [];
+  try {
     for (const row of await db.items.find().exec()) {
       try {
         const item = readRow(row);
