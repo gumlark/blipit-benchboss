@@ -1,0 +1,215 @@
+import { describe, expect, it } from "vitest";
+import { makeLeague } from "@blipit/league";
+import { start, coach, assess, dist, roll, step, runPenalties } from "./index";
+import { lineUp, drop, decide, skate, units } from "./brains";
+
+const [a, b] = makeLeague();
+function situation() {
+  const g = start(a, b, "read-the-ice");
+  lineUp(g);
+  drop(g);
+  const read = (i: number, chaser = -1) => {
+    const player = g.players[i];
+    const mates = g.active[player.side].map((j) => g.players[j]);
+    const foes = g.active[1 - player.side].map((j) => g.players[j]);
+    decide(g, player, mates, foes, chaser);
+    return player;
+  };
+  return { g, read };
+}
+
+describe("individual decisions", () => {
+  it("waits at the blue line then finds space on the open flank", () => {
+    const { g, read } = situation();
+    const wing = g.players[1];
+    Object.assign(wing, { x: 15, y: -7 });
+    Object.assign(g.puck, { owner: 0, x: 22, y: 1 });
+    expect(read(1).intent).toBe("create space");
+    expect(wing.target.x).toBeLessThan(25);
+    expect(wing.target.y).toBeLessThan(-6);
+    wing.x = 28;
+    expect(read(1).intent).toBe("tag up");
+    expect(read(0).intent).toBe("regroup");
+    g.offside = 0;
+    g.puck.owner = -1;
+    g.puck.x = 34;
+    expect(read(1, 1).intent).toBe("tag up");
+    expect(wing.memory).toBe("create space");
+  });
+  it("weighs late risk, sends a defender down the wall and rotates the center to cover", () => {
+    const { g, read } = situation();
+    g.period = 3;
+    g.clock = 90;
+    Object.assign(g.puck, { x: 64, y: -14, owner: 1 });
+    Object.assign(g.players[12], { x: 51, y: -17 });
+    Object.assign(g.players[0], { x: 55, y: -4 });
+    g.teams[0].players[12].aggression = 52;
+    expect(read(12).intent).toBe("hold point");
+    g.score = [1, 2];
+    const back = read(12);
+    expect(back.intent).toBe("pinch");
+    expect(back.trace).toContain("late risk");
+    const cover = read(0);
+    expect(cover.intent).toBe("cover pinch");
+    expect(cover.target.x).toBeLessThan(back.target.x);
+    coach(g, 0, { strategy: "Protect" });
+    expect(read(12).intent).toBe("hold point");
+  });
+  it("assigns the penalty kill to the two sides of the slot and a single challenger", () => {
+    const { g, read } = situation();
+    assess(g, 1, "Minor", "Trip");
+    lineUp(g);
+    Object.assign(g.puck, { owner: 21, x: -61, y: 3 });
+    const unit = g.active[0].slice(0, 4);
+    for (const i of unit) Object.assign(g.players[i], { x: -60, y: 6 });
+    const decisions = unit.map((i) => read(i, unit[0]));
+    expect(decisions.filter((p) => p.intent === "pressure")).toHaveLength(1);
+    expect(decisions.filter((p) => p.intent === "protect slot")).toHaveLength(3);
+    expect(decisions[2].target.y * decisions[3].target.y).toBeLessThan(0);
+    expect(decisions[2].target.x).toBeLessThan(-65);
+  });
+  it("tracks through a screen without acquiring an unseen new trajectory and seals a post", () => {
+    const { g, read } = situation();
+    const goalie = g.players[18];
+    Object.assign(g.puck, { owner: 20, x: -48, y: 0, vx: -82, vy: 18 });
+    Object.assign(g.players[21], { x: -74, y: 0 });
+    goalie.lastSeen = { x: -64, y: -11 };
+    goalie.sight = { vx: -6, vy: -3, side: 1 };
+    while (roll(g, 24, 18) < 0.85) g.tick++;
+    expect(read(18).intent).toBe("track screen");
+    expect(goalie.trace).toContain("last sighting");
+    expect(goalie.sight.vy).toEqual(-3);
+    expect(goalie.target.y).toBeLessThan(0);
+    g.puck.x = -94;
+    g.puck.y = 6;
+    expect(read(18).intent).toBe("seal post");
+    expect(goalie.target.y).toBeGreaterThan(0);
+    expect(goalie.target.x).toBeLessThan(-87);
+  });
+  it("different reaction clocks and fatigue alter the next opportunity to read play", () => {
+    const { g, read } = situation();
+    g.players[1].reaction = 1;
+    g.players[2].reaction = 3;
+    g.players[2].energy = 0.25;
+    g.puck.owner = 0;
+    expect(read(1).next).toBeLessThan(read(2).next);
+    g.players[4].energy = 0.4;
+    skate(g);
+    expect(g.players[4].intent).toBe("recover");
+    expect(g.players[4].energy).toBeGreaterThan(0.4);
+    expect(g.players[1].energy).toBeLessThan(1);
+  });
+});
+
+describe("legal line changes", () => {
+  it("sends a tired pair off one at a time through the gate while protecting the carrier", () => {
+    const { g } = situation();
+    g.tick = 230;
+    g.puck.owner = 0;
+    g.puck.x = -62;
+    for (const i of [12, 13]) {
+      g.players[i].energy = 0.25;
+      g.players[i].shift = 220;
+    }
+    units(g, 0);
+    expect(g.pair[0]).toBe(0);
+    expect(g.players[12].replacement).toBeUndefined();
+    g.puck.x = 55;
+    units(g, 0);
+    expect(g.pair[0]).toBe(1);
+    const leaving = [12, 13].filter((i) => g.players[i].replacement !== undefined);
+    expect(leaving).toHaveLength(1);
+    const p = g.players[leaving[0]],
+      j = p.replacement!;
+    expect(g.players[j].intent).toBe("prepare");
+    expect(g.active[0]).not.toContain(j);
+    expect(g.players[0].replacement).toBeUndefined();
+    expect(p.target).toEqual({ x: -18, y: -40 });
+    Object.assign(p, p.target);
+    units(g, 0);
+    expect(g.active[0]).toContain(j);
+    expect(g.active[0]).not.toContain(p.i);
+    expect(dist(g.players[j], p)).toBeLessThan(5);
+    expect(g.stats[j].shifts).toBe(1);
+  });
+  it("keeps a requested change queued through both faceoff positions after icing", () => {
+    const { g } = situation();
+    const old = g.active[0].slice();
+    g.tick = 330;
+    g.icing = 0;
+    g.phase = "faceoff";
+    coach(g, 0, { line: 2, pair: 2 });
+    lineUp(g);
+    lineUp(g);
+    expect(g.active[0]).toEqual(old);
+    drop(g);
+    expect(g.icing).toBe(-1);
+    g.puck.owner = 0;
+    g.puck.x = 66;
+    units(g, 0);
+    expect(g.line[0]).toBe(2);
+  });
+  it("sends the goalie to the gate before adding an extra attacker", () => {
+    const { g } = situation();
+    coach(g, 0, { pull: true });
+    units(g, 0);
+    const goalie = g.players[18],
+      entrant = goalie.replacement!;
+    expect(entrant).toBeLessThan(18);
+    expect(g.active[0]).toContain(18);
+    expect(g.active[0]).not.toContain(entrant);
+    Object.assign(goalie, goalie.target);
+    units(g, 0);
+    expect(g.active[0]).toContain(entrant);
+    expect(g.active[0]).not.toContain(18);
+    coach(g, 0, { pull: false });
+    units(g, 0);
+    const leaving = g.players[entrant];
+    expect(leaving.replacement).toBe(18);
+    Object.assign(leaving, leaving.target);
+    units(g, 0);
+    expect(g.active[0]).toContain(18);
+    expect(g.players[18].y).toBe(-40);
+  });
+  it("returns a skater through the penalty box without swapping either entire unit", () => {
+    const { g } = situation();
+    assess(g, 1, "Minor", "Trip");
+    lineUp(g);
+    drop(g);
+    const before = g.active[0].slice();
+    g.penalties[0].remaining = 0.2;
+    runPenalties(g);
+    units(g, 0);
+    expect(g.active[0]).toEqual([...before, 1]);
+    expect(g.players[1].y).toBe(40);
+  });
+  it("does not churn special units across a fatigue threshold or abandon a puck carrier", () => {
+    const { g } = situation();
+    assess(g, 20, "Double", "High stick");
+    lineUp(g);
+    drop(g);
+    const initial = g.stats.reduce((n, p) => n + p.shifts, 0);
+    for (let i = 0; i < 60; i++) {
+      g.players[0].energy = i % 2 === 0 ? 0.31 : 0.33;
+      units(g, 0);
+      units(g, 1);
+    }
+    expect(g.stats.reduce((n, p) => n + p.shifts, 0)).toBe(initial);
+    let invalid = 0;
+    for (let i = 0; i < 1150; i++) {
+      step(g);
+      if (g.phase !== "play") continue;
+      for (const s of [0, 1] as const) {
+        const players = g.active[s];
+        if (
+          new Set(players).size !== g.strength[s] + 1 ||
+          players.some((i) => g.penalties.some((p) => p.i === i))
+        )
+          invalid++;
+      }
+      if (g.puck.owner >= 0 && !g.active[g.players[g.puck.owner].side].includes(g.puck.owner))
+        invalid++;
+    }
+    expect(invalid).toBe(0);
+  });
+});

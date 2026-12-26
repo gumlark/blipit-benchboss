@@ -351,7 +351,7 @@ function atNet(g: Game, sign: number, all: Brain[]) {
           0.007 * Math.abs(goalie.y - p.y) +
           (70 - keeper.reflexes) * 0.0019 +
           (1 - goalie.energy) * 0.045;
-    if (roll(g, 55, shooter) > clamp(quality * 0.66, 0.005, 0.85)) {
+    if (roll(g, 55, shooter) > clamp(quality * 0.66+Math.max(0,dist(goalie,p)-8)*.095, 0.005, 1)) {
       g.stats[goalie.i].saves++;
       goalie.action = "save";
       goalie.confidence = clamp(goalie.confidence + 0.01, 0, 1);

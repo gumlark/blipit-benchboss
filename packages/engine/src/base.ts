@@ -129,7 +129,7 @@ export function start(
     forfeit: -1,
     period: 1,
     clock: periodSeconds,
-    tick: 0,
+    tick: 0,ejected:[],
     players,
     puck: newPuck(),
     active: [[], []],
@@ -177,7 +177,7 @@ export const frame = (g: Game): Frame => ({
   clock: g.clock,
   score: [...g.score],
   puck: { ...g.puck },
-  event: g.events.at(-1)?.tick === g.tick ? g.events.at(-1)!.kind : "",
+  fight:g.fight?{...g.fight}:undefined, signal:g.delayed?.reason||g.stoppage, penalized:g.penalties.map(p=>p.i), event: g.events.at(-1)?.tick === g.tick ? g.events.at(-1)!.kind : "",
   players: g.active.flat().map((j) => {
     const { x, y, vx, vy, action, i, slot, side } = g.players[j];
     return { x, y, vx, vy, action, i, slot, side };

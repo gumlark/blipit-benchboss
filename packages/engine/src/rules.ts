@@ -47,7 +47,7 @@ function finishPenalty(g: Game, p: Penalty, goal = false) {
   manpower(g, goal);
 }
 export function runPenalties(g: Game) {
-  for (const p of [...g.penalties]) {
+  for (const p of g.penalties.filter((p) => !p.queued)) {
     if (p.queued || p.remaining === 0) continue;
     p.remaining = Math.max(0, (Math.round(p.remaining * 5) - 1) / 5);
     if (p.remaining === 0 && !p.offset) finishPenalty(g, p);
@@ -172,6 +172,7 @@ export function whistle(g: Game, reason: string, spot: XY, scored = false, washe
       assess(g, p.i, washed && p.kind === "Double" ? "Minor" : p.kind, p.reason);
     if (!scored) spot = { x: -69 * dir(g, p.side), y: g.puck.y > 0 ? 22 : -22 };
   }
+  for(const p of g.pendingDiscipline??[])assess(g,p.i,p.kind,p.reason,p.offset);g.pendingDiscipline=undefined;
   g.penalties = g.penalties.filter((p) => p.remaining > 0);
   manpower(g, true);
   g.phase = "faceoff";
@@ -206,7 +207,7 @@ export function score(g: Game, i: number, penaltyShot = false) {
   const helpers = penaltyShot
     ? []
     : [...new Set(g.touches.filter((j) => j !== i && side(j) === s))].slice(0, 2);
-  const goalie = g.active[d].find((j) => j % 20 >= 18);
+  const goalie = penaltyShot ? d*20+g.coaches[d].goalie : g.active[d].find((j) => j % 20 >= 18);
   const type = penaltyShot ? "PS" : goalie === undefined ? "EN" : pp ? "PP" : sh ? "SH" : "EV";
   g.score[s]++;
   g.periods[g.period - 1][s]++;
@@ -266,7 +267,7 @@ export function shootout(g: Game) {
   const s: Side = g.attempts[0] === g.attempts[1] ? 0 : 1,
     order = [...new Set([...g.coaches[s].order, ...Array.from({ length: 18 }, (_, i) => i)])]
       .map((i) => i + s * 20)
-      .filter((i) => !g.penalties.some((p) => p.i === i));
+      .filter((i) => !g.ejected.includes(i) && !g.penalties.some((p) => p.i === i));
   penaltyShot(g, order[g.attempts[s] % order.length], true);
   g.wait = 15;
   for (const t of sides)
