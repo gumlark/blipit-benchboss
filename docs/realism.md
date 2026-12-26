@@ -312,30 +312,82 @@ For each step that began and ended in live play, I recorded the minimum horizont
 
 The solver uses up to five passes. Projection near a board or another body can leave a small residual gap below 3.2 feet. The pair impulse removes only inward relative speed and preserves combined momentum for equal masses. The tests cover mirrored slot collisions, coincident stationary centers, board and post deflections, deterministic checkpoints and recovery statistics.
 
-There are residual close contacts when a **skater already controls** the puck. In the revised subset, this happened on 622 of 1,233,060 ticks (0.05%). Of those, 304 had a takeaway and 260 a hit. The existing contact loop can return after either event. The longest observed run for one pair was five ticks. In pair 1037, flip 1, ticks 6297–6301, slots 6 and 7 took the same route from a simultaneous bench change. Goalies have separate crease logic. The skater spacing measurements exclude goalie-to-skater distances.
+At this revision, close contacts remained when a **skater already controlled** the puck. In the revised subset, this happened on 622 of 1,233,060 ticks (0.05%). Of those, 304 had a takeaway and 260 a hit. The existing contact loop can return after either event. The longest observed run for one pair was five ticks. In pair 1037, flip 1, ticks 6297–6301, slots 6 and 7 took the same route from a simultaneous bench change. Goalies have separate crease logic. The skater spacing measurements exclude goalie-to-skater distances.
+
+## Severe overlaps during possession (06881dcd)
+
+### Behavior and measured spacing
+
+Once the physical contact loop returns, an extra spacing pass now runs in live play only. The trigger is a pair of skaters less than 1.6 feet apart. The solver aims for 3.2 feet and stops after five passes at most. It excludes goalies, leaves the current puck carrier anchored and uses the boards’ tangent near the edge of the rink. A hit or takeaway still draws only once. Existing stick timing, release attribution and possession decisions remain in the contact loop. Subsequent choices can change as nearby players move.
+
+Repeating the 80 games for club pairs 1000–1039 gave the following tick counts. The minimum gap across all three groups was 1.600049 feet. No direct pass survived the loss of its release position on a sampled loose tick.
+
+| Possession before the step | Live ticks after the change | Ticks below 1.6 ft before | Ticks below 1.6 ft after |
+| -------------------------- | --------------------------: | ------------------------: | -----------------------: |
+| Skater                     |                   1,221,816 |                       622 |                        0 |
+| Goalie                     |                       2,627 |                         0 |                        0 |
+| Loose                      |                     214,688 |                         0 |                        0 |
+| Total                      |                   1,439,131 |                       622 |                        0 |
+
+An instrumented replay found 564 ticks that needed this correction. It moved 1,130 skater positions, including 28 near a bench gate. The largest correction was 3.194 feet. This pass moved no puck, carrier or goalie and increased no group’s kinetic energy. A separate spot check used the actual skating pose with an immediate turn toward play and no swing, then projected the stick blade against the curved boards. None of the 1,130 corrected poses crossed the wall. This is a limited sample. In a deliberately compressed set of 20,192 synthetic boundary cases covering stationary and moving pairs, straight and curved boards, the minimum center gap was 3.113 feet and all centers stayed inside the rink. A change in the actor’s facing direction still let an extended blade cross the boards in 543 of those artificial cases. Body spacing alone cannot guarantee blade clearance.
+
+The [engine fixtures](../packages/engine/src/loose.test.ts) check simultaneous bench arrivals, both attack directions, a stationary tie around a pinned puck carrier in a corner, and a takeaway followed by an unresolved pair. The historical `rush-87` and `realism-122` full-length games retain their behind-the-net checkpoints. `rush-627` supplies a four-round 2–1 shootout and `realism-1363` a goalie shot on target.
+
+### Distribution and player decisions
+
+The second command in Reproduction ran again with the optional raw file omitted. All three workers reported `06881dcd`. The 2,000 games and 720 interventions took 289.2 seconds with zero invariant failures. The comparison uses the same seeds as `d1685d71`. Reusing these games makes this a regression check. Values are per-game means except where marked.
+
+| Measure                                        | Previous | Severe overlap correction |
+| ---------------------------------------------- | -------: | ------------------------: |
+| Goals on ice                                   |     6.19 |                      6.26 |
+| Shots on goal                                  |    62.88 |                     62.83 |
+| Shot attempts                                  |   114.00 |                    113.80 |
+| Pooled save fraction                           |   0.9051 |                    0.9039 |
+| Covered puck whistles                          |    25.25 |                     25.37 |
+| Covers per 100 recorded saves                  |    44.62 |                     44.92 |
+| Glove rebounds per 100 glove saves             |    25.60 |                     25.66 |
+| Blocker rebounds per 100 blocker saves         |    62.34 |                     61.93 |
+| Turnovers and recoveries across teams          |   345.67 |                    344.91 |
+| Passes to intended receiver, %                 |    72.81 |                     72.81 |
+| Hits                                           |    46.77 |                     46.71 |
+| Penalty events                                 |    10.56 |                     10.59 |
+| Combined penalty minutes in the 80-game subset |    24.81 |                     26.50 |
+| Mean shift, seconds                            |    43.35 |                     43.32 |
+| Longest shift, seconds                         |   120.74 |                    120.62 |
+| Net displacement per observed second, feet     |    13.18 |                     13.18 |
+| Movement below 0.5 feet in one second, %       |     3.17 |                      3.18 |
+| Fast reversals, %                              |     3.78 |                      3.77 |
+| Home wins, %                                   |    50.30 |                     49.35 |
+| Overtime, %                                    |    15.55 |                     14.55 |
+| Shootout, %                                    |     6.50 |                      5.70 |
+
+The 5th–95th percentiles stayed at 2–11 goals, 50–77 shots and 5–17 penalties. The covered puck interval moved from 17–34 to 17–35. There were 112,964 live save contacts and 33 tied-puck whistles. Pair 1998, flip 1, ended 6–11. Pair 1878, flip 0, registered 88 shots. The longest sampled shift reached 219.2 seconds in pair 1578, flip 0, during overlapping penalties. The 95th percentile for the longest shift was 148 seconds. The highest sampled skater speed fell from 29.74 to 29.44 ft/s.
+
+With 60 matched worlds per comparison, a stronger shot added 1.62 shots for the tested center. Higher goalie reflexes added 0.127 to the save fraction. Aggression added 0.87 hits, creativity added 3.93 passes, and starting energy added 75.13 feet and 1.50 seconds on the puck early in the game. Switching from Protect to Attack added 466.68 pinching skater-seconds, 9.65 shots and 0.70 team goals. Each of these differences exceeded two paired standard errors. The tested center’s own goals and penalty minutes changed by less than that margin. The sign of the scoring effects was consistent with the last run, but which effect cleared the two-error threshold changed.
+
+After the sweep, a frame gained the newly assessed skater’s ID and the replay code gained an exported helper for the result tick. This changed the source fingerprint to `0040c64a`. Substituting the previous `base.ts`, `types.ts`, `breakaway.ts` and `index.ts` from `4dc0bf4` reproduced `06881dcd` exactly. Reviewing those diffs found no change to simulation decisions. Serializing the complete final game under each source version produced identical bytes for `winter0`, `critic4`, `rush-627`, `rush-2577` and `scope-26`.
 
 ### Reproduction of the spacing measurement
 
-On each version, run the following in a TypeScript module with the same workspace dependencies as the audit.
+Run the same code on each revision after the workspace install.
 
 ```ts
 import { makeLeague } from "@blipit/league";
 import { start, step, dist } from "@blipit/engine";
-
-let min = Infinity,
-  loose = 0,
-  compressed = 0,
-  stale = 0,
+const totals = { ticks: 0, compressed: 0, minimum: Infinity };
+const groups = { loose: { ...totals }, skater: { ...totals }, goalie: { ...totals } };
+let stale = 0,
   pim = 0;
 for (let i = 1000; i < 1040; i++) {
   for (const flip of [0, 1]) {
     const clubs = makeLeague("clubs-" + i, 2, "Mix", 80);
     const g = start(clubs[flip], clubs[1 - flip], "realism-" + i);
     while (g.phase !== "final") {
-      const moving = g.phase === "play" && !g.approach && g.puck.owner < 0;
+      const live = g.phase === "play" && !g.approach;
+      const owner = g.puck.owner;
       step(g);
-      if (!moving || g.phase !== "play") continue;
-      loose++;
+      if (!live || g.phase !== "play") continue;
+      const sample = owner < 0 ? groups.loose : owner % 20 < 18 ? groups.skater : groups.goalie;
       const p = g.active
         .flat()
         .filter((i) => i % 20 < 18)
@@ -343,14 +395,15 @@ for (let i = 1000; i < 1040; i++) {
       let gap = Infinity;
       for (let a = 1; a < p.length; a++)
         for (let b = 0; b < a; b++) gap = Math.min(gap, dist(p[a], p[b]));
-      min = Math.min(min, gap);
-      if (gap < 1.6) compressed++;
-      if (g.flight === "pass" && !g.releasePoint) stale++;
+      sample.ticks++;
+      sample.minimum = Math.min(sample.minimum, gap);
+      if (gap < 1.6) sample.compressed++;
+      if (owner < 0 && g.flight === "pass" && !g.releasePoint) stale++;
     }
     pim += g.stats.reduce((s, p) => s + p.pim, 0);
   }
 }
-console.log({ min, loose, compressed, stale, meanPIM: pim / 80 });
+console.log({ groups, stale, meanPIM: pim / 80 });
 ```
 
 ## Camera projection checks
@@ -362,9 +415,22 @@ node --import tsx scripts/camera-audit.ts
 node --import tsx scripts/camera-audit.ts critic4
 ```
 
-Each run advances the first 18,000 engine ticks with the default clubs. It uses the scene interpolator, broadcast decision rules, camera director and Three perspective projection. Four samples per tick represent a 20 Hz display at normal speed. Director, Wide, Rinkside, Goal line, High slot, Draw, End zone and Overhead are each tested at 16:9, 1:1 and 0.55 aspect. For every sample, the center of the simulated puck must remain within the projected viewport and camera depth range. A reset must land directly on the new tick. A one-sample station switch during automatic coverage fails the check. At a coincident shooter and puck position, the player's sightline must extend over five feet in the forward half-plane of the departing puck.
+Each run advances 18,000 ticks with default clubs. Four samples per tick represent a 20 Hz display. The script drives the real scene interpolator, camera selection logic and Three perspective projection at aspect ratios 16:9, 1:1 and 0.55. Director, Wide, Rinkside, Goal line, High slot, Draw, End zone and Overhead must keep the puck center in view. There are two explicit Director cutaways. An intermission checks the head and upper-spine bones of the three staff members on the correct bench. A penalty checks the active assessed skater’s feet, torso and head, with an additional horizontal centering constraint on the torso.
 
-Earlier checks caught an airborne dump leaving the frame at tick 610, a cut to the goalie before contact at tick 2312, and an interpolated trip back to the faceoff spot at tick 2316 in `winter0`. The player view also looked straight down at releases from the player's own position. After adjusting lens distance, aim and cut timing, both runs had zero offscreen projections, 61 resets, 152 automatic station changes and no one-sample cuts apiece. There were 1,073 coincident releases in `winter0` and 1,035 in `critic4`. Combined, the two runs checked 3,456,000 projections. These checks measure the mathematical position of the puck center. They cannot detect an intervening skater, a scoreboard overlay, the final contact adjustment to an animated glove, or a device dropping frames.
+The center, corner and goal seats must stay at the selected location and follow the puck throughout, including stoppages. When a player releases the puck from the same position as the player’s center, the script selects the named first-person view and projects a point 5.5 feet ahead along the release velocity. It also checks that the sightline extends over five feet and faces the forward half-plane. A hard reset must land at the destination tick. A one-sample station change fails the run.
+
+The expanded seat checks first caught 44 offscreen projections for `winter0` and 36 for `critic4`, all at 0.55 aspect. Limiting the camera’s tracking lag according to seat distance brought every sampled projection inside the frame.
+
+| Projected subject              |   winter0 |   critic4 | Outside, both runs |
+| ------------------------------ | --------: | --------: | -----------------: |
+| Puck, broadcast views          | 1,727,232 | 1,727,040 |                  0 |
+| Bench staff                    |     2,880 |     2,880 |                  0 |
+| Assessed skater                |       864 |     1,440 |                  0 |
+| Puck, selected seats           |   648,000 |   648,000 |                  0 |
+| First-person release direction |     3,084 |     3,060 |                  0 |
+| Total                          | 2,382,060 | 2,382,420 |                  0 |
+
+The two runs checked 4,764,480 projected points in all. They recorded 70 and 65 resets, 181 and 176 automatic cuts, 1,028 and 1,020 coincident releases and zero one-sample cuts. The test measures positions, depth and framing. It does not detect intervening skaters, scoreboard overlays, final motion of a puck onto an animated glove, or frames skipped by a device.
 
 ## Normal speed viewing and listening
 
