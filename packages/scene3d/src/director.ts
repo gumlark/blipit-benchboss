@@ -7,8 +7,9 @@ import {
   type DirectorAdapter,
   type CameraShot,
 } from "@blipit/sports-core/stage";
-import { namedView, seatEye } from "./cameras";
+import { actorView, seatEye } from "./cameras";
 import { limit } from "./skate";
+import { resetShot } from "./coverage";
 import { exchange } from "./crew";
 
 const mix = (x: number, y: number, f: number) => x + (y - x) * f;
@@ -17,9 +18,7 @@ export function sample(before: Frame, after: Frame, t: number): Frame {
   if (
     before.tick === after.tick ||
     t >= 1 ||
-    after.tick < before.tick ||
-    after.tick - before.tick > 8 ||
-    after.period !== before.period ||
+    resetShot(before, after) ||
     ["faceoff", "start"].includes(after.event)
   )
     return after;
@@ -44,24 +43,68 @@ export function sample(before: Frame, after: Frame, t: number): Frame {
   };
 }
 /** Keep the action on one axis. Open up over center ice and push in at the dots. */
-export function frameShot(camera: string, p: Puck, aspect: number, atNet: number): CameraShot {
+export function frameShot(
+  camera: string,
+  p: Puck,
+  aspect: number,
+  atNet: number,
+  end?: number,
+): CameraShot {
   const leadX = limit(p.x + p.vx * 0.22, -91, 91);
   const leadZ = limit(p.y + p.vy * 0.13, -35, 35);
-  const target: Vec3 = [leadX, 1.5, leadZ];
+  const target: Vec3 = [leadX, Math.max(1.5, p.z * 0.85), leadZ];
   const section = seatEye(camera);
   if (section)
     return {
       eye: [section.x, section.y, section.z],
-      target: [p.x, 1, p.y],
+      target: [p.x, Math.max(1, p.z), p.y],
       fov: 56,
     };
+  if (["Rinkside", "High slot", "Goal line", "Draw"].includes(camera)) {
+    const sign = end ?? (p.x < 0 ? -1 : 1);
+    const z = limit(p.y, -37, 37);
+    let eye: Vec3, focus: Vec3, width: number;
+    if (camera === "Draw") {
+      // Stay on the broadcast side of the line through the drop.
+      eye = [p.x * 0.79, 17, 26 + z * 0.72];
+      focus = [p.x, 1.45, z];
+      width = 35;
+    } else if (camera === "High slot") {
+      // Elevated reverse from beyond the end glass. As play goes wide,
+      // pull out to keep the puck and crease together.
+      eye = [sign * 108, 25, 7];
+      focus = [p.x, 1.2, z];
+      width = 42;
+    } else if (camera === "Goal line") {
+      eye = [sign * 87, 11, 44];
+      focus = [p.x, 1.7, z];
+      width = 30;
+    } else {
+      // Rinkside lenses sit inside the glass. Rise slightly when the puck
+      // arrives on the near wall so the carrier stays between us and the ice.
+      eye = [p.x * 0.71, 8.2 + Math.max(0, z - 14) * 0.39, 38];
+      focus = [p.x, 1.8, z];
+      width = 43;
+    }
+    focus = [focus[0], Math.max(focus[1], p.z), focus[2]];
+    const dist = Math.hypot(eye[0] - focus[0], eye[1] - focus[1], eye[2] - focus[2]);
+    return {
+      eye,
+      target: focus,
+      near: 0.35,
+      fov: lens(Math.max(width * 0.57, Math.min(width, dist * 1.3) / Math.max(aspect, 0.55)), dist),
+    };
+  }
   if (camera === "Wide" || camera === "Overhead") {
     const overhead = camera === "Overhead";
-    const eye: Vec3 = overhead ? [0, 151, 0.02] : [0, 69, 120];
+    const pull = Math.max(1, 0.78 / aspect);
+    const eye: Vec3 = overhead ? [0, 151 * pull, 0.02] : [0, 69 * pull, 6 + 114 * pull];
     return {
       eye,
       target: [0, 0, overhead ? 0 : 6],
-      fov: overhead ? lens(Math.max(99, 216 / aspect), 151) : lens(Math.max(84, 270 / aspect), 133),
+      fov: overhead
+        ? lens(Math.max(100, 230 / aspect), 151 * pull)
+        : lens(Math.max(84, 294 / aspect), 133 * pull),
     };
   }
   if (camera === "End zone")
@@ -73,10 +116,10 @@ export function frameShot(camera: string, p: Puck, aspect: number, atNet: number
 }
 /** Track the threatened goal from above the hash marks. Keep the keeper
  * and both posts visible through a save, including a freeze or outlet. */
-export function creaseShot(f: Frame, aspect: number): CameraShot {
+export function creaseShot(f: Frame, aspect: number, end?: number): CameraShot {
   const puck = f.puck;
   const keeper = f.players.find((a) => a.i === (f.saveContact?.goalie ?? f.approach?.goalie));
-  const sign = Math.sign(keeper?.x ?? puck.x + puck.vx * 0.12) || 1;
+  const sign = Math.sign(keeper?.x ?? end ?? puck.x + puck.vx * 0.12) || 1;
   const anchor = keeper ?? f.players.find((a) => a.slot >= 18 && a.x * sign > 52);
   const z = limit(anchor?.y ?? 0, -3, 3);
   const gap = Math.max(0, 80 - puck.x * sign);
@@ -94,11 +137,15 @@ export function creaseShot(f: Frame, aspect: number): CameraShot {
 export type Eyes = { center: Vector3; player: Actor };
 /** Keep skating geometry, crease distance, player slots and fight direction here.
  * Shared stage code owns the choice, lens, interpolation and input lifecycle. */
-export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, number, Eyes> {
+export function hockeyCameras(
+  teams: readonly Team[],
+  end: () => number | undefined = () => undefined,
+): DirectorAdapter<Frame, number, Eyes> {
   const subjects = new Map<string, number | ((frame: Frame) => number)>();
   subjects.set("Referee", 40);
   for (const [side, team] of teams.entries()) {
-    for (let slot = 0; slot < 20; slot++) subjects.set(namedView(team, slot), side * 20 + slot);
+    for (let slot = 0; slot < 20; slot++)
+      subjects.set(actorView(teams, side, slot), side * 20 + slot);
     subjects.set(
       side === 0 ? "Away goalie" : "Home goalie",
       (frame) =>
@@ -107,7 +154,16 @@ export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, nu
   }
   return {
     automatic: "Director",
-    fixed: new Set(["Wide", "Overhead", "End zone", "Crease"]),
+    fixed: new Set([
+      "Wide",
+      "Overhead",
+      "End zone",
+      "Crease",
+      "Draw",
+      "High slot",
+      "Rinkside",
+      "Goal line",
+    ]),
     outside: new Set(["Free", "Wide", "Overhead"]),
     seats: { has: (name) => !!seatEye(name) },
     seatScreen(station, _frame, aspect) {
@@ -131,10 +187,10 @@ export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, nu
     },
     emphasis: (frame) => limit((Math.abs(frame.puck.x) - 40) / 34, 0, 1),
     shot(station, frame, aspect, tight) {
-      if (station === "Crease") return creaseShot(frame, aspect);
+      if (station === "Crease") return creaseShot(frame, aspect, end());
       const p = frame.puck;
-      const view = frameShot(station, p, aspect, tight);
-      view.tracking = { point: [p.x, 1, p.y], margin: [13, 4, 10] };
+      const view = frameShot(station, p, aspect, tight, end());
+      view.tracking = { point: [p.x, Math.max(1, p.z), p.y], margin: [13, 4, 10] };
       return view;
     },
     follow(frame, _id, pov) {
@@ -142,11 +198,30 @@ export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, nu
       const x = p.x - pov.center.x,
         z = p.y - pov.center.z;
       const distance = Math.hypot(x, z);
-      // A puck carrier still needs to see the rush over the blade.
-      const sight = Math.max(1, 5.5 / Math.max(0.05, distance));
+      // The engine releases the puck from the actor's position. Keep a
+      // forward sight line as it leaves the stick, even at zero separation.
+      const actor = pov.player;
+      const movingPuck = Math.hypot(p.vx, p.vy) > 2 && p.owner < 0;
+      const toward = (actor.side === 0 ? 1 : -1) * (frame.period % 2 ? 1 : -1);
+      const heading = movingPuck
+        ? Math.atan2(p.vy, p.vx)
+        : Math.hypot(actor.vx, actor.vy) > 1
+          ? Math.atan2(actor.vy, actor.vx)
+          : toward > 0
+            ? 0
+            : Math.PI;
+      const offset = Math.atan2(z, x) - heading;
+      const yaw =
+        heading +
+        Math.atan2(Math.sin(offset), Math.cos(offset)) * limit((distance - 0.25) / 1.8, 0, 1);
+      const sight = Math.max(5.5, distance);
       return {
         eye: [pov.center.x, pov.center.y, pov.center.z],
-        target: [pov.center.x + x * sight, 0.8, pov.center.z + z * sight],
+        target: [
+          pov.center.x + Math.cos(yaw) * sight,
+          Math.max(0.8, p.z),
+          pov.center.z + Math.sin(yaw) * sight,
+        ],
         near: 0.14,
         fov: limit(92 - distance * 0.43, 47, 82),
       };

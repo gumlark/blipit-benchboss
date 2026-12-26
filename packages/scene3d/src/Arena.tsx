@@ -18,6 +18,8 @@ import {
   lightStage,
   type Vec3,
 } from "@blipit/sports-core/stage";
+import { coverage, cameraEnd, resetShot } from "./coverage";
+import { iceEffects } from "./iceEffects";
 import { athlete } from "./kit";
 import { keeperRead } from "./athlete/goalie";
 import { benchStaff } from "./benchStaff";
@@ -30,6 +32,7 @@ import { hockeyCameras, sample, type Eyes } from "./director";
 
 type Props = {
   frame: Frame;
+  replayStation?: string;
   still?: { eye: Vec3; target: Vec3; fov: number };
   teams: readonly Team[];
   camera: string;
@@ -52,10 +55,16 @@ function broadcast(stage: Venue, preferences: () => Props) {
   const faces = new Faces();
   const staff = benchStaff(teams, faces, stage.invalidate);
   scene.add(staff.group);
-  const director = new CameraDirector(camera, canvas, hockeyCameras(teams), stage.invalidate);
+  let end = cameraEnd(0, initial.frame.puck.x);
+  const director = new CameraDirector(
+    camera,
+    canvas,
+    hockeyCameras(teams, () => end),
+    stage.invalidate,
+  );
   const group = new Group();
   const puck = new Mesh(
-    new CylinderGeometry(0.22, 0.22, 0.126, 16),
+    new CylinderGeometry(0.125, 0.125, 1 / 12, 24),
     new MeshBasicMaterial({ color: 0x07111b }),
   );
   const ring = new Mesh(
@@ -97,6 +106,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     c.fillRect(0, 0, 64, 64);
   });
   const shadow = new MeshBasicMaterial({ map: hockeyShadow, transparent: true, depthWrite: false });
+  const effects = iceEffects(scene, shadow);
   function cast(i: number) {
     const side = i >= 20 && i < 40 ? 1 : 0,
       team = teams[side],
@@ -127,6 +137,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
     current = previous,
     stamp = 0,
     duration = 0,
+    drawTick = -100,
+    lastReplay: string | undefined,
     goalTick = -100,
     saveTick = -100,
     saveSide = 0,
@@ -138,9 +150,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
   stage.start((now, dt, dirty) => {
     const options = preferences();
     const next = options.frame;
-    const jumped =
-      next.tick < current.tick || next.tick - current.tick > 8 || next.period !== current.period;
-    const changed = next.tick !== current.tick;
+    const lineup = next.tick === 0 && current.tick === 0 && next !== current;
+    const jumped = lineup || resetShot(current, next);
+    const changed = lineup || next.tick !== current.tick;
     if (changed) {
       if (!jumped && next.score.some((n, i) => n > current.score[i])) {
         side = next.score[0] > current.score[0] ? 0 : 1;
@@ -153,7 +165,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
             ? Number(next.saveContact.goalie >= 20)
             : (next.players.find((a) => a.action === "save")?.side ?? 0);
       }
-      if (jumped) goalTick = saveTick = -100;
+      if (jumped) goalTick = saveTick = drawTick = -100;
+      if (next.event === "faceoff" || (current.phase === "faceoff" && next.phase === "play"))
+        drawTick = next.tick;
       previous = current;
       current = next;
       duration = jumped ? 0 : limit(stamp ? now - stamp : 140, 20, 225);
@@ -164,14 +178,15 @@ function broadcast(stage: Venue, preferences: () => Props) {
       idle &&
       !dirty &&
       options.camera === mode &&
+      lastReplay === options.replayStation &&
       quality === options.quality &&
-      reduced === options.reduced &&
-      mode !== "Free"
+      reduced === options.reduced
     )
       return false;
     stage.setQuality(options.quality);
     quality = options.quality;
     mode = options.camera;
+    lastReplay = options.replayStation;
     reduced = options.reduced;
     const alpha = duration === 0 ? 1 : limit((now - stamp) / duration, 0, 1);
     const f = sample(previous, current, alpha);
@@ -193,7 +208,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       saveSide,
       reduced ? 0 : p.x / 100,
     );
-    group.position.set(p.x, 0.083 + Math.max(0, p.z), p.y);
+    group.position.set(p.x, 0.049 + Math.max(0, p.z), p.y);
     ring.scale.setScalar(
       mode === "Wide" || mode === "Overhead" ? 2 : mode === "Director" ? 1.45 : 1.12,
     );
@@ -202,6 +217,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const duel = exchange(f);
     group.visible = !duel;
     eyes.clear();
+    effects.begin(changed ? previous : current, current, !simple && !reduced && !jumped);
     for (let i = 0; i < 44; i++) {
       const fighter = i === duel?.a.i ? duel.a : i === duel?.b.i ? duel.b : undefined;
       const boxed = i < 40 && !active.has(i) ? penaltyBox(f, i) : undefined;
@@ -298,15 +314,16 @@ function broadcast(stage: Venue, preferences: () => Props) {
           group.position.lerp(impact, save.contact);
         }
       }
+      if (shade.visible) for (const foot of model.feet) effects.foot(root, foot);
       eyes.set(i, { center: new Vector3(a.x, model.height * 5.18, a.y), player: a });
     }
-    const focus = director.show(
-      reduced && mode === "Director" ? "Wide" : mode,
-      f,
-      eyes,
-      jumped,
-      dt,
-    );
+    effects.finish(f.tick, group.position);
+    const station = coverage(f, mode, reduced, lastReplay, f.tick - drawTick);
+    if (canvas.dataset.shot !== station) canvas.dataset.shot = station;
+    const priorEnd = end;
+    end = cameraEnd(end, f.puck.x, jumped);
+    const switchEnd = end !== priorEnd && ["Goal line", "High slot", "Crease"].includes(station);
+    const focus = director.show(station, f, eyes, jumped || switchEnd, dt);
     const pov = focus !== undefined ? squad.get(focus) : undefined;
     if (pov) pov.root.visible = false;
     const looking = !!pov || mode.startsWith("Seat");
@@ -322,6 +339,10 @@ function broadcast(stage: Venue, preferences: () => Props) {
       camera.updateProjectionMatrix();
       locator.visible = ring.visible = false;
     }
+    // Preserve the silhouette on wide cameras without oversizing a close-up save.
+    puck.scale.setScalar(
+      options.still ? 1 : limit(camera.position.distanceTo(group.position) / 42, 1, 1.85),
+    );
     crowd.detail(!simple || mode.startsWith("Seat"), camera);
     if (locator.visible) {
       locator.material.color.set(hot ? 0xdb402f : 0x00618d);

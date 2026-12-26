@@ -30,7 +30,8 @@ export function keeperRead(f: Frame, a: Actor, hand: "L" | "R", height: number):
   const record = f.saveContact?.goalie === a.i ? f.saveContact : undefined;
   const dt = record ? (f.tick - record.tick) / 5 : 0;
   const front = (d * Math.PI) / 2;
-  const caught = record?.response === "freeze" || !!f.signal?.startsWith("Covered by");
+  const caught =
+    record?.response === "freeze" || (!!f.signal?.startsWith("Covered by") && (f.wait ?? 5) > 4);
   const approach = f.approach?.goalie === a.i ? f.approach : undefined;
   const held =
     approach?.stage === "save" || (!approach && a.action === "save" && (caught || p.owner !== a.i));

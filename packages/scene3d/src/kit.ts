@@ -137,6 +137,7 @@ export function athlete(
   const a = new Vector3(),
     b = new Vector3(),
     delta = new Vector3();
+  const feet = [new Vector3(), new Vector3()];
   const pose = (params: Stride) => {
     const fighting = params.fight !== undefined && !official && !goalie;
     if (fighting && !dropped) {
@@ -176,6 +177,8 @@ export function athlete(
     }
     const poseResult = skating(params);
     const { body: stance, crown, toe } = poseResult;
+    feet[0].fromArray(stance.footL);
+    feet[1].fromArray(stance.footR);
     rig.apply(stance);
     pads?.align(stance, params.butterfly);
     if (official) return;
@@ -188,5 +191,5 @@ export function athlete(
     stick.blade.rotation.y = (p.hand === "L" ? -1 : 1) * (goalie ? -1.406 : 1.025);
     return "hit" in poseResult ? poseResult.hit : undefined;
   };
-  return { root, pose, head, height, stick, equipment };
+  return { root, pose, head, height, stick, equipment, feet };
 }

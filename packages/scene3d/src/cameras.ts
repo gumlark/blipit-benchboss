@@ -1,3 +1,4 @@
+export { replayAngle } from "./coverage";
 import type { Team } from "@blipit/league";
 
 type Section = { x: number; z: number; y: number };
@@ -112,12 +113,27 @@ export const cameras: string[] = [
   "Referee",
   ...Array.from(seats.keys()).slice(3),
   "Crease",
+  "Rinkside",
+  "High slot",
+  "Goal line",
 ];
 export const namedView = (team: Team, index: number) =>
   team.abbr + " #" + team.players[index].number + " · " + team.players[index].name;
+// Two independently created clubs can share an abbreviation, number and player name.
+export function actorView(teams: readonly Team[], side: number, i: number) {
+  const label = namedView(teams[side], i);
+  const other = teams[1 - side];
+  return other &&
+    other.abbr === teams[side].abbr &&
+    other.players.slice(0, 20).some((_, j) => namedView(other, j) === label)
+    ? label + (side === 0 ? " (away)" : " (home)")
+    : label;
+}
 export function cameraChoices(teams: readonly Team[], current?: string) {
   return cameras.concat(
-    teams.flatMap((team) => team.players.slice(0, 20).map((_, i) => namedView(team, i))),
+    teams.flatMap((team, side) =>
+      team.players.slice(0, 20).map((_, i) => actorView(teams, side, i)),
+    ),
     current && !seats.has(current) && seatChoice(current) ? [current] : [],
   );
 }

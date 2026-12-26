@@ -6,15 +6,16 @@ Use Node 24 from the repository root after the immutable workspace install. Choo
 
 ```sh
 node --import tsx scripts/realism.ts 1000 60 ../ice-realism.json
+node --import tsx scripts/realism.ts 1000 60 ../ice-independent.json 1000
 ```
 
-The first number counts club pairs and the second counts matched seeds per experiment. Three child processes split the work by seed. Each independently generates two clubs with `makeLeague("clubs-" + pair, 2, "Mix", 80)`. Pair numbers run from 0 through 999 in the first command. The first game uses club 0 away, club 1 home. The second swaps venues. Both use game seed `"realism-" + pair`. In raw output, flip 1 means swapped. Every game runs the public step loop from opening draw through final. No forced scores, league fixtures, injected incidents or overrides occur in the distribution sample.
+The first number counts club pairs and the second counts matched seeds per experiment. Three child processes split the work by seed. Each independently generates two clubs with `makeLeague("clubs-" + pair, 2, "Mix", 80)`. Pair numbers run from 0 through 999 in the first command. The optional final number offsets both club and matched seed ranges. The second command checks pairs 1000 to 1999 and matched seeds 101000 to 101059. The first game uses club 0 away, club 1 home. The second swaps venues. Both use game seed `"realism-" + pair`. In raw output, flip 1 means swapped. Every game runs the public step loop from opening draw through final. No forced scores, league fixtures, injected incidents or overrides occur in the distribution sample.
 
 The audit checks for a stall, invalid puck coordinates or bench possession on active ticks. Every fifth tick it checks manpower, side, eligibility, duplicate players and finite skater state. At the final it reconciles player shots, shots faced, saves, goals, empty nets and the single shootout point. It checks for goalie control outside the trapezoid behind the goal line, across center, or lasting more than four ticks. At each save contact it verifies reach, reported equipment and the catching side. Loose rebounds must begin at impact and travel away from goal. It requires one final and a winner. It exits unsuccessfully on a failed invariant or a mismatch among worker source fingerprints. These fingerprints identify the source used at worker startup. They include league files, so formatting or unrelated league edits can change them. Elapsed time is diagnostic and varies by machine.
 
 ## What changed during development
 
-Ten sweeps used the same 1,000 regular season pairs. The first added 288 matched experiments and each subsequent sweep added 720. These are 26,768 full simulations across ten engine revisions, with 2,000 games per distribution. The reused seeds are deliberate and the revisions should not be pooled as independent observations.
+Ten sweeps used the same 1,000 regular season pairs. The first added 288 matched experiments and each subsequent sweep added 720. One further sweep used 1,000 new pairs and 720 matched experiments. Across these eleven sweeps there were 29,488 full simulations. The reused seeds are deliberate and the revisions should not be pooled as independent observations.
 
 | Per game                                  | Original sweep 470cd20e | Puck revision 2a8585c8 | Third sweep 8ca7e411 | Fourth sweep 299d2df2 | Fifth sweep d8d82abc |
 | ----------------------------------------- | ----------------------: | ---------------------: | -------------------: | --------------------: | -------------------: |
@@ -187,6 +188,30 @@ Early movement integrates skating speed over the opening 185 ticks, just under 3
 
 The higher shot rating increased shots on goal and scoring. Greater reflexes raised save fraction. A fresh center covered more ice and had more puck time. Attack increased pinching and team shots. These changes exceeded two paired standard errors. Increases in hits, penalty minutes, pass attempts and team goals remained below two paired standard errors. The controlled decisions below separate opportunities from raw game totals.
 
+## Independent sample (30fcd395)
+
+The second command used new club and matched seed ranges. Its 2,000 games and 720 matched experiments finished in 376.8 seconds with 0 invariant failures. Decision order and separation were fixed before this sample. The fingerprint includes an update to presentation frames with phase and wait fields. The simulation rules and decision logic were unchanged.
+
+- 50.10% home wins with a two-standard-error band of ±2.03 percentage points. Away and home breakaway attempts totaled 2,880 and 2,866, respectively. Tips totaled 7,587 and 7,462.
+- Mean goals 6.15, mean shots 62.30, pooled goalie save fraction 0.9048. Overtime 16.65%, shootouts 6.55%. Of 112,101 saves with an impact record, 27.3% were at most six inches high. Rebounds followed 25.6% of glove saves and 62.7% of blocker saves.
+- 10 games included a shift over 180 seconds and 0 exceeded 240 seconds. The longest sampled shift reached 211.4 seconds in pair 1851, flip 0, slot 15. The short-handed team played through overlapping penalties. Two proposed changes were recalled during the second penalty, with a third started at tick 7265 after it expired. Pair 1192, flip 1, finished 7–10 with two empty net goals.
+
+| Change and measured response                            |    Low |   High | Change | ±2 SE | Positive pairs |
+| ------------------------------------------------------- | -----: | -----: | -----: | ----: | -------------: |
+| Center shot 38 to 95, shots                             |   3.40 |   4.75 |   1.35 |  0.70 |             36 |
+| Center shot 38 to 95, goals                             |   0.27 |   0.53 |   0.27 |  0.25 |             19 |
+| Goalie reflexes 38 to 95, save fraction                 |  0.834 |  0.935 |  0.101 | 0.027 |             55 |
+| Center aggression 38 to 95, hits                        |   1.12 |   1.67 |   0.55 |  0.44 |             27 |
+| Center aggression 38 to 95, penalty minutes             |   0.75 |   0.82 |   0.07 |  0.65 |             10 |
+| Center creativity 38 to 95, pass attempts               |  41.37 |  44.10 |   2.73 |  3.43 |             35 |
+| Initial center energy 0.14 to 1, early distance in feet | 392.60 | 477.81 |  85.20 | 28.21 |             48 |
+| Initial center energy 0.14 to 1, early puck seconds     |   3.68 |   5.43 |   1.75 |  0.98 |             39 |
+| Protect to Attack, pinching skater-seconds              |   4.42 | 465.05 | 460.63 | 19.46 |             60 |
+| Protect to Attack, team shots on goal                   |  28.78 |  35.45 |   6.67 |  2.06 |             45 |
+| Protect to Attack, team scoreboard goals                |   2.80 |   3.57 |   0.77 |  0.56 |             35 |
+
+Higher shooting skill, reflexes and initial energy again increased the corresponding performance measures beyond two paired standard errors. Attacking strategy increased pinching and team shots in both samples. Here the increases in hits and team goals also exceeded that margin. The differences in penalty minutes and creative passing attempts remained smaller than two paired standard errors. The fresh clubs and matches provide a separate check without tuning on these games.
+
 ### Controlled passing and checking decisions
 
 The whole-game comparisons mix a player's decision with how often a suitable opportunity occurs. Two additional tests in `packages/engine/src/brains.test.ts` call the actual live play routine at ticks 100–5099 with the same two clubs from `makeLeague("bounded", 2, "Mix", 80)` and game seed `decision-read`. Each tick begins with a fresh copy of the relevant game state. The two arms use identical ticks and the same draw keys. The skater is away slot 0. The non-tested tendency is 65 in both arms, as are defense, passing, awareness and skating. Discipline is 95. These are controlled situations and are excluded from the full-game counts.
@@ -197,6 +222,19 @@ The whole-game comparisons mix a player's decision with how often a suitable opp
 | Opposing carrier 3.25 feet away, just outside the body separation limit            | Aggression |   141 hits (2.82%) |   213 hits (4.26%) |
 
 The decision probabilities changed in these situations. Individual game totals also depend on time on ice, possession and opponent behavior.
+
+## Camera projection checks
+
+Run the headless checks from the repository root with Node 24.
+
+```sh
+node --import tsx scripts/camera-audit.ts
+node --import tsx scripts/camera-audit.ts critic4
+```
+
+Each run advances the first 18,000 engine ticks with the default clubs. It uses the scene interpolator, broadcast decision rules, camera director and Three perspective projection. Four samples per tick represent a 20 Hz display at normal speed. Director, Wide, Rinkside, Goal line, High slot, Draw, End zone and Overhead are each tested at 16:9, 1:1 and 0.55 aspect. For every sample, the center of the simulated puck must remain within the projected viewport and camera depth range. A reset must land directly on the new tick. A one-sample station switch during automatic coverage fails the check. At a coincident shooter and puck position, the player's sightline must extend over five feet in the forward half-plane of the departing puck.
+
+Earlier checks caught an airborne dump leaving the frame at tick 610, a cut to the goalie before contact at tick 2312, and an interpolated trip back to the faceoff spot at tick 2316 in `winter0`. The player view also looked straight down at releases from the player's own position. After adjusting lens distance, aim and cut timing, both runs had zero offscreen projections, 61 resets, 152 automatic station changes and no one-sample cuts apiece. There were 1,073 coincident releases in `winter0` and 1,035 in `critic4`. Combined, the two runs checked 3,456,000 projections. These checks measure the mathematical position of the puck center. They cannot detect an intervening skater, a scoreboard overlay, the final contact adjustment to an animated glove, or a device dropping frames.
 
 ## Normal speed viewing and listening
 

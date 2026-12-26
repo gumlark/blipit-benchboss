@@ -2,6 +2,8 @@
 // Rocketbox scans from Legends. See public/people/fans/LICENSE.txt (MIT).
 // Run with Node 24 from the repository root: node scripts/athletes/repair-fans.mjs
 import { readFileSync, writeFileSync } from "node:fs";
+import { Buffer } from "node:buffer";
+import console from "node:console";
 import { gunzipSync } from "node:zlib";
 import { MeshoptSimplifier } from "three/addons/libs/meshopt_simplifier.module.js";
 import { wordsFrom } from "../../packages/sports-core/src/stage/unpack.ts";

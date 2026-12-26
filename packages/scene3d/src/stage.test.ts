@@ -23,6 +23,11 @@ it("uses the snapshot without changing live statistics or extending a jump", () 
   expect(sample(next, before, 0.5)).toEqual(before);
   expect(next).toEqual(check);
   expect(cameraChoices([away, home])).toHaveLength(cameras.length + 40);
+  const duplicate = cameraChoices([away, away]);
+  expect(new Set(duplicate).size).toBe(duplicate.length);
+  const adapter = hockeyCameras([away, away]);
+  expect(adapter.subjects?.get(duplicate[cameras.length])).toBe(0);
+  expect(adapter.subjects?.get(duplicate[cameras.length + 20])).toBe(20);
 });
 it("meets the corner curve and holds the puck in both phone and TV framings", () => {
   const points = [0, 0.13, 0.255, 0.31, 0.38, 0.45, 0.52, 0.66, 0.75, 0.8, 0.904, 0.958, 1];
@@ -31,8 +36,17 @@ it("meets the corner curve and holds the puck in both phone and TV framings", ()
     expect(Math.hypot(Math.max(0, Math.abs(x) - 72), Math.max(0, Math.abs(y) - 14.5))).toBeCloseTo(
       28,
     );
-    for (const mode of ["Director", "Wide", "Overhead", "End zone"])
-      for (const aspect of [0.74, 1.78]) {
+    for (const mode of [
+      "Director",
+      "Wide",
+      "Overhead",
+      "End zone",
+      "High slot",
+      "Goal line",
+      "Rinkside",
+      "Draw",
+    ])
+      for (const aspect of [0.55, 0.74, 1.78]) {
         const v = frameShot(
           mode,
           { x, y, z: 0, vx: 0, vy: 0, vz: 0, owner: -1 },
@@ -175,6 +189,10 @@ it("keeps named eyes on their own player while a role follows the substitute and
     g.players.map((player) => [player.i, { player, center: new Vector3(player.x, 5, player.y) }]),
   );
   const choose = (name: string) => selectCamera(adapter, name, f, positions, 16 / 9, 0);
+  const passer = f.players[0];
+  const release = { ...f, puck: { ...f.puck, x: passer.x, y: passer.y, vx: 0, vy: 47, owner: -1 } };
+  const view = adapter.follow!(release, passer.i, positions.get(passer.i)!, 1.78);
+  expect(view.target[2] - view.eye[2]).toBeCloseTo(5.5);
   const initial = f.players.find((a) => a.side === 1 && a.slot >= 18)!;
   const original = initial.i,
     sub = original === 38 ? 39 : 38;
