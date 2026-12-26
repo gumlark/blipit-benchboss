@@ -1,6 +1,7 @@
 import type { Game, Brain, Side, XY } from "./types";
 import { clamp, dir, dist, emit, info, opp, roll, side, sides, name, newPuck } from "./base";
 import { overtime } from "./rules";
+import { aroundCage, retrieval } from "./goalie";
 
 const gate = (s: Side) => ({ x: s === 0 ? -18 : 18, y: -40 });
 const isSkater = (i: number) => i % 20 < 18;
@@ -251,7 +252,7 @@ export function units(g: Game, s: Side, draw = false) {
   }
   if (net !== undefined) {
     const keeper = g.players[net];
-    if (keeper.replacement === undefined) {
+    if (keeper.replacement === undefined && keeper.i !== carrier) {
       if (pulled && count < n) {
         const j = missing.find((i) => !next.includes(i) && !inTransit.has(i));
         if (j !== undefined) {
@@ -466,6 +467,23 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
     ty = clamp(angle * depth, -2.9, 2.9);
     if (traffic) ty = clamp(ty + (p.y >= ty ? 0.55 : -0.55), -3.1, 3.1);
     p.action = "track";
+    const intercept = seen && !carrier && u < -77 ? retrieval(g, p, risk) : undefined;
+    if (carrier) {
+      intent = "survey outlets";
+      tx = p.x * d;
+      ty = p.y;
+      p.action = "carry";
+    } else if (intercept) {
+      intent = "collect puck";
+      tx = intercept.x;
+      ty = intercept.y;
+      p.action = "retrieve";
+    }
+    if (!carrier && (p.x * d < -88 || tx < -88)) {
+      const route = aroundCage(p, d, tx, ty);
+      tx = route.x;
+      ty = route.y;
+    }
   } else if (carrier) {
     const needTag = u <= 25 && u > 3 && mates.some((q) => q !== p && q.slot < 18 && q.x * d > 25.4);
     const pressure = foes.some((q) => dist(p, q) < 11 && d * (q.x - p.x) > 0);
@@ -572,7 +590,7 @@ function glide(g: Game, p: Brain) {
     dy = p.target.y - p.y,
     range = Math.sqrt(dx * dx + dy * dy) || 0.01;
   const speed = goal
-    ? 11 + a.reflexes * 0.06
+    ? (9 + a.skating * 0.075 + a.reflexes * 0.016) * (0.78 + 0.22 * p.energy)
     : (13 + a.skating * 0.16 - a.build * 0.3) *
       (0.72 + 0.28 * p.energy) *
       (p.intent === "pressure" ? 0.83 + g.coaches[s].pressure * 0.002 : 1);
@@ -593,11 +611,26 @@ function glide(g: Game, p: Brain) {
     if ((ax + p.vx) * d > maxForward) ax = maxForward * d - p.vx;
   }
   const brake = ax * p.vx + ay * p.vy < 0,
-    traction = Math.min(1, (brake ? 7 : 5.3) / Math.max(0.1, Math.sqrt(ax * ax + ay * ay)));
+    bite = goal ? (0.61 + a.skating * 0.006) * (0.8 + 0.2 * p.energy) : 1,
+    traction = Math.min(
+      1,
+      (bite * (brake ? 7 : 5.3)) / Math.max(0.1, Math.sqrt(ax * ax + ay * ay)),
+    );
   p.vx += ax * traction;
   p.vy += ay * traction;
+  const prevX = p.x * d;
   p.x += p.vx * 0.2;
   p.y += p.vy * 0.2;
+  if (goal && Math.abs(p.y) < 4 && p.x * d < -88 && p.x * d > -94.5) {
+    // A hard cut can carry the goalie beyond the way point.
+    if (prevX <= -88 && prevX >= -94.5) {
+      p.y = Math.sign(p.y - p.vy * 0.2 || 1) * 4;
+      p.vy = 0;
+    } else {
+      p.x = (prevX > -88 ? -88 : -94.5) * d;
+      p.vx = 0;
+    }
+  }
   if (!goal && Math.abs(p.y) < 3.9 && Math.abs(p.x) > 88 && Math.abs(p.x) < 94)
     p.y = p.y < 0 ? -4 : 4;
   restrict(p, 1);
@@ -606,7 +639,10 @@ function glide(g: Game, p: Brain) {
   p.shift++;
   g.stats[p.i].toi = (Math.round(g.stats[p.i].toi * 5) + 1) / 5;
   p.energy = clamp(
-    p.energy - (goal ? 0.000007 : (0.0028 - 0.000016 * a.stamina) * (0.65 + range * 0.007)),
+    p.energy -
+      (goal
+        ? (0.0000128 - 0.000000092 * a.stamina) * (1 + Math.min(range, 10) * 0.04)
+        : (0.0028 - 0.000016 * a.stamina) * (0.65 + range * 0.007)),
     0.1,
     1,
   );

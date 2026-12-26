@@ -1,0 +1,198 @@
+import { expect, it } from "vitest";
+import { makeLeague } from "@blipit/league";
+import { box, dir, eventHash, info, side, simulate, start, step } from "./index";
+import { lane, skate, units } from "./brains";
+import { keeperCanTrap, outlet, playableByKeeper, retrieval, saveResponse } from "./goalie";
+import { play } from "./play";
+
+function crease() {
+  const [a, b] = makeLeague("crease", 2);
+  a.starter = 18;
+  const g = start(a, b, "crease");
+  while (g.phase === "faceoff") step(g);
+  const keeper = g.players[18];
+  Object.assign(keeper, { x: -86, y: 0, vx: 0, vy: 0, next: 0 });
+  const player = info(g, 18);
+  Object.assign(g.puck, { x: -96, y: 7, vx: 0, vy: 0, z: 0, vz: 0, owner: -1 });
+  g.flight = "loose";
+  g.last = 20;
+  return { g, keeper, player };
+}
+
+it("uses the puck position at each painted trapezoid and never plays past center", () => {
+  for (const d of [-1, 1]) {
+    expect(playableByKeeper({ x: -89 * d, y: 30 }, d)).toBe(true);
+    expect(playableByKeeper({ x: -94.5 * d, y: 12.5 }, d)).toBe(true);
+    expect(playableByKeeper({ x: -94.5 * d, y: -12.51 }, d)).toBe(false);
+    expect(playableByKeeper({ x: -99 * d, y: 13.6 }, d)).toBe(true);
+    expect(playableByKeeper({ x: -90 * d, y: 12 }, d)).toBe(false);
+    expect(playableByKeeper({ x: 1 * d, y: 0 }, d)).toBe(false);
+  }
+});
+
+it("skates around the post to trap a playable puck and returns to the crease after a legal release", () => {
+  const { g, keeper } = crease();
+  const seen = new Set<string>();
+  let control = false;
+  for (let t = 0; t < 20; t++) {
+    step(g);
+    seen.add(keeper.intent);
+    if (g.puck.owner === 18) {
+      control = true;
+      expect(playableByKeeper(g.puck, dir(g, 0))).toBe(true);
+    }
+    expect(keeper.x < -88 && keeper.x > -94.5 && Math.abs(keeper.y) < 4).toBe(false);
+  }
+  expect(control).toBe(true);
+  expect(seen).toContain("collect puck");
+  expect(seen).toContain("trap puck");
+  expect(g.events.some((e) => e.player === 18 && (e.kind === "pass" || e.kind === "dump"))).toBe(
+    true,
+  );
+  expect(keeper.x).toBeGreaterThan(-89);
+});
+
+it("declines a contested puck, an icing, a shot, an illegal corner and a touch through the mesh", () => {
+  const { g, keeper } = crease();
+  Object.assign(g.players[20], { x: -95, y: 7 });
+  expect(retrieval(g, keeper, 0.8)).toBeUndefined();
+  Object.assign(g.players[20], { x: 0, y: 0 });
+  Object.assign(keeper, { x: -95, y: 7, intent: "collect puck" });
+  expect(keeperCanTrap(g, keeper)).toBe(true);
+  g.icing = 1;
+  expect(keeperCanTrap(g, keeper)).toBe(false);
+  expect(retrieval(g, keeper, 0.8)).toBeUndefined();
+  g.icing = -1;
+  g.flight = "shot";
+  expect(keeperCanTrap(g, keeper)).toBe(false);
+  g.flight = "loose";
+  g.puck.y = 13;
+  keeper.y = 13;
+  expect(keeperCanTrap(g, keeper)).toBe(false);
+  Object.assign(keeper, { x: -87.7, y: 1 });
+  Object.assign(g.puck, { x: -89.5, y: 2 });
+  expect(keeperCanTrap(g, keeper)).toBe(false);
+});
+
+it("takes a short breakout, stretches to a wing, and banks a puck with no safe outlet", () => {
+  const { g, keeper, player } = crease();
+  Object.assign(player, { hand: "L", passing: 90 });
+  Object.assign(g.puck, { owner: 18, x: -85, y: 0 });
+  g.held = 3;
+  for (const i of g.active[0])
+    if (i !== 18) Object.assign(g.players[i], { x: 0, y: 0, vx: 0, vy: 0 });
+  for (const i of g.active[1]) Object.assign(g.players[i], { x: 28, y: 0 });
+  Object.assign(g.players[12], { x: -69, y: 7 });
+  Object.assign(g.players[0], { x: -17, y: 10 });
+  const first = outlet(g, keeper, lane)!;
+  expect(first.receiver).toBe(12);
+  expect(keeper.trace).toContain("short outlet");
+  player.passing = 32;
+  expect(outlet(g, keeper, lane)!.speed).toBeLessThan(first.speed);
+  g.coaches[0].breakout = "Stretch";
+  expect(outlet(g, keeper, lane)!.receiver).toBe(0);
+  expect(keeper.trace).toContain("stretch outlet");
+  Object.assign(g.puck, { x: -96, y: -6 });
+  expect(outlet(g, keeper, lane)!.receiver).toBe(-1);
+  expect(keeper.trace).toContain("rim");
+});
+
+it("reads traffic and glove side, controlling more rebounds with better defense", () => {
+  const run = (defense: number, hand: "L" | "R", crowded: boolean, screen: boolean) => {
+    const { g, keeper, player } = crease();
+    Object.assign(player, { hand, defense });
+    if (crowded) Object.assign(g.players[20], { x: -81, y: 1 });
+    const tally = { freeze: 0, outlet: 0, rebound: 0 };
+    for (let i = 0; i < 120; i++) {
+      g.tick = 40 + i;
+      Object.assign(g.puck, { x: -89, y: 1.8 });
+      tally[saveResponse(g, keeper, screen)]++;
+    }
+    return tally;
+  };
+  const high = run(90, "R", false, false);
+  expect(high.outlet).toBeGreaterThan(0);
+  expect(run(90, "R", true, false).outlet).toBe(0);
+  expect(run(90, "R", false, true).rebound).toBeGreaterThan(high.rebound);
+  expect(run(32, "R", false, false).rebound).toBeGreaterThan(high.rebound);
+  expect(run(90, "L", false, false).rebound).toBeGreaterThan(high.rebound);
+});
+
+it.each([false, true])("flags a rim for potential icing unless shorthanded (%s)", (short) => {
+  const { g } = crease();
+  if (short) g.strength[0] = 4;
+  g.puck.owner = g.last = 18;
+  g.held = 3;
+  g.active[0] = [18];
+  play(g);
+  expect(g.flight).toBe("dump");
+  expect(g.icing).toBe(short ? -1 : 0);
+});
+
+it("applies edge skill and stamina to goalie movement", () => {
+  const move = (skill: number) => {
+    const { g, keeper, player } = crease();
+    player.skating = skill;
+    player.stamina = skill;
+    keeper.target = { x: -86, y: 5.8 };
+    keeper.next = g.tick + 3;
+    skate(g);
+    return keeper;
+  };
+  const high = move(90),
+    low = move(32);
+  expect(high.vy).toBeGreaterThan(low.vy);
+  expect(high.energy).toBeGreaterThan(low.energy);
+});
+
+it("keeps the goalie on the ice until an outlet has been released and honors a delayed call", () => {
+  const { g, keeper } = crease();
+  g.coaches[0].pull = true;
+  g.puck.owner = 18;
+  g.last = 18;
+  g.held = 3;
+  units(g, 0);
+  expect(keeper.replacement).toBeUndefined();
+  play(g);
+  expect(g.puck.owner).toBe(-1);
+  units(g, 0);
+  expect(keeper.replacement).toBeDefined();
+  const next = crease();
+  Object.assign(next.keeper, { x: -94, y: 7, intent: "collect puck" });
+  next.g.delayed = {
+    side: 0,
+    i: 12,
+    kind: "Minor",
+    reason: "Tripping",
+    remaining: 120,
+    offset: false,
+    queued: false,
+  };
+  play(next.g);
+  expect(next.g.phase).toBe("faceoff");
+  expect(next.g.puck.owner).toBe(-1);
+  expect(next.g.penalties[0].i).toBe(12);
+});
+
+// Retain the original regulation clocks and seeds from the overtime and
+// shootout regressions even as different saves change their endings. Pair
+// 54, swapped venues, also exercises a goalie clearance reaching the net.
+it.each(["rush-3", "realism-959", "realism-54"])(
+  "resumes %s from live goalie control behind the net through the full-length final",
+  (seed) => {
+    const [a, b] =
+      seed === "rush-3" ? makeLeague() : makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80);
+    const g = seed === "realism-54" ? start(b, a, seed) : start(a, b, seed);
+    const behind = () => g.puck.owner % 20 >= 18 && g.puck.x * dir(g, side(g.puck.owner)) < -89;
+    while (g.phase !== "final" && g.tick < 22000 && !behind()) step(g);
+    expect(behind()).toBe(true);
+    const resumed = simulate(JSON.parse(JSON.stringify(g)));
+    simulate(g);
+    expect(g.phase).toBe("final");
+    expect(eventHash(resumed)).toBe(eventHash(g));
+    expect(box(resumed)).toEqual(box(g));
+    if (seed === "realism-54")
+      expect(g.stats.some((s, i) => i % 20 >= 18 && s.shots > 0)).toBe(true);
+    expect(g.stats.reduce((n, s) => n + s.shots, 0)).toBe(g.shots[0] + g.shots[1]);
+  },
+);

@@ -252,12 +252,14 @@ it("rejects malformed persisted shooters, goals from the future and foreign prio
   expect(validApproach({ ...g, wait: 200 })).toBe(false);
 });
 
-it.each(["rush-31", "rush-3"])(
+it.each(["rush-31", "rush-3", "rush-94"])(
   "replays %s from real setup, release and goal checkpoints with identical clocks, workload and events",
   (seed) => {
     const [a, b] = makeLeague();
-    const g = start(a, b, seed),
-      shootout = seed === "rush-3";
+    // Different save choices changed the ending of full-length rush-3.
+    // This clock still reaches the same five-round result on that seed.
+    const g = start(a, b, seed, seed === "rush-3" ? { periodSeconds: 49, otSeconds: 6 } : {}),
+      shootout = seed !== "rush-31";
     advance(g, (g) => g.approach?.kind === (shootout ? "shootout" : "penaltyShot"), 21000);
     const snapshots = new Map<string, Game>();
     const workload = (g: Game) => g.players.map((p) => [p.energy, p.shift, g.stats[p.i].toi]);
@@ -278,9 +280,12 @@ it.each(["rush-31", "rush-3"])(
     } while (g.tick < 22000);
     expect(g.tick).toBeLessThan(22000);
     if (shootout) {
-      expect(g.attempts).toEqual([5, 5]);
-      expect(g.shootout).toEqual([1, 2]);
-      expect(g.events.filter((e) => e.kind === "shootout" && e.player >= 0)).toHaveLength(10);
+      const rounds = seed === "rush-3" ? 5 : 4;
+      expect(g.attempts).toEqual([rounds, rounds]);
+      expect(g.shootout).toEqual(seed === "rush-3" ? [1, 2] : [2, 1]);
+      expect(g.events.filter((e) => e.kind === "shootout" && e.player >= 0)).toHaveLength(
+        2 * rounds,
+      );
       expect(g.phase).toBe("final");
     }
     for (const stage of ["setup", "release", "goal"]) {

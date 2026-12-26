@@ -74,6 +74,12 @@ function observe(g: Game, pair: number, flip: number): Row {
     puckSpeed = 0,
     physicalExits = 0;
   let toCarrier = 0,
+    keeperPlays = 0,
+    trapezoid = 0,
+    keeperPasses = 0,
+    keeperRims = 0,
+    keeperConnected = 0,
+    keeperRebounds = 0,
     passRetained = 0,
     givebacks = 0,
     breakups = 0,
@@ -105,6 +111,17 @@ function observe(g: Game, pair: number, flip: number): Row {
     const { active, puck, players } = g;
     if (!Number.isFinite(puck.x + puck.y + puck.z)) fail("puck nonfinite");
     if (puck.owner >= 0 && !active[side(puck.owner)].includes(puck.owner)) fail("bench possession");
+    if (puck.owner >= 0 && puck.owner % 20 >= 18) {
+      const x = puck.x * dir(g, side(puck.owner));
+      if (x > 0 || (x < -89 && Math.abs(puck.y) > 11 + ((-89 - x) * 3) / 11))
+        fail("restricted goalie touch");
+      if (g.held > 4) fail("goalie delayed play");
+      if (g.held === 0) {
+        keeperPlays++;
+        if (x < -89) trapezoid++;
+      }
+    }
+    if (g.flight === "rebound" && !g.loose) keeperRebounds++;
     if (puck.owner < 0) free++;
     elapsed++;
     if (g.tick > previousActive + 1) prior = -2;
@@ -256,16 +273,19 @@ function observe(g: Game, pair: number, flip: number): Row {
       lastTransfer = e.tick;
     }
     if (e.kind === "pass") {
+      if (e.player % 20 >= 18) keeperPasses++;
       target = e.other;
       from = e.player;
     } else if (e.kind === "carry") {
       if (e.player === target && e.other === from) toCarrier++;
+      if (from % 20 >= 18 && e.player === target && e.other === from) keeperConnected++;
       if (from >= 0 && side(e.player) === side(from)) passRetained++;
       target = from = -1;
     } else if (e.kind === "takeaway") {
       if (/intercept/i.test(e.text)) breakups++;
       target = from = -1;
     } else if (["whistle", "faceoff", "dump", "shot"].includes(e.kind)) target = from = -1;
+    if (e.kind === "dump" && e.player % 20 >= 18) keeperRims++;
     if (e.kind === "shot") {
       shotRanges++;
       shotDistance += Math.sqrt((89 - Math.abs(e.x)) ** 2 + e.y * e.y);
@@ -289,12 +309,12 @@ function observe(g: Game, pair: number, flip: number): Row {
   if (g.score[0] === g.score[1] || counts.final !== 1) fail("not exactly one winner");
   if (
     shots !== faced + en ||
-    shots !== skaters.reduce((n, s) => n + s.shots, 0) ||
+    shots !== g.stats.reduce((n, s) => n + s.shots, 0) ||
     shots !== saves + goals
   )
     fail("shot accounting");
   if (
-    goals !== skaters.reduce((n, s) => n + s.goals, 0) ||
+    goals !== g.stats.reduce((n, s) => n + s.goals, 0) ||
     goals + Number(g.shootout.some(Boolean)) !== g.score[0] + g.score[1]
   )
     fail("goal accounting");
@@ -352,6 +372,14 @@ function observe(g: Game, pair: number, flip: number): Row {
     cage,
     within,
     post,
+    keeperPlays,
+    trapezoid,
+    keeperPasses,
+    keeperRims,
+    keeperConnected,
+    keeperRebounds,
+    keeperShots: goalies.reduce((n, s) => n + s.shots, 0),
+    keeperGoals: goalies.reduce((n, s) => n + s.goals, 0),
     screenSaves,
     pulled,
     puckSpeed: Math.sqrt(puckSpeed),

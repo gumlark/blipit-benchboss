@@ -282,3 +282,35 @@ it("validates season and career details against the scheduled clubs", () => {
   next.games[0].away = 22;
   expect(() => decode(row("season:year", next))).toThrow();
 });
+
+it("preserves new appearance fields and resumes earlier checkpoints without changing past events", () => {
+  const teams = makeLeague("heritage");
+  const t = teams[0];
+  t.front = "City";
+  t.sleeves = "Shoulders";
+  const p = t.players[0];
+  Object.assign(p, {
+    muscle: 5,
+    face: 29,
+    helmet: "#254680",
+    gloves: "#111122",
+    skateLaces: "#204010",
+  });
+  expect(decode(row("teams", teams))).toEqual(teams);
+  p.face = 30;
+  expect(() => decode(row("teams", teams))).toThrow();
+  p.face = 29;
+  p.helmet = "unsafe";
+  expect(() => decode(row("teams", teams))).toThrow();
+  delete p.helmet;
+  const g = start(teams[0], teams[1], "return");
+  for (let i = 0; i < 40; i++) step(g);
+  g.version = 1;
+  const loaded = (
+    decode(row("slot:demo", { game: g, seasonId: "", label: "Return", time: 1 })) as Slot
+  ).game;
+  step(loaded);
+  expect(loaded.upgradedAt).toBe(40);
+  expect(loaded.version).toBe(2);
+  expect(loaded.events.slice(0, g.events.length)).toEqual(g.events);
+});

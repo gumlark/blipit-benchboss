@@ -65,7 +65,7 @@ it("isolates concurrent watches, modified replay frames and arbitrary JSON check
     expect(box(actual)).toEqual(box(expected));
   }
 });
-it("keeps goals, assists, skater shots, netminders, and period totals consistent", () => {
+it("keeps goals, assists, all player shots, netminders, and period totals consistent", () => {
   for (const seed of ["audit-2", "audit-3", "audit-5", "audit-7"]) {
     const g = simulate(match(seed));
     for (const s of sides) {
@@ -84,6 +84,21 @@ it("keeps goals, assists, skater shots, netminders, and period totals consistent
       expect(team.every((v) => v.saves <= v.against && v.shots >= v.goals)).toBe(true);
     }
   }
+});
+it("credits a banked clearance that reaches the other goal to the goalie who released it", () => {
+  const g = match();
+  release(g);
+  g.last = 18;
+  g.shotBy = -1;
+  g.touches = [18];
+  g.puck.vx = 10;
+  g.flight = "dump";
+  g.icing = 0;
+  play(g);
+  expect(g.shots[0]).toBe(1);
+  expect(g.stats[18].shots).toBe(1);
+  expect(g.stats[38].against).toBe(1);
+  expect(g.stats[38].saves + g.stats[18].goals).toBe(1);
 });
 it("requires the entire puck to clear the line, and counts no goalie shot on an empty net", () => {
   const g = match();

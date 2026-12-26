@@ -111,7 +111,7 @@ export function start(
   const g: Game = {
     id: options.id ?? fnv1a([away.id, home.id, seed].join("/")),
     key: parseInt(fnv1a(seed), 16),
-    version: 1,
+    version: 2,
     seedVersion: 1,
     seed,
     rules: {

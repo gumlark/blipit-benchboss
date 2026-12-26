@@ -10,6 +10,11 @@ export * from "./draw";
 export * from "./rules";
 export function step(g: Game) {
   if (g.phase === "final") return;
+  // Previous events and ordered decisions remain frozen at the checkpoint.
+  if (g.version === 1) {
+    g.upgradedAt = g.tick;
+    g.version = 2;
+  }
   g.tick++;
   if (g.fight && g.tick >= g.fight.until) g.fight = undefined;
   if (g.approach && !resolved(g.approach)) {

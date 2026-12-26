@@ -135,7 +135,8 @@ export type Game = Omit<Box, "teams"> & {
   fight?: { a: number; b: number; until: number };
   alternate?: boolean[];
   key: number;
-  version: 1;
+  version: 1 | 2;
+  upgradedAt?: number;
   seedVersion: 1;
   rules: { version: 1; periodSeconds: number; otSeconds: number; playoff: boolean };
   teams: [Team, Team];

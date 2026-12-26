@@ -3,6 +3,7 @@ import type { Game, Brain, Side } from "./types";
 import { sides, side, opp, roll, info, name, dir, dist, emit, clamp } from "./base";
 import { restrict, lane, isScreen } from "./brains";
 import { whistle, assess, score } from "./rules";
+import { keeperCanTrap, outlet, saveResponse } from "./goalie";
 export function zone(g: Game, s: Side, offense = false) {
   return { x: dir(g, s) * (offense ? 69 : -69), y: g.puck.y >= 0 ? 22 : -22 };
 }
@@ -49,18 +50,19 @@ function gain(g: Game, i: number) {
 }
 function launch(g: Game, b: Brain, x: number, y: number, speed: number, kind: string, lift = 0) {
   const p = g.puck,
-    length = Math.max(0.01, dist(b, { x, y }));
+    from = b.slot >= 18 ? p : b,
+    length = Math.max(0.01, dist(from, { x, y }));
   p.owner = -1;
   g.loose = 0;
   g.flight = kind;
-  p.vx = (speed * (x - b.x)) / length;
-  p.vy = (speed * (y - b.y)) / length;
+  p.vx = (speed * (x - from.x)) / length;
+  p.vy = (speed * (y - from.y)) / length;
   p.vz = lift;
   g.last = b.i;
-  p.x = b.x;
-  p.y = b.y;
+  p.x = from.x;
+  p.y = from.y;
   g.releaseAt = g.tick;
-  g.releasePoint = { x: b.x, y: b.y };
+  g.releasePoint = { x: p.x, y: p.y };
   b.action = kind === "shot" ? "shoot" : "pass";
   b.trace = kind + " · " + b.trace;
 }
@@ -337,17 +339,15 @@ function atNet(g: Game, sign: number, all: Brain[]) {
           (70 - keeper.reflexes) * 0.0019 +
           (1 - goalie.energy) * 0.045;
     if (
+      dist(goalie, p) < 12 &&
+      goalie.x * sign <= 89.5 &&
       roll(g, 55, shooter) >
-      clamp(quality * 0.84 + Math.max(0, dist(goalie, p) - 8) * 0.095, 0.005, 1)
+        clamp(quality * 0.84 + Math.max(0, dist(goalie, p) - 8) * 0.095, 0.005, 1)
     ) {
       g.stats[goalie.i].saves++;
       goalie.action = "save";
       goalie.confidence = clamp(goalie.confidence + 0.01, 0, 1);
-      p.x = sign * 85;
-      p.z = 0.3;
-      p.vz = 4;
-      p.vx = -sign * (15 + roll(g, 56) * 18);
-      p.vy = (roll(g, 57) - 0.5) * 40;
+      const response = saveResponse(g, goalie, screen);
       emit(
         g,
         "save",
@@ -358,7 +358,8 @@ function atNet(g: Game, sign: number, all: Brain[]) {
       g.shotBy = -1;
       g.flight = "rebound";
       g.loose = 0;
-      if (roll(g, 58) < 0.37) whistle(g, "Covered by " + name(g, goalie.i), zone(g, d));
+      if (response === "freeze") whistle(g, "Covered by " + name(g, goalie.i), zone(g, d));
+      else if (response === "outlet") gain(g, goalie.i);
       return;
     }
     goalie.confidence *= 0.78;
@@ -384,7 +385,7 @@ function flight(g: Game, all: Brain[]) {
     if (g.phase !== "play") return;
     if (Math.abs(old) < 89.125 && Math.abs(p.x) >= 89.125) {
       atNet(g, Math.sign(p.x), all);
-      if (g.phase !== "play" || g.flight === "rebound") return;
+      if (g.phase !== "play" || g.flight === "rebound" || p.owner >= 0) return;
     }
     if (
       Math.abs(p.x) > 89 &&
@@ -426,7 +427,17 @@ function flight(g: Game, all: Brain[]) {
     let candidate = -1,
       top = -1;
     for (const q of all) {
-      if (q.slot >= 18 || (q.i === g.last && g.loose < 3) || p.z > 5.7) continue;
+      if (q.slot >= 18) {
+        if (Math.abs(p.x) > 76 && keeperCanTrap(g, q)) {
+          const control = 1.5 + info(g, q.i).defense * 0.007 - dist(p, q) * 0.15;
+          if (control > top) {
+            top = control;
+            candidate = q.i;
+          }
+        }
+        continue;
+      }
+      if ((q.i === g.last && g.loose < 3) || p.z > 5.7) continue;
       const gap = dist(p, q);
       if (g.flight === "shot") {
         if (
@@ -477,6 +488,14 @@ function flight(g: Game, all: Brain[]) {
     }
     if (candidate >= 0) {
       gain(g, candidate);
+      if (p.owner === candidate && candidate % 20 >= 18) {
+        const b = g.players[candidate];
+        b.action = "carry";
+        b.intent = "trap puck";
+        b.trace = "trap puck · " + (p.x * dir(g, b.side) < -89 ? "in trapezoid" : "in front");
+        b.since = g.tick;
+        p.vx = p.vy = 0;
+      }
       return;
     }
   }
@@ -498,6 +517,28 @@ export function play(g: Game) {
   const b = g.players[p.owner],
     old = p.x;
   g.held++;
+  if (b.slot >= 18) {
+    // Keep the blade on the point of collection during the brief survey.
+    const pass = outlet(g, b, lane);
+    if (pass) {
+      launch(g, b, pass.x, pass.y, pass.speed, pass.receiver < 0 ? "dump" : "pass", 2);
+      g.intended = pass.receiver;
+      if (pass.receiver < 0) {
+        if (g.strength[b.side] >= g.strength[opp(b.side)]) g.icing = b.side;
+        emit(g, "dump", name(g, b.i) + " rims it around the boards", b.i);
+      } else {
+        g.lastPass = g.tick;
+        emit(
+          g,
+          "pass",
+          name(g, b.i) + " starts the breakout to " + name(g, pass.receiver),
+          b.i,
+          pass.receiver,
+        );
+      }
+    }
+    return;
+  }
   p.x = b.x + dir(g, b.side) * 1.35;
   p.y = b.y + (info(g, b.i).hand === "L" ? -1 : 1) * 1.4 * dir(g, b.side);
   restrict(p, 0.2);
