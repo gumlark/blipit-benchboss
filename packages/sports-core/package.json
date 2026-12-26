@@ -13,7 +13,7 @@
     "./sound": "./src/sound.ts",
     "./stage": "./src/stage.ts",
     "./playback": "./src/playback.ts",
-    "./style": "./src/style.css"
+    "./studio":"./src/studio/index.tsx", "./style": "./src/style.css"
   },
   "dependencies": {
     "react": "^19.2.0",

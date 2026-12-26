@@ -1,0 +1,87 @@
+import type { PerspectiveCamera } from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+export interface FreeView {
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+  radius: number;
+  floor: number;
+}
+const DOUBLE_TAP = { ms: 320, px: 28 };
+
+/** The camera a viewer flies by hand, by mouse, touch or keyboard, kept inside the venue. */
+export class FreeCamera {
+  private readonly controls: OrbitControls;
+  private readonly tabIndex: number;
+  private press: { t: number; x: number; y: number } | null = null;
+  private lastTap: { t: number; x: number; y: number } | null = null;
+
+  constructor(
+    private readonly camera: PerspectiveCamera,
+    private readonly canvas: HTMLCanvasElement,
+    private readonly home: FreeView,
+  ) {
+    this.controls = new OrbitControls(camera, canvas);
+    this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
+    this.controls.minDistance = 3;
+    this.controls.maxDistance = home.radius * 2;
+    this.controls.keyPanSpeed = 24;
+    this.tabIndex = canvas.tabIndex;
+    canvas.tabIndex = 0;
+    this.controls.listenToKeyEvents(canvas);
+    canvas.addEventListener("pointerdown", this.handleDown);
+    canvas.addEventListener("pointerup", this.handleUp);
+    canvas.addEventListener("keydown", this.handleKey);
+    this.reset();
+  }
+
+  reset(): void {
+    this.camera.position.set(...this.home.position);
+    this.controls.target.set(...this.home.target);
+    this.camera.fov = this.home.fov;
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+  }
+
+  update(): void {
+    const { target } = this.controls;
+    this.controls.update();
+    target.clampLength(0, this.home.radius);
+    target.y = Math.max(target.y, 0);
+    this.camera.position.y = Math.max(this.home.floor, this.camera.position.y);
+    this.camera.lookAt(target);
+  }
+
+  private handleDown = ({ isPrimary, timeStamp, clientX, clientY }: PointerEvent): void => {
+    // A second finger makes it a pinch, not a tap.
+    this.press = isPrimary ? { t: timeStamp, x: clientX, y: clientY } : null;
+  };
+
+  private handleUp = ({ timeStamp, clientX, clientY }: PointerEvent): void => {
+    const { press, lastTap } = this;
+    const near = (p: { x: number; y: number }) =>
+      Math.hypot(clientX - p.x, clientY - p.y) < DOUBLE_TAP.px;
+    this.press = null;
+    this.lastTap = null;
+    if (!press || timeStamp - press.t > DOUBLE_TAP.ms || !near(press)) return;
+    if (lastTap && timeStamp - lastTap.t < DOUBLE_TAP.ms * 1.5 && near(lastTap)) this.reset();
+    else this.lastTap = { t: timeStamp, x: clientX, y: clientY };
+  };
+
+  private handleKey = (event: KeyboardEvent): void => {
+    // Not a letter: those belong to the whole broadcast, R to replays.
+    if (event.key !== "Home") return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    this.reset();
+  };
+
+  dispose(): void {
+    this.controls.dispose();
+    this.canvas.tabIndex = this.tabIndex;
+    this.canvas.removeEventListener("pointerdown", this.handleDown);
+    this.canvas.removeEventListener("pointerup", this.handleUp);
+    this.canvas.removeEventListener("keydown", this.handleKey);
+  }
+}
