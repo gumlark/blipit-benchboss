@@ -26,9 +26,10 @@ import {
   type Game,
   type Side,
 } from "@blipit/engine";
+import { Highlights } from "./Highlights";
 import { captureReplay, newTape, attemptRole } from "./replay";
 import { createBooth } from "@blipit/broadcast";
-import { restoreCamera, switchCamera, switchView } from "./viewing";
+import { restoreCamera, switchCamera, switchView, replayView } from "./viewing";
 import { cameraChoices, replayAngle } from "@blipit/scene3d/cameras";
 import { clock, keyAction, useOutOfSight } from "@blipit/sports-core/playback";
 import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports-core/ui";
@@ -110,6 +111,7 @@ export function Match({
     [stats, showStats] = React.useState<Side>(0),
     [filter, setFilter] = React.useState("Key plays");
   const [pos, seek] = React.useState(0),
+    [chapter, setChapter] = React.useState<number | null>(null),
     [clips, showClips] = React.useState<Frame[]>([]),
     [rate, speed] = React.useState("1×"),
     [pip, pop] = React.useState(false);
@@ -158,11 +160,21 @@ export function Match({
     save(slot);
   };
   const pausedBeforeReplay = React.useRef(false);
+  const highlightsButton = React.useRef<HTMLButtonElement>(null);
+  const selectChapter = (i: number) => {
+    setChapter(i);
+    showClips(tape.highlights[i]);
+    seek(0);
+  };
   const live = () => {
     automatic.current = false;
     pendingGoal.current = null;
     if (replay) pause(pausedBeforeReplay.current);
     showClips([]);
+    if (chapter !== null) {
+      setChapter(null);
+      requestAnimationFrame(() => highlightsButton.current?.focus());
+    }
     seek(0);
   };
   const replayFrames = (frames: Frame[]) => {
@@ -170,7 +182,7 @@ export function Match({
     if (frames.length) {
       if (!replay) {
         pausedBeforeReplay.current = paused;
-        setReplayCamera(liveCamera);
+        setReplayCamera(replayView(liveCamera));
       }
       showClips(frames.slice());
       seek(0);
@@ -367,8 +379,10 @@ export function Match({
     if (replay) {
       const id = setInterval(
         () => {
-          if (pos + 1 >= clips.length) live();
-          else seek(pos + 1);
+          if (pos + 1 < clips.length) seek(pos + 1);
+          else if (chapter !== null && chapter + 1 < tape.highlights.length)
+            selectChapter(chapter + 1);
+          else live();
         },
         200 / parseFloat(rate),
       );
@@ -428,6 +442,7 @@ export function Match({
     reduced,
     liveCamera,
     view.infraction,
+    chapter,
   ]);
   React.useEffect(() => {
     const fn = (e: KeyboardEvent) => {
@@ -567,25 +582,37 @@ export function Match({
       )}
     </div>
   );
-  const playback = replay && (
-    <div className="row">
-      <input
-        style={{ flex: 1 }}
-        aria-label="Replay position"
-        type="range"
-        min="0"
-        max={clips.length - 1}
-        value={pos}
-        onChange={(e) => seek(+e.target.value)}
+  const playback =
+    chapter !== null ? (
+      <Highlights
+        g={g}
+        clip={clips}
+        index={chapter}
+        total={tape.highlights.length}
+        select={selectChapter}
+        done={live}
       />
-      <Segments
-        label="Replay speed"
-        values={["0.25×", "0.5×", "1×", "2×"]}
-        value={rate}
-        change={speed}
-      />
-    </div>
-  );
+    ) : (
+      replay && (
+        <div className="row">
+          <input
+            style={{ flex: 1 }}
+            aria-label="Replay position"
+            type="range"
+            min="0"
+            max={clips.length - 1}
+            value={pos}
+            onChange={(e) => seek(+e.target.value)}
+          />
+          <Segments
+            label="Replay speed"
+            values={["0.25×", "0.5×", "1×", "2×"]}
+            value={rate}
+            change={speed}
+          />
+        </div>
+      )
+    );
   const decisionUi = prompt && !replay && (
     <ManagerDecision
       key={g.prompt}
@@ -662,7 +689,7 @@ export function Match({
                       : period(f.period)}{" "}
                 · {(f.strength ?? g.strength).join(" v ")}
               </small>
-              <b>{!replay && g.phase === "shootout" ? g.shootout.join(" – ") : clock(f.clock)}</b>
+              <b>{f.attempts ? f.shootout?.join(" – ") : clock(f.clock)}</b>
             </div>
           </div>
           {tools}
@@ -783,7 +810,16 @@ export function Match({
               <Scoring teams={g.teams} box={g} />
               <div className="row">
                 {tape.highlights.length > 0 && (
-                  <button onClick={() => replayFrames(tape.highlights.flat())}>Highlights</button>
+                  <button
+                    ref={highlightsButton}
+                    onClick={() => {
+                      replayFrames(tape.highlights[0]);
+                      setReplayCamera("Director");
+                      setChapter(0);
+                    }}
+                  >
+                    Highlights
+                  </button>
                 )}
                 {!slot.seasonId && <button onClick={rematch}>Same matchup</button>}
                 <button

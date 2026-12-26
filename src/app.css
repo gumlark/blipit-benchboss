@@ -696,3 +696,33 @@ main.wrap {
     font-size: 1rem;
   }
 }
+
+.row.highlight-controls {
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.highlight-controls [role="status"] {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  font-size: 0.86rem;
+}
+.highlight-controls small,
+.highlight-controls b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.highlight-controls > button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+}
+@media (max-width: 359px) {
+  .highlight-controls [role="status"] {
+    font-size: 0.76rem;
+  }
+}

@@ -60,6 +60,10 @@ export function restoreCamera(p: Prefs, choices: readonly string[]) {
   return remembered(p, p.viewing.picture, choices);
 }
 
+// A replay from the stands or a participant always starts on TV. Keep the
+// seat and the person's identity untouched so returning to live restores them.
+export const replayView = (live: string) => (isSeat(live) || isEyes(live) ? "Director" : live);
+
 function source(view: Prefs["view"], memory: Viewing): Source {
   return view === "Radio" ? "radio" : view === "3D" ? memory.picture : "tv";
 }

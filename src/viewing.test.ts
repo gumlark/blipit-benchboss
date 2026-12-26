@@ -2,7 +2,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cameraChoices, seatName } from "@blipit/scene3d/cameras";
 import { makeLeague } from "@blipit/league";
 import { defaults, readPrefs, writePrefs, type Prefs } from "./store";
-import { readViewing, remembered, restoreCamera, switchCamera, switchView } from "./viewing";
+import {
+  readViewing,
+  replayView,
+  remembered,
+  restoreCamera,
+  switchCamera,
+  switchView,
+} from "./viewing";
 
 const teams = makeLeague();
 const cameras = cameraChoices(teams.slice(0, 2));
@@ -81,4 +88,14 @@ it("round-trips new settings, repairs malformed values independently, and accept
   });
   for (const value of [null, [], true, { picture: "__proto__", announcers: null }])
     expect(readViewing(value)).toEqual(defaults.viewing);
+});
+
+it("opens seat and participant replays on the broadcast without changing the chosen live station", () => {
+  for (const station of [seat, "Seat · center", skater, "Home goalie", "Away goalie", "Referee"]) {
+    const selected = camera(view(defaults, "3D"), station);
+    expect(replayView(station)).toBe("Director");
+    expect(restoreCamera(selected, cameras)).toBe(station);
+  }
+  for (const fixed of ["Director", "Wide", "Rinkside", "Goal line", "Overhead"])
+    expect(replayView(fixed)).toBe(fixed);
 });

@@ -95,7 +95,7 @@ function CornerScore({
             </>
           ) : (
             <>
-              <b>{f.signal ? "STOP" : "LIVE"}</b>
+              <b>{replay ? status : f.signal ? "STOP" : "LIVE"}</b>
               {f.signal || "Loose puck"}
             </>
           )}
