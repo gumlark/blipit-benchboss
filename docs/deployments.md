@@ -27,3 +27,11 @@ The push through 0f89913 passed both check and browser jobs in run 51877477529. 
 ## 2026-12-25, preflight for the arena update
 
 After the b16c7fd and d023a55 pushes, the Ice project still listed 7efb9ba as its latest ready production deployment. The earlier CI job waited for an obsolete separate Radio button. d023a55 uses Watch from in the test. The clean d023a55 checkout passed its immutable install, formatting, lint, typecheck, 280 tests with coverage and production build. Held publication to fix landscape visibility and show the referee dropping the puck. Disk space temporarily interrupted the typecheck. Cleared only the four local source archives created by the verification jobs and reran the command successfully.
+
+## December 25, 2026 · 22:15 Eastern · Arena and home
+
+Released [ba25fcd4b0e9a0637854cc1b843737a3fa9b29c0](https://github.com/gumlark/blipit-ice/commit/ba25fcd4b0e9a0637854cc1b843737a3fa9b29c0) from a clean main checkout to [Hockey Dynasty](https://blipit-ice.vercel.app) through the Ice CLI project. Vercel confirmed main and the exact Git SHA on [dpl_3v66scCMymRHEJmiri4h9ibYtv7A](https://vercel.com/maniator/blipit-ice/3v66scCMymRHEJmiri4h9ibYtv7A). No Git deployment was created after the push. The previous release stayed active through verification.
+
+- Try the new home music, the two gameplay covers, league setup and roster cards. In 3D leave Director on through a draw, a freeze and a goal. Change the replay view and return to live. Try a seat or a player's view and open the announcer options during play.
+- Immutable install, format, lint, typecheck, 303 tests in 40 files, production build. The clean build passed Chromium on 1360 and 390. The live alias passed Chrome at both sizes including intro, contact, Classic, 3D, replay, live, final, reload and offline teams. Neither run had a script error or horizontal overflow. Local Docker became unresponsive during the live check. A fresh native Chrome profile verified production.
+- Touch was emulated. The models remain stylized. A frozen puck, goal depth and replay alignment received additional native GPU review. Avoid editing the same league in two tabs until the next save update. A separate review found overlapping skaters off the puck.
