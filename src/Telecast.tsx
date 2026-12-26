@@ -21,11 +21,15 @@ export function Attempt({ g, f }: { g: Game; f: Frame }) {
             : "Round " + a.round
           : "Penalty shot"}
       </b>
-      <span>
-        {shooter.name} vs {keeper.name}
+      <span className="attempt-pair">
+        <span>{shooter.name}</span> <span>vs {keeper.name}</span>
       </span>
-      {a.kind === "shootout" && <strong>{f.shootout?.join(" – ")}</strong>}
-      {a.stage === "goal" ? <b>Goal</b> : a.stage === "save" ? <b>Saved</b> : null}
+      {a.kind === "shootout" && (
+        <strong className="attempt-tally">{f.shootout?.join(" – ")}</strong>
+      )}
+      {a.stage === "goal" || a.stage === "save" ? (
+        <b className="attempt-result">{a.stage === "goal" ? "Goal" : "Saved"}</b>
+      ) : null}
     </div>
   );
 }
@@ -82,14 +86,9 @@ function CornerScore({
           <small>{strength.join(" ON ")}</small>
         </span>
       </button>
-      {!details && (
+      {!details && !f.approach && (
         <div className="linestrip">
-          {f.approach ? (
-            <>
-              <b>{f.approach.kind === "shootout" ? "SO" : "PS"}</b>
-              {info(g, f.approach.shooter).name}
-            </>
-          ) : f.puck.owner >= 0 ? (
+          {f.puck.owner >= 0 ? (
             <>
               <b>PUCK</b>
               {info(g, f.puck.owner).name}
@@ -115,6 +114,12 @@ function CornerScore({
               {g.teams[s].name} · {(f.shots ?? g.shots)[s]}
             </b>
           ))}
+          {f.approach && (
+            <>
+              <span>Shooter · {info(g, f.approach.shooter).name}</span>
+              <span>Goalie · {info(g, f.approach.goalie).name}</span>
+            </>
+          )}
           <span>{f.signal || "Play in progress"}</span>
         </div>
       )}
@@ -195,6 +200,7 @@ export function Telecast({
     <div
       className="telecast"
       ref={overlay}
+      data-attempt={f.approach?.kind}
       data-idle={idle && !focus}
       data-dismissed={dismissed}
       data-testid="broadcast-overlay"
@@ -204,7 +210,10 @@ export function Telecast({
       }}
       onBlurCapture={() => keep(false)}
     >
-      {!rinkside || !idle ? <CornerScore g={g} f={f} over={over} replay={replay} /> : null}
+      {!rinkside || !idle || f.approach ? (
+        <CornerScore g={g} f={f} over={over} replay={replay} />
+      ) : null}
+      {!decision && <Attempt g={g} f={f} />}
       <img className="watermark" src="/images/logo-mark-white.svg" alt="" draggable={false} />
       {decision && (
         <div className="bench-choice" hidden={!!menu.panel}>
@@ -212,7 +221,6 @@ export function Telecast({
         </div>
       )}
       <div className="tv-lower">
-        {!decision && <Attempt g={g} f={f} />}
         {!decision && note && <div className="call-card">{note}</div>}
         {!decision && captions && (
           <div className="tv-subtitles" aria-live="polite">

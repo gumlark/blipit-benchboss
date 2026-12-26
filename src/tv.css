@@ -399,6 +399,107 @@
 .attempt b {
   color: var(--accent);
 }
+/* Keep the shooter and goalie out from under the graphics. The reverse lens
+   puts the net near the bottom edge, exactly where the lower third sits. */
+.telecast[data-attempt] .score-dial {
+  border-radius: 10px;
+}
+.telecast > .attempt {
+  position: absolute;
+  right: calc(var(--inset) + 74px);
+  top: var(--inset);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  max-width: min(315px, 33cqw);
+  gap: 3px 8px;
+  padding: 7px 11px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.telecast > .attempt .attempt-pair {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.telecast > .attempt .attempt-result {
+  grid-row: 1;
+  grid-column: 2;
+  text-align: right;
+  color: #ffe39a;
+}
+/* The shootout tally remains visible in the score dial. */
+.telecast > .attempt .attempt-tally {
+  display: none;
+}
+.telecast[data-panel] > .attempt {
+  display: none;
+}
+.watch.tv .arena:has(.telecast[data-attempt]) canvas {
+  --clear-controls: 71px;
+  max-height: calc(100% - max(0px, var(--clear-controls) - 9cqh));
+}
+.watch.tv .arena:has(.telecast[data-attempt] .broadcast-controls > .row) canvas {
+  max-height: calc(100% - max(0px, var(--clear-controls) + 72px - 9cqh));
+}
+@container (min-width: 900px) and (min-height: 431px) {
+  .watch.tv .arena:has(.telecast[data-attempt]) canvas {
+    --clear-controls: max(71px, 39px + 2rem);
+  }
+}
+@container (max-width: 960px) {
+  .telecast[data-attempt] .watermark {
+    display: none;
+  }
+  .telecast > .attempt {
+    right: var(--inset);
+    max-width: 32cqw;
+  }
+  .telecast > .attempt .attempt-pair span {
+    display: block;
+  }
+}
+@container (max-width: 710px) {
+  .telecast > .attempt {
+    width: max-content;
+    max-width: min(44cqw, calc(100% - 2 * var(--inset) - 151px));
+    font-size: 12px;
+    padding: 6px;
+    gap: 2px 4px;
+  }
+  .telecast > .attempt .attempt-pair span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 16px;
+  }
+  .telecast[data-attempt] .bug-teams {
+    min-width: 84px;
+  }
+  .telecast[data-attempt] .bug-clock {
+    min-width: 58px;
+  }
+  .telecast[data-attempt] .bug-clock b,
+  .telecast[data-attempt] .tv-team strong,
+  .telecast[data-attempt] .tv-team b {
+    font-size: 14px;
+  }
+  .telecast[data-attempt] .tv-team {
+    padding: 2px 5px;
+  }
+  .telecast[data-attempt] .score-extra {
+    max-width: min(235px, 100%);
+    overflow-wrap: anywhere;
+  }
+}
+@container (max-width: 350px) {
+  .telecast > .attempt {
+    padding-inline: 5px;
+  }
+  .telecast > .attempt > b {
+    font-size: 11px;
+  }
+}
 @media (max-width: 920px) and (orientation: portrait) {
   .watch.tv .arena {
     aspect-ratio: 1;
