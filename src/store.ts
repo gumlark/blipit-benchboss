@@ -12,6 +12,7 @@ import {
 } from "@blipit/league";
 import { validApproach, type Game, type Coach, type Penalty } from "@blipit/engine";
 import { defaultAudio, type AudioSettings } from "@blipit/broadcast";
+import { recoverHistory, recordTime } from "./recoverHistory";
 import { same, SeasonConflict, syncSeason } from "./synchronizedSeason";
 import { readViewing, type Viewing } from "./viewing";
 export type Slot = { game: Game; label: string; seasonId: string; time: number };
@@ -533,7 +534,10 @@ export async function openStore(name = "blipiticev1") {
             // Completed games are written once, in sequence. RxDB timestamps
             // that write even for older saves and distinguishes same-ms writes.
             // A primary-key scan alone gives arbitrary streaks after reload.
-            records.push({ entry: item.data, time: row.toJSON(true)._meta.lwt });
+            records.push({
+              entry: item.data,
+              time: recordTime(item.data, row.toJSON(true)._meta.lwt),
+            });
             break;
         }
       } catch {
@@ -548,6 +552,13 @@ export async function openStore(name = "blipiticev1") {
     throw cause;
   }
   data.slots.sort((a, b) => b.time - a.time);
+  const seen = new Set([...protectedIds, ...records.map((r) => "record:" + r.entry.box.id)]);
+  try {
+    records.push(...(await recoverHistory(db.items, seasonRows, seen)));
+  } catch {
+    // Storage pressure must not stop a player from accessing the intact saves.
+    error ||= "Some career records could not be restored. Free space and reload to try again.";
+  }
   data.history = records.sort((a, b) => b.time - a.time).map((r) => r.entry);
   data.seasons = seasonRows.sort((a, b) => b.time - a.time).map((r) => r.entry);
   // Keep a separate baseline from the optimistic library in the current tab.

@@ -185,14 +185,22 @@ it("restores the continuation after an abandoned second year while keeping its p
     const { seasons, slots, history } = reopened.data;
     expect(reopened.error).toBe("");
     expect(slots).toEqual([]);
-    expect(history).toEqual([entry]);
+    expect(history.filter((r) => r.seasonId === second.id)).toEqual([entry]);
+    // Only the first season snapshot was durable. Startup must rebuild
+    // every missing regular and playoff box, with no double-counting.
+    const restored = history.filter((r) => r.seasonId === past.id);
+    expect(restored.map((r) => r.box.id)).toEqual(records.map((r) => r.box.id));
+    for (const [i, r] of restored.entries()) {
+      expect(r.box).toEqual(records[i].box);
+      expect(r.teams.map((t) => t.id)).toEqual(records[i].box.teams);
+    }
     expect(seasons).toEqual([past]);
     expect(activeLock(seasons, clubs[0])).toBeUndefined();
     const replacement = sequel("y2-restart");
     expect(replacement.year).toBe(2);
     expect(replacement.games.every((f) => !f.box && f.id.startsWith("y2-restart-"))).toBe(true);
     expect(finalize(replacement, result)).toBe(replacement);
-    const all = [...history, ...records];
+    const all = history;
     const data = cardHistory(player, [...seasons, replacement], all);
     expect(data.rows.find((r) => r.key === "older")?.games.map((g) => g.box.id)).toEqual([
       result.id,
