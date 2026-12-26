@@ -1,5 +1,6 @@
-import { Color } from "three";
-import type { BoneName, Vec3 } from "@blipit/sports-core/stage";
+import { Color, Mesh, MeshPhongMaterial, Vector3, Matrix4, type BufferGeometry } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { jointsOf, type BodyPose, type BoneName, type Vec3 } from "@blipit/sports-core/stage";
 import {
   black,
   white,
@@ -23,7 +24,7 @@ export function legs(s: Suit) {
       ankle = ("foot_" + side) as BoneName;
     const { x, z } = joint(ankle);
 
-    const { w, near, official, goalie, team, trim, accent, p } = s;
+    const { w, near, official, team, trim, accent, p } = s;
     const width = 0.93 + 0.08 * s.build + 0.04 * s.muscle;
     const sock = official ? s.trousers : s.base;
     const stripe = team.stripes === "Plain" ? sock : trim;
@@ -224,55 +225,123 @@ export function legs(s: Suit) {
       .rotateX(Math.PI / 2)
       .translate(x, 0, z);
     w.add(blade, ankle, "#697581");
-    if (goalie) {
-      const pad = p.pads ?? white;
-      const at = (y: number) => k * (0.219 - 0.112 * y);
-      const insert = (rings: Ring[], color: string) =>
-        w.add(loft(rings, near ? 16 : 10, 0.34).translate(0, 0, 0.02), calf, color);
-      insert(
+  }
+}
+
+// Pads loosely strap to the leg. They rotate independently of the shin to
+// stay square to the shooter and roll onto their inside edges in a butterfly.
+export function keeperPads(s: Pick<Suit, "p" | "team" | "trim" | "near">) {
+  const outer = s.p.pads ?? white;
+  const material = new MeshPhongMaterial({ vertexColors: true, shininess: 23 });
+  const pieces = [-1, 1].map((k) => {
+    const shapes: BufferGeometry[] = [];
+    const join = (rings: Ring[], color: string, curve = 0.34) => {
+      const g = loft(rings, s.near ? 16 : 12, curve);
+      tint(g, () => color);
+      shapes.push(g);
+    };
+    join(
+      [
+        [0, 0.107, 0.053, 0.062, 0, 0.65],
+        [0.02, 0.127, 0.068, 0.068],
+        [0.067, 0.134, 0.075, 0.042],
+        [0.119, 0.138, 0.075, 0.009],
+        [0.176, 0.137, 0.071, 0, 0, 0.92],
+        [0.39, 0.136, 0.069, 0],
+        [0.505, 0.14, 0.074, 0.014],
+        [0.617, 0.136, 0.061, 0.009],
+        [0.653, 0.13, 0.054, 0.006],
+        [0.664, 0.115, 0.044, 0.001, 0, 0.87],
+      ],
+      outer,
+    );
+    // A dark rolled binding and embossed ridges trace the padded front.
+    join(
+      [
+        [0.067, 0.011, 0.018, 0.094, -0.114 * k],
+        [0.12, 0.011, 0.014, 0.065, -0.123 * k],
+        [0.41, 0.012, 0.014, 0.056, -0.125 * k],
+        [0.51, 0.012, 0.014, 0.074, -0.123 * k],
+        [0.639, 0.011, 0.015, 0.055, -0.12 * k],
+      ],
+      navy,
+      0.66,
+    );
+    join(
+      [
+        [0.047, 0.022, 0.011, 0.124, k * 0.075],
+        [0.14, 0.028, 0.009, 0.079, k * 0.087],
+        [0.404, 0.023, 0.01, 0.074, k * 0.079],
+        [0.51, 0.021, 0.014, 0.087, k * 0.081],
+        [0.633, 0.026, 0.009, 0.065, k * 0.092],
+      ],
+      s.team.primary,
+    );
+    for (const [y, forward] of [
+      [0.087, 0.098],
+      [0.156, 0.074],
+      [0.284, 0.068],
+      [0.409, 0.074],
+      [0.563, 0.08],
+      [0.634, 0.064],
+    ]) {
+      join(
         [
-          [0.066, 0.119, 0.066, 0.12, at(0.1)],
-          [0.105, 0.134, 0.095, 0.111, at(0.1)],
-          [0.161, 0.137, 0.066, 0.11, at(0.16)],
-          [0.412, 0.135, 0.07, 0.115, at(0.41)],
-          [0.551, 0.139, 0.067, 0.128, at(0.55)],
-          [0.704, 0.135, 0.054, 0.123, at(0.7)],
-          [0.727, 0.124, 0.044, 0.124, at(0.73)],
+          [y - 0.01, 0.105, 0.006, forward],
+          [y, 0.112, 0.009, forward],
+          [y + 0.01, 0.107, 0.006, forward],
         ],
-        pad,
-      );
-      insert(
-        [
-          [0.127, 0.019, 0.016, 0.173, at(0.12) + k * 0.11],
-          [0.28, 0.021, 0.015, 0.172, at(0.28) + k * 0.087],
-          [0.544, 0.028, 0.015, 0.186, at(0.54) + k * 0.07],
-          [0.7, 0.018, 0.013, 0.17, at(0.7) + k * 0.1],
-        ],
-        team.primary,
-      );
-      for (let j = 0; j < 4; j++) {
-        const y = 0.18 + j * 0.122;
-        const f = 0.177 + (0.018 * j) / 3;
-        insert(
-          [
-            [y, 0.112, 0.01, f, at(y)],
-            [y + 0.013, 0.11, 0.009, f, at(y)],
-          ],
-          j === 3 ? trim : steel,
-        );
-      }
-      w.add(
-        piping(
-          [
-            [at(0.16) - k * 0.12, 0.166, 0.175],
-            [at(0.45) - k * 0.12, 0.45, 0.205],
-            [at(0.694) - k * 0.12, 0.69, 0.18],
-          ],
-          0.012,
-        ),
-        calf,
-        navy,
+        y > 0.6 ? s.trim : steel,
+        0.58,
       );
     }
+    join(
+      [
+        [0.111, 0.019, 0.021, 0.068, k * 0.112],
+        [0.159, 0.017, 0.018, 0.06, k * 0.112],
+        [0.41, 0.016, 0.018, 0.06, k * 0.119],
+        [0.56, 0.016, 0.017, 0.063, k * 0.117],
+        [0.635, 0.02, 0.015, 0.05, k * 0.108],
+      ],
+      s.trim,
+      0.52,
+    );
+    const face = mergeGeometries(shapes);
+    for (const g of shapes) g.dispose();
+    const mesh = new Mesh(face, material);
+    mesh.name = k === 1 ? "Left goalie pad" : "Right goalie pad";
+    return { k, mesh };
+  });
+  const across = new Vector3(),
+    length = new Vector3(),
+    front = new Vector3(),
+    basis = new Matrix4();
+  function align(pose: BodyPose, d: number) {
+    const j = jointsOf(pose),
+      roll = smooth((d - 0.43) / 0.51);
+    for (const { k, mesh } of pieces) {
+      const knee = k === 1 ? j.calf_l : j.calf_r,
+        foot = k === 1 ? j.foot_l : j.foot_r;
+      length.fromArray(knee).sub(front.fromArray(foot)).normalize();
+      length.x += (-k - length.x) * roll;
+      length.y = Math.max(0, length.y * (1 - roll));
+      length.z = Math.min(0.48, Math.max(-0.21, length.z)) * (1 - roll) + 0.061 * roll;
+      length.normalize();
+      across.set(length.y, -length.x, 0).normalize();
+      front.crossVectors(across, length);
+      mesh.quaternion.setFromRotationMatrix(basis.makeBasis(across, length, front));
+      const ankle = mesh.position;
+      ankle.set(
+        foot[0] + k * 0.02,
+        Math.max(0.081, foot[1] - 0.084, 0.137 * Math.abs(across.y) + 0.082 * Math.abs(front.y)),
+        foot[2] + 0.149,
+      );
+      ankle.x += (pose.pelvis[0] + k * 0.66 - ankle.x) * roll;
+      const gap = k * (ankle.x + length.x * 0.664 - pose.pelvis[0]);
+      ankle.x += k * Math.max(0, 0.002 - gap);
+      ankle.y += (0.141 - ankle.y) * roll;
+      ankle.z += (0.171 - ankle.z) * roll;
+    }
   }
+  return { align, meshes: pieces.map((v) => v.mesh) };
 }

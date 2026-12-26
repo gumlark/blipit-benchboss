@@ -18,7 +18,7 @@ export function gloves(s: Suit) {
       paint(loft(rows, near ? 12 : 8, exp), tint);
     const outer = p.gloves ?? (goalie ? white : "#22384f");
     const trim = p.gloves ? team.secondary : team.primary;
-    const catchHand = (p.hand === "L" ? -1 : 1) === k;
+    const catchHand = (p.hand === "L" ? 1 : -1) === k;
     // Cuff wraps the jersey. Knuckles close around a shaft through the palm.
     shape(
       [
@@ -75,6 +75,24 @@ export function gloves(s: Suit) {
           [j * 0.03, 0.218, -0.046],
         ];
         paint(piping(web, 0.0045), white);
+      }
+      // Cross-lacing spans the pocket in front of the leather palm.
+      for (let j = 0; j < 4; j++) {
+        const level = 0.113 + j * 0.026;
+        const depth = [-0.087, -0.085, -0.081, -0.065][j];
+        const halfWidth = 0.058 + j * 0.01;
+        paint(
+          piping(
+            [
+              [-halfWidth, level, depth],
+              [0, level - 0.008, depth - 0.006],
+              [halfWidth, level, depth],
+            ],
+            0.0028,
+            4,
+          ),
+          "#c9bb9e",
+        );
       }
       paint(
         piping(
@@ -149,6 +167,20 @@ export function gloves(s: Suit) {
         p.pads ?? outer,
         0.34,
       );
+      for (const edge of [-1, 1])
+        paint(
+          piping(
+            [
+              [edge * 0.089, -0.095, 0.109],
+              [edge * 0.098, -0.07, 0.123],
+              [edge * 0.1, 0.145, 0.13],
+              [edge * 0.087, 0.19, 0.148],
+            ],
+            0.004,
+            4,
+          ),
+          team.primary,
+        );
       shape(
         [
           [-0.084, 0.022, 0.012, 0.123, 0.072 * k],

@@ -9,7 +9,7 @@ import { reserveHead } from "./athlete/reserve";
 import { helmet } from "./athlete/helmet";
 import { uniform, hands } from "./athlete/cloth";
 import { gloves } from "./athlete/gloves";
-import { legs } from "./athlete/skates";
+import { legs, keeperPads } from "./athlete/skates";
 import { shaft } from "./athlete/stick";
 import { sweater } from "./athlete/weave";
 import { black, navy, white, loft, tint, type Suit } from "./athlete/shape";
@@ -83,6 +83,8 @@ export function athlete(
   uniform(suit);
   hair(suit);
   legs(suit);
+  const pads = goalie ? keeperPads(suit) : undefined;
+  if (pads) root.add(...pads.meshes);
   const wrists = w.indexCount;
   if (!official) gloves(suit);
   const gloved = w.indexCount;
@@ -172,8 +174,10 @@ export function athlete(
       if (body.geometry.index !== index) body.geometry.setIndex(index);
       body.geometry.setDrawRange(0, fighting ? ungloved.count : gloved);
     }
-    const { body: stance, crown, toe } = skating(params);
+    const poseResult = skating(params);
+    const { body: stance, crown, toe } = poseResult;
     rig.apply(stance);
+    pads?.align(stance, params.butterfly);
     if (official) return;
     a.fromArray(crown);
     b.fromArray(toe);
@@ -181,7 +185,8 @@ export function athlete(
     stick.group.scale.y = delta.subVectors(b, a).length();
     stick.group.quaternion.setFromUnitVectors(up, delta.normalize());
     stick.blade.position.copy(b);
-    stick.blade.rotation.y = (p.hand === "L" ? -1 : 1) * 1.025;
+    stick.blade.rotation.y = (p.hand === "L" ? -1 : 1) * (goalie ? -1.406 : 1.025);
+    return "hit" in poseResult ? poseResult.hit : undefined;
   };
   return { root, pose, head, height, stick, equipment };
 }

@@ -167,8 +167,9 @@ it("keeps a coast, reverse C-cut, seated rest and a goalie catch mechanically di
   expect(seat.pelvis[1]).toBeCloseTo(0.54);
   expect(seat.footL[2]).toBeGreaterThan(0.3);
   const keeper = skating({ ...stride, goalie: true }).body;
-  expect(keeper.palmL[2]).toBeLessThan(0);
-  expect(keeper.palmR[2]).toBeGreaterThan(0);
+  // The listed glove hand faces the shot. The opposite hand carries the blocker.
+  expect(keeper.palmL[2]).toBeGreaterThan(0);
+  expect(keeper.palmR[2]).toBeLessThan(0);
   const dropped = jointsOf(skating({ ...stride, goalie: true, butterfly: 1 }).body);
   expect(dropped.calf_l[1]).toBeLessThan(0.177);
   expect(dropped.calf_l[0]).toBeLessThan(dropped.foot_l[0] - 0.3);

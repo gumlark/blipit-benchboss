@@ -19,6 +19,7 @@ import {
   type Vec3,
 } from "@blipit/sports-core/stage";
 import { athlete } from "./kit";
+import { keeperRead } from "./athlete/goalie";
 import { benchStaff } from "./benchStaff";
 import { board } from "./screen";
 import { handCam } from "./firstPerson";
@@ -110,12 +111,12 @@ function broadcast(stage: Venue, preferences: () => Props) {
       shade,
       ...strideState(i),
       swing: 0,
-      drop: 0,
       check: 0,
       bench: false,
       box: false,
     };
   }
+  const impact = new Vector3();
   const places = new Map<number, number>();
   const crew = new Map<number, ReturnType<typeof official>>();
   let sampled = initial.frame.tick;
@@ -145,9 +146,12 @@ function broadcast(stage: Venue, preferences: () => Props) {
         side = next.score[0] > current.score[0] ? 0 : 1;
         goalTick = next.tick;
       }
-      if (next.event === "save" && !jumped) {
+      if ((next.event === "save" || next.saveContact?.tick === next.tick) && !jumped) {
         saveTick = next.tick;
-        saveSide = next.players.find((a) => a.action === "save")?.side ?? 0;
+        saveSide =
+          next.saveContact?.tick === next.tick
+            ? Number(next.saveContact.goalie >= 20)
+            : (next.players.find((a) => a.action === "save")?.side ?? 0);
       }
       if (jumped) goalTick = saveTick = -100;
       previous = current;
@@ -214,10 +218,20 @@ function broadcast(stage: Venue, preferences: () => Props) {
       const goalie = i < 40 && model.p.position === "G";
       const snap =
         jumped || first || !!fighter || isBench !== model.bench || Boolean(boxed) !== model.box;
-      const lock = fighter && duel ? duel.yaw + (i === duel.a.i ? 0 : Math.PI) : undefined;
+      const save = goalie ? keeperRead(f, a, model.p.hand, model.height) : undefined;
+      const lock =
+        fighter && duel
+          ? duel.yaw + (i === duel.a.i ? 0 : Math.PI)
+          : save && save.drive > 0.12
+            ? save.front
+            : undefined;
       const bearing = orient(model, a, f, simdt, snap, lock);
       const moving = model.speed;
       root.position.set(a.x, 0, a.y);
+      if (save) {
+        const turn = save.front - model.yaw;
+        model.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * save.drive;
+      }
       root.rotation.y = model.yaw;
       // Freeze the discarded kit at the initial face-to-face spacing on the ice.
       const turn = fighter && duel ? duel.turn : 0;
@@ -238,16 +252,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
           if (a.action === "pass" || a.action === "shoot")
             model.swing = a.action === "pass" ? 0.56 : 1;
           if (a.action === "check") model.check = 1;
-          if (
-            goalie &&
-            p.owner !== i &&
-            (a.action === "save" || (a.action === "track" && Math.hypot(a.x - p.x, a.y - p.y) < 5))
-          )
-            model.drop = 1;
         }
         model.swing = Math.max(0, model.swing - simdt * 2.1);
         model.check = Math.max(0, model.check - simdt * 2);
-        model.drop = Math.max(0, model.drop - simdt * 0.96);
         let blade: Vec3 | undefined;
         if (p.owner === i) {
           const dist = (Math.hypot(p.x - a.x, p.y - a.y) * 0.3048) / model.height;
@@ -258,7 +265,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
             limit(Math.cos(bearing) * dist - 0.071, 0.28, 1.49),
           ];
         }
-        model.pose({
+        const hit = model.pose({
           t: model.gait,
           seated: isBench,
           drive: model.drive,
@@ -270,7 +277,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
           swing: model.swing,
           goalie,
           official: i >= 40,
-          butterfly: model.drop,
+          butterfly: save?.drop ?? 0,
+          save,
           hand: model.p.hand,
           check: model.check,
           blade,
@@ -279,6 +287,16 @@ function broadcast(stage: Venue, preferences: () => Props) {
           fight: fighter ? duel?.t : undefined,
           defend: i === duel?.b.i,
         });
+        if (hit && save?.contact) {
+          // Contact modifies only the displayed puck. The recorded rebound
+          // or outlet resumes from the same engine state on every replay.
+          impact
+            .fromArray(hit)
+            .multiplyScalar(root.scale.x)
+            .applyQuaternion(root.quaternion)
+            .add(root.position);
+          group.position.lerp(impact, save.contact);
+        }
       }
       eyes.set(i, { center: new Vector3(a.x, model.height * 5.18, a.y), player: a });
     }

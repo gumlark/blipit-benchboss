@@ -25,12 +25,30 @@ export function shaft(p: Player, goalie: boolean) {
     [0.96, goalie ? 0.037 : 0.009, 0.015],
     [1.01, goalie ? 0.032 : 0.009, 0.014],
   ];
+  // The knob projects behind a goalie's grip. The paddle starts directly
+  // below the blocker, flaring out into a wider, flatter stick.
+  if (goalie)
+    layers.splice(
+      0,
+      layers.length,
+      [-0.56, 0.017, 0.018],
+      [-0.528, 0.017, 0.018],
+      [-0.526, 0.013, 0.016],
+      [-0.45, 0.013, 0.016],
+      [-0.446, 0.012, 0.014],
+      [0.005, 0.012, 0.014],
+      [0.04, 0.019, 0.015],
+      [0.09, 0.043, 0.016],
+      [0.9, 0.044, 0.016],
+      [0.979, 0.037, 0.015],
+      [1.01, 0.032, 0.014],
+    );
   const shape = loft(layers, 8, 0.41);
   tint(shape, (i) => {
     const y = layers[Math.floor(i / 8)][0];
-    return y < 0.07
+    return y < (goalie ? -0.448 : 0.07)
       ? p.tape
-      : y >= 0.49 && goalie
+      : y >= 0.04 && goalie
         ? white
         : (y >= 0.208 && y < 0.228) || (y >= 0.36 && y < 0.37)
           ? "#aaebf1"
@@ -50,6 +68,7 @@ export function shaft(p: Player, goalie: boolean) {
     8,
     0.43,
   ).rotateX(Math.PI / 2);
+  if (goalie) curve.scale(1, 1.36, 1.22);
   const blade = new Mesh(curve, new MeshPhongMaterial({ color: p.tape, shininess: 11 }));
   return { group, blade };
 }

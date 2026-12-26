@@ -1,4 +1,5 @@
 import type { BodyPose, Vec3 } from "@blipit/sports-core/stage";
+import { keeperPose, type Read } from "./athlete/goalie";
 
 export type Stride = {
   t: number;
@@ -11,6 +12,7 @@ export type Stride = {
   goalie: boolean;
   official: boolean;
   butterfly: number;
+  save?: Read;
   check: number;
   hand: "L" | "R";
   pose?: boolean;
@@ -42,6 +44,7 @@ export function skating({
   goalie,
   official,
   butterfly: d,
+  save,
   check,
   hand,
   pose,
@@ -52,7 +55,8 @@ export function skating({
   fight,
   defend,
 }: Stride) {
-  const s = hand === "L" ? 1 : -1;
+  // A goalie lists the catching hand. The blocker holds the stick.
+  const s = (hand === "L" ? 1 : -1) * (goalie ? -1 : 1);
   const active = pace * (goalie ? 0.23 : 1);
   const effort = active * limit(drive, 0, 1);
   const reverse = limit(backward, 0, 1);
@@ -172,6 +176,7 @@ export function skating({
     gripL: official ? 0.23 : 0.93,
     gripR: official ? 0.23 : 0.93,
   };
+  if (goalie && !seated) return keeperPose(body, s, d, save, blade);
   if (fight !== undefined) {
     // The supporting hand stays on the sweater. The other arm strikes and retracts
     // while weight transfers between skates. Both bodies settle as the crew arrives.
