@@ -621,3 +621,44 @@
     transition: none;
   }
 }
+
+.tv-report table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: inherit;
+}
+.tv-report :is(th, td) {
+  width: auto;
+  white-space: normal;
+  padding: 0.42em 0.22em;
+  text-align: right;
+  border-bottom: 1px solid var(--edge);
+}
+.tv-report th:first-child {
+  width: 51%;
+  text-align: left;
+}
+.tv-report thead th,
+.tv-report small {
+  color: var(--accent);
+}
+.tv-report tbody th {
+  font-weight: 500;
+  color: #cbdeec;
+}
+.tv-report h3 {
+  margin: 1rem 0 0.45rem;
+}
+.tv-report select {
+  width: 100%;
+}
+.tv-report p {
+  padding-block: 0.6rem;
+  margin: 0;
+  border-bottom: 1px solid var(--edge);
+  line-height: 1.35;
+}
+.tv-report small {
+  display: block;
+}

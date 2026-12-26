@@ -95,7 +95,7 @@ const topics: Topic[] = [
     sections: [
       [
         "Pick your angle",
-        "Start a new game in 3D or Radio for the warmup, starting goalies and opening lines. Choose Skip intro or press N to go to the faceoff. Instant goes straight to the result. Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. You can also pick a goalie or another dressed player by name.",
+        "Start a new game in 3D or Radio for the warmup, starting goalies and opening lines. Choose Skip intro or press N to go to the faceoff. Instant goes straight to the result. For the team comparison and play log without leaving fullscreen, open More and choose Stats and play-by-play. During a replay it shows the score, shots and events up to the frame you are watching. Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. You can also pick a goalie or another dressed player by name.",
       ],
       [
         "Take a seat",
@@ -134,7 +134,7 @@ const topics: Topic[] = [
       ],
       [
         "Stop a rush",
-        "A high forecheck sends more skaters after the puck. If your defenders keep facing odd-man rushes, lower the forecheck and use Protect. Try line matching to respond to the opposing unit.",
+        "Counter sets one forechecker, lower pressure and a stretch breakout. Press sets three forecheckers, high pressure and a chip breakout. You can adjust each setting separately. A high forecheck sends more skaters after the puck. If your defenders keep facing odd-man rushes, lower the forecheck and use Protect. Try line matching to respond to the opposing unit.",
       ],
       [
         "Power play and penalty kill",
@@ -296,7 +296,7 @@ const topics: Topic[] = [
     sections: [
       [
         "Skaters",
-        "GP counts games played. G is goals, A assists and PTS their sum. A goal can have up to two assists. SOG means shots on goal. Blocks and shots wide do not count. PPG and SHG are power-play and shorthanded goals.",
+        "GP counts games played. G is goals, A assists and PTS their sum. A goal can have up to two assists. EN marks an empty net when a skater replaces the goalie. SO beside the final score marks a shootout. SOG means shots on goal. Blocks and shots wide do not count. PPG and SHG are power-play and shorthanded goals.",
       ],
       [
         "Beyond goals",

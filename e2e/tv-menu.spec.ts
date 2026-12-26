@@ -105,7 +105,14 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     await expect(reset).toHaveAttribute("aria-disabled", "true");
     await panel.getByLabel("Manager Mode").selectOption("0");
     await panel.getByLabel("Breakout").selectOption("Chip");
+    await button(panel, "Counter").click();
+    await expect(panel.getByLabel("Breakout")).toHaveValue("Stretch");
+    await expect(panel.getByLabel("Forecheck")).toHaveValue("1");
+    await button(panel, "Press").click();
+    await expect(panel.getByLabel("Forecheck")).toHaveValue("3");
+    await expect(panel.getByLabel("Breakout")).toHaveValue("Chip");
     await button(panel, "Protect").click();
+    await panel.getByLabel("Breakout").selectOption("Chip");
     const plan = panel.getByRole("tab", { name: "Game plan" });
     const lines = panel.getByRole("tab", { name: "Lines" });
     await plan.press("ArrowRight");
@@ -223,6 +230,16 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     const watching = extras.getByRole("combobox", { name: "Watch from" });
     await expect(watching).toHaveAccessibleDescription(/picture/);
     await audit(page, "tv-more");
+    await button(extras, "Stats and play-by-play").press("Enter");
+    const report = page.getByRole("region", { name: "Stats and play-by-play" });
+    await expect(report.getByRole("table", { name: "Team comparison" })).toContainText(
+      "Shots on goal",
+    );
+    await expect(report.getByRole("heading", { name: "Play-by-play" })).toBeVisible();
+    await audit(page, "stats and plays");
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await more.press("Enter");
     await watching.selectOption("eyes");
     const people = page.getByRole("region", { name: "Whose eyes" });
     await expect(button(people, "Close whose eyes")).toBeFocused();

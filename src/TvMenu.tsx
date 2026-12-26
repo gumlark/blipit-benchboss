@@ -1,6 +1,7 @@
 import * as React from "react";
 import {
   ClipboardList,
+  ChartNoAxesColumn,
   Ellipsis,
   Eye,
   Headphones,
@@ -26,7 +27,7 @@ import type { Prefs } from "./store";
 import type { Game } from "@blipit/engine";
 import { Crest } from "@blipit/sports-core/ui";
 
-type Name = "more" | "manager" | "settings" | "eyes" | "seat";
+type Name = "more" | "manager" | "settings" | "eyes" | "seat" | "report";
 export type Panel = Name | null;
 export type TvControls = {
   game: Game;
@@ -43,6 +44,7 @@ export type TvControls = {
   cameras: string[];
   choose: (camera: string) => void;
   manager: React.ReactNode;
+  report: React.ReactNode;
   panel: Panel;
   setPanel: (panel: Panel) => void;
   fullscreen: boolean;
@@ -89,6 +91,7 @@ export function TvMenu(props: TvControls) {
     note = React.useId();
   const labels = {
     more: "More",
+    report: "Stats and play-by-play",
     settings: "Broadcast settings",
     manager: g.managed >= 0 ? "Manager" : "Simulation",
     seat: "Seat map",
@@ -232,6 +235,7 @@ export function TvMenu(props: TvControls) {
               }
             />
           )}
+          {panel === "report" && props.report}
           {panel === "manager" && <div className="tv-bench">{manager}</div>}
           {panel === "more" && (
             <div className="tv-list" data-testid="broadcast-more">
@@ -276,6 +280,10 @@ export function TvMenu(props: TvControls) {
               <button onClick={() => setPanel("settings")}>
                 <Headphones />
                 Announcers and sound
+              </button>
+              <button onClick={() => setPanel("report")}>
+                <ChartNoAxesColumn />
+                Stats and play-by-play
               </button>
               <button onClick={() => closeAnd(full)}>
                 {fullscreen ? <Minimize2 /> : <Maximize2 />}

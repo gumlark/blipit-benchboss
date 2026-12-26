@@ -26,8 +26,10 @@ import {
   type Game,
   type Side,
 } from "@blipit/engine";
+import { BroadcastReport } from "./BroadcastReport";
 import { useOpening } from "./Opening";
 import { eligible } from "./warmup";
+import { scoreContext, eventLabel } from "./scoreContext";
 import { Highlights } from "./Highlights";
 import { captureReplay, newTape, attemptRole } from "./replay";
 import { createBooth } from "@blipit/broadcast";
@@ -304,6 +306,13 @@ export function Match({
       window.clearTimeout(timeout);
     }
   };
+  const savedAt = React.useRef(g.tick);
+  React.useEffect(() => {
+    if (paused && !replay && g.phase !== "final") {
+      savedAt.current = g.tick;
+      void last.current.save(slot);
+    }
+  }, [paused, replay, g, slot]);
   const run = (n: number, skip = false) => {
     let replayGoal = false;
     const eligible = tv && p.replays && !instant && !skip && mode !== "Fast" && !reduced;
@@ -334,7 +343,10 @@ export function Match({
     }
     setFrame(frame(g));
     if (g.phase === "final") done(box(g));
-    else if (g.prompt || g.phase !== "play" || g.tick % 25 === 0) save(slot);
+    else if (g.prompt || g.phase !== "play" || g.tick - savedAt.current >= 25) {
+      savedAt.current = g.tick;
+      save(slot);
+    }
     if (replayGoal) {
       automatic.current = true;
       replayFrames(tape.frames);
@@ -547,6 +559,7 @@ export function Match({
       document.removeEventListener("fullscreenchange", align);
     };
   }, [tv]);
+  const strength = scoreContext(f, g, over && !replay);
   const all = g.events;
   const filtered = (replay ? all.filter((e) => e.tick <= f.tick) : all)
     .filter(
@@ -725,9 +738,14 @@ export function Match({
                   : over
                     ? "Final"
                     : g.phase === "shootout"
-                      ? "Shootout"
+                      ? "SO"
                       : period(f.period)}{" "}
-                · {(f.strength ?? g.strength).join(" v ")}
+                {strength && (
+                  <span className="manpower">
+                    <span aria-hidden="true"> · </span>
+                    {strength}
+                  </span>
+                )}
               </small>
               <b>{f.attempts ? f.shootout?.join(" – ") : clock(f.clock)}</b>
             </div>
@@ -780,6 +798,7 @@ export function Match({
                   camera,
                   cameras,
                   choose: cam,
+                  report: <BroadcastReport game={g} frame={f} replay={replay} />,
                   manager: (
                     <Bench
                       g={g}
@@ -935,7 +954,7 @@ export function Match({
                 <small>
                   {period(e.period)} · {clock(e.clock)} {e.side >= 0 && g.teams[e.side].abbr}
                 </small>
-                <p>{e.text}</p>
+                <p>{eventLabel(g, e)}</p>
               </div>
             ))}
             {filtered.length === logCount && (

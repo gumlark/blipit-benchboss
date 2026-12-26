@@ -5,6 +5,7 @@ import { clock, useIdleControls } from "@blipit/sports-core/playback";
 import { Crest, inkOn } from "@blipit/sports-core/ui";
 import { info, sides, type Game, type Frame } from "@blipit/engine";
 import { period } from "./Records";
+import { scoreContext } from "./scoreContext";
 import "./tv.css";
 
 export function Attempt({ g, f }: { g: Game; f: Frame }) {
@@ -44,12 +45,13 @@ function CornerScore({
   replay: boolean;
   over: boolean;
 }) {
-  const pen = !replay
-    ? g.penalties
-        .filter((p) => !p.queued && !p.offset && p.remaining > 0)
-        .sort((a, b) => a.remaining - b.remaining)[0]
-    : null;
-  const strength = f.strength ?? g.strength;
+  const pen =
+    !replay && !over && !f.attempts
+      ? g.penalties
+          .filter((p) => !p.queued && !p.offset && p.remaining > 0)
+          .sort((a, b) => a.remaining - b.remaining)[0]
+      : null;
+  const strength = scoreContext(f, g, over && !replay, true);
   const status = f.attempts ? "SO" : period(f.period);
   const [details, toggle] = React.useState(false);
   return (
@@ -83,7 +85,7 @@ function CornerScore({
             <Info size={12} />
           </span>
           <b>{f.attempts ? f.shootout?.join("–") : clock(f.clock)}</b>
-          <small>{strength.join(" ON ")}</small>
+          {strength && <small>{strength}</small>}
         </span>
       </button>
       {!details && !f.approach && (
