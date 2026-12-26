@@ -425,7 +425,11 @@ export function keeperPads(s: Pick<Suit, "p" | "team" | "trim" | "near">) {
       );
       ankle.x += (pose.pelvis[0] + k * 0.66 - ankle.x) * roll;
       const gap = k * (ankle.x + length.x * 0.664 - pose.pelvis[0]);
-      ankle.x += k * Math.max(0, 0.002 - gap);
+      // The inside corner of the thigh rise sweeps through the centre
+      // before the pad is flat. Separate the two faces throughout that
+      // arc, allowing just the small seam once the inner edges land.
+      const inside = 0.14 * Math.abs(across.x) + 0.08 * Math.abs(front.x);
+      ankle.x += k * Math.max(0, 0.002 + inside - gap);
       ankle.y += (0.141 - ankle.y) * roll;
       ankle.z += (0.171 - ankle.z) * roll;
     }

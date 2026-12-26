@@ -190,3 +190,27 @@ it("gives both catches a deep open basket between the padded finger and thumb wi
     expect(a[1]).toBeCloseTo(b[1], 2);
   }
 });
+
+it("keeps the pad faces apart through the entire butterfly descent", () => {
+  const pads = keeperPads({ p: away.players[18], team: away, trim: away.secondary, near: true });
+  const base = keeperRead(contact(0.15, 0.24), actor, "L", 1)!;
+  for (let i = 0; i <= 20; i++) {
+    const drop = i / 20;
+    const { body } = stance("L", { ...base, drop });
+    pads.align(body, drop);
+    for (const [index, mesh] of pads.meshes.entries()) {
+      mesh.updateMatrix();
+      const point = new Vector3();
+      const vertices = mesh.geometry.attributes.position;
+      let nearest = Infinity,
+        bottom = Infinity;
+      for (let j = 0; j < vertices.count; j++) {
+        point.fromBufferAttribute(vertices, j).applyMatrix4(mesh.matrix);
+        nearest = Math.min(nearest, (point.x - body.pelvis[0]) * (index === 1 ? 1 : -1));
+        bottom = Math.min(bottom, point.y);
+      }
+      expect(nearest).toBeGreaterThanOrEqual(-0.002);
+      expect(bottom).toBeGreaterThan(-0.005);
+    }
+  }
+});
