@@ -101,7 +101,7 @@ it("arranges continuous stereo music with a quieter bridge, headroom, and overla
 
 it("keeps a gesture during the logo but waits for the studio's fade", async () => {
   const { playHomeMusic } = await import("./homeMusic");
-  const { setIntroPlaying } = await import("../../sports-core/src/studio/turn");
+  const { setIntroPlaying } = await import("@blipit/sports-core/studio");
   const { devices, page, activation } = environment(false);
   setIntroPlaying(true);
   const music = playHomeMusic(0.48);
@@ -184,7 +184,7 @@ it("resumes from the saved position and reuses the score on home remount", async
 
 it("cancels queued starts and unfinished synthesis when leaving home", async () => {
   const { playHomeMusic } = await import("./homeMusic");
-  const { setIntroPlaying } = await import("../../sports-core/src/studio/turn");
+  const { setIntroPlaying } = await import("@blipit/sports-core/studio");
   const { devices, tab, page } = environment();
   setIntroPlaying(true);
   playHomeMusic(0.5).dispose();
