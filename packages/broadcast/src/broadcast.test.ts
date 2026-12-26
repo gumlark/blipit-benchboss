@@ -106,6 +106,7 @@ it("keeps the greeting short and gives the opening draw the air", () => {
   const hello = writer(game.events[0], game, "Radio");
   expect(hello).toHaveLength(1);
   expect(hello[0].parts).toHaveLength(1);
+  expect(hello[0].parts[0]).toContain("BlipIt Hockey Dynasty");
   const opening = writer({ ...draw, period: 1, tick: 10, clock: 1200 }, game, "Radio");
   expect(opening[0].priority).toBeGreaterThan(hello[0].priority);
   expect(opening[0].parts[0]).toBe(surname(away.players[3].name));

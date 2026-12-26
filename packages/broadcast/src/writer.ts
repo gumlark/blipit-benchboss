@@ -403,7 +403,7 @@ function write(
 
 /** Rotation is presentation-only. An unplayed line does not reserve airtime. */
 export function createWriter(offer: (cues: Cue[]) => boolean = () => true) {
-  const rotate = createRotation<{ id: string }>("Blipit Ice");
+  const rotate = createRotation<{ id: string }>("BlipIt Hockey Dynasty");
   const pick: Pick = (options) => rotate(options.map((id) => ({ id }))).id;
   let lastClock = -Infinity,
     lastAnalysis = 0;

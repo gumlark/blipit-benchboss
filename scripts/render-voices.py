@@ -120,7 +120,7 @@ def publish(lines, out):
             key = key_of(text)
             if key in target:
                 continue
-            phrase = text[0].upper() + text[1:]
+            phrase = (text[0].upper() + text[1:]).replace("BlipIt", "Blip it")
             speed_here = speed + (.055 if phrase.endswith("!") else 0)
             label = "1:" + voice + str(speed_here) + phrase
             file = cache / (hashlib.sha256(label.encode()).hexdigest() + ".pcm")
