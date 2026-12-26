@@ -5,18 +5,19 @@ test("find rules, manage help, return, open credits and contact", async ({ page 
   const main = page.getByRole("main");
   const search = main.getByRole("searchbox", { name: "Search help" });
   await search.fill("tag up");
-  await main.getByRole("button", { name: /Rules and whistles/ }).click();
+  await main.getByRole("link", { name: /Rules and whistles/ }).click();
   await expect(page).toHaveURL(/\/help\/rules\/?$/);
   await expect(main.getByRole("heading", { name: "Offside" })).toBeVisible();
-  await main.getByRole("button", { name: "All topics" }).click();
+  await main.getByRole("link", { name: "All topics" }).click();
+  await expect(search).toHaveValue("tag up");
   await search.fill("no such help subject");
-  await expect(main.getByRole("status")).toContainText("No topics");
+  await expect(main.getByRole("status")).toContainText("No results");
   await search.clear();
-  await main.getByRole("button", { name: /Read the rink/ }).click();
+  await main.getByRole("link", { name: /Read the rink/ }).click();
   await expect(main.getByRole("img", { name: /Overhead rink/ })).toBeVisible();
-  await main.getByRole("button", { name: "← Back" }).click();
+  await main.getByRole("link", { name: "All topics" }).click();
   await expect(search).toBeVisible();
-  await main.getByRole("button", { name: /Credits/ }).click();
+  await main.getByRole("link", { name: /Credits/ }).click();
   await expect(
     main.getByRole("link", { name: /MIT License: Rocketbox player faces/ }),
   ).toHaveAttribute("href", "/people/LICENSE-rocketbox.txt");
@@ -52,7 +53,7 @@ test(
     for (const path of ["/credits", "/contact", "/help/whats-new"]) {
       await page.getByRole("contentinfo").locator(`a[href="${path}"]`).press("Enter");
       await expect(page).toHaveURL(new URL(path, page.url()).href);
-      const back = main.getByRole("button", { name: "All topics" });
+      const back = main.getByRole("link", { name: "All topics" });
       await expect(back).toBeVisible();
       await expect(main.getByRole("heading", { level: 1 })).toHaveCount(1);
       if (path === "/help/whats-new")

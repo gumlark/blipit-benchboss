@@ -72,7 +72,7 @@ test("setup keeps the selected goalie with a swapped club, protects same club an
 test("all help topics open, announce their title and return to the directory", async ({ page }) => {
   await page.goto("/help");
   const main = page.getByRole("main");
-  const topics = main.locator("button.card");
+  const topics = main.locator(".topic-card a");
   await expect(topics).toHaveCount(16);
   const titles = new Set<string>();
   for (let i = 0; i < 16; i++) {
@@ -84,7 +84,7 @@ test("all help topics open, announce their title and return to the directory", a
     await expect(page).toHaveTitle(title + " · BlipIt Hockey Dynasty");
     titles.add(title!);
     await fits(page);
-    await main.getByRole("button", { name: "All topics" }).click();
+    await main.getByRole("link", { name: "All topics" }).click();
     await expect(page).toHaveURL(/\/help$/);
   }
   expect(titles.size).toBe(16);

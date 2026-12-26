@@ -8,6 +8,7 @@ import {
   TextInput,
   ConfirmWindow,
   GamesInProgress,
+  ModalShell,
   HomeHero,
   Icon,
   LeagueRows,
@@ -356,6 +357,8 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     accept: () => void;
   }>();
   const [rematch, setRematch] = React.useState<Game>();
+  const [guidePath, readGuide] = React.useState<string>();
+  const closeGuide = React.useCallback(() => readGuide(undefined), []);
   const current = React.useRef<string | null>(null);
   if (current.current === null) {
     try {
@@ -404,6 +407,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   const saveSeason = async (s: Season) => {
     const saved = await write("season:" + s.id, s);
     if (!saved) return;
+    closeGuide();
     change({ seasons: [saved, ...store.data.seasons.filter((x) => x.id !== saved.id)] });
     return saved;
   };
@@ -412,6 +416,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
       await store.put("slot:" + id);
       change({ slots: store.data.slots.filter((x) => x.game.id !== id) });
     } catch (e) {
+      readGuide(undefined);
       warn(
         e instanceof LibraryConflict
           ? e.message
@@ -514,7 +519,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
         update={update}
         save={save}
         go={go}
-        settings={settings || headerOpen}
+        settings={settings || headerOpen || !!guidePath}
         show={show}
         records={data.history}
         done={async (b) => {
@@ -524,6 +529,12 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
             if (!s) {
               warn("This league is no longer available. Reload to see your saved leagues.");
               return;
+  // Keep the match, replay position and current decision mounted. Help
+  // navigation never pushes the live game out of the browser history.
+  const navigate = (to: string) => {
+    if (active && /^\/(help|credits|contact)(\/|$)/.test(to)) readGuide(to);
+    else go(to);
+  };
             }
             const saved = await saveSeason(finalize(s, b));
             if (!saved) return;
@@ -686,7 +697,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
       </a>
       <SiteHeader
         path={path}
-        go={go}
+        go={navigate}
         inGame={!!active}
         settings={<Settings {...{ prefs, update }} />}
         onPanelChange={setHeaderOpen}
@@ -696,7 +707,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
         <React.Suspense fallback={<p>Opening…</p>}>{page}</React.Suspense>
       </main>
       <Footer
-        go={go}
+        go={navigate}
         update={worker && <Updates worker={worker} slot={active} save={save} store={store} />}
       />
       {question && (
@@ -744,6 +755,13 @@ function Root() {
     if (import.meta.env.PROD && "serviceWorker" in navigator)
       void navigator.serviceWorker
         .register("/sw.js")
+      {active && guidePath && (
+        <ModalShell title="How to Play" className="game-guide" open onClose={closeGuide}>
+          <React.Suspense fallback={<p role="status">Opening help…</p>}>
+            <Guide path={guidePath} go={readGuide} onClose={closeGuide} />
+          </React.Suspense>
+        </ModalShell>
+      )}
         .then((r) => {
           if (disposed) return;
           void navigator.serviceWorker.ready.then(() => prepareBroadcast());
