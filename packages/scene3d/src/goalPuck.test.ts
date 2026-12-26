@@ -5,25 +5,25 @@ import { goalPuck, heldByGoalie } from "./goalPuck";
 
 it("settles a real goal in the mesh on both ends without changing the score sample", () => {
   const [a, b] = makeLeague(),
-    g = start(a, b, "scope-26");
-  while (g.tick < 85) step(g);
+    g = start(a, b, "scope-81");
+  while (g.tick < 36) step(g);
   const crossing = frame(g);
   expect(crossing.wait).toBe(20);
-  expect(goalPuck(crossing, 85)?.x).toBeCloseTo(crossing.puck.x);
-  expect(goalPuck({ ...crossing, tick: 84.9 }, 85)).toBeUndefined();
+  expect(goalPuck(crossing, 36)?.x).toBeCloseTo(crossing.puck.x);
+  expect(goalPuck({ ...crossing, tick: 35.9 }, 36)).toBeUndefined();
   const puck = { ...crossing.puck };
   for (const side of [-1, 1]) {
     const stopped = {
       ...crossing,
-      tick: 91,
+      tick: 42,
       wait: 14,
       puck: { ...puck, x: puck.x * side, vx: puck.vx * side },
     };
-    const settled = goalPuck(stopped, 91)!;
+    const settled = goalPuck(stopped, 42)!;
     expect(settled.y).toBeCloseTo(0.049);
     expect(settled.x * side).toBeGreaterThan(89.125);
     expect(settled.x * side).toBeLessThan(92.3);
-    expect(goalPuck({ ...stopped, wait: 4 }, 101)).toBeUndefined();
+    expect(goalPuck({ ...stopped, wait: 4 }, 52)).toBeUndefined();
   }
   expect(frame(g)).toEqual(crossing);
 });

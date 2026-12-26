@@ -209,6 +209,70 @@ function choose(g: Game, b: Brain) {
     );
   }
 }
+const shoulder = 3.2;
+function constrainSkater(p: Brain) {
+  restrict(p, 1);
+  const x = Math.abs(p.x),
+    y = Math.abs(p.y);
+  if (x <= 88 || x >= 94 || y >= 4) return;
+  // Project to the nearest face of the cage, never through to the far side.
+  if (4 - y < Math.min(x - 88, 94 - x)) p.y = Math.sign(p.y || 1) * 4;
+  else p.x = Math.sign(p.x) * (x < 91 ? 88 : 94);
+}
+
+/** No hit or penalty draw while the puck travels. Contact still removes
+ * closing speed. Pairwise impulses conserve momentum and cannot add energy. */
+function separate(g: Game, all: Brain[]) {
+  for (let pass = 0; pass < 5; pass++) {
+    let touched = false;
+    for (let k = 0; k < all.length; k++) {
+      const a = all[k];
+      if (a.slot >= 18) continue;
+      for (let j = k + 1; j < all.length; j++) {
+        const b = all[j];
+        if (b.slot >= 18) continue;
+        let x = a.x - b.x,
+          y = a.y - b.y;
+        const d2 = x * x + y * y;
+        if (d2 >= shoulder * shoulder - 1e-6) continue;
+        const gap = Math.sqrt(d2);
+        if (gap === 0) {
+          // At coincident centers recover the incoming axis, then use
+          // attacking direction for an exact stationary tie.
+          x = b.vx - a.vx;
+          y = b.vy - a.vy;
+          if (!x && !y) x = dir(g, a.side) * (a.side === b.side && a.i > b.i ? 1 : -1);
+        }
+        const scale = gap || Math.hypot(x, y);
+        x /= scale;
+        y /= scale;
+        const offset = (shoulder - gap) / 2;
+        a.x += x * offset;
+        a.y += y * offset;
+        b.x -= x * offset;
+        b.y -= y * offset;
+        constrainSkater(a);
+        constrainSkater(b);
+        const closing = Math.min(0, (a.vx - b.vx) * x + (a.vy - b.vy) * y) * 0.5;
+        a.vx -= x * closing;
+        a.vy -= y * closing;
+        b.vx += x * closing;
+        b.vy += y * closing;
+        touched = true;
+      }
+    }
+    if (!touched) return;
+  }
+}
+function brokenPass(g: Game) {
+  if (g.flight !== "pass") return;
+  // The passing model leads a teammate directly. A hard surface breaks
+  // that route, including the receiver's reach bonus and line-change lock.
+  g.flight = "loose";
+  g.intended = -1;
+  g.releasePoint = undefined;
+  g.lastPass = 0;
+}
 function contact(g: Game, all: Brain[]) {
   if (creaseInterference(g)) return;
   for (let k = 0; k < all.length; k++) {
@@ -218,8 +282,8 @@ function contact(g: Game, all: Brain[]) {
       const b = all[j];
       if (b.slot >= 18) continue;
       const gap = dist(a, b);
-      if (gap < 3.2 && gap > 0.01) {
-        const n = ((3.2 - gap) / gap) * 0.5,
+      if (gap < shoulder && gap > 0.01) {
+        const n = ((shoulder - gap) / gap) * 0.5,
           dx = (a.x - b.x) * n,
           dy = (a.y - b.y) * n;
         a.x += dx;
@@ -314,14 +378,19 @@ function atNet(g: Game, sign: number, all: Brain[]) {
   }
   if (Math.abs(p.y) > 3.2 || p.z > 4.2) return;
   if (Math.abs(p.y) > 2.88 || p.z > 3.88) {
+    brokenPass(g);
+    // The iron redirects part of the incoming motion. A slow puck cannot
+    // leave a post faster than it arrived.
+    const kick = Math.abs(p.y) > 2.88 ? Math.sign(p.y) * Math.min(18, Math.abs(p.vx) * 0.4) : 0;
     p.vx *= -0.66;
-    p.vy += 18;
+    p.vy = p.vy * 0.8 + kick;
     g.flight = "loose";
     emit(g, "post", "Off the iron!", g.last);
     return;
   }
   const shooter = g.shotBy >= 0 ? g.shotBy : g.last;
   if (shooter < 0 || side(shooter) !== s || (g.flight !== "shot" && g.flight !== "dump")) {
+    brokenPass(g);
     p.vx *= -0.58;
     return;
   }
@@ -440,6 +509,7 @@ function flight(g: Game, all: Brain[]) {
       p.z < 4 &&
       Math.abs(old) >= 89.125
     ) {
+      brokenPass(g);
       p.y = Math.sign(p.y || 1) * 3.3;
       p.vy *= -0.45;
     }
@@ -467,6 +537,7 @@ function flight(g: Game, all: Brain[]) {
         g.shotBy = -1;
         g.flight = "loose";
       }
+      brokenPass(g);
       g.releasePoint = undefined;
       emit(g, "boards", "Around the boards", g.last);
     }
@@ -560,6 +631,7 @@ export function play(g: Game) {
   const p = g.puck,
     all = g.active.flat().map((i) => g.players[i]);
   if (p.owner < 0) {
+    separate(g, all);
     // Resolve simultaneous sticks in flight order, including intervening
     // defenders, so the team listed first has no priority on deflections.
     if (g.flight === "shot") all.sort((a, b) => (a.x - b.x) * p.vx + (a.y - b.y) * p.vy);
@@ -570,6 +642,7 @@ export function play(g: Game) {
     old = p.x;
   g.held++;
   if (b.slot >= 18) {
+    separate(g, all);
     // Keep the blade on the point of collection during the brief survey.
     const pass = outlet(g, b, lane);
     if (pass) {

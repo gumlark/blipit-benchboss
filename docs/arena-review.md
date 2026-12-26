@@ -27,3 +27,20 @@ The scene suite passed 44 tests. Three new tests check the official’s finger a
 ### Follow-up verification
 
 The second build showed a sliver of puck beneath the catching glove. A goal also left the highlighted puck suspended at the crossing height. The follow-up hides the puck once secured and uses the restart countdown for a reproducible descent down the mesh. The new goalPuck tests exercise both ends of the rink and held and released saves using the two native review seeds.
+
+### Final native playback checks
+
+I repeated the runs on production entry `index-XgnCUrzV.js` with the same GPU, one worker, 39 screenshots and continuous camera and possession tracking. Neither run generated a console error or page exception. Both the controls and picture fit their initial viewports.
+
+| Profile            | Seed       | Recorded playback | WebGL clears | Median interval | 95th percentile | Intervals above 100 ms |
+| ------------------ | ---------- | ----------------: | -----------: | --------------: | --------------: | ---------------------: |
+| Touch 844 × 390    | `scope-7`  |          50.700 s |        3,393 |           15 ms |           16 ms |                      6 |
+| Desktop 1000 × 560 | `scope-26` |          57.439 s |        3,793 |           15 ms |           16 ms |                     14 |
+
+In `scope-7` the puck and its locator disappeared into Duran’s glove on screenshots at 5.95 and 6.15 seconds. The next draw, Koivu’s goaltender interference, a tip on the resulting power play, Han’s check and multiple turnovers played through. The camera held the continuous power play. In `scope-26` the live goal showed the puck inside the net at 17.23 seconds and at rest on the ice by 17.70 seconds. The same puck position was visible on replay at 26.28 seconds and on returning to live coverage at 27.77 seconds. The score changed once. The next draw and a later delayed tripping call both returned to live coverage.
+
+### Remaining physical interaction to investigate
+
+I compared the live presentation with the first 250 engine ticks of `scope-7` and 240 of `scope-26`. Seven and ten distinct players respectively carried the puck. This small sample reveals specific behavior, without establishing season-wide frequency.
+
+In `scope-26` a pass at tick 108 remained loose through board contacts at ticks 115, 124, 142 and 154. Inoue recovered it at tick 161. During that stretch Jules Yates and Finn Toma both covered the same spot in the slot. The screen reported a loose puck from 30.61 to 41.20 seconds. Their centers stayed within 1.6 feet for seven ticks, reaching only 0.12 feet apart at tick 160. The loose-puck branch in `play.ts` returns after `flight`, before the spacing pass in `contact`. The engine review should test separation while the puck is loose and assignment of distinct supporting positions. These checks left the simulation unchanged.

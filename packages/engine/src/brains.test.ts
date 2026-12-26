@@ -431,8 +431,8 @@ describe("long-shift relief", () => {
   it("relieves all three original overtime skaters in clubs-959 before 150 seconds", () => {
     const [away, home] = makeLeague("clubs-959", 2, "Mix", 80);
     // Short regulation keeps this pair's three-on-three regression reachable
-    // after the goalie model changed the full-length game to a regulation win.
-    const g = start(away, home, "realism-959", { periodSeconds: 43 });
+    // after goalie and loose-puck changes shifted the timing of the first goal.
+    const g = start(away, home, "realism-959", { periodSeconds: 49 });
     let peak = 0;
     const reachedBench = new Set<number>();
     while (g.phase !== "final" && g.tick < 22000) {

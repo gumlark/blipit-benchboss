@@ -15,7 +15,7 @@ The audit checks for a stall, invalid puck coordinates or bench possession on ac
 
 ## What changed during development
 
-Ten sweeps used the same 1,000 regular season pairs. The first added 288 matched experiments and each subsequent sweep added 720. One further sweep used 1,000 new pairs and 720 matched experiments. Across these eleven sweeps there were 29,488 full simulations. The reused seeds are deliberate and the revisions should not be pooled as independent observations.
+Ten sweeps used the same 1,000 regular season pairs. The first added 288 matched experiments and each subsequent sweep added 720. One further sweep used 1,000 new pairs and 720 matched experiments. A twelfth sweep repeated those new pairs and interventions after a physical contact correction. Across the twelve sweeps there were 32,208 full simulations. The reused seeds are deliberate and the revisions should not be pooled as independent observations.
 
 | Per game                                  | Original sweep 470cd20e | Puck revision 2a8585c8 | Third sweep 8ca7e411 | Fourth sweep 299d2df2 | Fifth sweep d8d82abc |
 | ----------------------------------------- | ----------------------: | ---------------------: | -------------------: | --------------------: | -------------------: |
@@ -222,6 +222,136 @@ The whole-game comparisons mix a player's decision with how often a suitable opp
 | Opposing carrier 3.25 feet away, just outside the body separation limit            | Aggression |   141 hits (2.82%) |   213 hits (4.26%) |
 
 The decision probabilities changed in these situations. Individual game totals also depend on time on ice, possession and opponent behavior.
+
+## Loose-puck regression sweep (d1685d71)
+
+### Skater separation and missed passes
+
+The live `scope-26` review caught two forwards guarding the same spot in the slot. At tick 160 their centers were 0.121 feet apart. A pass released at tick 108 retained its intended receiver through four board contacts. During loose play the puck moved without a corresponding skater contact pass. A rebound also retained the line-change restriction and extended stick reach granted to an intended receiver.
+
+With the revised handling, skaters separate before puck flight or goalie distribution. A bank off the boards or a collision with the goal frame cancels a direct pass. Receiver priority, line-change protection and the recent-pass shooting bonus end at that contact. The puck remains playable. The iron now redirects a fraction of incoming speed in the direction of the contacted post. The earlier fixed lateral impulse could accelerate a slow puck.
+
+The change alters which skaters can reach the puck from the opening period onward. A live `scope-26` game now diverges at tick 28. The [regression tests](../packages/engine/src/loose.test.ts) preserve the old contact coordinates separately and also check a fresh opening sequence from the same seed.
+
+### Distribution and previous ranges
+
+I repeated the second command above with the optional raw file omitted. Club seeds 1000–1999 and intervention seeds 101000–101059 match the prior independent sample `30fcd395`. All three workers reported `d1685d71`. The 2,000 regular games and 720 matched simulations completed in 259.7 seconds with zero invariant failures. Reusing the holdout makes this a regression comparison. Each row is a per-game mean unless a percentage, ratio or observation interval is specified.
+
+| Game measure                               | Previous | Revised |
+| ------------------------------------------ | -------: | ------: |
+| On-ice goals                               |     6.15 |    6.19 |
+| Shots on goal                              |    62.30 |   62.88 |
+| Shot attempts                              |   112.84 |  114.00 |
+| Mean shot distance, feet                   |    16.95 |   16.96 |
+| Pooled goalie save fraction                |   0.9048 |  0.9051 |
+| Covered puck whistles                      |    24.91 |   25.25 |
+| Covers per 100 recorded saves              |    44.44 |   44.62 |
+| Glove rebounds per 100 glove saves         |    25.64 |   25.60 |
+| Blocker rebounds per 100 blocker saves     |    62.68 |   62.34 |
+| Goalie controls                            |    19.43 |   19.11 |
+| Passes                                     |   978.88 |  978.11 |
+| Passes to intended receiver, %             |    73.02 |   72.81 |
+| Turnovers and recoveries across teams      |   348.57 |  345.67 |
+| Rapid pickups                              |     7.48 |    7.34 |
+| Hits                                       |    46.13 |   46.77 |
+| Penalty events                             |    10.52 |   10.56 |
+| Fight stoppages                            |    0.324 |   0.329 |
+| Mean shift, seconds                        |    43.31 |   43.35 |
+| Longest shift, seconds                     |   120.86 |  120.74 |
+| Longest loose puck, seconds                |    12.78 |   12.50 |
+| Net displacement per observed second, feet |    13.24 |   13.18 |
+| Movement below 0.5 feet in one second, %   |     3.08 |    3.17 |
+| Fast reversals, %                          |     3.77 |    3.78 |
+| Home wins, %                               |    50.10 |   50.30 |
+| Overtime, %                                |    16.65 |   15.55 |
+| Shootout, %                                |     6.55 |    6.50 |
+
+The previous and revised 5th–95th percentiles were 3–11 and 2–11 goals, 49–76 and 50–77 shots, 16–34 and 17–34 covered pucks, and 5–17 penalty events both times. These are observed simulation ranges. They do not set pass thresholds for individual games.
+
+- The revised run had 113,175 live save contacts. Of those, 27.1% were at most six inches high. Mean release speed was 59.76 mph, previously 59.78 mph. The away and home shot means were 31.30 and 31.58, and the two sides had 2,734 and 2,777 breakaway releases. One of 38 goalie shots on goal scored.
+- Skaters created space in 16.61% of observations and two skaters protected the slot on 98.09% of sampled penalty kills against an opposing carrier in their zone. The 95th percentile of peak sampled skater speed rose from 27.20 to 27.55 ft/s. The single highest sampled speed rose from 27.84 to 29.74 ft/s. This measures one player's velocity. A collision can transfer speed to one skater while decreasing combined kinetic energy.
+- Pair 1244, flip 1, finished 9–11 with 75 shots and one empty-net goal. The 93-shot maximum was pair 1312, flip 1, a 3–4 game. The longest sampled shift was 206.2 seconds for slot 15 in pair 1886, flip 0. It spanned a roughing penalty and ended shortly after the penalized player returned.
+- Whistles for a tied puck fell from 121 to 35. The 95th percentile of the longest loose interval fell from 18 to 16.8 seconds. In pair 1004, flip 1, a pass at tick 14100 touched the boards repeatedly and the whistle followed at tick 14191. A missed pass can still produce a long chase.
+
+### Matched player and coaching checks
+
+The same 60 matched worlds per experiment yielded the following high-minus-low changes. Penalty minutes here belong to the tested center. The separate spacing sample below gives both teams' combined minutes.
+
+| Intervention and response                  |    Low |   High | Change | ±2 SE | Positive pairs |
+| ------------------------------------------ | -----: | -----: | -----: | ----: | -------------: |
+| Center shot, shots                         |   3.10 |   4.85 |   1.75 |  0.73 |             44 |
+| Center shot, goals                         |   0.35 |   0.65 |   0.30 |  0.23 |             21 |
+| Goalie reflexes, save fraction             |  0.810 |  0.923 |  0.113 | 0.029 |             52 |
+| Center aggression, hits                    |   0.98 |   1.90 |   0.92 |  0.47 |             34 |
+| Center aggression, penalty minutes         |   0.57 |   0.68 |   0.12 |  0.43 |             13 |
+| Center creativity, passes                  |  40.48 |  46.72 |   6.23 |  2.84 |             44 |
+| Starting energy, early distance in feet    | 401.20 | 478.07 |  76.86 | 24.36 |             46 |
+| Starting energy, early puck seconds        |   3.25 |   4.77 |   1.52 |  0.90 |             42 |
+| Protect to Attack, pinching skater-seconds |   5.02 | 447.95 | 442.93 | 20.85 |             60 |
+| Protect to Attack, team shots              |  29.88 |  36.58 |   6.70 |  1.89 |             47 |
+| Protect to Attack, team goals              |   2.88 |   3.18 |   0.30 |  0.72 |             29 |
+
+Shots, scoring by the tested center, goalie reflexes, aggression-related hits, passing opportunities taken, early movement and early puck time all increased by more than two paired standard errors. Attack increased pinching and team shots by that margin. Team goals and the tested center's penalty minutes remained within two standard errors of zero change. The evidence for creativity increasing the number of passes was stronger than in the previous sample. The evidence for a difference in team goals was weaker.
+
+### Separation at the ends of live ticks
+
+I replayed pairs 1000–1039 in both venues with `packages/engine/src/play.ts` from `80b54f6`, then again with the new contact and pass logic. All other modules were the same for both passes. The control reproduced the earlier held-out goal and shot totals in all 80 games. This comparison uses a subset of the main sweep. It contributes no extra independent matches.
+
+For each step that began and ended in live play, I recorded the minimum horizontal center distance among all active skaters, excluding goalies. I classified the tick by possession **before** the step. A distance below 1.6 feet is half the current 3.2-foot contact distance. The audit counts at most one such incident per tick, even in a cluster. It measures simulation centers every 0.2 seconds. It cannot detect contact between samples or certify mesh clearance.
+
+| Measure, 80 games                                                |   Prior | Revised |
+| ---------------------------------------------------------------- | ------: | ------: |
+| Ticks starting with a loose puck                                 | 216,956 | 214,581 |
+| Minimum skater separation on those ticks, feet                   |   0.000 |   3.101 |
+| Ticks below 1.6 feet                                             |  36,479 |       0 |
+| Ticks below 1 foot                                               |  18,650 |       0 |
+| Longest run below 1.6 feet, ticks                                |      47 |       0 |
+| Loose ticks still tagged pass after loss of the release position |  15,893 |       0 |
+| Skater gaps below 1.6 feet during goalie control                 |     508 |       0 |
+| Combined penalty minutes per game                                |   25.54 |   24.81 |
+
+The solver uses up to five passes. Projection near a board or another body can leave a small residual gap below 3.2 feet. The pair impulse removes only inward relative speed and preserves combined momentum for equal masses. The tests cover mirrored slot collisions, coincident stationary centers, board and post deflections, deterministic checkpoints and recovery statistics.
+
+There are residual close contacts when a **skater already controls** the puck. In the revised subset, this happened on 622 of 1,233,060 ticks (0.05%). Of those, 304 had a takeaway and 260 a hit. The existing contact loop can return after either event. The longest observed run for one pair was five ticks. In pair 1037, flip 1, ticks 6297–6301, slots 6 and 7 took the same route from a simultaneous bench change. Goalies have separate crease logic. The skater spacing measurements exclude goalie-to-skater distances.
+
+### Reproduction of the spacing measurement
+
+On each version, run the following in a TypeScript module with the same workspace dependencies as the audit.
+
+```ts
+import { makeLeague } from "@blipit/league";
+import { start, step, dist } from "@blipit/engine";
+
+let min = Infinity,
+  loose = 0,
+  compressed = 0,
+  stale = 0,
+  pim = 0;
+for (let i = 1000; i < 1040; i++) {
+  for (const flip of [0, 1]) {
+    const clubs = makeLeague("clubs-" + i, 2, "Mix", 80);
+    const g = start(clubs[flip], clubs[1 - flip], "realism-" + i);
+    while (g.phase !== "final") {
+      const moving = g.phase === "play" && !g.approach && g.puck.owner < 0;
+      step(g);
+      if (!moving || g.phase !== "play") continue;
+      loose++;
+      const p = g.active
+        .flat()
+        .filter((i) => i % 20 < 18)
+        .map((i) => g.players[i]);
+      let gap = Infinity;
+      for (let a = 1; a < p.length; a++)
+        for (let b = 0; b < a; b++) gap = Math.min(gap, dist(p[a], p[b]));
+      min = Math.min(min, gap);
+      if (gap < 1.6) compressed++;
+      if (g.flight === "pass" && !g.releasePoint) stale++;
+    }
+    pim += g.stats.reduce((s, p) => s + p.pim, 0);
+  }
+}
+console.log({ min, loose, compressed, stale, meanPIM: pim / 80 });
+```
 
 ## Camera projection checks
 
