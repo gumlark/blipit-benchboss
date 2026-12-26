@@ -139,24 +139,37 @@ export function makeTeam(seed: string, index = 0, theme = "Classic", parity = 80
 }
 export const makeLeague = (seed = "ice", n = 2, theme = "Classic", parity = 80) =>
   Array.from({ length: n }, (_, i) => lock(makeTeam(seed, i, theme, parity)));
+function serial(t: Team) {
+  const n = t.playerSerial === undefined ? 0 : t.playerSerial;
+  if (!Number.isSafeInteger(n) || n < 0) throw Error("Invalid player serial.");
+  return n;
+}
 function order(t: Team, fillMissing: boolean) {
   const pool = t.players.slice(),
     players: Player[] = [];
+  let last = serial(t);
+  const replacement = (slot: number) => {
+    if (last === Number.MAX_SAFE_INTEGER) throw Error("No player serials left for this club.");
+    const p = makePlayer(t.id + "/replacement/" + ++last, slot);
+    // A club can return to exactly the same short roster after every season.
+    // A revision hash or slot alone would link a new signing to an old career.
+    p.id += "-r" + last;
+    return p;
+  };
   for (let i = 0; i < (fillMissing ? 23 : 20); i++) {
     const j = pool.findIndex((p) => p.position === role(i));
     if (j >= 0) players.push(pool.splice(j, 1)[0]);
     else if (fillMissing && (i < 20 || pool.length + players.length < 23)) {
-      let seq = i,
-        p = makePlayer(t.id, i);
-      while ([...players, ...pool].some((q) => q.id === p.id)) {
-        p = makePlayer(t.id + "-" + ++seq, i);
-      }
-      while ([...players, ...pool].some((q) => q.number === p.number))
-        p.number = (p.number % 98) + 1;
-      players.push(variety(p, [...players, ...pool]));
+      const existing = [...players, ...pool];
+      let seq = i;
+      let p = t.revision || last ? replacement(i) : makePlayer(t.id, i);
+      while (existing.some((q) => q.id === p.id))
+        p = t.revision || last ? replacement(i) : makePlayer(t.id + "-" + ++seq, i);
+      while (existing.some((q) => q.number === p.number)) p.number = (p.number % 98) + 1;
+      players.push(variety(p, existing));
     }
   }
-  return { ...t, players: [...players, ...pool] };
+  return { ...t, ...(last ? { playerSerial: last } : {}), players: [...players, ...pool] };
 }
 export const arrange = (t: Team) => order(t, false);
 export const fill = (t: Team) => order(t, true);
@@ -219,7 +232,8 @@ export function lock(t: Team, previous?: Team) {
       throw Error("Saved core ratings are locked.");
     return { ...p, locked: true };
   });
-  const team = { ...t, players, revision: "" };
+  const last = Math.max(serial(t), previous ? serial(previous) : 0);
+  const team = { ...t, ...(last ? { playerSerial: last } : {}), players, revision: "" };
   team.revision = fnv1a(JSON.stringify(team));
   return team;
 }

@@ -130,6 +130,8 @@ function editable(t: Team) {
   return (
     t &&
     [t.id, t.name, t.city, t.abbr, t.revision].every(text) &&
+    (t.playerSerial === undefined ||
+      (Number.isSafeInteger(t.playerSerial) && t.playerSerial >= 0)) &&
     t.id.length > 0 &&
     [t.home, t.away, t.primary, t.secondary].every(color) &&
     crests.includes(t.crest) &&

@@ -142,6 +142,8 @@ const validTeam = (t: Team) => {
     !text(t.abbr) ||
     !text(t.city) ||
     !text(t.revision) ||
+    (t.playerSerial !== undefined &&
+      (!Number.isSafeInteger(t.playerSerial) || t.playerSerial < 0)) ||
     !crests.includes(t.crest) ||
     !["Double", "Single", "Plain"].includes(t.stripes) ||
     (t.front !== undefined && !["Crest", "City", "Name", "Number"].includes(t.front)) ||

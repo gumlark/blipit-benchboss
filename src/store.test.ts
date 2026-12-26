@@ -94,6 +94,17 @@ function slot(): Slot {
 }
 const row = (id: string, data: unknown) => ({ id, v: 1, value: JSON.stringify(data) });
 
+it("accepts old roster snapshots and checks the persisted replacement counter", () => {
+  const [team] = makeLeague();
+  expect(decode(row("teams", [team]))).toEqual([team]);
+  for (const playerSerial of [0, 10, Number.MAX_SAFE_INTEGER]) {
+    const updated = { ...team, playerSerial };
+    expect(decode(row("teams", [updated]))).toEqual([updated]);
+  }
+  for (const playerSerial of [-1, "1", null, 2.5, Number.MAX_SAFE_INTEGER + 1])
+    expect(() => decode(row("teams", [{ ...team, playerSerial }]))).toThrow();
+});
+
 it("keeps earlier snapshots without a save contact and validates a later impact", () => {
   const current = slot();
   const load = (contact?: unknown) =>

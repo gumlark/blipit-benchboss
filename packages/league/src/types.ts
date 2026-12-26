@@ -48,6 +48,8 @@ export type Team = {
   sleeves?: "Bands" | "Shoulders" | "Plain";
   stripes: "Double" | "Single" | "Plain";
   players: Player[];
+  /** Last allocated replacement number. Never recycle an identity from a previous roster. */
+  playerSerial?: number;
   units: Units;
   revision: string;
   starter: number;
