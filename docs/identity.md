@@ -1,6 +1,6 @@
 # BlipIt Hockey Dynasty
 
-The browser title, TV presentation, app icon and announcers use BlipIt Hockey Dynasty. The repository, existing Vercel project, URLs and on-device save keys remain blipit-ice. This preserves previously saved games and settings.
+The browser title, TV presentation, app icon and announcers use BlipIt Hockey Dynasty. The repository is gumlark/blipit-dynasty. The existing Vercel project, original URL and on-device save keys retain blipit-ice. This preserves previously saved games and settings.
 
 ## Brand code and provenance
 

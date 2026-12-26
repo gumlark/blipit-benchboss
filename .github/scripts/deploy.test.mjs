@@ -6,7 +6,7 @@ import { sourceFor, syncPreview, publish } from "./deploy.mjs";
 const source = "a".repeat(40);
 const prior = "b".repeat(40);
 const created = "c".repeat(40);
-const repo = { full_name: "gumlark/blipit-ice" };
+const repo = { full_name: "gumlark/blipit-dynasty" };
 const pull = {
   state: "open",
   base: { ref: "main", repo },

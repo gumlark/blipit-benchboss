@@ -1,6 +1,6 @@
 # Custom Copilot Agents — Blipit Ice
 
-This directory contains the **3 remaining operational specialist agents** for `gumlark/blipit-ice`. All planning, design, engineering, and review roles have been consolidated into **bmad agents** (see `.agents/skills/`).
+This directory contains the **3 remaining operational specialist agents** for `gumlark/blipit-dynasty`. All planning, design, engineering, and review roles have been consolidated into **bmad agents** (see `.agents/skills/`).
 
 ---
 

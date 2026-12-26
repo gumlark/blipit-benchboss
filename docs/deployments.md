@@ -2,7 +2,7 @@
 
 The owner approved the [protected release flow](ci.md#branch-and-deployment-policy) on December 26. Older entries describe the manual deployment policy in effect at that time. Verify the live revision, date, URL, visible changes, checks and limitations for every release.
 
-Changed the Git guard in 2cf2583. GitHub reported no Vercel status on the new push. The Vercel CLI still reported f9477d8 as the latest READY revision after the push. Verified project maniator/blipit-ice, gumlark/blipit-ice main. CLI project default Node 26, package engines now select 24.x.
+Changed the Git guard in 2cf2583. GitHub reported no Vercel status on the new push. The Vercel CLI still reported f9477d8 as the latest READY revision after the push. Verified project maniator/blipit-ice, gumlark/blipit-dynasty main. CLI project default Node 26, package engines now select 24.x.
 
 ## 2026-12-25, check after 65ddbcb
 
@@ -28,7 +28,7 @@ After the b16c7fd and d023a55 pushes, the Ice project still listed 7efb9ba as it
 
 ## December 25, 2026 · 22:15 Eastern · Arena and home
 
-Released [ba25fcd4b0e9a0637854cc1b843737a3fa9b29c0](https://github.com/gumlark/blipit-ice/commit/ba25fcd4b0e9a0637854cc1b843737a3fa9b29c0) from a clean main checkout to [Hockey Dynasty](https://blipit-ice.vercel.app) through the Ice CLI project. Vercel confirmed main and the exact Git SHA on [dpl_3v66scCMymRHEJmiri4h9ibYtv7A](https://vercel.com/maniator/blipit-ice/3v66scCMymRHEJmiri4h9ibYtv7A). No Git deployment was created after the push. The previous release stayed active through verification.
+Released [ba25fcd4b0e9a0637854cc1b843737a3fa9b29c0](https://github.com/gumlark/blipit-dynasty/commit/ba25fcd4b0e9a0637854cc1b843737a3fa9b29c0) from a clean main checkout to [Hockey Dynasty](https://blipit-ice.vercel.app) through the Ice CLI project. Vercel confirmed main and the exact Git SHA on [dpl_3v66scCMymRHEJmiri4h9ibYtv7A](https://vercel.com/maniator/blipit-ice/3v66scCMymRHEJmiri4h9ibYtv7A). No Git deployment was created after the push. The previous release stayed active through verification.
 
 - Try the new home music, the two gameplay covers, league setup and roster cards. In 3D leave Director on through a draw, a freeze and a goal. Change the replay view and return to live. Try a seat or a player's view and open the announcer options during play.
 - Immutable install, format, lint, typecheck, 303 tests in 40 files, production build. The clean build passed Chromium on 1360 and 390. The live alias passed Chrome at both sizes including intro, contact, Classic, 3D, replay, live, final, reload and offline teams. Neither run had a script error or horizontal overflow. Local Docker became unresponsive during the live check. A fresh native Chrome profile verified production.
@@ -36,7 +36,7 @@ Released [ba25fcd4b0e9a0637854cc1b843737a3fa9b29c0](https://github.com/gumlark/b
 
 ## 2026-12-25, 23:04 Eastern
 
-Released [ea67dfc1b32e96670054da31ae1ccf4e0f0bb82d](https://github.com/gumlark/blipit-ice/commit/ea67dfc1b32e96670054da31ae1ccf4e0f0bb82d) from the clean main checkout to [Hockey Dynasty](https://blipit-ice.vercel.app). The CLI target was the existing Ice project. Vercel confirmed this exact Git SHA for [dpl_6A5CPuPcgkLXtd6qZEVA78gLUYMr](https://vercel.com/maniator/blipit-ice/6A5CPuPcgkLXtd6qZEVA78gLUYMr). The previous alias remained on ba25fcd until the manual release. No automatic deployments appeared from intervening pushes.
+Released [ea67dfc1b32e96670054da31ae1ccf4e0f0bb82d](https://github.com/gumlark/blipit-dynasty/commit/ea67dfc1b32e96670054da31ae1ccf4e0f0bb82d) from the clean main checkout to [Hockey Dynasty](https://blipit-ice.vercel.app). The CLI target was the existing Ice project. Vercel confirmed this exact Git SHA for [dpl_6A5CPuPcgkLXtd6qZEVA78gLUYMr](https://vercel.com/maniator/blipit-ice/6A5CPuPcgkLXtd6qZEVA78gLUYMr). The previous alias remained on ba25fcd until the manual release. No automatic deployments appeared from intervening pushes.
 
 - Director follows penalty shots and shootouts and shows penalty calls and intermission benches. Try a player or spectator seat, binoculars, instant replay, return to the same position, then step through Highlights. The game includes playoff filters, consistent cross-tab saves, career recovery, skater separation and the latest goalie and puck presentation. Settings now offers Auto, Low, Medium, High and Ultra and separate resumable optional downloads.
 - Immutable install, workspace build, format, lint, typecheck, coverage (375 tests in 51 files) and production build passed. Local preview served index-D0dK0_aq.js from the verified checkout. Native Chrome at 1360 and 390 passed locally and on the public alias including intro, home, contact, new exhibition, Classic, 3D, replay, return, instant finish, reload and offline navigation. No page errors or horizontal overflow. Additional GPU checks covered 15 quality changes, a cold offline install, WebGL context recovery and a fullscreen manager choice.
@@ -44,7 +44,7 @@ Released [ea67dfc1b32e96670054da31ae1ccf4e0f0bb82d](https://github.com/gumlark/b
 
 ## 2026-12-25, 23:46 Eastern
 
-Released [c5d9f03](https://github.com/gumlark/blipit-ice/commit/c5d9f0316ed47207a147c39cea9fe77d4b0958bc) to [BlipIt Hockey Dynasty](https://blipit-ice.vercel.app). The manual CLI release to the existing Ice project created [dpl_GVqz8Ysx7btEoYZ8oCFn7CRHCrpM](https://vercel.com/maniator/blipit-ice/GVqz8Ysx7btEoYZ8oCFn7CRHCrpM). Production stayed at ea67dfc after the intervening pushes. Vercel confirmed the new Git SHA and alias after the CLI release.
+Released [c5d9f03](https://github.com/gumlark/blipit-dynasty/commit/c5d9f0316ed47207a147c39cea9fe77d4b0958bc) to [BlipIt Hockey Dynasty](https://blipit-ice.vercel.app). The manual CLI release to the existing Ice project created [dpl_GVqz8Ysx7btEoYZ8oCFn7CRHCrpM](https://vercel.com/maniator/blipit-ice/GVqz8Ysx7btEoYZ8oCFn7CRHCrpM). Production stayed at ea67dfc after the intervening pushes. Vercel confirmed the new Git SHA and alias after the CLI release.
 
 - Try a new 3D exhibition, Night lighting and Director. The opening goes from the arena to the goalies, the two starting units and center ice. More opens Stats and play-by-play without leaving fullscreen. Five plans are available to coaches. Replays now use elapsed playback time even on slow graphics hardware. Highlights return to normal speed. TV scores align with the rendered crossing, and the mesh remains visible against ice.
 - The clean release checkout passed immutable install, formatting, workspace build, lint, typecheck, 419 tests in 59 files with coverage, and production build. Native Chrome passed the local and public journeys at 1360 and 390 pixels including the full introduction, home, mail link, Classic, 3D, replay, live return, final, reload and offline navigation. Both public introductions showed the draw handoff after 37.39 seconds. No console errors or horizontal overflow. Production served index-CddromE0.js, the same as the clean checkout.
@@ -52,7 +52,7 @@ Released [c5d9f03](https://github.com/gumlark/blipit-ice/commit/c5d9f0316ed47207
 
 ## 2026-12-26, 00:02 Eastern
 
-Released [3d1ca2b](https://github.com/gumlark/blipit-ice/commit/3d1ca2bc1ce3b8680b7cef8813645fe3503afb3a) to [BlipIt Hockey Dynasty](https://blipit-ice.vercel.app). [dpl_G5psPTRVqi7uLWKosW3No7iKhFnq](https://vercel.com/maniator/blipit-ice/G5psPTRVqi7uLWKosW3No7iKhFnq) was a manual release to the existing Ice production project. Vercel listed c5d9f03 after the push and only changed the alias on manual deployment. The published Git SHA matches the verified checkout.
+Released [3d1ca2b](https://github.com/gumlark/blipit-dynasty/commit/3d1ca2bc1ce3b8680b7cef8813645fe3503afb3a) to [BlipIt Hockey Dynasty](https://blipit-ice.vercel.app). [dpl_G5psPTRVqi7uLWKosW3No7iKhFnq](https://vercel.com/maniator/blipit-ice/G5psPTRVqi7uLWKosW3No7iKhFnq) was a manual release to the existing Ice production project. Vercel listed c5d9f03 after the push and only changed the alias on manual deployment. The published Git SHA matches the verified checkout.
 
 This fixes a broadcast accessibility problem. Automatic replays used to hide the live speaker's captions during the goal call and analysis. Short shots could also cut off and restart an announcer's name. The name now finishes once, and the captions follow the words actually played. To reproduce, choose the default clubs with seed winter0, 3D, TV, Realistic speed and Captions. Watch the first-period power-play goal at 9:24 and let the automatic replay run.
 
@@ -62,6 +62,6 @@ This fixes a broadcast accessibility problem. Automatic replays used to hide the
 
 ## December 26, protected delivery
 
-Seeded the protected production branch at the currently deployed 3d1ca2b and switched Vercel branch tracking to production. No new production build was requested. The permanent staging domain follows main. Temporary preview builds require a labeled pull request. The GitHub and Vercel settings apply to gumlark/blipit-ice and the existing blipit-ice project.
+Seeded the protected production branch at the currently deployed 3d1ca2b and switched Vercel branch tracking to production. No new production build was requested. The permanent staging domain follows main. Temporary preview builds require a labeled pull request. The GitHub and Vercel settings apply to gumlark/blipit-dynasty and the existing blipit-ice project.
 
 Vercel accepted dynasty.blipit.net for production and staging.dynasty.blipit.net for main. External DNS was still pending when the mappings were created. The original blipit-ice.vercel.app address remains available. Each hostname has separate browser storage. See [the migration backlog](backlog.md) before changing existing links or redirecting players.

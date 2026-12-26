@@ -19,12 +19,13 @@ permissions: {}
 jobs:
   preview:
     if: >-
-      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+      github.repository == 'gumlark/blipit-dynasty' &&
+      ((github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        ((contains(fromJSON('["labeled","unlabeled"]'), github.event.action) && github.event.label.name == 'preview') ||
         ((contains(fromJSON('["synchronize","reopened","closed"]'), github.event.action) ||
          (github.event.action == 'edited' && github.event.changes.base)) &&
-         contains(github.event.pull_request.labels.*.name, 'preview'))))
+         contains(github.event.pull_request.labels.*.name, 'preview')))))
     concurrency:
       group: ice-preview-${{ github.event.pull_request.number || inputs.number || 'cleanup' }}
       cancel-in-progress: true

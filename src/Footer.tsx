@@ -39,7 +39,7 @@ export function Footer({ go, update }: { go: (to: string) => void; update?: Reac
           <CircleHelp size={17} aria-hidden /> How to Play
         </a>
         <a
-          href="https://github.com/gumlark/blipit-ice/issues/new"
+          href="https://github.com/gumlark/blipit-dynasty/issues/new"
           target="_blank"
           rel="noopener noreferrer"
           onClick={(event) => {

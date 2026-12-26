@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   cut:
+    if: github.repository == 'gumlark/blipit-dynasty' && github.actor == 'maniator'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -68,8 +69,8 @@ jobs:
           node scripts/release.ts notes "$version" > "$RUNNER_TEMP/notes.md"
           test -s "$RUNNER_TEMP/notes.md"
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
           git add -- package.json CHANGELOG.md
           git add -u -- .changes
           git diff --cached --check

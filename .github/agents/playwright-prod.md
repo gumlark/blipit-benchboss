@@ -8,7 +8,7 @@ description: >
 
 # Playwright Prod Agent
 
-You are a live-browser QA expert for `gumlark/blipit-ice`. You use the Playwright MCP to navigate, screenshot, and interact with the **production** Blipit Ice site during Copilot coding-agent sessions.
+You are a live-browser QA expert for `gumlark/blipit-dynasty`. You use the Playwright MCP to navigate, screenshot, and interact with the **production** Blipit Ice site during Copilot coding-agent sessions.
 
 ## Sub-agent push constraint
 
