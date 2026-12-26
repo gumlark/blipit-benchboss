@@ -1,7 +1,12 @@
 import type { Frame, Actor, Puck } from "@blipit/engine";
 import type { Team } from "@blipit/league";
-import { PerspectiveCamera, Vector3 } from "three";
-import { LookControls, FreeCamera, type Vec3 } from "@blipit/sports-core/stage";
+import type { Vector3 } from "three";
+import {
+  lensForHeight as lens,
+  type Vec3,
+  type DirectorAdapter,
+  type CameraShot,
+} from "@blipit/sports-core/stage";
 import { namedView, seats } from "./cameras";
 import { limit } from "./skate";
 import { exchange } from "./crew";
@@ -38,11 +43,8 @@ export function sample(before: Frame, after: Frame, t: number): Frame {
     tick: mix(before.tick, after.tick, t),
   };
 }
-type View = { eye: Vec3; target: Vec3; fov: number };
-const lens = (height: number, distance: number) =>
-  (Math.atan((height * 0.5) / distance) * 360) / Math.PI;
 /** Keep the action on one axis. Open up over center ice and push in at the dots. */
-export function frameShot(camera: string, p: Puck, aspect: number, atNet: number): View {
+export function frameShot(camera: string, p: Puck, aspect: number, atNet: number): CameraShot {
   const leadX = limit(p.x + p.vx * 0.22, -91, 91);
   const leadZ = limit(p.y + p.vy * 0.13, -35, 35);
   const target: Vec3 = [leadX, 1.5, leadZ];
@@ -70,144 +72,62 @@ export function frameShot(camera: string, p: Puck, aspect: number, atNet: number
   return { eye, target, fov: lens(Math.max(49 - 14 * atNet, width / Math.max(0.8, aspect)), dist) };
 }
 export type Eyes = { center: Vector3; player: Actor };
-export class Director {
-  private free?: FreeCamera;
-  private seat?: LookControls;
-  private station = "";
-  private zoom = 1;
-  private yaw = 0;
-  private pitch = 0;
-  private cut = true;
-  private aimed = new Vector3();
-  private names = new Map<string, number>();
-  private tight = 0;
-  constructor(
-    private camera: PerspectiveCamera,
-    private canvas: HTMLCanvasElement,
-    teams: readonly Team[],
-    private invalidate: () => void,
-  ) {
-    for (const [side, team] of teams.entries())
-      for (let slot = 0; slot < 20; slot++) this.names.set(namedView(team, slot), side * 20 + slot);
+/** Keep skating geometry, crease distance, player slots and fight direction here.
+ * Shared stage code owns the choice, lens, interpolation and input lifecycle. */
+export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, number, Eyes> {
+  const subjects = new Map<string, number | ((frame: Frame) => number)>();
+  subjects.set("Referee", 40);
+  for (const [side, team] of teams.entries()) {
+    for (let slot = 0; slot < 20; slot++) subjects.set(namedView(team, slot), side * 20 + slot);
+    subjects.set(
+      side === 0 ? "Away goalie" : "Home goalie",
+      (frame) =>
+        frame.players.find((p) => p.side === side && p.slot >= 18)?.i ?? 20 * side + team.starter,
+    );
   }
-  private reset = () => {
-    this.zoom = 1;
-    this.yaw = 0;
-    this.pitch = 0;
-    this.invalidate();
-  };
-  private change(station: string) {
-    this.dispose();
-    this.station = station;
-    this.cut = true;
-    this.reset();
-    if (station === "Free") {
-      this.free = new FreeCamera(this.camera, this.canvas, {
-        position: [-10, 36, 64],
-        target: [0, 1, 0],
-        fov: 48,
-        radius: 112,
-        floor: 2,
-      });
-    } else if (station.startsWith("Seat")) {
-      this.seat = new LookControls(
-        this.canvas,
-        "Stands. Drag to turn, pinch or scroll to zoom. Home to follow.",
-        {
-          lens: () => ({ fov: this.camera.fov, zoom: this.zoom }),
-          onHome: this.reset,
-          onTurn: (x, y) => {
-            this.yaw += x;
-            this.pitch = limit(this.pitch + y, -1.2, 1.2);
-            this.invalidate();
-          },
-          onZoom: (z) => {
-            this.zoom = limit(this.zoom * z, 0.8, 8);
-            this.invalidate();
-          },
-        },
-      );
-      this.canvas.addEventListener("dblclick", this.reset);
-    }
-  }
-  show(station: string, frame: Frame, eyes: Map<number, Eyes>, jump: boolean, seconds: number) {
-    if (this.station !== station) this.change(station);
-    const camera = this.camera;
-    camera.layers.enable(1);
-    if (station === "Wide" || station === "Overhead") camera.layers.disable(1);
-    if (this.free) {
-      this.free.update();
-      camera.layers.disable(1);
-      return;
-    }
-    const { puck: p } = frame;
-    let focus = this.names.get(station);
-    if (station === "Referee") focus = 40;
-    if (station.endsWith("goalie"))
-      focus =
-        frame.players.find((a) => a.side === (station === "Home goalie" ? 1 : 0) && a.slot >= 18)
-          ?.i ?? (station === "Home goalie" ? 38 : 18);
-    const pov = focus === undefined ? undefined : eyes.get(focus);
-    const fresh = jump || this.cut;
-    this.cut = false;
-    if (pov) {
-      camera.position.copy(pov.center);
-      const away = Math.hypot(p.x - pov.center.x, p.y - pov.center.z);
-      camera.fov = limit(92 - away * 0.43, 47, 82);
-      camera.near = 0.14;
-      // A carrier needs to see the rush over the puck. Keep the blade below
-      // center without pitching the head straight down at the skates.
-      const sight = Math.max(1, 5.5 / Math.max(0.05, away));
-      camera.lookAt(
-        pov.center.x + (p.x - pov.center.x) * sight,
-        0.8,
-        pov.center.z + (p.y - pov.center.z) * sight,
-      );
-      camera.updateProjectionMatrix();
-      return focus;
-    }
-    const duel = station === "Director" ? exchange(frame) : undefined;
-    if (duel) {
+  return {
+    automatic: "Director",
+    fixed: new Set(["Wide", "Overhead", "End zone"]),
+    outside: new Set(["Free", "Wide", "Overhead"]),
+    seats,
+    subjects,
+    seatLabel: "Stands. Drag to turn, pinch or scroll to zoom. Home to follow.",
+    free: {
+      name: "Free",
+      home: { position: [-10, 36, 64], target: [0, 1, 0], fov: 48, radius: 112, floor: 2 },
+    },
+    emphasis: (frame) => limit((Math.abs(frame.puck.x) - 40) / 34, 0, 1),
+    shot(station, frame, aspect, tight) {
+      const p = frame.puck;
+      const view = frameShot(station, p, aspect, tight);
+      view.tracking = { point: [p.x, 1, p.y], margin: [13, 4, 10] };
+      return view;
+    },
+    follow(frame, _id, pov) {
+      const { puck: p } = frame;
+      const x = p.x - pov.center.x,
+        z = p.y - pov.center.z;
+      const distance = Math.hypot(x, z);
+      // A puck carrier still needs to see the rush over the blade.
+      const sight = Math.max(1, 5.5 / Math.max(0.05, distance));
+      return {
+        eye: [pov.center.x, pov.center.y, pov.center.z],
+        target: [pov.center.x + x * sight, 0.8, pov.center.z + z * sight],
+        near: 0.14,
+        fov: limit(92 - distance * 0.43, 47, 82),
+      };
+    },
+    insert(frame, aspect) {
+      const duel = exchange(frame);
+      if (!duel) return;
       const { center, t } = duel;
       const viewY = center.y > 14 ? -1 : 1;
-      camera.position.set(
-        center.x - (center.x > 0 ? 1 : -1) * (13 - t),
-        12,
-        center.y + viewY * (23 - t),
-      );
-      camera.near = 0.4;
-      camera.fov = lens(Math.max(12, 23 / camera.aspect), 26);
-      this.aimed.set(center.x, 3.2, center.y);
-      camera.lookAt(this.aimed);
-      camera.updateProjectionMatrix();
-      this.cut = true;
-      return;
-    }
-    const goal = limit((Math.abs(p.x) - 40) / 34, 0, 1);
-    this.tight = mix(this.tight, goal, fresh ? 1 : 1 - Math.exp(-seconds * 3.1));
-    const v = frameShot(station, p, camera.aspect, this.tight);
-    const speed = fresh ? 1 : 1 - Math.exp(-seconds * 6.2);
-    camera.position.lerp(new Vector3(...v.eye), speed);
-    this.aimed.lerp(new Vector3(...v.target), speed);
-    // Retain the puck on quick reversals and in portrait layouts.
-    this.aimed.x = limit(this.aimed.x, p.x - 13, p.x + 13);
-    this.aimed.z = limit(this.aimed.z, p.y - 10, p.y + 10);
-    if (station === "Wide" || station === "Overhead" || station === "End zone")
-      this.aimed.set(...v.target);
-    camera.near = 1;
-    camera.fov = limit(mix(camera.fov, v.fov / this.zoom, this.seat ? 1 : speed), 6, 115);
-    camera.lookAt(this.aimed);
-    if (this.seat) {
-      camera.rotateY(this.yaw);
-      camera.rotateX(this.pitch);
-    }
-    camera.updateProjectionMatrix();
-  }
-  dispose() {
-    this.free?.dispose();
-    this.free = undefined;
-    this.seat?.dispose();
-    this.seat = undefined;
-    this.canvas.removeEventListener("dblclick", this.reset);
-  }
+      return {
+        eye: [center.x - (center.x > 0 ? 1 : -1) * (13 - t), 12, center.y + viewY * (23 - t)],
+        near: 0.4,
+        fov: lens(Math.max(12, 23 / aspect), 26),
+        target: [center.x, 3.2, center.y],
+      };
+    },
+  };
 }

@@ -14,6 +14,7 @@ const DOUBLE_TAP = { ms: 320, px: 28 };
 export class FreeCamera {
   private readonly controls: OrbitControls;
   private readonly tabIndex: number;
+  private readonly touchAction: string;
   private press: { t: number; x: number; y: number } | null = null;
   private lastTap: { t: number; x: number; y: number } | null = null;
 
@@ -22,6 +23,7 @@ export class FreeCamera {
     private readonly canvas: HTMLCanvasElement,
     private readonly home: FreeView,
   ) {
+    this.touchAction = canvas.style.touchAction;
     this.controls = new OrbitControls(camera, canvas);
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
     this.controls.minDistance = 3;
@@ -80,6 +82,7 @@ export class FreeCamera {
   dispose(): void {
     this.controls.dispose();
     this.canvas.tabIndex = this.tabIndex;
+    this.canvas.style.touchAction = this.touchAction;
     this.canvas.removeEventListener("pointerdown", this.handleDown);
     this.canvas.removeEventListener("pointerup", this.handleUp);
     this.canvas.removeEventListener("keydown", this.handleKey);

@@ -20,7 +20,13 @@ interface Handlers {
 /** Fingers, mouse and keys on the picture, for a viewer who looks round for themselves. */
 export class LookControls {
   private readonly pointers = new Map<number, { x: number; y: number; dragging: boolean }>();
-  private readonly before: { tabIndex: number; touch: string; hidden: string | null };
+  private readonly before: {
+    tabIndex: number;
+    touch: string;
+    hidden: string | null;
+    role: string | null;
+    label: string | null;
+  };
   /** False while the television cameras have the picture, as in a replay. */
   private active = true;
 
@@ -33,6 +39,8 @@ export class LookControls {
       tabIndex: canvas.tabIndex,
       touch: canvas.style.touchAction,
       hidden: canvas.getAttribute("aria-hidden"),
+      role: canvas.getAttribute("role"),
+      label: canvas.getAttribute("aria-label"),
     };
     canvas.tabIndex = 0;
     canvas.style.touchAction = "none";
@@ -118,8 +126,10 @@ export class LookControls {
     const { canvas, before } = this;
     canvas.tabIndex = before.tabIndex;
     canvas.style.touchAction = before.touch;
-    canvas.removeAttribute("role");
-    canvas.removeAttribute("aria-label");
+    if (before.role !== null) canvas.setAttribute("role", before.role);
+    else canvas.removeAttribute("role");
+    if (before.label !== null) canvas.setAttribute("aria-label", before.label);
+    else canvas.removeAttribute("aria-label");
     if (before.hidden !== null) canvas.setAttribute("aria-hidden", before.hidden);
     canvas.removeEventListener("pointerdown", this.handleDown);
     canvas.removeEventListener("pointermove", this.handleMove);

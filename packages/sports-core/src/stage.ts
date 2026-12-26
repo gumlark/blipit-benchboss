@@ -11,3 +11,4 @@ export type { Vec3 } from "./stage/coordinates";
 export { crestPath } from "./crests";
 export * from "./stage/crowd";
 export { pick, seedOf } from "./stage/scenery";
+export * from "./stage/Director";

@@ -2,12 +2,12 @@ import { expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
 import { makeLeague } from "@blipit/league";
 import { frame, start, step } from "@blipit/engine";
-import { FrameGovernor, jointsOf } from "@blipit/sports-core/stage";
-import { frameShot, sample } from "./director";
+import { FrameGovernor, jointsOf, selectCamera } from "@blipit/sports-core/stage";
+import { frameShot, sample, hockeyCameras } from "./director";
 import { skating } from "./skate";
 import { exchange, official, called, penaltyBox } from "./crew";
 import { rim } from "./rink";
-import { cameraChoices, cameras, seats } from "./cameras";
+import { cameraChoices, cameras, seats, namedView } from "./cameras";
 
 it("uses the snapshot without changing live statistics or extending a jump", () => {
   const [away, home] = makeLeague();
@@ -163,4 +163,29 @@ it("offers distinct spectator tiers and all eight sections with a clear route to
     places.add(shot.eye.join(","));
   }
   expect(places.size).toEqual(seats.size);
+});
+
+it("keeps named eyes on their own player while a role follows the substitute and the director selects a fight", () => {
+  const [away, home] = makeLeague(),
+    g = start(away, home, "director");
+  step(g);
+  const f = frame(g),
+    adapter = hockeyCameras([away, home]);
+  const positions = new Map(
+    g.players.map((player) => [player.i, { player, center: new Vector3(player.x, 5, player.y) }]),
+  );
+  const choose = (name: string) => selectCamera(adapter, name, f, positions, 16 / 9, 0);
+  const initial = f.players.find((a) => a.side === 1 && a.slot >= 18)!;
+  const original = initial.i,
+    sub = original === 38 ? 39 : 38;
+  expect(choose("Home goalie")).toMatchObject({ kind: "subject", id: original });
+  initial.i = sub;
+  initial.slot = sub - 20;
+  expect(choose("Home goalie")).toMatchObject({ kind: "subject", id: sub });
+  expect(choose(namedView(home, original - 20))).toMatchObject({ kind: "subject", id: original });
+  f.fight = { a: 0, b: 20, until: f.tick + 20 };
+  expect(choose("Director")).toMatchObject({ kind: "insert", shot: { near: 0.4 } });
+  expect(choose("Seat · center")).toMatchObject({ kind: "seat" });
+  expect(choose("Wide")).toMatchObject({ kind: "fixed" });
+  expect(choose(namedView(away, 0))).toMatchObject({ kind: "subject", id: 0 });
 });

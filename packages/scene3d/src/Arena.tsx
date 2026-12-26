@@ -10,17 +10,25 @@ import {
 } from "three";
 import type { Team } from "@blipit/league";
 import type { Actor, Frame } from "@blipit/engine";
-import { artwork, Faces, Venue, lightStage, type Vec3 } from "@blipit/sports-core/stage";
+import {
+  artwork,
+  CameraDirector,
+  Faces,
+  Venue,
+  lightStage,
+  type Vec3,
+} from "@blipit/sports-core/stage";
 import { athlete } from "./kit";
 import { board } from "./screen";
 import { handCam } from "./firstPerson";
 import { limit } from "./skate";
 import { exchange, official, called, penaltyBox } from "./crew";
 import { rink } from "./rink";
-import { Director, sample, type Eyes } from "./director";
+import { hockeyCameras, sample, type Eyes } from "./director";
 
 type Props = {
   frame: Frame;
+  still?: {eye:Vec3;target:Vec3;fov:number};
   teams: readonly Team[];
   camera: string;
   quality: "Auto" | "High" | "Low";
@@ -63,7 +71,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
   if (!camera.parent) scene.add(camera);
   lightStage(scene);
   const faces = new Faces();
-  const director = new Director(camera, canvas, teams, stage.invalidate);
+  const director = new CameraDirector(camera, canvas, hockeyCameras(teams), stage.invalidate);
   const group = new Group();
   const puck = new Mesh(
     new CylinderGeometry(0.22, 0.22, 0.126, 16),
@@ -287,6 +295,11 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
     locator.visible = looking || crowded || mode === "Wide" || mode === "Overhead";
     ring.visible = !locator.visible;
+    if(options.still){
+      const {eye,target,fov}=options.still;
+      camera.position.set(...eye);camera.lookAt(...target);camera.fov=fov;camera.updateProjectionMatrix();
+      locator.visible=ring.visible=false;
+    }
     if (locator.visible) {
       locator.material.color.set(hot ? 0xdb402f : 0x00618d);
       locator.quaternion.copy(camera.quaternion);
