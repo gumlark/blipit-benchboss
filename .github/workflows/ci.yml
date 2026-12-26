@@ -48,7 +48,13 @@ jobs:
           retention-days: 1
 
   browser:
+    name: ${{ matrix.suite }} on ${{ matrix.profile }}
     needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [accessibility, gameplay]
+        profile: [desktop, phone]
     if: github.event.action != 'closed' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -67,14 +73,16 @@ jobs:
         with:
           name: ice-build
           path: dist
-      - name: Accessibility on desktop and phone
-        run: node .yarn/releases/yarn-4.19.0.cjs test:a11y
+      - name: Accessibility
+        if: matrix.suite == 'accessibility'
+        run: node .yarn/releases/yarn-4.19.0.cjs test:a11y --project=${{ matrix.profile }}
       - name: Gameplay, leagues and editor
-        run: node .yarn/releases/yarn-4.19.0.cjs e2e --grep-invert '@accessibility'
+        if: matrix.suite == 'gameplay'
+        run: node .yarn/releases/yarn-4.19.0.cjs e2e --project=${{ matrix.profile }} --grep-invert '@accessibility'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-failures
+          name: browser-failures-${{ matrix.profile }}-${{ matrix.suite }}
           path: |
             test-results/
             playwright-report/

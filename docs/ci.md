@@ -2,7 +2,7 @@
 
 The CI workflow checks pushes to main, pull requests and manual runs. Draft pull requests run formatting, ESLint, the sports-core workspace build, TypeScript, unit tests with coverage, and the production build. Marking a pull request ready for review adds browser tests. New commits and transitions to draft or closed cancel obsolete pull request runs. Editing the title or description only reruns the lightweight description check.
 
-The browser job runs the production output from the same workflow run inside the Playwright 1.58.2 Noble container. When upgrading @playwright/test, change the image tag to the matching version in the same pull request. Browser diagnostics are retained for seven days on failure. The build artifact expires after one day. The coverage artifact expires after seven days. These workflows have read-only repository access or no token permissions and contain no deployment steps.
+Four browser jobs run the same production build inside the Playwright 1.58.2 Noble container. Each device profile runs accessibility and the remaining journeys separately so one failure leaves the other three results available. Each job retains its own traces. When upgrading @playwright/test, change the image tag to the matching version in the same pull request. Browser diagnostics are retained for seven days on failure. The build artifact expires after one day. The coverage artifact expires after seven days. These workflows have read-only repository access or no token permissions and contain no deployment steps.
 
 ## Running the checks locally
 
