@@ -53,7 +53,7 @@ The original penalty shot switched to the draw lens just before release. The cor
 
 Accessibility checks covered keyboard actions, reduced-motion policy, error announcements, long labels and narrow layouts. Native Chrome is not a physical touchscreen or a screen reader. Local Docker stopped responding during verification. The pinned browser and axe workflow remains enabled on GitHub.
 
-## Goal-line and replay checks for c5d9f03
+## Goal-line and replay checks for a3d5d68
 
 The earlier loose-puck overlap led to a second spacing pass. See the tick-level follow-up in [realism.md](realism.md). This entry concerns display timing only.
 
