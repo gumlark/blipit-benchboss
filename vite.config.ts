@@ -1,9 +1,85 @@
-import react from "@vitejs/plugin-react"
-import {defineConfig} from "vitest/config"
-import {VitePWA} from "vite-plugin-pwa"
-export default defineConfig({
-plugins:[react(),VitePWA({strategies:"injectManifest",srcDir:"src",filename:"sw.ts",injectRegister:false,manifest:false,injectManifest:{globPatterns:["**/*.{js,css,html,svg,webmanifest,woff2,png,jpg,webp}","voices/**/*.{mp3,json}","big-chew.mp3","arena-files.json"],globIgnores:["people/**","assets/arena-*","assets/three-*"],maximumFileSizeToCacheInBytes:6000000}})],
-build:{rollupOptions:{output:{onlyExplicitManualChunks:true,manualChunks(id){if(id.includes('/node_modules/three/'))return 'three';if(id.includes('/packages/scene3d/src/')&&!id.endsWith('cameras.ts')&&!id.endsWith('coverage.ts')||id.includes('/sports-core/src/stage'))return 'arena'}}}},
-test:{coverage:{provider:"v8",include:["packages/*/src/**/*.{ts,tsx}","src/**/*.{ts,tsx}"],exclude:["**/*.test.ts","**/dist/**"],reporter:["text-summary","html","json-summary"]},include:["packages/*/src/**/*.test.ts","src/**/*.test.ts","fixtures/**/*.test.ts"]}
-})
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+import { VitePWA } from "vite-plugin-pwa";
+import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import type { Plugin } from "vite";
+import { arenaFiles } from "./src/arenaOffline";
 
+// Read final Rollup filenames, including their content hashes. Write this
+// build's list over the public development inventory in the output only.
+const arenaManifest: Plugin = {
+  name: "ice-arena-files",
+  apply: "build",
+  generateBundle(_, bundle) {
+    const chunks = Object.keys(bundle)
+      .filter((path) => /^assets\/(arena|three)-.*\.js$/.test(path))
+      .map((path) => "/" + path);
+    const people = readdirSync("public/people", { recursive: true })
+      .filter((path) => /\.(bin|glb|webp)$/.test(path))
+      .map((path) => "/people/" + path.replaceAll("\\", "/"));
+    this.emitFile({
+      type: "asset",
+      fileName: "arena-files.json",
+      source: JSON.stringify(arenaFiles([...chunks, ...people])),
+    });
+  },
+};
+// The offline manager can check files against this release even if the
+// active worker still has a prior voice manifest.
+const audio = readdirSync("public/voices")
+  .filter((n) => /\.mp3$|^manifest\.json$/.test(n))
+  .map((name) => {
+    const path = "/voices/" + name;
+    const bytes = readFileSync("public" + path);
+    return { path, bytes: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") };
+  });
+export default defineConfig({
+  define: { __ICE_AUDIO__: JSON.stringify(audio) },
+  plugins: [
+    react(),
+    arenaManifest,
+    VitePWA({
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
+      injectRegister: false,
+      manifest: false,
+      injectManifest: {
+        globPatterns: [
+          "**/*.{js,css,html,svg,webmanifest,woff2,png,jpg,webp}",
+          "big-chew.mp3",
+          "arena-files.json",
+        ],
+        globIgnores: ["people/**", "assets/arena-*", "assets/three-*"],
+        maximumFileSizeToCacheInBytes: 6000000,
+      },
+    }),
+  ],
+  build: {
+    rollupOptions: {
+      output: {
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (id.includes("/node_modules/three/")) return "three";
+          if (
+            (id.includes("/packages/scene3d/src/") &&
+              !id.endsWith("cameras.ts") &&
+              !id.endsWith("coverage.ts")) ||
+            id.includes("/sports-core/src/stage")
+          )
+            return "arena";
+        },
+      },
+    },
+  },
+  test: {
+    coverage: {
+      provider: "v8",
+      include: ["packages/*/src/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
+      exclude: ["**/*.test.ts", "**/dist/**"],
+      reporter: ["text-summary", "html", "json-summary"],
+    },
+    include: ["packages/*/src/**/*.test.ts", "src/**/*.test.ts", "fixtures/**/*.test.ts"],
+  },
+});
