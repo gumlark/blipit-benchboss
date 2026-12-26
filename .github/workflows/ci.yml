@@ -1,18 +1,79 @@
-name: ci
-
+name: CI
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .nvmrc
       - run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
-      - run: node .yarn/releases/yarn-4.19.0.cjs test
+      - run: node .yarn/releases/yarn-4.19.0.cjs format:check
+      - run: node .yarn/releases/yarn-4.19.0.cjs lint
+      - run: node .yarn/releases/yarn-4.19.0.cjs workspace @blipit/sports-core build
       - run: node .yarn/releases/yarn-4.19.0.cjs typecheck
+      - run: node .yarn/releases/yarn-4.19.0.cjs test:coverage
       - run: node .yarn/releases/yarn-4.19.0.cjs build
+      - uses: actions/upload-artifact@v4
+        if: always() && !cancelled()
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: success() && !github.event.pull_request.draft
+        with:
+          name: ice-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  browser:
+    needs: check
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
+      - uses: actions/download-artifact@v4
+        with:
+          name: ice-build
+          path: dist
+      - run: node .yarn/releases/yarn-4.19.0.cjs e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failures
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
