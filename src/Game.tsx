@@ -811,12 +811,14 @@ export function Match({
                     ? "Delayed penalty"
                     : g.offside >= 0
                       ? "Delayed offside"
-                      : g.stoppage ||
-                        (g.puck.owner < 0
-                          ? "Loose puck"
-                          : info(g, g.puck.owner).name +
-                            " · " +
-                            g.teams[+(g.puck.owner >= 20)].abbr)}
+                      : g.stoppage === "Goal · center ice"
+                        ? "Goal · Faceoff at center ice"
+                        : g.stoppage ||
+                          (g.puck.owner < 0
+                            ? "Loose puck"
+                            : info(g, g.puck.owner).name +
+                              " · " +
+                              g.teams[+(g.puck.owner >= 20)].abbr)}
             </b>
             <small>Seed {g.seed}</small>
           </div>
@@ -909,7 +911,7 @@ export function Match({
               ))}
             </select>
           </div>
-          <div className="feed-body">
+          <div className="feed-body" role="region" aria-label="Play-by-play events" tabIndex={0}>
             {filtered.map((e, i) => (
               <div className={"event " + e.kind} key={i}>
                 <small>
