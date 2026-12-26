@@ -96,6 +96,12 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await expect(radio("3D")).toBeChecked();
     await expect(button(p, "Download 3D for offline play")).toHaveAttribute("type", "button");
     await scan(p, "exhibition offline controls");
+    if (p.viewportSize()!.width <= 680) {
+      const swap = button(p, "Swap home and away");
+      await expect(swap).toBeInViewport({ ratio: 1 });
+      const header = await p.getByRole("banner").boundingBox();
+      expect((await swap.boundingBox())!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+    }
     await radio("Radio").check();
     await expect(button(p, "Download 3D for offline play")).toHaveCount(0);
     await expect(p.getByLabel("Announcers")).toHaveValue("Radio");

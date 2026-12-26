@@ -82,15 +82,17 @@ function IconButton(props: React.ComponentPropsWithoutRef<"button">) {
   const { replay, panelId } = React.useContext(Controls);
   const label = props["aria-label"];
   const name =
-    label === "Replay the last play"
-      ? replay
-        ? "Return to live"
-        : "Replay"
-      : label === "Skip to the end of this play"
+    label === "Skip the introductions"
+      ? "Skip intro and start play"
+      : label === "Replay the last play"
         ? replay
-          ? "End replay"
-          : "Next play"
-        : label;
+          ? "Return to live"
+          : "Replay"
+        : label === "Skip to the end of this play"
+          ? replay
+            ? "End replay"
+            : "Next play"
+          : label;
   return (
     <button
       {...props}

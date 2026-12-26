@@ -31,6 +31,9 @@ main.wrap {
   height: 46px;
   background: #102d44;
 }
+.matchup .swap span {
+  display: none;
+}
 .matchup .team-badge strong {
   font-size: 2.2rem;
 }
@@ -222,9 +225,16 @@ main.wrap {
     grid-template-columns: 1fr;
   }
   .matchup .swap {
-    left: auto;
-    right: 2%;
-    transform: translateY(-50%);
+    position: static;
+    transform: none;
+    border-radius: 0.65rem;
+    width: 100%;
+    height: auto;
+    min-height: 46px;
+    padding: 0.5rem;
+  }
+  .matchup .swap span {
+    display: inline;
   }
   .matchup .card {
     padding: 1.25rem;

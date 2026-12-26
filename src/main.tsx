@@ -294,7 +294,8 @@ function Setup({
           aria-label="Swap home and away"
           onClick={() => setPair([...pair].reverse())}
         >
-          <ArrowLeftRight size={19} />
+          <ArrowLeftRight size={19} aria-hidden="true" />
+          <span>Swap home and away</span>
         </button>
       </div>
       {same && <StatusBanner variant="warn">Choose two different clubs.</StatusBanner>}

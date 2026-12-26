@@ -29,7 +29,7 @@ function control(game: Game, view: Prefs["view"]) {
     }),
   );
   const buttons = html.match(
-    /<button[^>]*aria-label="(?:Next play|Skip the introductions)"[^>]*>/g,
+    /<button[^>]*aria-label="(?:Next play|Skip the introductions|Skip intro and start play)"[^>]*>/g,
   );
   expect(buttons).toHaveLength(1);
   return buttons![0];
@@ -41,7 +41,13 @@ it.each(["Classic", "Radio", "3D"] as const)(
     const [away, home] = makeLeague();
     const g = start(away, home, "winter0", { managed: 0 });
     const opening = control(g, view);
-    expect(opening).toContain(view === "Classic" ? "Next play" : "Skip the introductions");
+    expect(opening).toContain(
+      view === "Classic"
+        ? "Next play"
+        : view === "3D"
+          ? "Skip intro and start play"
+          : "Skip the introductions",
+    );
     expect(opening).not.toContain("disabled");
     for (let i = 0; i < 100 && !g.prompt; i++) step(g);
     expect(g.prompt).toBe("Opening strategy");
