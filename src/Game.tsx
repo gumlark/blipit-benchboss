@@ -31,7 +31,8 @@ import { cameraChoices } from "@blipit/scene3d/cameras";
 import { clock, keyAction, Tape, useOutOfSight } from "@blipit/sports-core/playback";
 import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports-core/ui";
 import { Rink } from "./Board";
-import { careers, Totals, period, Scoring, Score } from "./Records";
+import { period, Scoring, Score } from "./Records";
+import { LiveStats, PlayerDetails, previousTotals, type Scope } from "./LiveStats";
 import { Bench, choices, promptPatch } from "./Coach";
 import type { RecordGame, Slot, Prefs } from "./store";
 const Arena = React.lazy(() =>
@@ -99,7 +100,7 @@ export function Match({
   const [camera, cam] = React.useState("Director"),
     [caption, say] = React.useState(""),
     [count, second] = React.useState(10),
-    [stats, showStats] = React.useState(0),
+    [stats, showStats] = React.useState<Side>(0),
     [filter, setFilter] = React.useState("Key plays");
   const [pos, seek] = React.useState(0),
     [clips, showClips] = React.useState<Frame[]>([]),
@@ -115,7 +116,7 @@ export function Match({
   const screen = React.useRef<HTMLDivElement>(null),
     note = React.useRef<Notification | null>(null);
   const last = React.useRef({ save, slot, done, prefs: p }),
-    [tab, select] = React.useState("Live");
+    [tab, select] = React.useState<Scope>("Live");
   last.current = { save, slot, done, prefs: p };
   const replay = clips.length > 0,
     f = clips[pos] ?? view;
@@ -384,7 +385,7 @@ export function Match({
     window.addEventListener("orientationchange", align);
     return () => window.removeEventListener("orientationchange", align);
   }, [tv]);
-  const [all, team] = [g.events, g.teams[stats]];
+  const all = g.events;
   const filtered = (replay ? all.filter((e) => e.tick <= f.tick) : all)
     .filter(
       (e) =>
@@ -395,8 +396,12 @@ export function Match({
     )
     .slice(-logCount)
     .reverse();
-  const history = React.useMemo(() => (tab === "Career" ? careers(records) : []), [records, tab]);
   const selected = popup.startsWith("player:") ? +popup.split(":")[1] : -1;
+  const showHistory = tab === "Career" || selected >= 0;
+  const previous = React.useMemo(
+    () => (showHistory ? previousTotals(records, g.id) : undefined),
+    [records, g.id, showHistory],
+  );
   const prompt = g.prompt ? choices[g.prompt] : null;
   const tools = (
     <div className="game-tools row">
@@ -752,52 +757,29 @@ export function Match({
         </section>
       </div>
       {!replay && (
-        <details open>
-          <summary>Player stats</summary>
-          <div className="row between">
-            <Segments
-              label="Team stats"
-              values={g.teams.map((t) => t.name)}
-              value={team.name}
-              change={(name) => showStats(g.teams.findIndex((t) => t.name === name))}
-            />
-            <Segments
-              label="Player totals"
-              values={["Live", "Career"]}
-              value={tab}
-              change={select}
-            />
-          </div>
-          <Totals
-            rows={
-              tab === "Live"
-                ? team.players.slice(0, 20).map((p, i) => ({ p, v: g.stats[stats * 20 + i] }))
-                : history.filter((x) => x.club === team.id)
-            }
-            select={(pl) => {
-              const i = team.players.slice(0, 20).findIndex((p) => p.id === pl.id);
-              if (i >= 0) open("player:" + (stats * 20 + i));
-              else go("/stats/players/" + pl.id);
-            }}
-          />
-        </details>
+        <LiveStats
+          game={g}
+          side={stats}
+          changeSide={showStats}
+          scope={tab}
+          changeScope={select}
+          previous={previous}
+          onPlayer={(i) => open("player:" + i)}
+        />
       )}
       {popup && (
         <Dialog title={selected >= 0 ? info(g, selected).name : popup} onClose={() => open("")}>
           {selected >= 0 ? (
             <>
-              <b>{g.players[selected].trace}</b>
-              <p>
-                Energy {Math.round(100 * g.players[selected].energy)}% · Previous task{" "}
-                {g.players[selected].memory} · Reaction {g.players[selected].reaction * 0.2} s
-              </p>
-              <p>
-                {g.stats[selected].goals} goals · {g.stats[selected].assists} assists ·{" "}
-                {clock(g.stats[selected].toi)} on ice
-              </p>
-              <button onClick={() => go("/stats/players/" + info(g, selected).id)}>
-                Career stats
-              </button>
+              <PlayerDetails game={g} index={selected} initial={tab} previous={previous} />
+              <div className="row between">
+                <button onClick={() => open("")}>{over ? "Back to recap" : "Back to game"}</button>
+                {over && (
+                  <button onClick={() => go("/stats/players/" + info(g, selected).id)}>
+                    Career stats
+                  </button>
+                )}
+              </div>
             </>
           ) : popup === "Manager Mode" ? (
             <Bench g={g} season={!!slot.seasonId} prefs={p} update={update} changed={change} />
