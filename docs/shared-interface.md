@@ -28,9 +28,9 @@ Paths below start in `src` unless indicated.
 
 ## Pending work and remaining differences
 
-1. **Protect progress across devices and browser failures.** Legends exposes a standalone recovery page and a backup link in header settings. Dynasty has local conflict checks, history repair and an error boundary. It still needs a user-controlled export, validated restore and recovery path that works if the main interface cannot open.
+1. **Test real devices.** The standalone /recover.html page and settings link export and validate a .blipit file, keeping the original library available. Repeat the isolated browser checks on physical devices.
 2. **Help users free space before losing a save.** Legends has a Free up space dialog. Dynasty offers download removal and individual save deletion. A combined storage summary with estimated savings and a safe route back to a rejected save would close the gap. Installation instructions are in Help.
-3. **Adopt the pending Core 0.6 interfaces.** The 0.5.1 baseline has a local help index, search and article navigation, plus local preview controls. The upstream 0.6 work introduces `HelpReader`, `LookControls` and `useLookControls`. Track adoption separately from the published 0.5.1 baseline. Preserve hockey writing, gear-specific framing, fallback artwork and draft state.
+3. **Keep the Core adapters aligned.** The published HelpReader, LookControls and useLookControls now serve the guide and both editors. Preserve hockey writing, equipment framing and drafts. [Wizard review](wizard-parity.md) and [forms review](forms-parity.md) compare the remaining differences.
 4. **Reduce general-purpose duplication.** The team step navigation and field descriptions, undo history, division swap traversal and save-name form are reusable across sports. Core's linear `Steps` alone cannot express the saved-team navigation. Compare these interactions before extracting them. Keep club eligibility, player roles and playoff rules in Dynasty. The six-channel mixer already serves both Settings and TV, so a second volume bar would duplicate controls.
 
 ## Verification scope
