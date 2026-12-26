@@ -215,6 +215,58 @@ describe("legal line changes", () => {
 });
 
 describe("long-shift relief", () => {
+  it("commits one overdue change with cover, then recalls the skater against a dangerous entry", () => {
+    const { g } = situation();
+    g.line[0] = 1;
+    Object.assign(g.puck, { x: -6, owner: 20 });
+    for (const i of [0, 1])
+      Object.assign(g.players[i], { x: 5, y: 3, shift: 600, replacement: i + 3 });
+    for (const i of [12, 13]) g.players[i].x = -22;
+    units(g, 0);
+    expect(g.players[0].replacement).toBe(3);
+    expect(g.players[1].replacement).toBeUndefined();
+    g.puck.x = -30;
+    for (const i of [12, 13]) g.players[i].x = -51;
+    units(g, 0);
+    expect(g.players[0].replacement).toBeUndefined();
+    g.players[0].replacement = 3;
+    Object.assign(g.puck, { owner: -1 });
+    g.last = 1;
+    g.intended = 12;
+    g.flight = "pass";
+    units(g, 0);
+    expect(g.players[0].replacement).toBe(3);
+    g.intended = 0;
+    units(g, 0);
+    expect(g.players[0].replacement).toBeUndefined();
+  });
+  it("sends a fresh penalty-killing group at the first draw if a named defender is overdue", () => {
+    const { g } = situation();
+    g.teams[0].units.pk = [3, 4, 12, 13];
+    g.players[12].shift = 610;
+    assess(g, 1, "Minor", "Tripping");
+    lineUp(g);
+    expect(g.active[0]).not.toContain(12);
+    expect(g.active[0]).not.toContain(1);
+    expect(g.active[0]).toHaveLength(5);
+    expect(g.alternate?.[0]).toBe(true);
+  });
+  it.each([
+    [93, 1, 15],
+    [481, 0, 15],
+    [881, 1, 23],
+  ])("relieves the former four-minute shift in clubs-%i, flip %i, slot %i", (pair, flip, slot) => {
+    const teams = makeLeague("clubs-" + pair, 2, "Mix", 80);
+    const g = start(teams[flip], teams[1 - flip], "realism-" + pair);
+    let longest = 0;
+    while (g.phase !== "final" && g.tick < 26000) {
+      step(g);
+      longest = Math.max(longest, g.players[slot].shift);
+    }
+    expect(g.phase).toBe("final");
+    expect(longest).toBeGreaterThan(0);
+    expect(longest / 5).toBeLessThan(180);
+  });
   it("finishes an overdue OT relief call through the gate with the coach's line and pair", () => {
     const { g } = situation();
     g.period = 4;

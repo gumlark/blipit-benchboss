@@ -5,6 +5,7 @@ import { aroundCage, retrieval } from "./goalie";
 
 const gate = (s: Side) => ({ x: s === 0 ? -18 : 18, y: -40 });
 const isSkater = (i: number) => i % 20 < 18;
+const extendedShift = 90 * 5;
 export function restrict(p: XY, limit = 0) {
   const a = Math.max(0, Math.abs(p.x) - 72),
     b = Math.max(0, Math.abs(p.y) - 14.5),
@@ -46,6 +47,16 @@ function targetUnit(g: Game, s: Side, n: number, alternate = g.alternate?.[s]) {
     for (let k = 0; k < 18 && desired.length < n; k++) offer((start + k) % 18);
   }
   return desired.slice(0, n);
+}
+
+// A called unit can still be on the ice if a turnover interrupted the
+// previous change. Prefer the special unit that keeps fewer overdue skaters.
+function chooseSpecial(g: Game, s: Side, n: number, skaters: number[], relief: boolean) {
+  const overdue = skaters.filter((i) => g.players[i].shift >= extendedShift);
+  if (!overdue.length) return relief;
+  const overlap = (alternate: boolean) =>
+    targetUnit(g, s, n, alternate).filter((i) => overdue.includes(i)).length;
+  return overlap(relief) > overlap(!relief) ? !relief : relief;
 }
 function enter(g: Game, i: number, box = false) {
   const p = g.players[i],
@@ -101,7 +112,10 @@ export function units(g: Game, s: Side, draw = false) {
   const newSituation = draw && special && (!old.length || old.length !== n + Number(!pulled));
   if (newSituation) {
     g.alternate ??= [false, false];
-    g.alternate[s] = false;
+    g.alternate[s] =
+      !protectedDraw &&
+      g.strength[s] < g.strength[opp(s)] &&
+      chooseSpecial(g, s, n, skaters, false);
     g.changed[s] = g.tick;
   }
   const rotate =
@@ -122,17 +136,7 @@ export function units(g: Game, s: Side, draw = false) {
     const callChanged = line !== g.line[s] || pair !== g.pair[s];
     g.line[s] = line;
     g.pair[s] = pair;
-    let alternate = special && !g.alternate[s];
-    if (special) {
-      // A relief call is only a plan. If the exhausted unit is still on the
-      // ice, do not recall it by the clock before anyone reached the gate.
-      const overdue = skaters.filter((i) => g.players[i].shift >= 450);
-      if (overdue.length) {
-        const overlap = (useRelief: boolean) =>
-          targetUnit(g, s, n, useRelief).filter((i) => overdue.includes(i)).length;
-        if (overlap(alternate) > overlap(!alternate)) alternate = !alternate;
-      }
-    }
+    const alternate = special && chooseSpecial(g, s, n, skaters, !g.alternate[s]);
     const unitChanged = alternate !== g.alternate[s];
     g.alternate[s] = alternate;
     if (special ? unitChanged || (alternate && callChanged) : callChanged) {
@@ -212,6 +216,7 @@ export function units(g: Game, s: Side, draw = false) {
   const outgoing = next.filter((i) => !desired.includes(i) && isSkater(i));
   const missing = desired.filter((i) => !next.includes(i));
   const inTransit = new Set<number>();
+  let committed = false;
   for (let k = 0; k < next.length; k++) {
     const p = g.players[next[k]],
       j = p.replacement;
@@ -233,9 +238,30 @@ export function units(g: Game, s: Side, draw = false) {
     // reaching our gate. A committed skater close to the boards finishes.
     const distance = dist(p, gate(s));
     if (isSkater(p.i) && isSkater(j) && !owned && g.puck.x * d < 0 && distance > 14) {
-      p.replacement = undefined;
-      p.next = g.tick;
-      continue;
+      // Let one overdue player finish a covered change through neutral ice
+      // or a teammate's loose pass. Turning back on every pass can trap a
+      // skater for several shifts. A dangerous rush still takes precedence.
+      const depth = g.puck.x * d;
+      const safe =
+        depth >= -25 || (carrier < 0 && g.last >= 0 && side(g.last) === s && g.flight === "pass");
+      const covered =
+        !committed &&
+        p.shift >= extendedShift &&
+        safe &&
+        g.flight !== "shot" &&
+        g.flight !== "rebound" &&
+        next.filter(
+          (id) =>
+            isSkater(id) &&
+            g.players[id].replacement === undefined &&
+            g.players[id].x * d <= depth + 5,
+        ).length >= 2;
+      if (!covered) {
+        p.replacement = undefined;
+        p.next = g.tick;
+        continue;
+      }
+      committed = true;
     }
     inTransit.add(j);
     if (distance > 4.8) continue;

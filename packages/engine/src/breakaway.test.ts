@@ -252,12 +252,14 @@ it("rejects malformed persisted shooters, goals from the future and foreign prio
   expect(validApproach({ ...g, wait: 200 })).toBe(false);
 });
 
-it.each(["rush-31", "rush-3", "rush-94"])(
+it.each(["rush-31", "rush-3", "rush-44"])(
   "replays %s from real setup, release and goal checkpoints with identical clocks, workload and events",
   (seed) => {
     const [a, b] = makeLeague();
     // Different save choices changed the ending of full-length rush-3.
     // This clock still reaches the same five-round result on that seed.
+    // Full-length rush-44 now supplies a four-round shootout. The initial
+    // rush-94 and rush-3 games still exercise full replays in goalie.test.ts.
     const g = start(a, b, seed, seed === "rush-3" ? { periodSeconds: 49, otSeconds: 6 } : {}),
       shootout = seed !== "rush-31";
     advance(g, (g) => g.approach?.kind === (shootout ? "shootout" : "penaltyShot"), 21000);

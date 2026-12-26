@@ -176,12 +176,13 @@ it("keeps the goalie on the ice until an outlet has been released and honors a d
 
 // Retain the original regulation clocks and seeds from the overtime and
 // shootout regressions even as different saves change their endings. Pair
-// 54, swapped venues, also exercises a goalie clearance reaching the net.
-it.each(["rush-3", "realism-959", "realism-54"])(
+// 54 uses swapped venues. Pair 16 exercises a goalie clearance on target.
+it.each(["rush-3", "rush-94", "realism-959", "realism-54", "realism-16"])(
   "resumes %s from live goalie control behind the net through the full-length final",
   (seed) => {
-    const [a, b] =
-      seed === "rush-3" ? makeLeague() : makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80);
+    const [a, b] = seed.startsWith("rush-")
+      ? makeLeague()
+      : makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80);
     const g = seed === "realism-54" ? start(b, a, seed) : start(a, b, seed);
     const behind = () => g.puck.owner % 20 >= 18 && g.puck.x * dir(g, side(g.puck.owner)) < -89;
     while (g.phase !== "final" && g.tick < 22000 && !behind()) step(g);
@@ -191,7 +192,7 @@ it.each(["rush-3", "realism-959", "realism-54"])(
     expect(g.phase).toBe("final");
     expect(eventHash(resumed)).toBe(eventHash(g));
     expect(box(resumed)).toEqual(box(g));
-    if (seed === "realism-54")
+    if (seed === "realism-16")
       expect(g.stats.some((s, i) => i % 20 >= 18 && s.shots > 0)).toBe(true);
     expect(g.stats.reduce((n, s) => n + s.shots, 0)).toBe(g.shots[0] + g.shots[1]);
   },
