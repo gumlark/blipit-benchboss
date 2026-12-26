@@ -25,3 +25,7 @@ Each game owns its code and its own copy of these notes. Compare the current sib
 - More, Settings, Manager and Simulation sit in the broadcast area. Choose a seat and Whose eyes preserve the current game. Opening the menu holds a pending coaching decision. The replay camera has its own state so a replay change cannot replace the live view. Announcer preferences follow the viewing source.
 
 Compared the post-intro Ice release with the Legends captures at 390 and 1360 CSS pixels. The phone and desktop header and hero align within two pixels. On December 25 the lead sent the live ba25fcd revision to the Legends session, including the per-channel volume, failed-save and concurrent-tab checks. Each game retains its own sport, palette, CTA copy, views and gameplay cover.
+
+## December 26 handoff
+
+The Ice lead relayed the fullscreen team report, responsive score clearance, post-save focus timing, replay captions and recorded-fragment handoff notes to the Legends update session. See [editor](editor-audit.md), [broadcast layout](late-game-audit.md) and [sound](audio.md). The handoff refers to Ice main 3d1ca2b. The Legends checkout remains read-only, and receipt of a handoff does not establish that Legends has adopted a change.
