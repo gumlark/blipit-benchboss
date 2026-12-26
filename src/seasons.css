@@ -553,3 +553,26 @@ dialog progress {
     border: 2px solid Highlight;
   }
 }
+
+.season-setup .team-parity {
+  display: grid;
+  grid-template-columns: auto minmax(72px, 1fr) auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.season-setup .team-parity input {
+  width: 100%;
+}
+@media (max-width: 24rem) {
+  .season-setup .team-parity {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 0;
+  }
+  .team-parity span:last-child {
+    text-align: end;
+  }
+  .team-parity input {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

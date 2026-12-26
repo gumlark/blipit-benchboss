@@ -154,6 +154,8 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     divisions,
   } = draft;
   const size = days === 60 ? 16 : 8;
+  // Match the Legends labels while retaining hockey's continuous rating spread.
+  const parityLabel = parity <= 25 ? "Lopsided" : parity < 50 ? "Uneven" : "Balanced";
   const steps =
     size === 16 ? ["Format", "Clubs", "Divisions", "Review"] : ["Format", "Clubs", "Review"];
   const review = steps.length - 1;
@@ -409,17 +411,27 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
                   values={themes}
                   change={(theme) => change({ theme })}
                 />
-                <label>
-                  Parity · {parity}%
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={parity}
-                    onChange={(e) => change({ parity: +e.target.value })}
-                  />
-                  <span className="muted">Higher keeps generated clubs closer in ability.</span>
-                </label>
+                <div>
+                  <FieldLabel htmlFor="team-parity">Team parity ({parityLabel})</FieldLabel>
+                  <W.SeedRow className="team-parity">
+                    <span>Lopsided</span>
+                    <W.RangeInput
+                      id="team-parity"
+                      aria-label="Team parity"
+                      aria-valuetext={parityLabel + ", " + parity + "%"}
+                      aria-describedby="parity-hint"
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={parity}
+                      onChange={(e) => change({ parity: +e.target.value })}
+                    />
+                    <span>Balanced</span>
+                  </W.SeedRow>
+                  <FieldHint id="parity-hint">
+                    {parity}% · Higher keeps generated clubs closer in ability.
+                  </FieldHint>
+                </div>
               </>
             )}
           </div>

@@ -487,18 +487,3 @@ main.wrap {
     font-size: 0.76rem;
   }
 }
-
-/* Core steps can span two rows at high text zoom. */
-#ice-main ol:has(> li[aria-current="step"]) {
-  flex-wrap: wrap;
-}
-#ice-main ol:has(> li[aria-current="step"]) li {
-  min-width: 0;
-  flex: 1 1 5.4em;
-  overflow-wrap: anywhere;
-}
-#ice-main ol:has(> li[aria-current="step"]) li button {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}

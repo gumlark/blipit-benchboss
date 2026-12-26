@@ -10,6 +10,11 @@ test(
     await next.click();
     const clubs = page.getByLabel("Autogen seed", { exact: true });
     const season = page.getByLabel("Master seed", { exact: true });
+    const parity = page.getByRole("slider", { name: "Team parity" });
+    await parity.press("Home");
+    await expect(parity).toHaveAttribute("aria-valuetext", "Lopsided, 0%");
+    await parity.press("End");
+    await expect(parity).toHaveAttribute("aria-valuetext", "Balanced, 100%");
     const original = await clubs.inputValue();
     await season.fill("  ");
     await next.click();
