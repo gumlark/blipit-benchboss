@@ -95,7 +95,7 @@ const topics: Topic[] = [
     sections: [
       [
         "Pick your angle",
-        "Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. You can also pick a goalie or another dressed player by name.",
+        "Start a new game in 3D or Radio for the warmup, starting goalies and opening lines. Choose Skip intro or press N to go to the faceoff. Instant goes straight to the result. Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. You can also pick a goalie or another dressed player by name.",
       ],
       [
         "Take a seat",

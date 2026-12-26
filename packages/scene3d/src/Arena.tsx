@@ -33,11 +33,13 @@ import { exchange, official, called, penaltyBox } from "./crew";
 import { rink } from "./rink";
 import { hockeyCameras, sample, type Eyes } from "./director";
 import { reducedView } from "./reducedView";
+import { changedLineup, warmupLens, type Lens, type WarmupShot } from "./warmupLens";
 
 type Props = {
   frame: Frame;
   replayStation?: string;
-  still?: { eye: Vec3; target: Vec3; fov: number };
+  still?: Lens;
+  warmup?: WarmupShot;
   teams: readonly Team[];
   camera: string;
   quality: Quality;
@@ -61,6 +63,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
   scene.add(staff.group);
   let end = cameraEnd(0, initial.frame.puck.x);
   const view = reducedView(hockeyCameras(teams, () => end));
+  const lens = warmupLens();
   const director = new CameraDirector(camera, canvas, view.adapter, stage.invalidate);
   const group = new Group();
   const puck = new Mesh(
@@ -151,8 +154,11 @@ function broadcast(stage: Venue, preferences: () => Props) {
   stage.start((now, dt, dirty) => {
     const options = preferences();
     const next = options.frame;
-    const lineup = next.tick === 0 && current.tick === 0 && next !== current;
-    const reset = lineup || resetShot(current, next);
+    const lineup = changedLineup(current, next);
+    const discontinuity = lineup || resetShot(current, next);
+    const advanced = next.tick !== current.tick;
+    const shot = lens.update(options, advanced, discontinuity);
+    const reset = discontinuity || shot.handoff;
     const cut = view.prepare(
       options.camera,
       options.reduced,
@@ -162,7 +168,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       reset,
     );
     const jumped = reset || cut;
-    const changed = lineup || next.tick !== current.tick;
+    const changed = lineup || advanced || shot.handoff;
     if (changed) {
       if (!jumped && next.score.some((n, i) => n > current.score[i])) {
         side = next.score[0] > current.score[0] ? 0 : 1;
@@ -187,6 +193,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     if (
       idle &&
       !dirty &&
+      !shot.redraw &&
       options.camera === mode &&
       lastReplay === options.replayStation &&
       quality === options.quality &&
@@ -348,7 +355,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const keeperX = f.approach ? f.players.find((a) => a.i === f.approach?.goalie)?.x : undefined;
     end = cameraEnd(end, f.puck.x, jumped, keeperX);
     const switchEnd = end !== priorEnd && ["Goal line", "High slot", "Crease"].includes(station);
-    const focus = director.show(station, f, eyes, jumped || switchEnd, dt);
+    const focus = director.show(station, f, eyes, jumped || switchEnd || shot.leavingStill, dt);
     const person = focus !== undefined ? eyes.get(focus) : undefined;
     const attached = focus !== undefined && person && view.attached(focus, person);
     const pov = attached ? squad.get(focus) : undefined;
@@ -365,8 +372,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
       (f.saveContact?.response === "freeze" && f.tick >= f.saveContact.tick);
     locator.visible = !covered && (looking || crowded || mode === "Wide" || mode === "Overhead");
     ring.visible = !covered && !locator.visible;
-    if (options.still) {
-      const { eye, target, fov } = options.still;
+    const override = lens.sample(alpha);
+    if (override) {
+      const { eye, target, fov } = override;
       camera.position.set(...eye);
       camera.lookAt(...target);
       camera.fov = fov;
@@ -375,7 +383,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     }
     // Preserve the silhouette on wide cameras without oversizing a close-up save.
     puck.scale.setScalar(
-      options.still ? 1 : limit(camera.position.distanceTo(group.position) / 42, 1, 1.85),
+      override ? 1 : limit(camera.position.distanceTo(group.position) / 42, 1, 1.85),
     );
     crowd.detail(detail.richCrowd, camera);
     if (locator.visible) {

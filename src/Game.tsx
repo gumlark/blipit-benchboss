@@ -26,6 +26,8 @@ import {
   type Game,
   type Side,
 } from "@blipit/engine";
+import { useOpening } from "./Opening";
+import { eligible } from "./warmup";
 import { Highlights } from "./Highlights";
 import { captureReplay, newTape, attemptRole } from "./replay";
 import { createBooth } from "@blipit/broadcast";
@@ -339,6 +341,10 @@ export function Match({
     }
   };
   const skip = () => {
+    if (opening.active) {
+      opening.skip();
+      return;
+    }
     if (replay) {
       live();
       return;
@@ -361,7 +367,7 @@ export function Match({
           ...last.current.prefs.audio,
           mode: last.current.prefs.audio.mode,
         });
-        if (!instant) booth.play(g.events[0], g);
+        if (!instant && !eligible(g, p.view, mode)) booth.play(g.events[0], g);
       }
     }
     return () => {
@@ -379,8 +385,20 @@ export function Match({
       amongCrowd: tv && !replay && camera.startsWith("Seat "),
       fast: mode === "Fast",
     });
-    booth.pause(blocked || instant || (replay && !automatic.current));
-  }, [p, booth, tv, camera, mode, blocked, instant, replay]);
+    booth.pause(blocked || instant || (replay && !automatic.current) || (!g.tick && tv && !!panel));
+  }, [p, booth, tv, camera, mode, blocked, instant, replay, panel, !!g.tick]);
+  const opening = useOpening({
+    game: g,
+    frame: view,
+    view: p.view,
+    camera,
+    speed: mode,
+    blocked: blocked || (tv && !!panel),
+    quiet: p.audio.mode === "Off",
+    reduced,
+    booth,
+    screen,
+  });
   React.useEffect(() => {
     if (!g.prompt) return;
     booth.chime();
@@ -400,7 +418,7 @@ export function Match({
   const next = React.useRef(run);
   next.current = run;
   React.useEffect(() => {
-    if (blocked) return;
+    if (blocked || opening.active) return;
     if (replay) {
       const id = setInterval(
         () => {
@@ -467,6 +485,7 @@ export function Match({
     reduced,
     liveCamera,
     view.infraction,
+    opening.active,
     chapter,
   ]);
   React.useEffect(() => {
@@ -728,7 +747,8 @@ export function Match({
           <div ref={screen} className={"picture " + (tv ? "arena" : "")}>
             {tv ? (
               <Arena
-                frame={f}
+                frame={opening.active ? opening.frame : f}
+                warmup={opening.warmup}
                 replayStation={replay ? replayAngle(clips, pos) : undefined}
                 teams={uniforms}
                 camera={camera}
@@ -740,6 +760,7 @@ export function Match({
               <div className="radio">
                 <Volume2 size={48} />
                 <h2>Ice Radio</h2>
+                {opening.card}
                 <p>Jules & Mara · Live from {g.teams[1].city || g.teams[1].name}</p>
               </div>
             ) : (
@@ -748,6 +769,7 @@ export function Match({
             {tv && (
               <Telecast
                 {...{ g, f, camera, paused, replay, over, live }}
+                opening={opening.card}
                 menu={{
                   game: g,
                   paused,

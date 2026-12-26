@@ -126,6 +126,39 @@ function CornerScore({
     </div>
   );
 }
+function OpeningOverlay({ children, captions }: { children: React.ReactNode; captions: string }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [scrollable, allow] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const resize = () => allow(node.clientHeight > 0 && node.scrollHeight > node.clientHeight + 1);
+    const watcher = new ResizeObserver(resize);
+    watcher.observe(node);
+    for (const item of Array.from(node.children)) watcher.observe(item);
+    resize();
+    return () => watcher.disconnect();
+  }, [captions]);
+  return (
+    <div
+      className="opening-stage"
+      role="region"
+      aria-label="Pregame coverage"
+      ref={ref}
+      tabIndex={scrollable ? 0 : undefined}
+    >
+      {children}
+      {captions && (
+        <div className="tv-lower">
+          <div className="tv-subtitles" aria-live="polite">
+            {captions}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 type Props = {
   g: Game;
   f: Frame;
@@ -139,6 +172,7 @@ type Props = {
   live: () => void;
   locked: boolean;
   automatic: boolean;
+  opening?: React.ReactNode;
 };
 export function Telecast({
   g,
@@ -153,6 +187,7 @@ export function Telecast({
   live,
   locked,
   automatic,
+  opening,
 }: Props) {
   const overlay = React.useRef<HTMLDivElement>(null);
   const [focus, keep] = React.useState(false);
@@ -210,19 +245,23 @@ export function Telecast({
       }}
       onBlurCapture={() => keep(false)}
     >
-      {!rinkside || !idle || f.approach ? (
+      {opening ? (
+        !menu.panel && <OpeningOverlay captions={captions}>{opening}</OpeningOverlay>
+      ) : !rinkside || !idle || f.approach ? (
         <CornerScore g={g} f={f} over={over} replay={replay} />
       ) : null}
       {!decision && <Attempt g={g} f={f} />}
-      <img className="watermark" src="/images/logo-mark-white.svg" alt="" draggable={false} />
+      {!opening && (
+        <img className="watermark" src="/images/logo-mark-white.svg" alt="" draggable={false} />
+      )}
       {decision && (
         <div className="bench-choice" hidden={!!menu.panel}>
           {decision}
         </div>
       )}
       <div className="tv-lower">
-        {!decision && note && <div className="call-card">{note}</div>}
-        {!decision && captions && (
+        {!opening && !decision && note && <div className="call-card">{note}</div>}
+        {!opening && !decision && captions && (
           <div className="tv-subtitles" aria-live="polite">
             {captions}
           </div>
