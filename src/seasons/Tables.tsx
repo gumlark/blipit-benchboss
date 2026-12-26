@@ -166,16 +166,19 @@ export function Bracket({ season: s, go }: Detail) {
                   <div className="row">
                     {s.games
                       .filter((f) => f.series === r.id && f.box)
-                      .map((f, i) => (
-                        <button
-                          className="link"
-                          key={f.id}
-                          aria-label={r.title + " game " + (i + 1) + " box score"}
-                          onClick={() => go(root(s) + "/games/" + f.id)}
-                        >
-                          {s.teams[winner(f)].abbr} {resultLabel(f, true)}
-                        </button>
-                      ))}
+                      .map((f, i) => {
+                        const score = s.teams[winner(f)].abbr + " " + resultLabel(f, true);
+                        return (
+                          <button
+                            className="link"
+                            key={f.id}
+                            aria-label={score + " · " + r.title + " game " + (i + 1) + " box score"}
+                            onClick={() => go(root(s) + "/games/" + f.id)}
+                          >
+                            {score}
+                          </button>
+                        );
+                      })}
                   </div>
                 </div>
               ))}
@@ -216,9 +219,49 @@ const sortOptions: Sort[] = [
   "GAA",
   "Shutouts",
 ];
+// Keep the league filters and the club report separate. A player link sets
+// the destination's period before navigation, without changing its URL.
+const periods = ["Regular season", "Playoffs"] as const;
+const reportKey = (s: Season, i: number) => "ice:report:" + s.id + ":" + i;
+const temporary = new Map<string, string>();
+function rememberFilter(key: string, value: string) {
+  try {
+    sessionStorage.setItem(key, value);
+    temporary.delete(key);
+  } catch {
+    temporary.set(key, value);
+  }
+}
+function useFilter<T extends string>(key: string, choices: readonly T[]) {
+  const [value, set] = React.useState<T>(() => {
+    let stored = temporary.get(key);
+    if (stored === undefined) {
+      try {
+        stored = sessionStorage.getItem(key) ?? undefined;
+      } catch {
+        // A private tab may disable storage.
+      }
+    }
+    return choices.find((choice) => choice === stored) ?? choices[0];
+  });
+  function change(next: string) {
+    const choice = choices.find((candidate) => candidate === next);
+    if (!choice) return;
+    set(choice);
+    rememberFilter(key, choice);
+  }
+  return [value, change] as const;
+}
+function openPlayer(s: Season, go: Detail["go"], row: Total, phase: (typeof periods)[number]) {
+  rememberFilter(reportKey(s, row.team), phase);
+  go(playerPath(s, row.team, row.slot));
+}
 export function Leaders({ season: s, go }: Detail) {
-  const [sort, choose] = React.useState<Sort>("Points");
-  const [phase, select] = React.useState("Regular season");
+  const [sort, choose] = useFilter("ice:leaders:sort:" + s.id, sortOptions);
+  const [phase, select] = useFilter(
+    "ice:leaders:period:" + s.id,
+    s.series.length ? periods : (["Regular season"] as const),
+  );
   const rows = React.useMemo(
     () => seasonTotals(s, phase === "Playoffs" ? "playoffs" : "regular"),
     [s, phase],
@@ -259,17 +302,12 @@ export function Leaders({ season: s, go }: Detail) {
       <div className="row between">
         <h2>Season leaders</h2>
         {s.series.length > 0 && (
-          <Segments
-            label="Leaders period"
-            values={["Regular season", "Playoffs"]}
-            value={phase}
-            change={select}
-          />
+          <Segments label="Leaders period" values={periods} value={phase} change={select} />
         )}
       </div>
       <label>
         Category
-        <select value={sort} onChange={(e) => choose(e.target.value as Sort)}>
+        <select value={sort} onChange={(e) => choose(e.target.value)}>
           {sortOptions.map((k) => (
             <option key={k}>{k}</option>
           ))}
@@ -286,7 +324,7 @@ export function Leaders({ season: s, go }: Detail) {
             <div className="season-leader" key={r.team + "-" + r.slot}>
               <span className="muted">{i + 1}</span>
               <Shield team={s.teams[r.team]} />
-              <button className="link" onClick={() => go(playerPath(s, r.team, r.slot))}>
+              <button className="link" onClick={() => openPlayer(s, go, r, phase)}>
                 {r.player.name}
               </button>
               <small>{s.teams[r.team].abbr}</small>
@@ -320,7 +358,7 @@ export function Winner({ season: s, go }: Detail) {
           {team.city} {team.name}
         </h2>
         {mvp && (
-          <button className="link" onClick={() => go(playerPath(s, mvp.team, mvp.slot))}>
+          <button className="link" onClick={() => openPlayer(s, go, mvp, "Playoffs")}>
             <Medal />
             Final MVP · {mvp.player.name}
           </button>
@@ -436,22 +474,7 @@ export function TeamReport({
   seasons: Season[];
 }) {
   const [confirm, show] = React.useState(false);
-  const phaseKey = "ice:report:" + s.id + ":" + index;
-  const [phase, setPhase] = React.useState<string>(() => {
-    try {
-      return sessionStorage.getItem(phaseKey) === "Playoffs" ? "Playoffs" : "Regular season";
-    } catch {
-      return "Regular season";
-    }
-  });
-  const change = (selected: string) => {
-    setPhase(selected);
-    try {
-      sessionStorage.setItem(phaseKey, selected);
-    } catch {
-      /* This page works with session storage disabled. */
-    }
-  };
+  const [phase, change] = useFilter(reportKey(s, index), periods);
   const team = s.teams[index],
     rows = standings(s);
   const recordRow = rows.find((r) => r.team === index);
@@ -517,12 +540,7 @@ export function TeamReport({
           </p>
         )}
       </div>
-      <Segments
-        label="Stats period"
-        values={["Regular season", "Playoffs"]}
-        value={phase}
-        change={change}
-      />
+      <Segments label="Stats period" values={periods} value={phase} change={change} />
       {[false, true]
         .filter((goalie) => roster(goalie).length)
         .map((goalie) => (

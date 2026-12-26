@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true }).first();
 async function start(p: Page, manage = false) {
   await p.goto("/exhibition/new");
@@ -126,20 +127,74 @@ test("installed shell can open a new exhibition offline", async ({ page: p, cont
   await expect(p.locator(".rink")).toBeVisible();
   await context.setOffline(false);
 });
-test("complete a season, open the champion and return after reload", async ({ page: p }) => {
-  test.setTimeout(240000);
-  await p.goto("/leagues/new");
-  await button(p, "Next").click();
-  await button(p, "Next").click();
-  await button(p, "Create League").click();
-  await button(p, "Simulate all the games left").click();
-  await button(p, "Start simulation").click();
-  await expect(button(p, "Schedule and box scores")).toBeVisible({ timeout: 180000 });
-  await p.reload();
-  await expect(button(p, "Schedule and box scores")).toBeVisible();
-  await button(p, "Schedule and box scores").click();
-  await expect(p).toHaveURL(/schedule$/);
-  expect(
-    await p.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-  ).toBeLessThanOrEqual(1);
-});
+test(
+  "complete a season, open the champion and return after reload",
+  { tag: "@accessibility" },
+  async ({ page: p }) => {
+    test.setTimeout(240000);
+    await p.goto("/leagues/new");
+    await button(p, "Next").click();
+    await p.getByLabel("Season seed").fill("league-audit");
+    await p.getByLabel("Club theme").selectOption("Sci-fi");
+    await p.getByRole("slider").press("End");
+    await button(p, "Next").click();
+    await button(p, "Create League").click();
+    await button(p, "Simulate all the games left").click();
+    await button(p, "Start simulation").click();
+    await expect(button(p, "Schedule and box scores")).toBeVisible({ timeout: 180000 });
+    await p.reload();
+    await expect(button(p, "Schedule and box scores")).toBeVisible();
+    const league = p.url();
+    const period = (label: string, name: string) =>
+      p.getByRole("group", { name: label, exact: true }).getByRole("button", { name, exact: true });
+    const scan = async () => {
+      await p.evaluate(() => document.fonts.ready);
+      const { violations } = await new AxeBuilder({ page: p })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect
+        .soft(violations.map((v) => [v.id, v.nodes[0].target, v.nodes[0].failureSummary]))
+        .toEqual([]);
+    };
+    const category = p.getByLabel("Category");
+    const playoffLeaders = period("Leaders period", "Playoffs");
+    const playoffCard = period("Stats period", "Playoffs");
+    const card = p.getByRole("article", { name: "Player card" });
+    await category.selectOption("GAA");
+    await playoffLeaders.press("Enter");
+    await expect(playoffLeaders).toHaveAttribute("aria-pressed", "true");
+    await scan();
+    const first = p.locator(".season-leader button").first();
+    const goalie = await first.innerText();
+    await first.press("Enter");
+    await expect(card.getByRole("heading", { level: 1 })).toHaveText(goalie);
+    await expect(playoffCard).toHaveAttribute("aria-pressed", "true");
+    await expect(p.locator(".player-report").getByRole("status")).toContainText("Playoffs");
+    await scan();
+    const path = p.url();
+    await p.reload();
+    await expect(p).toHaveURL(path);
+    await expect(playoffCard).toHaveAttribute("aria-pressed", "true");
+    await p.goBack();
+    await expect(p).toHaveURL(league);
+    await expect(category).toHaveValue("GAA");
+    await expect(playoffLeaders).toHaveAttribute("aria-pressed", "true");
+    const regularLeaders = period("Leaders period", "Regular season");
+    await regularLeaders.click();
+    await first.press("Enter");
+    await expect(period("Stats period", "Regular season")).toHaveAttribute("aria-pressed", "true");
+    await p.goBack();
+    await p.getByRole("button", { name: /Final MVP/ }).press("Enter");
+    await expect(playoffCard).toHaveAttribute("aria-pressed", "true");
+    await expect(p.locator(".player-report").getByRole("status")).toContainText("Playoffs");
+    await scan();
+    await p.goBack();
+    await expect(p).toHaveURL(league);
+    await expect(regularLeaders).toHaveAttribute("aria-pressed", "true");
+    await button(p, "Schedule and box scores").click();
+    await expect(p).toHaveURL(/schedule$/);
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    ).toBeLessThanOrEqual(1);
+  },
+);
