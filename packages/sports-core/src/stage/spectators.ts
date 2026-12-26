@@ -4,6 +4,11 @@ import {
   BufferGeometry,
   Color,
   DataUtils,
+  DataTexture,
+  SRGBColorSpace,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  type Vector3,
   Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
@@ -59,27 +64,42 @@ export async function loadFans(path: string) {
     wordsFrom(data, h.matrices, h.bodies.length * h.poses.length, h.bones * 12),
     DataUtils.fromHalfFloat,
   );
-  return (body: number, close = false) => {
-    const { lods } = h.bodies[body];
-    const l = lods[close ? 1 : 2];
+  // The source sheets are taller than an 8192px WebGL limit. Tile square
+  // faces across rows rather than relying on the driver to resize raw pixels.
+  const size = faces.width,
+    cols = 4,
+    rows = Math.ceil(faces.height / size / cols);
+  const pixels = new Uint8Array(size * size * cols * rows * 4);
+  for (let y = 0; y < faces.height; y++) {
+    const layer = Math.floor(y / size);
+    const x = layer % cols,
+      row = Math.floor(layer / cols) * size + (y % size);
+    pixels.set(faces.data.subarray(y * size * 4, (y + 1) * size * 4), (row * cols + x) * size * 4);
+  }
+  const atlas = new DataTexture(pixels, size * cols, size * rows);
+  atlas.colorSpace = SRGBColorSpace;
+  atlas.magFilter = LinearFilter;
+  atlas.minFilter = LinearMipmapLinearFilter;
+  atlas.generateMipmaps = true;
+  atlas.needsUpdate = true;
+  const build = (body: number, tier: number) => {
+    const l = h.bodies[body].lods[tier];
     const pos = new Int16Array(wordsFrom(data, l.position, l.vertices, 4).buffer);
     const uv = wordsFrom(data, l.uv, l.vertices, 2);
     const skin = bytesFrom(data, l.skin, l.vertices, 4);
     const tri = wordsFrom(data, l.index, l.triangles, 3);
-    const paint: number[] = [],
+    const coords: number[] = [],
       wear: number[] = [],
       index: number[] = [];
-    const shade = new Color();
     for (let i = 0; i < l.vertices; i++) {
-      const u = Math.floor((uv[2 * i] * faces.width) / 65536);
-      const v = Math.floor((uv[2 * i + 1] * faces.width) / 65536);
+      const s = uv[2 * i] / 65536,
+        t = uv[2 * i + 1] / 65536;
+      const u = Math.floor(s * faces.width),
+        v = Math.floor(t * faces.width);
+      coords.push(((body % cols) + s) / cols, (Math.floor(body / cols) + t) / rows);
       const j = ((body * faces.width + v) * faces.width + u) * 4;
       const dyed = (pos[4 * i + 3] & 31) === 17 ? cloth.data[j] / 255 : 0;
-      shade
-        .setRGB(faces.data[j] / 255, faces.data[j + 1] / 255, faces.data[j + 2] / 255)
-        .convertSRGBToLinear();
       wear.push(dyed);
-      paint.push(shade.r, shade.g, shade.b);
     }
     for (let k = 0; k < tri.length; k += 3) {
       if ((pos[4 * tri[k] + 3] & 31) >= 16) index.push(tri[k], tri[k + 1], tri[k + 2]);
@@ -113,11 +133,15 @@ export async function loadFans(path: string) {
       "cheer",
       pose(["arms_up", "jump", "stand_clap_open", "arms_up_low"][body % 4]),
     );
+    geometry.setAttribute("clapOpen", pose(body % 2 ? "sit_clap_open" : "sit_clap_low_open"));
+    geometry.setAttribute("clapClosed", pose(body % 2 ? "sit_clap_shut" : "sit_clap_low_shut"));
+    geometry.setAttribute("disappointed", pose(body % 3 ? "sit_slump" : "sit_gasp"));
     geometry.setAttribute("dye", new Float32BufferAttribute(wear, 1));
-    geometry.setAttribute("color", new Float32BufferAttribute(paint, 3));
+    geometry.setAttribute("uv", new Float32BufferAttribute(coords, 2));
     geometry.setIndex(index);
     return geometry;
   };
+  return { build, atlas };
 }
 
 type Supporter = {
@@ -129,21 +153,41 @@ type Supporter = {
 export function fillSeats(
   fans: Supporter[],
   seed: number,
-  read: (n: number, close?: boolean) => BufferGeometry,
+  { build, atlas }: Awaited<ReturnType<typeof loadFans>>,
 ) {
   const time = { value: 0 },
     reaction = { value: -1 },
     team = { value: 0 },
+    response = { value: -1 },
+    support = { value: 0 },
+    look = { value: 0 },
     crowd = new Group(),
     dummy = new Object3D();
-  const material = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
+  const material = new MeshBasicMaterial({ map: atlas, vertexColors: true, side: DoubleSide });
   material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `
+      float light=clamp(.07+dot(diffuseColor.rgb,vec3(.61,1.2,.19)),.38,1.52);
+      diffuseColor.rgb=mix(diffuseColor.rgb,light*vColor.rgb,vColor.a);
+      diffuseColor.rgb*=.76;
+    `,
+    );
     shader.uniforms.age = reaction;
     shader.uniforms.team = team;
     shader.uniforms.showTime = time;
+    shader.uniforms.response = response;
+    shader.uniforms.support = support;
+    shader.uniforms.look = look;
     shader.vertexShader =
       `attribute vec3 cheer;
+    attribute vec3 clapOpen;
+    attribute vec3 clapClosed;
+    attribute vec3 disappointed;
     attribute float dye;
+    uniform float response;
+    uniform float support;
+    uniform float look;
     attribute vec2 energy;
     uniform float age;
     uniform float team;
@@ -155,52 +199,100 @@ export function fillSeats(
           `
     float t=age-energy.y*0.55;
     float lift=smoothstep(0.,.37,t)*(1.-smoothstep(3.3,4.9,t))*(1.-abs(team-energy.x));
-    vec3 transformed=mix(position,cheer,lift);
+    float since=response-.35*energy.y;
+    float interest=smoothstep(0.,.29,since)*(1.-smoothstep(1.1,2.15,since));
+    float happy=1.-abs(support-energy.x);
+    float clap=0.5+0.5*cos(since*(21.+energy.y*5.));
+    float delay=showTime*1.63+energy.y*72.;
+    float quiet=smoothstep(.93,1.,sin(delay*.22))*step(.91,energy.y)*step(.01,showTime);
+    vec3 seated=mix(position,mix(clapOpen,clapClosed,clap),max(happy*interest*step(.28,energy.y),quiet));
+    float groan=smoothstep(.12,.61,t)*(1.-smoothstep(2.84,4.4,t))*abs(team-energy.x);
+    seated=mix(seated,disappointed,max(groan,interest*(1.-happy)*.42));
+    vec3 transformed=mix(seated,cheer,lift);
+    transformed.x+=smoothstep(.67,1.13,position.y)*(.085*look*instanceMatrix[0][0]/3.+.019*sin(delay))*(1.-lift);
     transformed.y+=lift*.074*sin(7.*t)+.015*sin(showTime*2.+energy.y*25.);
     `,
         )
         .replace(
           "#include <color_vertex>",
           `
-    float light=clamp(dot(color,vec3(.61,1.2,.19)),.5,1.57);
-    vColor=vec4(.62*mix(color,light*instanceColor,dye),1.);
+    vColor=vec4(instanceColor*(.75+energy.y*.46),dye);
     `,
         );
   };
-  // Split by body model and seating block so unseen parts of the crowd are culled together.
-  for (let b = 0; b < 15; b++) {
-    const base = read(b),
-      near = read(b, true);
-    for (let section = 0; section < 5; section++) {
-      const group = fans.filter(
-        (f, i) =>
-          Math.floor(pick(seed, i, 62) * 15) === b &&
-          (f.seat.y < 3 || (f.seat.y < 12 && f.seat.z > 39 && Math.abs(f.seat.x) < 100)
-            ? 4
-            : Number(f.seat.x > 0) * 2 + Number(f.seat.z > 0)) === section,
-      );
-      if (!group.length) continue;
-      const geometry = (section === 4 ? near : base).clone();
-      const data: number[] = [];
-      const mesh = new InstancedMesh(geometry, material, group.length);
-      for (const [j, f] of group.entries()) {
-        dummy.position.set(f.seat.x, f.seat.y, f.seat.z);
-        dummy.scale.setScalar(f.h);
-        dummy.rotation.set(0, f.seat.yaw, 0);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(j, dummy.matrix);
-        mesh.setColorAt(j, f.shirt);
-        data.push(f.cohort >> 2, pick(seed, j, b));
-      }
-      geometry.setAttribute("energy", new InstancedBufferAttribute(new Float32Array(data), 2));
+  // Rebucket only after the camera has moved. One instance stream per
+  // body/tier lets a close spectator use the full mesh without upgrading
+  // thousands of people all the way around the arena.
+  const batches = Array.from({ length: 15 }, (_, body) => {
+    const people = fans.flatMap((f, i) => {
+      if (Math.floor(pick(seed, i, 62) * 15) !== body) return [];
+      const { x, y, z, yaw } = f.seat;
+      dummy.position.set(x, y, z);
+      dummy.scale.setScalar(f.h);
+      dummy.rotation.set(0, yaw + (pick(seed, i, 97) - 0.5) * 0.15, 0);
+      dummy.updateMatrix();
+      return [{ ...f, matrix: dummy.matrix.clone(), lag: pick(seed, i, 15) }];
+    });
+    const meshes = [0, 1, 2, 3].map((tier) => {
+      const geo = build(body, tier);
+      const energy = new InstancedBufferAttribute(new Float32Array(people.length * 2), 2);
+      geo.setAttribute("energy", energy);
+      const mesh = new InstancedMesh(geo, material, people.length);
+      mesh.count = 0;
       crowd.add(mesh);
+      return { mesh, energy };
+    });
+    return { people, meshes };
+  });
+  let x = Infinity,
+    y = Infinity,
+    z = Infinity,
+    quality = false;
+  const detail = (rich: boolean, eye: Pick<Vector3, "x" | "y" | "z">) => {
+    if (quality === rich && Math.hypot(eye.x - x, eye.y - y, eye.z - z) < 4) return;
+    ({ x, y, z } = eye);
+    quality = rich;
+    for (const { people, meshes } of batches) {
+      for (const { mesh } of meshes) mesh.count = 0;
+      for (const f of people) {
+        const d = (f.seat.x - x) ** 2 + (f.seat.y - y) ** 2 + (f.seat.z - z) ** 2;
+        const level =
+          d < (rich ? 28 : 16) ** 2
+            ? 0
+            : d < (rich ? 56 : 33) ** 2
+              ? 1
+              : rich || d < 75 ** 2
+                ? 2
+                : 3;
+        const { mesh, energy } = meshes[level];
+        const j = mesh.count++;
+        mesh.setMatrixAt(j, f.matrix);
+        mesh.setColorAt(j, f.shirt);
+        energy.setXY(j, f.cohort >> 2, f.lag);
+      }
+      for (const { mesh, energy } of meshes) {
+        mesh.visible = mesh.count > 0;
+        if (!mesh.visible) continue;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        energy.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        if (mesh.boundingSphere) mesh.boundingSphere.radius += 4;
+      }
     }
-    base.dispose();
-    near.dispose();
-  }
+  };
+  detail(true, { x: 0, y: 15, z: 0 });
   return {
     crowd,
-    react(seconds: number, age: number, side: number) {
+    detail,
+    dispose() {
+      atlas.dispose();
+    },
+
+    react(seconds: number, age: number, side: number, action = -1, teamIndex = 0, follow = 0) {
+      response.value = action;
+      support.value = teamIndex;
+      look.value = follow;
       time.value = seconds;
       reaction.value = age;
       team.value = side;

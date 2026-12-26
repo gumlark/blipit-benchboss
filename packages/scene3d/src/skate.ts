@@ -14,6 +14,9 @@ export type Stride = {
   check: number;
   hand: "L" | "R";
   pose?: boolean;
+  seated?: boolean;
+  backward?: number;
+  drive?: number;
   signal?: string;
   fight?: number;
   defend?: boolean;
@@ -42,73 +45,101 @@ export function skating({
   check,
   hand,
   pose,
+  seated = false,
+  backward = 0,
+  drive = 1,
   signal = "",
   fight,
   defend,
 }: Stride) {
-  const active = goalie ? pace * 0.24 : pace;
   const s = hand === "L" ? 1 : -1;
-  const tilt = pose
-    ? 0.06
-    : official
-      ? 0.1 + active * 0.29
-      : goalie
-        ? 0.37 - 0.09 * d
-        : 0.25 + 0.24 * active + 0.12 * check;
-  const drop = pose
-    ? 0.98
-    : official
-      ? 0.945 - 0.075 * active
-      : goalie
-        ? 0.78 - 0.29 * d
-        : 0.9 - 0.106 * active - 0.08 * check;
+  const active = pace * (goalie ? 0.23 : 1);
+  const effort = active * limit(drive, 0, 1);
+  const reverse = limit(backward, 0, 1);
+  const tilt = seated
+    ? 0.18
+    : pose
+      ? goalie
+        ? 0.15
+        : 0.142
+      : official
+        ? 0.1 + 0.28 * active
+        : goalie
+          ? 0.385 - 0.097 * d
+          : 0.28 + 0.245 * active + 0.1 * check - 0.075 * reverse;
+  const drop = seated
+    ? 0.54
+    : pose
+      ? goalie
+        ? 0.897
+        : 0.92
+      : official
+        ? 0.945 - 0.075 * active
+        : goalie
+          ? 0.78 - 0.29 * d
+          : 0.881 - 0.098 * active - 0.07 * check + 0.023 * reverse;
   const pelvis: Vec3 = [
-    0.045 * active * Math.sin(t) - edge * 0.045,
-    drop + 0.021 * Math.cos(t * 2) * active,
-    -0.065,
+    0.058 * effort * Math.sin(t) - edge * 0.045,
+    drop + 0.022 * Math.cos(2 * t) * effort,
+    seated ? 0 : -0.07 - 0.034 * effort,
   ];
   const stride = (k: number) => {
-    const push = (0.5 + 0.5 * Math.cos(t) * k) * active;
-    const recovery = Math.max(0, k * Math.sin(t)) * active;
+    const extension = (0.5 + 0.5 * Math.cos(t) * k) * effort;
+    const recovery = Math.max(0, k * Math.sin(t)) * effort;
+    // Forward strides push back on an edge. Backwards cuts keep both feet
+    // under load, driving a shallow, alternating C through the ice.
     const position: Vec3 = [
-      k * between((goalie ? 0.36 : pose ? 0.175 : 0.176) + 0.273 * push, 0.61, d),
-      0.16 + 0.14 * recovery,
-      -0.275 * push + 0.065 - 0.15 * d,
+      k *
+        ((seated ? 0.196 : goalie ? 0.34 : pose ? 0.202 : 0.194) +
+          (0.246 - 0.055 * reverse) * extension +
+          0.255 * d),
+      0.16 + (0.135 - 0.118 * reverse) * recovery,
+      seated
+        ? 0.393
+        : pose
+          ? 0.05 + 0.069 * k * s
+          : 0.037 + (0.372 * reverse - 0.31) * extension + 0.068 * recovery - 0.147 * d,
     ];
     const attitude: [number, number] = [
-      k * (0.09 + 0.31 * push + 0.86 * d) + 0.27 * edge,
-      0.36 * recovery,
+      k * (0.12 + (0.31 - 0.58 * reverse) * extension + 0.86 * d) + 0.27 * edge,
+      (0.32 - 0.28 * reverse) * recovery,
     ];
     return { position, attitude };
   };
   const left = stride(1),
     right = stride(-1);
+  const sweep = 0.054 * Math.sin(t) * effort;
+  const crossBody = blade ? limit((0.4 - s * blade[0]) * 0.6, 0, 1) : 0;
+  const extended = blade ? limit((blade[2] - 0.58) * 1.32, 0, 1) : 0;
   const crown: Vec3 = goalie
-    ? [s * 0.306, 0.906 - 0.23 * d, 0.46]
-    : [-s * (0.082 - 0.086 * swing), drop + 0.26 + 0.07 * swing, 0.42 + 0.075 * swing];
+    ? [s * 0.323, drop + 0.166, 0.398]
+    : [
+        -s * (0.22 - 0.135 * swing - 0.235 * crossBody) + sweep * 0.4,
+        drop + 0.294 + 0.06 * swing + 0.092 * extended + 0.055 * crossBody,
+        0.192 + 0.29 * tilt + 0.064 * swing - 0.098 * extended,
+      ];
   const toe: Vec3 = goalie
-    ? [0.21 * s, 0.051, 0.78]
+    ? [s * 0.219, 0.045, 0.797]
     : (blade ?? [
-        s * (0.36 - 0.325 * swing + 0.071 * Math.sin(t)),
-        0.045 + Math.max(0, swing) * 0.39,
-        1.08 + 0.11 * swing,
+        s * ((pose ? 0.667 : 0.615) - 0.478 * swing) + sweep,
+        0.041 + Math.max(0, swing) * 0.39,
+        (pose ? 0.421 : 0.865) + 0.084 * swing,
       ]);
-  const top = goalie ? crown : join(crown, toe, 0.025);
-  const bottom = goalie ? crown : join(crown, toe, 0.325);
-  const handL: Vec3 = official
-    ? [0.31, 0.97, 0.23]
-    : goalie && s === -1
-      ? [0.435, 0.956 - 0.2 * d, 0.395]
-      : s === 1
-        ? bottom
-        : top;
-  const handR: Vec3 = official
-    ? [-0.31, 0.97, 0.17]
-    : goalie && s === 1
-      ? [-0.435, 0.956 - 0.2 * d, 0.395]
-      : s === -1
-        ? bottom
-        : top;
+  // A hand target is at the wrist, while the shaft passes through the palm.
+  // Offset back from each grip and slide the lower hand up on a long reach.
+  const top = join(crown, toe, 0.026);
+  const reach = Math.hypot(toe[0] - crown[0], toe[1] - crown[1], toe[2] - crown[2]);
+  const lower = join(crown, toe, limit(0.363 / reach, 0.168, 0.267));
+  const wrist = (k: number): Vec3 => {
+    if (seated) return [k * 0.221, 0.658, 0.35];
+    if (official)
+      return [k * (0.28 + 0.066 * effort), drop + 0.084 + k * sweep, 0.154 + k * sweep * 2];
+    if (goalie && s !== k) return [k * 0.424, drop + 0.292 + 0.07 * d, 0.362];
+    const [x, y, z] = goalie ? crown : k === s ? lower : top;
+    return [x + k * 0.02, y + 0.063, z - 0.057];
+  };
+  const handL = wrist(1),
+    handR = wrist(-1);
   const body: BodyPose = {
     pelvis,
     pelvisRot: [0.02 * edge, tilt * 0.25, 0.09 * edge],
@@ -120,20 +151,26 @@ export function skating({
     headRot: [limit(aim, -0.83, 0.83), -0.86 * tilt + 0.035, -0.08 * edge],
     handL,
     handR,
-    handDirL: [-0.1, -0.35, 0.96],
-    handDirR: [0.1, -0.35, 0.96],
-    palmL: [-1, 0, 0],
-    palmR: [1, 0, 0],
-    kneeL: [0.1 + 0.58 * d, 0.02, 1],
-    kneeR: [-0.1 - 0.58 * d, 0.02, 1],
+    handDirL: goalie ? (s === 1 ? [0.18, -0.95, 0.21] : [0.63, 0.75, 0.25]) : [-0.24, -0.74, 0.67],
+    handDirR: goalie
+      ? s === -1
+        ? [-0.18, -0.95, 0.21]
+        : [-0.63, 0.75, 0.25]
+      : [0.24, -0.74, 0.67],
+    palmL: goalie ? [0, 0.1, -s] : [-1, 0, 0],
+    palmR: goalie ? [0, 0.1, s] : [1, 0, 0],
+    // Butterfly rotation brings the knees down and inward while the skates
+    // flare behind them. The shin pads close the gap along the surface.
+    kneeL: [0.1 - 0.68 * d, 0.02 - 0.78 * d, 1 - 0.06 * d],
+    kneeR: [-0.1 + 0.68 * d, 0.02 - 0.78 * d, 1 - 0.06 * d],
     elbowL: [0.9, -0.58, -0.34],
     elbowR: [-0.9, -0.58, -0.34],
     footL: left.position,
     footRotL: left.attitude,
     footR: right.position,
     footRotR: right.attitude,
-    gripL: 0.9,
-    gripR: 0.9,
+    gripL: official ? 0.23 : 0.93,
+    gripR: official ? 0.23 : 0.93,
   };
   if (fight !== undefined) {
     // The supporting hand stays on the sweater. The other arm strikes and retracts

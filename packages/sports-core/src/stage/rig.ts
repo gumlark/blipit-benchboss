@@ -69,9 +69,11 @@ export class Wardrobe {
       uv?: (x: number, y: number, z: number) => [number, number];
       pair?: BoneName;
       weight?: (x: number, y: number, z: number) => number;
+      /** Use UVs supplied by a garment cut, rather than treating a primitive as unprinted. */
+      mapped?: boolean;
     },
   ) {
-    const { position, normal } = geometry.attributes,
+    const { position, normal, skinIndex, skinWeight, color, uv } = geometry.attributes,
       tint = new Color(paint);
     const offset = this.position.length / 3;
     const first = BONES.indexOf(bone),
@@ -82,12 +84,22 @@ export class Wardrobe {
         z = position.getZ(i);
       this.position.push(x, y, z);
       this.normal.push(normal.getX(i), normal.getY(i), normal.getZ(i));
-      this.color.push(tint.r, tint.g, tint.b);
+      if (color)
+        this.color.push(tint.r * color.getX(i), tint.g * color.getY(i), tint.b * color.getZ(i));
+      else this.color.push(tint.r, tint.g, tint.b);
       if (options?.uv) this.uv.push(...options.uv(x, y, z));
+      else if (options?.mapped && uv) this.uv.push(uv.getX(i), uv.getY(i));
       else this.uv.push(0.01, 0.01);
-      this.skin.push(first, second, 0, 0);
-      const weight = options?.weight?.(x, y, z) ?? 0;
-      this.weights.push(1 - weight, weight, 0, 0);
+      if (skinIndex && skinWeight) {
+        for (let k = 0; k < 4; k++) {
+          this.skin.push(skinIndex.getComponent(i, k));
+          this.weights.push(skinWeight.getComponent(i, k));
+        }
+      } else {
+        this.skin.push(first, second, 0, 0);
+        const weight = options?.weight?.(x, y, z) ?? 0;
+        this.weights.push(1 - weight, weight, 0, 0);
+      }
     }
     if (geometry.index) for (const n of geometry.index.array) this.indices.push(n + offset);
     else for (let n = 0; n < position.count; n++) this.indices.push(n + offset);

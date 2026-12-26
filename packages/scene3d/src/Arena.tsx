@@ -9,7 +9,7 @@ import {
   Vector3,
 } from "three";
 import type { Team } from "@blipit/league";
-import type { Actor, Frame } from "@blipit/engine";
+import type { Frame } from "@blipit/engine";
 import {
   artwork,
   CameraDirector,
@@ -19,6 +19,7 @@ import {
   type Vec3,
 } from "@blipit/sports-core/stage";
 import { athlete } from "./kit";
+import { benchStaff } from "./benchStaff";
 import { board } from "./screen";
 import { handCam } from "./firstPerson";
 import { limit } from "./skate";
@@ -35,32 +36,8 @@ type Props = {
   reduced: boolean;
   onError: (message: string) => void;
 };
-const end = (a: Actor, f: Frame) =>
-  (a.side + (f.approach?.kind === "shootout" ? 1 : f.period)) % 2 ? 1 : -1;
-const bench = (i: number): Actor => ({
-  i,
-  side: i >= 20 ? 1 : 0,
-  slot: i % 20,
-  action: "bench",
-  x: (i >= 20 ? 18 : -18) + ((i % 10) - 4.5) * 2.94,
-  y: -44.34 - Math.floor((i % 20) / 10) * 3.05,
-  vx: 0,
-  vy: 0,
-});
-const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const target = (body: Actor, f: Frame) => {
-  const { puck: p } = f;
-  const bearing = Math.atan2(p.x - body.x, p.y - body.y);
-  if (body.slot >= 18 && body.i < 40 && body.action !== "bench") {
-    const forward = (end(body, f) * Math.PI) / 2;
-    return forward + limit(angle(bearing - forward), -1, 1);
-  }
-  if (body.i >= 40 || body.action === "bench") return bearing;
-  const speed = Math.hypot(body.vx, body.vy);
-  if (p.owner === body.i && Math.hypot(body.x - p.x, body.y - p.y) < 3) return bearing;
-  if (body.action === "faceoff") return end(body, f) * Math.PI * 0.5;
-  return speed < 1.5 ? bearing : Math.atan2(body.vx, body.vy);
-};
+import { orient, benchPlaces, onBench, strideState } from "./motion";
+import { followOfficial, officialPerson } from "./crew";
 
 function broadcast(stage: Venue, preferences: () => Props) {
   const { scene, camera, canvas } = stage;
@@ -72,6 +49,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
   if (!camera.parent) scene.add(camera);
   lightStage(scene);
   const faces = new Faces();
+  const staff = benchStaff(teams, faces, stage.invalidate);
+  scene.add(staff.group);
   const director = new CameraDirector(camera, canvas, hockeyCameras(teams), stage.invalidate);
   const group = new Group();
   const puck = new Mesh(
@@ -120,7 +99,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
   function cast(i: number) {
     const side = i >= 20 && i < 40 ? 1 : 0,
       team = teams[side],
-      p = team.players[i % 20];
+      p = i >= 40 ? officialPerson(i, team.players[0]) : team.players[i % 20];
     const model = athlete(team, p, side === 0, faces, stage.invalidate, i >= 40, false, i >= 42);
     const shade = new Mesh(new PlaneGeometry(5.2, 3.5), shadow);
     shade.rotation.x = -Math.PI / 2;
@@ -129,8 +108,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       ...model,
       p,
       shade,
-      gait: i * 1.43,
-      yaw: 0,
+      ...strideState(i),
       swing: 0,
       drop: 0,
       check: 0,
@@ -138,6 +116,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
       box: false,
     };
   }
+  const places = new Map<number, number>();
+  const crew = new Map<number, ReturnType<typeof official>>();
+  let sampled = initial.frame.tick;
   let slow = 0;
   const squad = new Map<number, ReturnType<typeof cast>>();
   const eyes = new Map<number, Eyes>();
@@ -146,6 +127,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
     stamp = 0,
     duration = 0,
     goalTick = -100,
+    saveTick = -100,
+    saveSide = 0,
     side = 0,
     idle = false,
     quality = "",
@@ -162,7 +145,11 @@ function broadcast(stage: Venue, preferences: () => Props) {
         side = next.score[0] > current.score[0] ? 0 : 1;
         goalTick = next.tick;
       }
-      if (jumped) goalTick = -100;
+      if (next.event === "save" && !jumped) {
+        saveTick = next.tick;
+        saveSide = next.players.find((a) => a.action === "save")?.side ?? 0;
+      }
+      if (jumped) goalTick = saveTick = -100;
       previous = current;
       current = next;
       duration = jumped ? 0 : limit(stamp ? now - stamp : 140, 20, 225);
@@ -185,16 +172,23 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const alpha = duration === 0 ? 1 : limit((now - stamp) / duration, 0, 1);
     const f = sample(previous, current, alpha);
     idle = alpha === 1;
-    const simdt = duration
-      ? limit((((dt * 1000) / duration) * (current.tick - previous.tick)) / 5, 0, 0.18)
-      : 0;
+    const simdt = jumped ? 0 : limit((f.tick - sampled) / 5, 0, 0.45);
+    sampled = f.tick;
+    if (changed || !places.size) benchPlaces(f, places);
     const age = (f.tick - goalTick) / 5;
     const hot = age >= 0 && age < 4;
     const p = f.puck;
+    staff.update(f);
     if (!idle && changed) slow = limit(slow + (dt > 0.086 ? 1 : -0.25), 0, 24);
     const simple = quality === "Low" || (quality === "Auto" && slow >= 8);
-    crowd.detail(!simple || mode.startsWith("Seat"));
-    crowd.react(reduced ? 0 : f.tick / 5, reduced ? -1 : age, side);
+    crowd.react(
+      reduced ? 0 : f.tick / 5,
+      reduced ? -1 : age,
+      side,
+      reduced ? -1 : (f.tick - saveTick) / 5,
+      saveSide,
+      reduced ? 0 : p.x / 100,
+    );
     group.position.set(p.x, 0.083 + Math.max(0, p.z), p.y);
     ring.scale.setScalar(
       mode === "Wide" || mode === "Overhead" ? 2 : mode === "Director" ? 1.45 : 1.12,
@@ -207,7 +201,10 @@ function broadcast(stage: Venue, preferences: () => Props) {
     for (let i = 0; i < 44; i++) {
       const fighter = i === duel?.a.i ? duel.a : i === duel?.b.i ? duel.b : undefined;
       const boxed = i < 40 && !active.has(i) ? penaltyBox(f, i) : undefined;
-      const a = i >= 40 ? official(f, i, duel) : (fighter ?? active.get(i) ?? boxed ?? bench(i));
+      const a =
+        i >= 40
+          ? followOfficial(crew, f, i, simdt, jumped, duel)
+          : (fighter ?? active.get(i) ?? boxed ?? onBench(i, places.get(i) ?? 0));
       const isBench = a.action === "bench";
       const first = !squad.has(i);
       const model = squad.get(i) ?? cast(i);
@@ -215,12 +212,11 @@ function broadcast(stage: Venue, preferences: () => Props) {
 
       const { root, shade } = model;
       const goalie = i < 40 && model.p.position === "G";
-      const face = fighter && duel ? duel.yaw + (i === duel.a.i ? 0 : Math.PI) : target(a, f),
-        snap =
-          jumped || first || !!fighter || isBench !== model.bench || Boolean(boxed) !== model.box;
-      const change = angle(face - model.yaw);
-      const moving = Math.hypot(a.vx, a.vy);
-      model.yaw = snap ? face : model.yaw + change * Math.min(1, simdt * 11);
+      const snap =
+        jumped || first || !!fighter || isBench !== model.bench || Boolean(boxed) !== model.box;
+      const lock = fighter && duel ? duel.yaw + (i === duel.a.i ? 0 : Math.PI) : undefined;
+      const bearing = orient(model, a, f, simdt, snap, lock);
+      const moving = model.speed;
       root.position.set(a.x, 0, a.y);
       root.rotation.y = model.yaw;
       // Freeze the discarded kit at the initial face-to-face spacing on the ice.
@@ -231,21 +227,22 @@ function broadcast(stage: Venue, preferences: () => Props) {
         .set(1.53 * Math.sin(turn), 0, distance - 1.53 * Math.cos(turn))
         .divideScalar(root.scale.x);
       root.visible =
-        (!!fighter || !f.ejected?.includes(i)) &&
-        !(isBench && !boxed && simple && !mode.startsWith("Seat") && i % 20 >= 10);
+        (!!fighter || !f.ejected?.includes(i)) && !(isBench && !boxed && !places.has(i));
       shade.visible = !isBench && root.visible;
       shade.position.set(a.x + 0.19, 0.025, a.y + 0.12);
       model.stick.group.visible = model.stick.blade.visible = !isBench && i < 40;
       model.bench = isBench;
       model.box = Boolean(boxed);
-      if (!isBench || first || snap) {
-        model.gait += simdt * moving * 0.41;
-        const bearing = angle(Math.atan2(p.x - a.x, p.y - a.y) - model.yaw);
+      if (!isBench || first || snap || (changed && (i + Math.floor(f.tick)) % 5 === 0)) {
         if (changed) {
           if (a.action === "pass" || a.action === "shoot")
             model.swing = a.action === "pass" ? 0.56 : 1;
           if (a.action === "check") model.check = 1;
-          if (goalie && (a.action === "save" || Math.hypot(a.x - p.x, a.y - p.y) < 5))
+          if (
+            goalie &&
+            p.owner !== i &&
+            (a.action === "save" || (a.action === "track" && Math.hypot(a.x - p.x, a.y - p.y) < 5))
+          )
             model.drop = 1;
         }
         model.swing = Math.max(0, model.swing - simdt * 2.1);
@@ -262,11 +259,14 @@ function broadcast(stage: Venue, preferences: () => Props) {
           ];
         }
         model.pose({
-          t: i >= 40 ? f.tick * 1.1 : model.gait,
+          t: model.gait,
+          seated: isBench,
+          drive: model.drive,
+          backward: model.backward,
           pace: limit(moving / 21, 0, 1),
-          edge: limit(change, -1, 1) * limit(moving / 18, 0, 1),
+          edge: model.edge,
           yaw: model.yaw,
-          aim: bearing,
+          aim: isBench ? bearing * 0.57 : bearing,
           swing: model.swing,
           goalie,
           official: i >= 40,
@@ -304,6 +304,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       camera.updateProjectionMatrix();
       locator.visible = ring.visible = false;
     }
+    crowd.detail(!simple || mode.startsWith("Seat"), camera.position);
     if (locator.visible) {
       locator.material.color.set(hot ? 0xdb402f : 0x00618d);
       locator.quaternion.copy(camera.quaternion);

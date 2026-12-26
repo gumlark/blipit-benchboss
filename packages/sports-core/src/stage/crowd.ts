@@ -1,11 +1,11 @@
 import {
-  BoxGeometry,
   Color,
   Group,
   InstancedMesh,
   MeshLambertMaterial,
   Object3D,
-  OctahedronGeometry,
+  SphereGeometry,
+  CylinderGeometry,
   type BufferGeometry,
 } from "three";
 import { fillSeats, loadFans } from "./spectators";
@@ -91,10 +91,16 @@ export function spectators(
       }
       group.add(mesh);
     };
-    part(new BoxGeometry(0.49, 0.74, 0.335), 0.48, 0, "shirt");
-    part(new OctahedronGeometry(0.205).scale(0.91, 1.14, 1), 0.995, 0, "skin");
-    part(new BoxGeometry(0.323, 0.124, 0.351), 1.1, 0, "cap");
-    for (const d of [-1, 1]) part(new BoxGeometry(0.128, 0.46, 0.167), 0.624, 0.29 * d, "shirt");
+    part(new CylinderGeometry(0.265, 0.22, 0.595, 7).scale(1, 1, 0.73), 0.701, 0, "shirt");
+    part(new SphereGeometry(0.148, 7, 5).scale(0.91, 1.15, 1), 1.136, 0, "skin");
+    part(
+      new SphereGeometry(0.156, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.79, 1.03),
+      1.182,
+      0,
+      "cap",
+    );
+    for (const d of [-1, 1])
+      part(new CylinderGeometry(0.09, 0.072, 0.44, 6), 0.717, 0.26 * d, "shirt");
   }
   let detailed: ReturnType<typeof fillSeats> | undefined;
   let disposed = false;
@@ -111,19 +117,19 @@ export function spectators(
         /* Retain lightweight spectators if the optional download is unavailable. */
       });
   return {
-    detail(preferRich: boolean) {
+    detail(preferRich: boolean, eye: { x: number; y: number; z: number }) {
       if (detailed) {
-        for (const g of bunches) g.visible = !preferRich;
-        detailed.crowd.visible = preferRich;
+        detailed.detail(preferRich, eye);
       }
     },
     dispose() {
+      detailed?.dispose();
       disposed = true;
     },
     crowd,
-    react(time: number, age: number, side: number) {
+    react(time: number, age: number, side: number, action = -1, teamIndex = 0, follow = 0) {
       if (detailed?.crowd.visible) {
-        detailed.react(time, age, side);
+        detailed.react(time, age, side, action, teamIndex, follow);
         return;
       }
       for (const [i, g] of bunches.entries()) {

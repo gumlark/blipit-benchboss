@@ -300,10 +300,10 @@ export function rink(scene: Scene, teams: readonly Team[], refresh: () => void) 
     // Player benches opposite the penalty boxes.
     panel(scene, [33, 0.4, 8], [19 * side, -0.2, -46.5], 0x203244);
     panel(scene, [33, 6, 0.6], [19 * side, 3, -50.25], 0x13273c);
-    panel(scene, [32, 0.3, 2], [19 * side, 1.4, -48.7], 0x59657a);
+    panel(scene, [32, 0.3, 1.8], [19 * side, 1.47, -45.92], 0x59657a);
     panel(scene, [12, 0.4, 6], [12 * side, -0.2, 45.6], 0x203244);
     panel(scene, [12, 4, 0.3], [12 * side, 2, 48.6], 0x234567);
-    panel(scene, [11, 0.4, 1.5], [12 * side, 1.5, 47.3], 0x6c8395);
+    panel(scene, [11, 0.4, 1.5], [12 * side, 1.47, 47.3], 0x6c8395);
     for (const n of [6, 18]) panel(scene, [0.28, 4.2, 6], [n * side, 2.1, 45.5], 0x506983);
     for (const n of [2, 35]) panel(scene, [0.28, 4.2, 8], [n * side, 2.1, -46.5], 0x506983);
   }

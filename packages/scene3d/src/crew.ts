@@ -30,9 +30,17 @@ export function official(f: Frame, j: number, duel?: ReturnType<typeof exchange>
   const dir = j % 2 === 0 ? 1 : -1;
   const line = j >= 42;
   const faceoff = f.players.some((p) => p.action === "faceoff");
-  const dropping = faceoff && (f.puck.x === 0 ? 40 : 42) === j;
-  const x = dropping ? f.puck.x : line ? dir * 25 : limit(f.puck.x * 0.54 + dir * 36, -80, 80);
-  const y = dropping ? f.puck.y - 3 : (line ? -dir : dir) * 32;
+  const dropping = faceoff && (f.puck.x === 0 ? 40 : f.puck.x > 0 ? 42 : 43) === j;
+  const x = dropping
+    ? f.puck.x
+    : line
+      ? dir * 25 + limit((f.puck.x - dir * 25) * 0.18, -8, 8)
+      : limit(f.puck.x * 0.64 + dir * 36, -88, 88);
+  const y = dropping
+    ? f.puck.y - 3
+    : line
+      ? -dir * 36
+      : dir * (31 - Math.max(0, Math.abs(x) - 64) * 0.42);
   const base = {
     i: j,
     x,
@@ -76,9 +84,85 @@ export function penaltyBox(f: Frame, i: number) {
     side: side as 0 | 1,
     slot: i % 20,
     action: "bench",
-    x: (side ? 1 : -1) * (8.75 + 3.15 * (order % 3)),
-    y: 44.58 + Math.floor(order / 3) * 2.36,
+    x: (side ? 1 : -1) * (7.91 + 2.12 * (order % 5)),
+    y: 47.3 - Math.floor(order / 5) * 2.36,
     vx: 0,
     vy: 0,
   };
+}
+
+// Officials keep a stable identity through a change of ends or a substitution.
+// Do not inherit the selected club's equipment from a skater in slot zero.
+export function officialPerson(i: number, base: import("@blipit/league").Player) {
+  const n = i - 40;
+  return {
+    ...base,
+    id: "official-" + i,
+    name: ["M. Ellis", "C. Morgan", "A. Ross", "D. Doyle"][n],
+    number: [17, 28, 63, 95][n],
+    face: [24, 12, 20, 16][n],
+    skin: ["#dcad86", "#87583e", "#ebbd98", "#c98c63"][n],
+    hair: ["#382b22", "#231e1a", "#895f36", "#29211f"][n],
+    build: [3, 2, 3, 2][n],
+    height: [72, 74, 70, 73][n],
+    muscle: 3,
+    helmet: undefined,
+    gloves: undefined,
+    skateLaces: undefined,
+    pads: undefined,
+    stick: undefined,
+  };
+}
+
+/** The assignment is a destination, never the position itself. The trail
+ * official can be several metres behind a fast pass or a zone exit. */
+export function followOfficial(
+  crew: Map<number, Actor>,
+  f: Frame,
+  i: number,
+  dt: number,
+  jump: boolean,
+  duel?: ReturnType<typeof exchange>,
+) {
+  const goal = official(f, i, duel);
+  const last = crew.get(i);
+  const dropping =
+    f.players.some((p) => p.action === "faceoff") &&
+    Math.hypot(goal.x - f.puck.x, goal.y - f.puck.y) < 4;
+  if (!last || jump || dropping) {
+    const at = { ...goal, vx: 0, vy: 0 };
+    crew.set(i, at);
+    return at;
+  }
+  if (dt <= 0) return last;
+  let tx = goal.x,
+    ty = goal.y;
+  for (const a of f.players) {
+    const dx = last.x - a.x - 0.19 * a.vx,
+      dy = last.y - a.y - 0.19 * a.vy;
+    const gap = Math.hypot(dx, dy);
+    if (gap < 6.5 && gap > 0.01) {
+      const avoid = ((6.5 - gap) * 2.1) / gap;
+      tx += dx * avoid;
+      ty += dy * avoid;
+    }
+  }
+  const dx = tx - last.x,
+    dy = ty - last.y;
+  const urgency = duel ? 27 : 22;
+  const bias = Math.min(2.9, urgency / Math.max(0.001, Math.hypot(dx, dy)));
+  const ax = dx * bias - last.vx,
+    ay = dy * bias - last.vy;
+  const impulse = Math.min(1, (dt * 34) / Math.max(0.001, Math.hypot(ax, ay)));
+  const vx = last.vx + ax * impulse,
+    vy = last.vy + ay * impulse;
+  const at = {
+    ...goal,
+    vx,
+    vy,
+    x: limit(last.x + vx * dt, -90, 90),
+    y: limit(last.y + vy * dt, -39, 39),
+  };
+  crew.set(i, at);
+  return at;
 }
