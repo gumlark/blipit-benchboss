@@ -1,3 +1,4 @@
+import { pageTitle } from "./installIdentity";
 import { dynasty } from "./identity";
 import {
   ContactPage,
@@ -774,7 +775,7 @@ export function Guide({ path, go, onClose }: Props) {
   const support = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const old = document.title;
-    if (!onClose) document.title = heading + " · " + dynasty.name;
+    if (!onClose) document.title = pageTitle(heading + " · " + dynasty.name);
     const title = support.current?.querySelector("h1");
     if (title) {
       title.tabIndex = -1;

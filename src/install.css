@@ -1,0 +1,10 @@
+.staging-label {
+  background: #ffd587;
+  color: #172238;
+  padding: 0.25rem 0.75rem;
+  font:
+    700 0.85rem/1.45 system-ui,
+    sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
