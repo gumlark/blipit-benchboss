@@ -1,0 +1,261 @@
+.season-setup {
+  max-width: 980px;
+  margin: auto;
+}
+.season-setup .nowrap {
+  flex-wrap: nowrap;
+}
+.season-setup .season-club {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  text-align: left;
+  gap: 0.6rem;
+}
+.season-setup .season-club .team-badge {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+.season-setup .season-club .team-badge > div {
+  overflow-wrap: anywhere;
+}
+.season-club .muted {
+  font-size: 0.82rem;
+}
+.season-summary {
+  display: grid;
+  gap: 0.4rem;
+  background: var(--input);
+  border-inline-start: 4px solid var(--accent);
+  padding: 1rem;
+}
+.season-summary strong {
+  font-size: 1.25rem;
+}
+.season-empty {
+  padding: clamp(1.5rem, 6vw, 5rem);
+  align-items: center;
+  text-align: center;
+}
+.season-empty svg,
+.season-banner > svg,
+.season-winner small {
+  color: var(--gold);
+}
+.season-empty p {
+  max-width: 48ch;
+}
+.season-columns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr);
+  align-items: start;
+}
+.season-columns > * {
+  min-width: 0;
+}
+.season-columns .scroll td,
+.season-columns .scroll th {
+  padding: 0.48rem;
+}
+.season-columns .scroll td:first-child,
+.season-columns .scroll th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+}
+.season-columns td > .link {
+  vertical-align: middle;
+}
+.season-columns .my-row td {
+  color: var(--accent);
+  box-shadow: inset 0 1px var(--accent);
+}
+.season-seed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  margin-right: 0.4rem;
+}
+.season-seed.qualified {
+  color: var(--bg);
+  background: var(--accent);
+  font-weight: 700;
+}
+.season-bracket {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 1rem;
+  align-items: center;
+}
+.series-tile {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.83rem;
+  background: var(--bg);
+}
+.series-tile > .row {
+  padding-top: 0.35rem;
+}
+.series-tile > .row:last-child {
+  border-top: 1px solid var(--line);
+  margin-top: 0.5rem;
+  gap: 0.45rem;
+  font-size: 0.83rem;
+}
+.season-accent {
+  color: var(--accent);
+}
+.season-banner {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+.season-winner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.6rem;
+  padding: clamp(1.2rem, 4vw, 3.5rem);
+}
+.season-winner h2 {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+}
+.season-winner button.link,
+.season-banner small {
+  color: var(--text);
+}
+.season-winner > .stack {
+  min-width: 0;
+  align-items: flex-start;
+}
+.season-leader {
+  display: grid;
+  grid-template-columns: 1rem 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.62rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+.season-leader button.link {
+  justify-content: flex-start;
+}
+.season-leader strong {
+  color: var(--accent);
+}
+.fixture-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 0.72rem;
+}
+.season-fixture {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 0.83rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.season-fixture.mine {
+  border-color: var(--accent);
+}
+.season-fixture > .row {
+  flex: 1 1 140px;
+  justify-content: flex-end;
+}
+.season-fixture .finished b {
+  font-size: 1.15rem;
+  color: var(--accent);
+}
+.fixture-sides {
+  display: grid;
+  gap: 0.45rem;
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.fixture-sides .link {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  justify-content: start;
+  text-align: left;
+  color: var(--text);
+  font-size: 1rem;
+}
+.fixture-sides .link small {
+  font-size: 0.67rem;
+  font-weight: 500;
+}
+.day-select select {
+  width: auto;
+}
+dialog progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.season-standings tr > :first-child {
+  min-width: 144px;
+}
+.season-standings td:first-child button {
+  width: max-content;
+  max-width: 180px;
+}
+.season-stat-toggle {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .season-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .season-fixture {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .season-fixture > .row,
+  .fixture-sides {
+    flex: auto;
+  }
+  .season-fixture > .row {
+    justify-content: flex-start;
+  }
+  .season-fixture > .row > button {
+    flex: 1 1 auto;
+  }
+  .season-setup .steps button {
+    padding-inline: 0.28rem;
+  }
+  .season-leader {
+    gap: 0.42rem;
+  }
+  .season-columns .scroll td,
+  .season-columns .scroll th {
+    padding: 0.35rem;
+  }
+  .season-columns .scroll td:first-child button {
+    max-width: 128px;
+    min-height: 40px;
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .season-stat-toggle {
+    display: inline-flex;
+  }
+  .season-standings.compact tr > :nth-child(n + 7) {
+    display: none;
+  }
+  .season-winner .link {
+    text-align: left;
+  }
+  .series-tile .link {
+    min-height: 42px;
+  }
+}

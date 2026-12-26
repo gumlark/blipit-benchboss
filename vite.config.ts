@@ -2,7 +2,8 @@ import react from "@vitejs/plugin-react"
 import {defineConfig} from "vitest/config"
 import {VitePWA} from "vite-plugin-pwa"
 export default defineConfig({
-plugins:[react(),VitePWA({strategies:"injectManifest",srcDir:"src",filename:"sw.ts",injectRegister:false,manifest:false,injectManifest:{globPatterns:["**/*.{js,css,html,svg,webmanifest,woff2,png,webp}","voices/**/*.{mp3,json}"],globIgnores:["people/**","assets/arena-*","assets/three-*"],maximumFileSizeToCacheInBytes:6000000}})],
+plugins:[react(),VitePWA({strategies:"injectManifest",srcDir:"src",filename:"sw.ts",injectRegister:false,manifest:false,injectManifest:{globPatterns:["**/*.{js,css,html,svg,webmanifest,woff2,png,webp}","voices/**/*.{mp3,json}","big-chew.mp3","arena-files.json"],globIgnores:["people/**","assets/arena-*","assets/three-*"],maximumFileSizeToCacheInBytes:6000000}})],
 build:{rollupOptions:{output:{manualChunks(id){if(id.includes('/node_modules/three/'))return 'three';if(id.includes('/packages/scene3d/src/')&&!id.endsWith('cameras.ts')||id.includes('/sports-core/src/stage'))return 'arena'}}}},
-test:{include:["packages/*/src/**/*.test.ts","src/**/*.test.ts"]}
+test:{coverage:{provider:"v8",include:["packages/*/src/**/*.{ts,tsx}","src/**/*.{ts,tsx}"],exclude:["**/*.test.ts","**/dist/**"],reporter:["text-summary","html","json-summary"]},include:["packages/*/src/**/*.test.ts","src/**/*.test.ts","fixtures/**/*.test.ts"]}
 })
+
