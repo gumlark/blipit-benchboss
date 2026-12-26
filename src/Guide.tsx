@@ -1,7 +1,159 @@
 import { dynasty } from "./identity";
+import {
+  BackBtn,
+  ContactPage,
+  CreditsPage,
+  PageContainer,
+  PageHeader,
+} from "@gumlark/blipit-components/game";
 import * as React from "react";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
 import "./guide.css";
+
+const repository = "https://github.com/gumlark/blipit-dynasty";
+const email = "hello@gumlark.com";
+const reportPrompt =
+  "What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n";
+const emailUrl = `mailto:${email}?subject=${encodeURIComponent(dynasty.name)}&body=${encodeURIComponent(reportPrompt)}`;
+const issue = (body: string) => repository + "/issues/new?body=" + encodeURIComponent(body);
+const forms = [
+  {
+    label: "Something is broken",
+    hint: "Describe a crash, missing data or a problem with the picture, sound or controls.",
+    href: issue(reportPrompt),
+    testId: "contact-page-issue-link",
+  },
+  {
+    label: "A play or call looks wrong",
+    hint: "Describe the play and include the game seed, period and clock if you know them.",
+    href: issue(
+      "What happened on the ice?\n\n\nWhat did you expect?\n\n\nGame seed, period and clock\n\n\nViewing mode and manager decisions\n",
+    ),
+    testId: "contact-page-wrong-play-link",
+  },
+  {
+    label: "Suggest an idea",
+    hint: "Tell us what you would like to do in Hockey Dynasty and how it would help.",
+    href: issue("What would you like to do?\n\n\nHow would it improve the game?\n"),
+    testId: "contact-page-idea-link",
+  },
+];
+const openFont = {
+  license: "SIL Open Font License 1.1",
+  licenseUrl: "https://openfontlicense.org",
+};
+const gpl = { license: "GPL-3.0-only", licenseUrl: repository + "/blob/main/LICENSE" };
+const rocketbox = {
+  source: "https://github.com/microsoft/Microsoft-Rocketbox",
+  license: "MIT License",
+};
+const creditCopy =
+  "By gumlark and contributors. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.";
+const credits = [
+  {
+    title: "The game",
+    items: [
+      {
+        what: dynasty.name,
+        by: "Hockey simulation, presentation, equipment and music by Gumlark.",
+        source: repository,
+        ...gpl,
+      },
+      {
+        what: "BlipIt Core",
+        by: "Shared game controls, navigation and the Gumlark studio opening.",
+        source: "https://github.com/gumlark/blipit-core",
+        ...gpl,
+      },
+      {
+        what: "BlipIt Baseball Legends",
+        by: "Audio, scheduling, camera tools and character rigs adapted for hockey.",
+        source: "https://github.com/gumlark/blipit-legends",
+        ...gpl,
+      },
+    ],
+  },
+  {
+    title: "Characters and rink",
+    items: [
+      {
+        what: "Rocketbox player faces",
+        by: "Adapted from the Microsoft Rocketbox Avatar Library. Copyright 2020 Microsoft.",
+        ...rocketbox,
+        licenseUrl: "/people/LICENSE-rocketbox.txt",
+      },
+      {
+        what: "Spectators",
+        by: "Microsoft Rocketbox avatars, adapted for the stands. Copyright 2020 Microsoft.",
+        ...rocketbox,
+        licenseUrl: "/people/fans/LICENSE.txt",
+      },
+      {
+        what: "Three.js",
+        by: "The Three.js authors. Renders the 3D rink.",
+        source: "https://github.com/mrdoob/three.js",
+        license: "MIT License",
+        licenseUrl: "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+      },
+    ],
+  },
+  {
+    title: "Voices and arena",
+    items: [
+      {
+        what: "Synthetic commentary",
+        by: "Jules, Mara and the public-address voice use synthetic performances generated with KittenML Kitten TTS Nano.",
+        source: "https://huggingface.co/KittenML/kitten-tts-nano-0.8-int8",
+        license: "Apache License 2.0",
+        licenseUrl: "https://www.apache.org/licenses/LICENSE-2.0",
+      },
+      {
+        what: "Crowd recordings",
+        by: "Freesound contributors include eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion. BlipIt Baseball Legends mixes their recordings with generated voices.",
+        source: "https://freesound.org",
+        license: "CC0",
+        licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+      },
+    ],
+  },
+  {
+    title: "Design",
+    items: [
+      {
+        what: "Inter",
+        by: "The Inter Project Authors.",
+        source: "https://github.com/rsms/inter",
+        ...openFont,
+      },
+      {
+        what: "Barlow Condensed",
+        by: "The Barlow Project Authors.",
+        source: "https://github.com/jpt/barlow",
+        ...openFont,
+      },
+      {
+        what: "BlipIt wordmark",
+        by: "Custom lettering based on Caprasimo by the Caprasimo Project Authors.",
+        source: "https://github.com/docrepair-fonts/caprasimo-fonts",
+        ...openFont,
+      },
+      {
+        what: "Studio lettering",
+        by: "Bricolage Grotesque by Mathieu Triay.",
+        source: "https://fonts.google.com/specimen/Bricolage+Grotesque",
+        ...openFont,
+      },
+      {
+        what: "Lucide icons",
+        by: "Lucide contributors with portions by Cole Bemis from Feather.",
+        source: "https://github.com/lucide-icons/lucide",
+        license: "ISC and MIT",
+        licenseUrl: "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+      },
+    ],
+  },
+];
+
 type Topic = {
   key: string;
   title: string;
@@ -444,26 +596,11 @@ const topics: Topic[] = [
     title: "Credits",
     summary: "Game, artwork, voices, music and licenses.",
     sections: [
-      [
-        dynasty.name,
-        "By gumlark and contributors. Hockey Dynasty adapts components, audio, camera tools and scheduling from Blipit Legends. Both projects are licensed under GPL-3.0-only. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.",
-      ],
-      [
-        "Characters and rink",
-        "Faces adapted from the Microsoft Rocketbox Avatar Library, copyright 2020 Microsoft, under the MIT license. The rink runs on Three.js.",
-      ],
-      [
-        "Voices and arena",
-        "Jules, Mara and the public-address voice use synthetic performances created with KittenML Kitten TTS Nano. Crowd mixes from Blipit Legends combine generated voices and CC0 recordings. The studio opening sound comes from Gumlark.",
-      ],
-      [
-        "Crowd recordings",
-        "Freesound contributors include eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion.",
-      ],
-      [
-        "Design",
-        "Inter and Barlow Condensed use the SIL Open Font License. Controls use Lucide icons. The studio lettering adapts Bricolage Grotesque by Mathieu Triay.",
-      ],
+      [dynasty.name, creditCopy],
+      ...credits.map(({ title, items }): [string, string] => [
+        title,
+        items.map(({ what, by, license }) => [what, by, license].join(" ")).join(" "),
+      ]),
     ],
   },
   {
@@ -568,14 +705,45 @@ export function Guide({ path, go }: Props) {
       go("/");
     }
   };
-  return (
-    <section className="guide stack">
-      <div className="row between">
-        <button className="subtle" onClick={() => (history.length > 1 ? history.back() : go("/"))}>
-          ← Back
-        </button>
-        {topic && <button onClick={() => go("/help")}>All topics</button>}
+  const back = () => (history.length > 1 ? history.back() : go("/"));
+  const allTopics = (
+    <button type="button" onClick={() => go("/help")}>
+      All topics
+    </button>
+  );
+  if (topic?.key === "contact" || topic?.key === "credits") {
+    return (
+      <div className="guide guide-support">
+        {topic.key === "contact" ? (
+          <>
+            <ContactPage onBack={back} forms={forms} email={email} emailUrl={emailUrl} />
+            <section className="card stack">
+              {topic.sections.map(([title, body]) => (
+                <div key={title}>
+                  <h2>{title}</h2>
+                  <p>{body}</p>
+                </div>
+              ))}
+              <a href={repository} target="_blank" rel="noopener noreferrer">
+                Game repository
+              </a>
+            </section>
+          </>
+        ) : (
+          <CreditsPage onBack={() => go("/help")} credits={credits} copy={creditCopy} />
+        )}
+        {allTopics}
       </div>
+    );
+  }
+  return (
+    <PageContainer className="guide stack">
+      <PageHeader className="row between">
+        <BackBtn type="button" onClick={back}>
+          ← Back
+        </BackBtn>
+        {topic && allTopics}
+      </PageHeader>
       <h1>{heading}</h1>
       {topic ? (
         <article className="stack">
@@ -588,24 +756,6 @@ export function Guide({ path, go }: Props) {
             </section>
           ))}
           {topic.key === "whats-new" && <button onClick={replay}>Replay studio intro</button>}
-          {topic.key === "credits" && (
-            <div className="row">
-              <a href="/people/LICENSE-rocketbox.txt">Rocketbox license</a>
-              <a href="https://github.com/gumlark/blipit-legends">Blipit Legends</a>
-              <a href="https://github.com/gumlark/blipit-dynasty/blob/main/LICENSE">Game license</a>
-            </div>
-          )}
-          {topic.key === "contact" && (
-            <div className="row">
-              <a
-                href={`mailto:hello@gumlark.com?subject=${encodeURIComponent(dynasty.name)}&body=${encodeURIComponent("What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n")}`}
-              >
-                Email me · hello@gumlark.com
-              </a>
-              <a href="https://github.com/gumlark/blipit-dynasty/issues/new">Open a GitHub issue</a>
-              <a href="https://github.com/gumlark/blipit-dynasty">Game repository</a>
-            </div>
-          )}
           {topic.key === "rules" && (
             <a href="https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf">
               Rules reference · NHL 2025–26 rulebook (PDF)
@@ -648,6 +798,6 @@ export function Guide({ path, go }: Props) {
           </div>
         </>
       )}
-    </section>
+    </PageContainer>
   );
 }

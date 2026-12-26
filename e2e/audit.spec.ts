@@ -12,11 +12,11 @@ test("studio opens once on home, Escape dismisses without opening a game", async
   await expect(button(page, "Skip intro")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(button(page, "Skip intro")).toHaveCount(0);
-  await expect(button(page, "New exhibition game")).toBeVisible();
+  await expect(button(page, "New Exhibition Game")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await fits(page);
   await page.reload();
-  await expect(button(page, "New exhibition game")).toBeVisible();
+  await expect(button(page, "New Exhibition Game")).toBeVisible();
   await expect(button(page, "Skip intro")).toHaveCount(0);
 });
 
@@ -26,7 +26,7 @@ test("deep links and reduced motion skip the studio", async ({ page }) => {
   await expect(button(page, "Skip intro")).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(button(page, "New exhibition game")).toBeVisible();
+  await expect(button(page, "New Exhibition Game")).toBeVisible();
   await expect(button(page, "Skip intro")).toHaveCount(0);
 });
 
@@ -37,6 +37,12 @@ test("setup keeps the selected goalie with a swapped club, protects same club an
   const away = page.getByLabel("Away club");
   const home = page.getByLabel("Home club");
   const goalies = page.getByLabel("Starting goalie");
+  for (const side of ["Home", "Away"])
+    await expect(
+      page
+        .getByRole("group", { name: new RegExp("^" + side + " lineup") })
+        .getByRole("combobox", { name: "Starting goalie" }),
+    ).toHaveCount(1);
   const seed = page.getByRole("textbox", { name: /Game seed/ });
   const launch = button(page, "Drop the puck");
   await expect(page.getByLabel("How do you want to watch?")).toHaveValue("Classic");
@@ -73,7 +79,7 @@ test("all help topics open, announce their title and return to the directory", a
     await topics.nth(i).click();
     const heading = main.getByRole("heading", { level: 1 });
     await expect(heading).toHaveCount(1);
-    const title = await heading.textContent();
+    const title = (await heading.textContent())?.trim();
     expect(title).toBeTruthy();
     await expect(page).toHaveTitle(title + " · BlipIt Hockey Dynasty");
     titles.add(title!);
@@ -96,6 +102,8 @@ test("broadcast settings persist independent channel edits without touching matc
   await button(page, "Broadcast settings").click();
   const dialog = page.getByRole("dialog");
   const voice = dialog.getByRole("slider", { name: "voice volume" });
+  await voice.press("End");
+  await voice.press("ArrowLeft");
   const before = await voice.inputValue();
   const levels = ["crowd", "effects", "music", "pa", "chime"];
   for (const channel of levels) {
@@ -109,6 +117,14 @@ test("broadcast settings persist independent channel edits without touching matc
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".time b")).toHaveText(clock);
+  const mute = button(page, "Mute voices");
+  await mute.press("Enter");
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await mute.press("Enter");
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
+  await button(page, "Broadcast settings").click();
+  await expect(voice).toHaveValue(before);
+  await page.keyboard.press("Escape");
   await page.reload();
   await button(page, "Broadcast settings").click();
   for (const channel of levels)

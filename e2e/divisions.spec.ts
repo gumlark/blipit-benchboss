@@ -8,7 +8,7 @@ async function openDraw(page: Page) {
   await page.goto("/leagues/new");
   await button(page, "16 teams").click();
   await button(page, "Next").click();
-  await page.getByLabel("Season seed").fill("alignment");
+  await page.getByLabel("Master seed", { exact: true }).fill("alignment");
   await button(page, "Next").click();
   await expect(page.getByRole("region", { name: "Division assignment" })).toBeVisible();
   await page.evaluate(async () => {
@@ -88,14 +88,16 @@ test("all four divisions fit, swap between conferences, validate names and keep 
   await fit(page);
 });
 
-test("draw supports keyboard traversal, cancelling and redrawing with visible focus and narrow reflow", async ({
+test("@accessibility draw supports keyboard traversal, cancelling and redrawing with visible focus and narrow reflow", async ({
   page,
 }) => {
   await openDraw(page);
   const clubs = page.locator(".alignment-club");
-  await expect(button(page, "3 · Divisions")).toBeFocused();
+  await expect(page.getByRole("list", { name: /step 3 of 4, Divisions/ })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(button(page, "4 · Review")).toBeFocused();
+  await expect(button(page, "Format")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Clubs")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(button(page, "Draw again")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -148,5 +150,47 @@ test("draw supports keyboard traversal, cancelling and redrawing with visible fo
   await expect(clubs.last()).toBeInViewport();
   await button(page, "Next").click();
   await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await fit(page);
+});
+
+test("@accessibility division review uses visual columns and the draw keeps reverse focus clear at 200%", async ({
+  page,
+}) => {
+  await openDraw(page);
+  const clubs = page.locator(".alignment-club");
+  await page.getByLabel("Division 1", { exact: true }).fill("MMMMMMMMMMMMMMMMMMMMMMMM");
+  await button(page, "Next").click();
+  await expect(page.getByRole("region", { name: "League alignment" })).toBeVisible();
+  await clubs.first().press("ArrowRight");
+  await expect(clubs.nth(4)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(clubs.first()).toBeFocused();
+  await button(page, "Back").click();
+  await expect(page.getByRole("region", { name: "Division assignment" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await clubs.first().press("Space");
+  await expect(button(page, "Cancel swap")).toBeVisible();
+  await page.keyboard.press("End");
+  const controls = page.locator(".alignment-board").locator("input, button");
+  await expect(controls).toHaveCount(22);
+  for (let i = 21; i >= 0; i--) {
+    if (i !== 21) await page.keyboard.press("Shift+Tab");
+    const control = controls.nth(i);
+    await expect(control).toBeFocused();
+    await expect(control).toBeInViewport({ ratio: 1 });
+    expect(
+      await control.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const mid = r.left + r.width / 2;
+        return [r.top + 2, r.bottom - 2].every((y) =>
+          el.contains(document.elementFromPoint(mid, y)),
+        );
+      }),
+      `Control ${i + 1} should be visible clear of the sticky header and swap message`,
+    ).toBe(true);
+  }
   await fit(page);
 });

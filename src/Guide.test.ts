@@ -1,10 +1,17 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { GameThemeProvider } from "@gumlark/blipit-components/game";
 import { Guide } from "./Guide";
+import { dynastyTheme } from "./siteChrome";
 function screen(path: string) {
   const go = vi.fn();
-  const result = renderToStaticMarkup(createElement(Guide, { path, go }));
+  const result = renderToStaticMarkup(
+    createElement(GameThemeProvider, {
+      overrides: dynastyTheme,
+      children: createElement(Guide, { path, go }),
+    }),
+  );
   expect(go).not.toHaveBeenCalled();
   return result;
 }
@@ -46,6 +53,8 @@ it.each([
 it("keeps license attribution and bug reporting accessible from standalone URLs", () => {
   const credits = screen("/credits");
   expect(credits).toContain('href="/people/LICENSE-rocketbox.txt"');
+  expect(credits).toContain('href="/people/fans/LICENSE.txt"');
+  expect(credits).toContain('href="https://github.com/gumlark/blipit-core"');
   expect(credits).toContain('href="https://github.com/gumlark/blipit-legends"');
   expect(credits).toContain("By gumlark and contributors.");
   expect(screen("/contact")).toContain(

@@ -2,14 +2,19 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { makeLeague, type Team } from "@blipit/league";
+import { GameThemeProvider } from "@gumlark/blipit-components/game";
 import { Clubs } from "./Clubs";
 
 const [team] = makeLeague();
 function view(id: string, teams: Team[] = [team], busy: string[] = []) {
-  const save = vi.fn(),
-    go = vi.fn(),
-    remove = vi.fn();
-  const result = renderToStaticMarkup(createElement(Clubs, { id, teams, busy, save, go, remove }));
+  const save = vi.fn<(team: Team) => Promise<void>>().mockResolvedValue(undefined),
+    go = vi.fn<(path: string) => void>(),
+    remove = vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined);
+  const result = renderToStaticMarkup(
+    createElement(GameThemeProvider, {
+      children: createElement(Clubs, { id, teams, busy, save, go, remove }),
+    }),
+  );
   expect(save).not.toHaveBeenCalled();
   expect(go).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();

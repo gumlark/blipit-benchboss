@@ -1,5 +1,14 @@
+import {
+  WizardStyles as W,
+  PrimaryButton,
+  SecondaryButton,
+  TextInput,
+  FieldLabel,
+  FieldHint,
+  FooterActions,
+} from "@gumlark/blipit-components/game";
 import * as React from "react";
-import { Dices, LockKeyhole, Check } from "lucide-react";
+import { LockKeyhole, Check } from "lucide-react";
 import {
   createSeason,
   defaultConferences,
@@ -30,6 +39,8 @@ const initial = () => ({
   parity: 80,
   name: "Northern League",
   seed: identifier().slice(0, 8),
+  autogenSeed: identifier().slice(0, 8),
+  step: 0,
   order: [] as number[],
   managed: "",
   conferences: defaultConferences,
@@ -52,7 +63,17 @@ function load(): Draft {
       data.divisions.length === 4 &&
       data.divisions.every((v: unknown) => typeof v === "string")
     )
-      return { ...initial(), ...data };
+      return {
+        ...initial(),
+        ...data,
+        // Existing in-progress drafts used the same seed for clubs and games.
+        autogenSeed:
+          typeof data.autogenSeed === "string" && data.autogenSeed ? data.autogenSeed : data.seed,
+        step:
+          Number.isInteger(data.step) && data.step >= 0 && data.step <= (data.days === 60 ? 3 : 2)
+            ? data.step
+            : 0,
+      };
   } catch {
     /* A private session can still create a season. */
   }
@@ -66,9 +87,9 @@ function makeField(draft: Draft, teams: Team[], selected: Team[], size: number):
   const field = selected.slice();
   for (let i = 0; field.length < size && i < 32; i++) {
     let retry = 0;
-    let generated = makeTeam(draft.seed, i, draft.theme, draft.parity);
+    let generated = makeTeam(draft.autogenSeed, i, draft.theme, draft.parity);
     while (ids.has(generated.id))
-      generated = makeTeam(draft.seed + "/" + ++retry, i, draft.theme, draft.parity);
+      generated = makeTeam(draft.autogenSeed + "/" + ++retry, i, draft.theme, draft.parity);
     if (used.has(generated.primary) && i < 16) continue;
     // Prefer unused names in the theme while there are still enough clubs.
     if (i < 16 && names.has(generated.name.toLowerCase()) && field.length + 15 - i >= size)
@@ -86,15 +107,18 @@ function makeField(draft: Draft, teams: Team[], selected: Team[], size: number):
 
 export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
   const [draft, set] = React.useState(load);
-  const [step, move] = React.useState(0);
+  const { step } = draft;
+  const move = (next: number) => set((prev) => ({ ...prev, step: next }));
   const [error, fail] = React.useState("");
+  const progress = React.useRef<HTMLOListElement>(null);
+  const lastStep = React.useRef<number | null>(null);
   const setup = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const wizard = setup.current;
-    if (!wizard || step === 0) return;
-    wizard
-      .querySelector<HTMLButtonElement>('[aria-current="step"]')
-      ?.focus({ preventScroll: true });
+    const entering = lastStep.current === null;
+    lastStep.current = step;
+    if (!wizard || (entering && step === 0)) return;
+    progress.current?.focus({ preventScroll: true });
     wizard.scrollIntoView({ block: "start", behavior: "instant" });
   }, [step]);
   const change = (patch: Partial<Draft>) => {
@@ -120,6 +144,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     theme,
     days,
     seed,
+    autogenSeed,
     selected,
     parity,
     name,
@@ -180,6 +205,8 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     if (next > 1 && errors()) {
       move(1);
       fail(errors());
+      if (!seed.trim())
+        requestAnimationFrame(() => document.getElementById("master-seed")?.focus());
       return;
     }
     if (next > 2 && size === 16 && [...divisions, ...conferences].some((v) => !v.trim())) {
@@ -202,6 +229,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     }
     if (!name.trim()) {
       fail("Name your league.");
+      requestAnimationFrame(() => document.getElementById("league-name")?.focus());
       return;
     }
     setCreating(true);
@@ -220,7 +248,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
       const updates = s.teams.filter(
         (t) => !teams.some((a) => a.id === t.id) || draft.autoFill.includes(t.id),
       );
-      if (updates.length) addTeams(updates);
+      if (updates.length) await addTeams(updates);
       if (!(await save(s))) return;
       clear();
       go(root(s));
@@ -260,7 +288,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
           Cancel
         </button>
       </div>
-      <Steps current={step} steps={steps} onSelect={forward} />
+      <Steps ref={progress} position={step} steps={steps} onBack={forward} disabled={creating} />
       {step === 0 && (
         <section className="card stack">
           <small>League size</small>
@@ -319,24 +347,62 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             change={(v) => change({ source: v, order: [], managed: "" })}
           />
           <div className="grid">
-            <label>
-              Season seed
-              <div className="row nowrap">
-                <input
+            <div className="stack">
+              <FieldLabel htmlFor="master-seed">Master seed</FieldLabel>
+              <W.SeedRow>
+                <TextInput
+                  id="master-seed"
+                  data-testid="master-seed-input"
                   value={seed}
                   maxLength={64}
+                  aria-invalid={(!!error && !seed.trim()) || undefined}
+                  aria-describedby={
+                    error && !seed.trim() ? "setup-error master-seed-hint" : "master-seed-hint"
+                  }
                   onChange={(e) => change({ seed: e.target.value, order: [] })}
                 />
-                <button
-                  aria-label="Roll a seed"
+                <SecondaryButton
+                  type="button"
+                  aria-label="Re-roll master seed"
                   onClick={() => change({ seed: identifier().slice(0, 8), order: [] })}
                 >
-                  <Dices size={20} />
-                </button>
-              </div>
-            </label>
+                  Re-roll
+                </SecondaryButton>
+              </W.SeedRow>
+              <FieldHint id="master-seed-hint">
+                With the same teams and settings, this seed repeats the season and playoffs. Your
+                coaching decisions can change the result.
+              </FieldHint>
+            </div>
             {source !== "Hand-pick" && (
               <>
+                <div className="stack">
+                  <FieldLabel htmlFor="autogen-seed">Autogen seed</FieldLabel>
+                  <W.SeedRow>
+                    <TextInput
+                      id="autogen-seed"
+                      value={autogenSeed}
+                      readOnly
+                      aria-describedby="autogen-seed-hint"
+                    />
+                    <SecondaryButton
+                      type="button"
+                      aria-label="Re-roll autogen seed"
+                      onClick={() =>
+                        change({
+                          autogenSeed: identifier().slice(0, 8),
+                          order: [],
+                          managed: chosen.some((t) => t.id === managed) ? managed : "",
+                        })
+                      }
+                    >
+                      Re-roll
+                    </SecondaryButton>
+                  </W.SeedRow>
+                  <FieldHint id="autogen-seed-hint">
+                    Re-roll to generate different clubs without changing your season seed.
+                  </FieldHint>
+                </div>
                 <Pick
                   label="Club theme"
                   value={theme}
@@ -439,6 +505,9 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             <label>
               League name
               <input
+                id="league-name"
+                aria-invalid={(!!error && !name.trim()) || undefined}
+                aria-describedby={error && !name.trim() ? "setup-error" : undefined}
                 value={name}
                 maxLength={48}
                 onChange={(e) => change({ name: e.target.value })}
@@ -457,7 +526,8 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             </label>
           </div>
           <small>
-            {size} clubs · {days} games each · {seed}
+            {size} clubs · {days} games each · Master seed {seed}
+            {source !== "Hand-pick" && " · Autogen seed " + autogenSeed}
           </small>
           {size === 16 ? (
             <Alignment
@@ -487,22 +557,25 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
         </section>
       )}
       {error && (
-        <p role="alert" className="danger">
+        <p id="setup-error" role="alert" className="danger">
           {error}
         </p>
       )}
-      <div className="row between">
-        <button onClick={() => (step ? forward(step - 1) : go("/leagues"))}>Back</button>
+      <FooterActions className="row">
+        <SecondaryButton
+          disabled={creating}
+          onClick={() => (step ? forward(step - 1) : go("/leagues"))}
+        >
+          Back
+        </SecondaryButton>
         {step < review ? (
-          <button className="primary" onClick={() => forward(step + 1)}>
-            Next
-          </button>
+          <PrimaryButton onClick={() => forward(step + 1)}>Next</PrimaryButton>
         ) : (
-          <button className="primary" disabled={creating} onClick={finish}>
+          <PrimaryButton disabled={creating} onClick={finish}>
             Create League
-          </button>
+          </PrimaryButton>
         )}
-      </div>
+      </FooterActions>
     </div>
   );
 }

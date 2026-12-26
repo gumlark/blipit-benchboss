@@ -24,11 +24,23 @@
   scroll-margin-top: 5rem;
   outline: none;
 }
+/* Both the current editor step and the full player identity must remain
+   readable when only the text is enlarged. */
+.club-rail :is(h1, h1 + p) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.club-page > ol {
+  flex-wrap: wrap;
+}
+.club-page > ol > li[aria-current] {
+  border-color: var(--accent);
+}
 .club-page small {
   font-size: 0.79rem;
 }
 .club-page button {
-  min-height: 42px;
+  min-height: 44px;
 }
 .club-page button svg {
   flex-shrink: 0;
@@ -66,6 +78,9 @@
 .club-rail > div:first-child {
   flex: 1 1 auto;
 }
+.club-rail > .row button {
+  min-width: 44px;
+}
 .club-rail > span {
   color: var(--muted);
   font-size: 0.875rem;
@@ -73,16 +88,39 @@
 .club-rail small svg {
   vertical-align: middle;
 }
-.clubs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
-  gap: 1rem;
+.club-page :is(.club-pages, .club-search) {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
 }
-.club-tile {
+.club-search input[type="search"] {
+  flex: 1 1 12rem;
+}
+.club-page .club-pages button {
+  padding-inline: 0.4rem;
+}
+#club-saved {
+  margin: 0;
+  scroll-margin-top: var(--club-top);
+}
+@container club (width < 18rem) {
+  .club-pages > span {
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .club-pages > button {
+    flex: 1 1 auto;
+  }
+}
+.club-page .clubs-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+}
+article.club-tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
   align-content: start;
-  gap: 1rem;
-  padding: 1.2rem;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -103,8 +141,16 @@
       transparent 95%
     );
 }
+.club-tile .row button {
+  flex: 0 1 auto;
+  white-space: normal;
+}
+.club-tile .row button:not(:hover) {
+  background: var(--panel);
+}
 .club-tile .row button:last-child {
   margin-left: auto;
+  min-width: 44px;
 }
 .club-page .club-identity {
   background: none;
@@ -246,6 +292,10 @@
   flex: 1;
   font-size: 0.9rem;
 }
+.club-page .club-add {
+  width: auto;
+  margin: 0;
+}
 .club-fields input:not([type="checkbox"]),
 .club-page select {
   max-width: 100%;
@@ -371,15 +421,6 @@
   scroll-margin-top: 6rem;
   overflow-wrap: anywhere;
 }
-.club-errors button {
-  padding: 0.2rem 0;
-  text-align: left;
-  text-decoration: underline;
-  background: none;
-  border: 0;
-  color: inherit;
-  white-space: normal;
-}
 .crest-picks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -442,6 +483,7 @@
   gap: 0.5rem;
 }
 .club-slider label {
+  width: auto;
   display: grid;
   grid-template-columns: minmax(80px, 0.7fr) minmax(60px, 1fr);
   align-items: center;
@@ -449,12 +491,12 @@
   text-transform: capitalize;
 }
 .club-slider > div {
-  width: max(126px, 8.4rem);
+  width: max(140px, 8.4rem);
   justify-content: end;
   gap: 0.2rem;
 }
 .club-slider button {
-  width: 36px;
+  width: 44px;
   padding: 0;
   font-size: 1.1rem;
 }
@@ -674,9 +716,6 @@
   }
   .club-person .club-grip {
     min-width: 34px;
-  }
-  .club-name-number > label:last-child {
-    flex-basis: 84px;
   }
 }
 
@@ -956,9 +995,6 @@
   .club-slider > div {
     width: 100%;
     justify-content: space-between;
-  }
-  .club-slider button {
-    width: 44px;
   }
   .club-actions button,
   .club-view button {

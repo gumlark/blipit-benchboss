@@ -127,12 +127,18 @@ test("editor restores drafts, links validation errors, protects cancel and team 
   await click(identity);
   await page.getByLabel("Team name", { exact: true }).fill("Throwaway");
   await click("Cancel");
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByLabel("Team name", { exact: true })).toHaveValue("Throwaway");
   await click("Cancel");
-  await click("Discard changes");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .press("Enter");
   await click("Delete " + editName);
-  await click("Delete team");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete team", exact: true })
+    .press("Enter");
   await expect(pageButton(page, identity)).toHaveCount(0);
 });
 

@@ -10,7 +10,7 @@ export interface SeasonProps {
   go: (path: string, replace?: boolean) => void;
   save: (season: Season) => Promise<Season | undefined>;
   remove: (id: string) => void;
-  addTeams: (teams: Team[]) => void;
+  addTeams: (teams: Team[]) => Promise<void>;
   play: (game: Game, seasonId: string) => void;
   record: (box: Box, teams: [Team, Team], seasonId: string) => void;
   live: Game[];

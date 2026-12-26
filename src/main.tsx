@@ -1,27 +1,36 @@
+import { LibraryConflict } from "./synchronizedLibrary";
+import {
+  GameThemeProvider,
+  EmptyState,
+  StatusBanner,
+  ExhibitionStyles as Exhibition,
+  PrimaryButton,
+  TextInput,
+  ConfirmWindow,
+  GamesInProgress,
+  HomeHero,
+  Icon,
+  LeagueRows,
+  NameStamp,
+  RecentChampion,
+  Shortcut,
+  Shortcuts,
+} from "@gumlark/blipit-components/game";
+import { dynasty } from "./identity";
 import { playHomeMusic } from "@blipit/broadcast";
 import { switchView } from "./viewing";
 import { Settings } from "./Settings";
+import { observeUpdates } from "./updateWatch";
 import { prepareBroadcast } from "./offlineBroadcast";
 import { applyAIRisk } from "./Coach";
 import { Footer } from "./Footer";
+import { RecoveryBoundary, StorageFailure, UpdateProvider, Updates } from "./Updates";
+import { dynastyTheme, DynastyBrand, SiteHeader, routes } from "./siteChrome";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Play,
-  BookOpen,
-  Users,
-  ChevronRight,
-  ChartNoAxesCombined,
-  Trophy,
-  FolderOpen,
-  ArrowRight,
-  Shuffle,
-  Dices,
-  ArrowLeftRight,
-  Settings2,
-} from "lucide-react";
+import { Users, ChevronRight, ArrowRight, Shuffle, Dices, ArrowLeftRight } from "lucide-react";
 import StudioIntro from "@blipit/sports-core/studio";
-import { AppHeader, Dialog, Pick, TeamBadge, Toggle } from "@blipit/sports-core/ui";
+import { Dialog, Pick, TeamBadge, Toggle } from "@blipit/sports-core/ui";
 import { clock } from "@blipit/sports-core/playback";
 import {
   makeLeague,
@@ -48,6 +57,7 @@ import "@fontsource-variable/inter";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/barlow-condensed/latin-800-italic.css";
 import "@blipit/sports-core/style";
+import "@gumlark/blipit-components/theme.css";
 import "./app.css";
 
 const Clubs = React.lazy(() => import("./Clubs"));
@@ -55,16 +65,8 @@ const Seasons = React.lazy(() => import("./Seasons").then((m) => ({ default: m.S
 const Guide = React.lazy(() => import("./Guide").then((m) => ({ default: m.Guide })));
 type Go = (path: string) => void;
 const randomSeed = () => crypto.randomUUID().slice(0, 8);
-const buttons = [
-  ["/leagues", "Leagues", Trophy],
-  ["/teams", "Teams", Users],
-  ["/saves", "Saves", FolderOpen],
-  ["/stats", "Career stats", ChartNoAxesCombined],
-  ["/help", "Help", BookOpen],
-] as const;
-const Brand = () => <img alt="BlipIt Hockey Dynasty" width={158} height={45} src="/logo.svg" />;
 import { SeasonConflict, same } from "./synchronizedSeason";
-import { homeLeagues, progress, mostRecentChampion } from "./homeLeagues";
+import { homeLeagues, mostRecentChampion } from "./homeLeagues";
 function Home({
   music,
   records,
@@ -80,7 +82,14 @@ function Home({
   seasons: Season[];
   launch: (g: Game, seasonId: string) => void;
 }) {
-  const { active, solo, games, leagueLabel, leagueRoute } = homeLeagues(seasons, slots);
+  const { leagues, games } = homeLeagues(seasons, slots);
+  const onLeague = (id: string) => go("/leagues/" + id);
+  const shortcuts = {
+    leagues: leagues.length ? leagues.length + " in play" : "Seasons & playoffs",
+    teams: "Rosters & uniforms",
+    saves: slots.length ? slots.length + " on this device" : "Load saved games",
+    stats: records.length ? "Records & leaders" : "After a full game",
+  };
   const score = React.useRef<ReturnType<typeof playHomeMusic> | null>(null);
   const initialVolume = React.useRef(music);
   React.useEffect(() => {
@@ -96,120 +105,60 @@ function Home({
   const winner = lastSeason?.teams.find((t) => t.id === lastSeason.champion);
   return (
     <div className="stack home">
-      <div className="hero">
-        <picture>
-          <source
-            media="(max-width: 559px), (max-width: 680px) and (min-height: 501px)"
-            srcSet="/rush-phone.jpg"
-          />
-          <img width={1952} height={816} src="/rush.jpg" alt="" fetchPriority="high" />
-        </picture>
-        <div className="hero-copy">
-          <div className="kicker">
-            <span /> Gumlark presents
-          </div>
-          <h1>
-            <img src="/images/wordmark.svg" alt="BlipIt Hockey Dynasty" width="880" height="355" />
-          </h1>
-          <p>Build your roster. Coach a season. Chase the Cup.</p>
-          <div className="row league-ctas">
-            <button
-              className="primary league-first"
-              aria-label={leagueLabel}
-              onClick={() => go(leagueRoute)}
-            >
-              <Trophy size={20} />
-              <span>
-                {leagueLabel}
-                {solo && <small>{progress(solo)}</small>}
-              </span>
-            </button>
-            <button onClick={() => go("/exhibition/new")}>New exhibition game</button>
-          </div>
-        </div>
-      </div>
-      {games.length > 0 && (
-        <section className="home-games" aria-label="Games in progress">
-          <h2>Games in progress</h2>
-          <div className="ongoing">
-            {games.map(({ slot, league }) => {
-              const game = slot.game;
-              return (
-                <button
-                  key={game.id}
-                  className="resume"
-                  onClick={() => launch(game, slot.seasonId)}
-                >
-                  <Play size={18} fill="currentColor" />
-                  <span>
-                    <small>
-                      {league?.name ?? "Exhibition"} · {period(game.period)} {clock(game.clock)}
-                    </small>
-                    Resume · {slot.label}
-                  </span>
-                  <b>
-                    {game.teams[0].abbr} {game.score[0]} – {game.score[1]} {game.teams[1].abbr}
-                  </b>
-                  <ChevronRight size={18} />
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-      {active.length > 1 && (
-        <section className="home-games" aria-label="Your leagues">
-          <h2>Your leagues</h2>
-          <div className="ongoing">
-            {active.slice(0, 3).map((s) => (
-              <button className="resume" key={s.id} onClick={() => go("/leagues/" + s.id)}>
-                <Trophy size={19} />
-                <span>
-                  Continue {s.name}
-                  <small>{progress(s)}</small>
-                </span>
-                <ChevronRight size={18} />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
+      <HomeHero
+        name={dynasty.name}
+        title={<NameStamp name={dynasty.name} large src="/images/wordmark.svg" ratio="880 / 355" />}
+        tagline="Build your roster. Coach a season. Chase the Cup."
+        art={{ desktop: "/rush.jpg", phone: "/rush-phone.jpg" }}
+        leagues={leagues}
+        onLeague={onLeague}
+        onStart={() => go("/leagues/new")}
+        onBrowse={() => go("/leagues")}
+        onExhibition={() => go("/exhibition/new")}
+      />
+      <GamesInProgress
+        games={games.map(({ slot, league }) => {
+          const { game } = slot;
+          return {
+            id: game.id,
+            label: `${league?.name ?? "Exhibition"} · ${period(game.period)} ${clock(game.clock)}`,
+            detail: slot.label,
+            score: (
+              <b>
+                {game.teams[0].abbr} {game.score[0]} – {game.score[1]} {game.teams[1].abbr}
+              </b>
+            ),
+            onPress: () => launch(game, slot.seasonId),
+            testId: league ? "home-resume-league-game" : "home-resume-exhibition",
+          };
+        })}
+      />
+      <LeagueRows leagues={leagues} onLeague={onLeague} />
       {lastSeason && winner && (
-        <section className="home-games" aria-label="Most recent champion">
-          <button className="resume" onClick={() => go("/leagues/" + lastSeason.id)}>
-            <Trophy size={22} />
-            <span>
-              <small>
-                Most recent champion · {lastSeason.name} · Season {lastSeason.year}
-              </small>
-              {winner.city} {winner.name}
-            </span>
-            <ChevronRight size={18} />
-          </button>
-        </section>
+        <RecentChampion
+          champion={{
+            id: lastSeason.id,
+            label: winner.city + " " + winner.name,
+            detail: `${lastSeason.name} · Season ${lastSeason.year}`,
+            onPress: () => onLeague(lastSeason.id),
+          }}
+        />
       )}
-      <div className="home-links">
-        {buttons.slice(0, 4).map(([to, name, Icon], i) => (
-          <button key={to} onClick={() => go(to)}>
-            <Icon size={26} />
-            <span>
-              {name}
-              <small>
-                {
-                  [
-                    active.length ? active.length + " in play" : "Seasons & playoffs",
-                    "Rosters & uniforms",
-                    slots.length ? slots.length + " on this device" : "Load saved games",
-                    records.length ? "Records & leaders" : "After a full game",
-                  ][i]
-                }
-              </small>
-            </span>
-            <ChevronRight size={18} />
-          </button>
-        ))}
-      </div>
+      <Shortcuts className="home-links">
+        {routes.map(
+          ({ id, label, icon }) =>
+            id !== "help" && (
+              <Shortcut
+                key={id}
+                name={label}
+                detail={shortcuts[id]}
+                icon={<Icon name={icon} size={26} />}
+                onClick={() => go("/" + id)}
+                testId={"home-" + id + "-button"}
+              />
+            ),
+        )}
+      </Shortcuts>
     </div>
   );
 }
@@ -230,7 +179,20 @@ function Setup({
 }) {
   const [seed, setSeed] = React.useState(rematch?.seed ?? randomSeed),
     [managed, manage] = React.useState(rematch?.managed ?? -1);
-  const [pair, setPair] = React.useState<Team[]>(rematch?.teams ?? teams.slice(0, 2));
+  // A rematch uses the frozen lineups, even if either club has since been edited or deleted.
+  const pool = rematch
+    ? [
+        ...rematch.teams,
+        ...teams.filter((team) => !rematch.teams.some((saved) => saved.id === team.id)),
+      ]
+    : teams;
+  const [pair, setPair] = React.useState<Team[]>(() => {
+    const teamId = new URLSearchParams(location.search).get("team");
+    const selected = !rematch && teamId ? teams.find((t) => t.id === teamId) : undefined;
+    return selected
+      ? [selected, ...teams.filter((t) => t.id !== selected.id).slice(0, 1)]
+      : pool.slice(0, 2);
+  });
   const [playoff, toggle] = React.useState(rematch?.rules.playoff ?? false);
   const replace = (s: number, t: Team) => setPair(pair.map((p, i) => (s === i ? t : p)));
   if (pair.length < 2)
@@ -243,17 +205,29 @@ function Setup({
   const same = pair[0].id === pair[1].id;
   const kits = matchUniforms(pair);
   return (
-    <section className="stack">
+    <Exhibition.SetupForm
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!same && seed.trim())
+          launch(start(pair[0], pair[1], seed, { playoff, managed, id: crypto.randomUUID() }), "");
+      }}
+    >
       <div className="row between">
-        <h1>New exhibition game</h1>
-        <button onClick={() => go("/teams")}>
+        <Exhibition.PageTitle>New exhibition game</Exhibition.PageTitle>
+        <button type="button" onClick={() => go("/teams")}>
           <Users size={17} />
           Manage teams
         </button>
       </div>
       <div className="matchup">
         {pair.map((t, s) => (
-          <div className="stack card" key={s} style={{ borderTop: "4px solid " + t.primary }}>
+          <div
+            className="stack card"
+            key={s}
+            role="group"
+            aria-label={(s ? "Home" : "Away") + " lineup · " + t.name}
+            style={{ borderTop: "4px solid " + t.primary }}
+          >
             <small className="row">
               <span
                 style={{
@@ -277,13 +251,14 @@ function Setup({
                 onChange={(e) =>
                   replace(
                     s,
-                    teams.find((x) => x.id === e.target.value)!,
+                    pool.find((x) => x.id === e.target.value)!,
                   )
                 }
               >
-                {teams.map((x) => (
+                {pool.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.city} {x.name}
+                    {rematch?.teams.includes(x) ? " · Saved lineup" : ""}
                   </option>
                 ))}
               </select>
@@ -301,12 +276,21 @@ function Setup({
                 ))}
               </select>
             </label>
-            <button className="subtle" onClick={() => go("/teams/" + t.id + "/edit")}>
-              Customize {t.name} <ChevronRight size={16} />
-            </button>
+            {teams.some((team) => team.id === t.id) ? (
+              <button
+                type="button"
+                className="subtle"
+                onClick={() => go("/teams/" + t.id + "/edit")}
+              >
+                Customize {t.name} <ChevronRight size={16} />
+              </button>
+            ) : (
+              <small>Archived team · Saved lineup</small>
+            )}
           </div>
         ))}
         <button
+          type="button"
           className="swap"
           aria-label="Swap home and away"
           onClick={() => setPair([...pair].reverse())}
@@ -314,26 +298,27 @@ function Setup({
           <ArrowLeftRight size={19} />
         </button>
       </div>
-      {same && (
-        <p className="danger" role="alert">
-          Choose two different clubs.
-        </p>
-      )}
-      <div className="grid card">
-        <label>
-          Game seed
-          <div className="row">
-            <input
-              style={{ flex: 1 }}
+      {same && <StatusBanner variant="warn">Choose two different clubs.</StatusBanner>}
+      <Exhibition.Settings>
+        <div>
+          <label htmlFor="game-seed">Game seed</label>
+          <Exhibition.SeedRow>
+            <TextInput
+              type="text"
+              id="game-seed"
               value={seed}
               onChange={(e) => setSeed(e.target.value)}
               maxLength={60}
             />
-            <button aria-label="New seed" onClick={() => setSeed(randomSeed())}>
+            <Exhibition.Utility
+              type="button"
+              aria-label="New seed"
+              onClick={() => setSeed(randomSeed())}
+            >
               <Dices size={20} />
-            </button>
-          </div>
-        </label>
+            </Exhibition.Utility>
+          </Exhibition.SeedRow>
+        </div>
         <label>
           Manager Mode
           <select value={managed} onChange={(e) => manage(+e.target.value)}>
@@ -366,38 +351,40 @@ function Setup({
           change={(mode) => update({ audio: { ...prefs.audio, mode } })}
         />
         <Toggle label="Playoff overtime" value={playoff} change={toggle} />
-      </div>
-      <div className="row between">
-        <button
+      </Exhibition.Settings>
+      <Exhibition.Actions>
+        <Exhibition.Utility
+          type="button"
           onClick={() => {
             const a = crypto.getRandomValues(new Uint32Array(2));
-            const i = a[0] % teams.length;
-            setPair([teams[i], teams[(i + 1 + (a[1] % (teams.length - 1))) % teams.length]]);
+            const i = a[0] % pool.length;
+            setPair([pool[i], pool[(i + 1 + (a[1] % (pool.length - 1))) % pool.length]]);
           }}
         >
           <Shuffle size={16} />
           Random matchup
-        </button>
-        <button
-          className="primary big"
-          disabled={same || !seed.trim()}
-          onClick={() =>
-            launch(start(pair[0], pair[1], seed, { playoff, managed, id: crypto.randomUUID() }), "")
-          }
-        >
+        </Exhibition.Utility>
+        <PrimaryButton type="submit" className="big" disabled={same || !seed.trim()}>
           Drop the puck <ArrowRight size={19} />
-        </button>
-      </div>
-    </section>
+        </PrimaryButton>
+      </Exhibition.Actions>
+    </Exhibition.SetupForm>
   );
 }
 type Storage = Awaited<ReturnType<typeof openStore>>;
-function App({ store, updateAction }: { store: Storage; updateAction?: React.ReactNode }) {
+function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   const [path, route] = React.useState(location.pathname),
     [prefs, preferences] = React.useState(readPrefs),
     [data, refresh] = React.useState(store.data),
     [error, warn] = React.useState(store.error),
-    [settings, show] = React.useState(false);
+    [settings, show] = React.useState(false),
+    [headerOpen, setHeaderOpen] = React.useState(false);
+  const [question, ask] = React.useState<{
+    title: string;
+    detail: string;
+    action: string;
+    accept: () => void;
+  }>();
   const [rematch, setRematch] = React.useState<Game>();
   const current = React.useRef<string | null>(null);
   if (current.current === null) {
@@ -410,7 +397,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
   const write = (id: string, value?: unknown) => {
     return store.put(id, value).catch((e: unknown) => {
       warn(
-        e instanceof SeasonConflict
+        e instanceof SeasonConflict || e instanceof LibraryConflict
           ? e.message
           : "Could not save on this device. Free some space and try again before leaving.",
       );
@@ -429,17 +416,20 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
     if (to !== "/exhibition/new") setRematch(undefined);
     if (replace) history.replaceState(history.state, "", to);
     else history.pushState({}, "", to);
-    route(to);
+    route(location.pathname);
     window.scrollTo(0, 0);
   };
   React.useEffect(() => {
-    const pop = () => route(location.pathname);
+    const pop = () => {
+      ask(undefined);
+      route(location.pathname);
+    };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
   }, []);
-  const saveTeams = (teams: Team[]) => {
-    change({ teams });
-    write("teams", teams);
+  const commitTeams = async (teams: Team[]) => {
+    await store.put("teams", teams);
+    change({ teams: store.savedTeams() });
   };
   const saveSeason = async (s: Season) => {
     const saved = await write("season:" + s.id, s);
@@ -451,17 +441,22 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
     try {
       await store.put("slot:" + id);
       change({ slots: store.data.slots.filter((x) => x.game.id !== id) });
-    } catch {
-      warn("Could not delete this saved game. Please try again.");
+    } catch (e) {
+      warn(
+        e instanceof LibraryConflict
+          ? e.message
+          : "Could not delete this saved game. Please try again.",
+      );
     }
   };
-  const save = (slot: Slot, explicit = false) => {
+  const save = (slot: Slot, explicit = false, conflict?: (message: string) => void) => {
     slot.time = Date.now();
     change({ slots: [slot, ...store.data.slots.filter((x) => x.game.id !== slot.game.id)] });
     return store.put("slot:" + slot.game.id, slot).then(
       () => true,
-      () => {
-        if (!explicit)
+      (e: unknown) => {
+        if (e instanceof LibraryConflict) (conflict ?? warn)(e.message);
+        else if (!explicit)
           warn("Could not save on this device. Free some space and try again before leaving.");
         return false;
       },
@@ -476,17 +471,18 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
     }
     if (seasonId && store.data.slots.some((x) => x.game.id === box.id)) remove(box.id);
   };
-  const launch = (game: Game, seasonId: string) => {
+  const launch = (game: Game, seasonId: string, replacing?: string) => {
     const old = data.slots.find((x) => x.game.id === game.id);
     const slots = data.slots.filter((x) => !x.seasonId);
-    if (!seasonId && !old && slots.length >= 3) {
-      if (
-        !confirm(
-          "Replace your oldest save, " + slots.at(-1)!.label + "? Completed career records stay.",
-        )
-      )
-        return;
-      remove(slots.at(-1)!.game.id);
+    if (!seasonId && !old && slots.length >= 3 && !replacing) {
+      const oldest = slots.at(-1)!;
+      ask({
+        title: "Replace your oldest save?",
+        detail: "This will replace " + oldest.label + ". Completed career records stay.",
+        action: "Replace save",
+        accept: () => launch(game, seasonId, oldest.game.id),
+      });
+      return;
     }
     if (!old && game.tick === 0) applyAIRisk(game, prefs.aiRisk);
     const slot = old ?? {
@@ -495,7 +491,10 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
       label: game.teams.map((t) => t.name).join(" at "),
       time: 0,
     };
-    save(slot);
+    // A full device must never cost the player the only usable copy of a game.
+    void save(slot).then((ok) => {
+      if (ok && replacing) void remove(replacing);
+    });
     current.current = game.id;
     try {
       sessionStorage.setItem("ice:current", game.id);
@@ -523,7 +522,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
         update={update}
         save={save}
         go={go}
-        settings={settings}
+        settings={settings || headerOpen}
         show={show}
         records={data.history}
         done={async (b) => {
@@ -540,7 +539,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
               warn("Another result is saved for this game. Reload to see the saved season.");
               return;
             }
-          } else save(active);
+          } else if (!(await save(active))) return;
           record(b, active.game.teams, active.seasonId);
         }}
         rematch={() => {
@@ -558,10 +557,9 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
         id={path.split("/")[2] || ""}
         save={async (team) => {
           const teams = [team, ...store.data.teams.filter((t) => t.id !== team.id)];
-          await store.put("teams", teams);
-          change({ teams });
+          await commitTeams(teams);
         }}
-        remove={(id) => saveTeams(data.teams.filter((t) => t.id !== id))}
+        remove={(id) => commitTeams(data.teams.filter((t) => t.id !== id))}
         go={go}
       />
     );
@@ -585,7 +583,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
           }
         }}
         addTeams={(ts) =>
-          saveTeams([...ts, ...store.data.teams.filter((t) => !ts.some((x) => x.id === t.id))])
+          commitTeams([...ts, ...store.data.teams.filter((t) => !ts.some((x) => x.id === t.id))])
         }
         play={launch}
         record={record}
@@ -593,7 +591,9 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
       />
     );
   else if (path === "/exhibition/new")
-    page = <Setup {...{ go, prefs, update, launch, rematch }} teams={data.teams} />;
+    page = (
+      <Setup key={location.search} {...{ go, prefs, update, launch, rematch }} teams={data.teams} />
+    );
   else if (path.startsWith("/stats") || path === "/career-stats")
     page = (
       <Records
@@ -632,7 +632,13 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
         <p className="muted">
           Three exhibition slots on this device. League games save separately.
         </p>
-        {!data.slots.length && <p>No saved games yet.</p>}
+        {!data.slots.length && (
+          <EmptyState
+            panel
+            title="No saved games yet."
+            body="Start an exhibition to save here, or open Leagues to find your next scheduled game."
+          />
+        )}
         {data.slots.map((x) => (
           <div className="card row between" key={x.game.id}>
             <div>
@@ -651,9 +657,15 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
               {!x.seasonId && (
                 <button
                   className="danger"
-                  onClick={() => {
-                    if (confirm("Delete " + x.label + "?")) remove(x.game.id);
-                  }}
+                  onClick={() =>
+                    ask({
+                      title: "Delete " + x.label + "?",
+                      detail:
+                        "This removes the saved game from this device. Completed career records stay.",
+                      action: "Delete save",
+                      accept: () => void remove(x.game.id),
+                    })
+                  }
                 >
                   Delete
                 </button>
@@ -661,7 +673,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
             </div>
           </div>
         ))}
-        <button onClick={() => go("/exhibition/new")}>New exhibition game</button>
+        <button onClick={() => go("/exhibition/new")}>New Exhibition Game</button>
       </section>
     );
   else if (/^\/(help|contact|credits)/.test(path)) page = <Guide path={path} go={go} />;
@@ -680,22 +692,34 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
       <a className="skip-content" href="#ice-main">
         Skip to main content
       </a>
-      <AppHeader
-        brand={<Brand />}
-        items={buttons}
-        path={leagueGame ? "/leagues" : path}
+      <SiteHeader
+        path={path}
         go={go}
-        settings={{ icon: <Settings2 size={20} />, open: () => show(true) }}
+        inGame={!!active}
+        settings={<Settings {...{ prefs, update }} />}
+        onPanelChange={setHeaderOpen}
       />
       <main id="ice-main" tabIndex={-1} className="wrap stack">
-        {error && (
-          <div role="alert" className="danger">
-            {error}
-          </div>
-        )}
+        {error && <StatusBanner variant="warn">{error}</StatusBanner>}
         <React.Suspense fallback={<p>Opening…</p>}>{page}</React.Suspense>
       </main>
-      <Footer go={go} update={updateAction} />
+      <Footer
+        go={go}
+        update={worker && <Updates worker={worker} slot={active} save={save} store={store} />}
+      />
+      {question && (
+        <ConfirmWindow
+          title={question.title}
+          goAhead={question.action}
+          onClose={() => ask(undefined)}
+          onGoAhead={() => {
+            ask(undefined);
+            question.accept();
+          }}
+        >
+          <p>{question.detail}</p>
+        </ConfirmWindow>
+      )}
       {settings && (
         <Dialog title="Settings" onClose={() => show(false)}>
           <Settings {...{ prefs, update }} />
@@ -710,11 +734,14 @@ function Root() {
     [fail, error] = React.useState(false),
     [worker, setWorker] = React.useState<ServiceWorker>();
   React.useEffect(() => {
+    let disposed = false;
+    let stop: (() => void) | undefined;
     void openStore()
       .then(async (s) => {
         if (s.first) {
           s.data.teams = makeLeague();
           await s.put("teams", s.data.teams);
+          s.data.teams = s.savedTeams();
         }
         set(s);
       })
@@ -726,17 +753,15 @@ function Root() {
       void navigator.serviceWorker
         .register("/sw.js")
         .then((r) => {
+          if (disposed) return;
           void navigator.serviceWorker.ready.then(() => prepareBroadcast());
-          if (r.waiting) setWorker(r.waiting);
-          r.onupdatefound = () => {
-            const w = r.installing;
-            if (w)
-              w.onstatechange = () => {
-                if (w.state === "installed" && navigator.serviceWorker.controller) setWorker(w);
-              };
-          };
+          stop = observeUpdates(r, setWorker);
         })
         .catch(() => {});
+    return () => {
+      disposed = true;
+      stop?.();
+    };
   }, []);
   return (
     <>
@@ -748,36 +773,22 @@ function Root() {
         reduced={initial.reduced}
       />
       {store ? (
-        <App
-          store={store}
-          updateAction={
-            worker && (
-              <button
-                className="update"
-                onClick={() => {
-                  navigator.serviceWorker.oncontrollerchange = () => location.reload();
-                  worker.postMessage("activate");
-                }}
-              >
-                Update ready · Reload
-              </button>
-            )
-          }
-        />
+        <UpdateProvider>
+          <App store={store} worker={worker} />
+        </UpdateProvider>
       ) : (
         <div className="wrap">
-          <Brand />
-          {fail ? (
-            <p>
-              Device storage could not open. Allow site storage and reload. Your existing records
-              have been left in place.
-            </p>
-          ) : (
-            <p>Preparing the ice…</p>
-          )}
+          <DynastyBrand />
+          {fail ? <StorageFailure /> : <p>Preparing the ice…</p>}
         </div>
       )}
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<Root />);
+createRoot(document.getElementById("root")!).render(
+  <GameThemeProvider overrides={dynastyTheme}>
+    <RecoveryBoundary>
+      <Root />
+    </RecoveryBoundary>
+  </GameThemeProvider>,
+);

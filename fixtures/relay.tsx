@@ -47,7 +47,7 @@ export function RelayHeader({
       path={path}
       go={go}
       items={sections}
-      settings={{ open: settings, icon: <FinishFlag size={20} /> }}
+      settings={<button onClick={settings}>Meet settings</button>}
       brand={
         <svg viewBox="0 0 158 42" aria-hidden="true">
           <text x="1" y="32" fill="white" fontSize="29" fontWeight="bold">
@@ -72,7 +72,13 @@ export function RelayPanel({
   const [volume, change] = React.useState(0.37);
   return (
     <div className="stack">
-      <VolumeRow label="Announcer" value={volume} change={change} />
+      <VolumeRow
+        sliderLabel="Announcer volume"
+        muteLabel="Announcer"
+        volume={volume}
+        onChange={(e) => change(+e.target.value)}
+        onToggle={() => change(volume === 0 ? 0.37 : 0)}
+      />
       <SaveName value={name} change={rename} save={save} load={load} />
     </div>
   );
@@ -109,7 +115,7 @@ export function MeetSheet({ times }: { times: Split[] }) {
           secondary: "#fafebb",
         }}
       />
-      <Steps steps={["Order", "Times"]} current={step} onSelect={select} />
+      <Steps steps={["Order", "Times"]} position={step} onBack={select} label="Meet" />
       {step === 0 ? (
         <Order
           items={runners}

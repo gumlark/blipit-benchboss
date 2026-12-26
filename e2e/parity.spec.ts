@@ -6,8 +6,14 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name, 
 const clubs = (page: Page) => page.getByRole("article");
 const open = async (page: Page, name: string) => {
   const banner = page.getByRole("banner");
-  const target = button(banner, name);
-  const more = button(banner, "More sections");
+  const target =
+    name === "Settings"
+      ? button(banner, name)
+      : banner.getByRole("link", {
+          name: name === "Home" ? "BlipIt Hockey Dynasty Home" : name,
+          exact: true,
+        });
+  const more = button(banner, "More pages and settings");
   const compact = !(await target.isVisible()) && (await more.isVisible());
   if (compact) await more.click();
   await target.press("Enter");
@@ -44,7 +50,7 @@ test("offline home music produces a stereo loop, mutes, resumes and stops on nav
   await context.setOffline(true);
   try {
     await page.reload();
-    await expect(button(page, "New exhibition game")).toBeVisible();
+    await expect(button(page, "New Exhibition Game")).toBeVisible();
     await page.keyboard.press("Tab");
     await expect.poll(music).toBe("running");
     const track = await page.evaluate(() => {
@@ -59,13 +65,13 @@ test("offline home music produces a stereo loop, mutes, resumes and stops on nav
     expect(track).toMatchObject({ channels: 2, left: true, right: true });
     expect(track.duration).toBeGreaterThan(30);
     await open(page, "Settings");
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("region", { name: "Settings", exact: true });
     await button(dialog, "Mute Music").click();
     await expect.poll(music).toBe("suspended");
-    await button(dialog, "Unmute Music").click();
+    await button(dialog, "Mute Music").click();
     await expect.poll(music).toBe("running");
     await page.keyboard.press("Escape");
-    await button(page, "New exhibition game").click();
+    await button(page, "New Exhibition Game").click();
     await expect.poll(music).toBe("closed");
   } finally {
     await context.setOffline(false);
@@ -74,7 +80,7 @@ test("offline home music produces a stereo loop, mutes, resumes and stops on nav
 
 test("home, support links, modal focus, remembered levels and missing links", async ({ page }) => {
   await page.goto("/");
-  const exhibition = button(page, "New exhibition game");
+  const exhibition = button(page, "New Exhibition Game");
   await expect(exhibition).toBeVisible();
   await expect(page.getByText("After a full game", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Games in progress" })).toHaveCount(0);
@@ -96,7 +102,7 @@ test("home, support links, modal focus, remembered levels and missing links", as
     await expect(exhibition).toBeVisible();
   }
   const settings = await open(page, "Settings");
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("region", { name: "Settings", exact: true });
   const level = dialog.getByRole("slider", { name: "Music volume" });
   await level.press("End");
   await level.press("ArrowLeft");
@@ -104,7 +110,7 @@ test("home, support links, modal focus, remembered levels and missing links", as
   expect(Number(saved)).toBeGreaterThan(0);
   await button(dialog, "Mute Music").click();
   await expect(level).toHaveValue("0");
-  await button(dialog, "Unmute Music").click();
+  await button(dialog, "Mute Music").click();
   await expect(level).toHaveValue(saved);
   await page.keyboard.press("Escape");
   await expect(settings).toBeFocused();
@@ -127,7 +133,7 @@ test("home, support links, modal focus, remembered levels and missing links", as
   await button(page, "Saved games").click();
   await expect(heading(page, "Saved games")).toBeVisible();
   await expect(page.getByText("No saved games yet.")).toBeVisible();
-  await button(page, "New exhibition game").click();
+  await button(page, "New Exhibition Game").click();
   await expect(button(page, "Drop the puck")).toBeVisible();
   await fits(page);
 });
@@ -137,16 +143,17 @@ test(
   { tag: "@accessibility" },
   async ({ page }) => {
     await page.goto("/");
-    await expect(button(page, "New exhibition game")).toBeVisible();
+    await expect(button(page, "New Exhibition Game")).toBeVisible();
     const settings = await open(page, "Settings");
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("region", { name: "Settings", exact: true });
     const music = dialog.getByRole("slider", { name: "Music volume" });
     const effects = dialog.getByRole("slider", { name: "Ice sounds and effects volume" });
     await music.press("End");
     await music.press("ArrowLeft");
     await expect(music).toHaveAttribute("aria-valuetext", "99%");
     await button(dialog, "Mute Music").press("Space");
-    await expect(button(dialog, "Unmute Music")).toBeFocused();
+    await expect(button(dialog, "Mute Music")).toHaveAttribute("aria-pressed", "true");
+    await expect(button(dialog, "Mute Music")).toBeFocused();
     await expect(music).toHaveAttribute("aria-valuetext", "0%");
     await effects.press("Home");
     await effects.press("ArrowRight");
@@ -155,17 +162,17 @@ test(
     await page.keyboard.press("Escape");
     await expect(settings).toBeFocused();
     await open(page, "Settings");
-    await button(dialog, "Unmute Music").press("Enter");
-    await expect(music).toHaveValue("0.99");
+    await button(dialog, "Mute Music").press("Enter");
+    await expect(music).toHaveValue("99");
     await expect(effects).toHaveValue("0");
     await button(dialog, "Mute Music").click();
     await page.reload();
-    await expect(button(page, "New exhibition game")).toBeVisible();
+    await expect(button(page, "New Exhibition Game")).toBeVisible();
     await open(page, "Settings");
     await expect(music).toHaveValue("0");
-    await button(dialog, "Unmute Ice sounds").click();
+    await button(dialog, "Mute Ice sounds").click();
     await expect(effects).toHaveAttribute("aria-valuetext", "1%");
-    await button(dialog, "Unmute Music").click();
+    await button(dialog, "Mute Music").click();
     await expect(music).toHaveAttribute("aria-valuetext", "99%");
     await fits(page);
   },
@@ -173,17 +180,17 @@ test(
 
 test("muting still works with unavailable or damaged volume memory", async ({ page }) => {
   await page.goto("/");
-  await expect(button(page, "New exhibition game")).toBeVisible();
+  await expect(button(page, "New Exhibition Game")).toBeVisible();
   await open(page, "Settings");
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("region", { name: "Settings", exact: true });
   const music = dialog.getByRole("slider", { name: "Music volume" });
   await music.press("End");
   await button(dialog, "Mute Music").click();
   await page.keyboard.press("Escape");
   await page.evaluate(() => localStorage.setItem("ice:settings:unmute:music", "Infinity"));
   await open(page, "Settings");
-  await button(dialog, "Unmute Music").click();
-  await expect(music).toHaveValue("0.75");
+  await button(dialog, "Mute Music").click();
+  await expect(music).toHaveValue("75");
   // Block only the channel memory. Ordinary preferences still persist in this context.
   await page.evaluate(() => {
     const read = Storage.prototype.getItem,
@@ -203,13 +210,13 @@ test("muting still works with unavailable or damaged volume memory", async ({ pa
   });
   await music.press("ArrowLeft");
   await button(dialog, "Mute Music").click();
-  await button(dialog, "Unmute Music").click();
-  await expect(music).toHaveValue("0.74");
+  await button(dialog, "Mute Music").click();
+  await expect(music).toHaveValue("74");
   await button(dialog, "Mute Music").click();
   await page.keyboard.press("Escape");
   await open(page, "Settings");
-  await button(dialog, "Unmute Music").click();
-  await expect(music).toHaveValue("0.75");
+  await button(dialog, "Mute Music").click();
+  await expect(music).toHaveValue("74");
 });
 
 test("fresh seed, exact rematch and an archived club after deletion", async ({ page }) => {
@@ -217,7 +224,7 @@ test("fresh seed, exact rematch and an archived club after deletion", async ({ p
   const seed = page.getByRole("textbox", { name: /Game seed/ });
   const firstSeed = await seed.inputValue();
   await open(page, "Home");
-  await button(page, "New exhibition game").click();
+  await button(page, "New Exhibition Game").click();
   await expect(seed).not.toHaveValue(firstSeed);
   await seed.fill("frozen-archives");
   const label = (name: string) => page.getByRole("combobox", { name, exact: true });
@@ -251,13 +258,13 @@ test("fresh seed, exact rematch and an archived club after deletion", async ({ p
   await page.keyboard.press("Escape");
   await expect(remove).toBeFocused();
   await remove.click();
-  await button(page, "Delete team").click();
+  await button(page.getByRole("alertdialog"), "Delete team").press("Enter");
   await expect(selected).toHaveCount(0);
   await open(page, "Home");
   await expect(page.getByText("Records & leaders", { exact: true })).toBeVisible();
   await page
     .locator(".home-links")
-    .getByRole("button", { name: /Career stats/ })
+    .getByRole("button", { name: /Career Stats/ })
     .click();
   await expect(heading(page, "Team records")).toBeVisible();
   await label("Club").selectOption(team);
@@ -309,12 +316,12 @@ test("an empty club library stays empty and leads back to creation", async ({ pa
       .first()
       .getByRole("button", { name: /^Delete / })
       .click();
-    await button(page, "Delete team").click();
+    await button(page.getByRole("alertdialog"), "Delete team").press("Enter");
     await expect(clubs(page)).toHaveCount(remaining);
   }
   await expect(heading(page, "Your first club")).toBeVisible();
   await open(page, "Home");
-  await button(page, "New exhibition game").click();
+  await button(page, "New Exhibition Game").click();
   await expect(heading(page, "Two clubs needed")).toBeVisible();
   await expect(button(page, "Drop the puck")).toHaveCount(0);
   await page.reload();
@@ -396,7 +403,7 @@ test("a short roster can be filled from the list without disturbing the dressed 
   expect(new Set(before).size).toBe(20);
   await lineup.last().click();
   await button(page, "Remove player").click();
-  await button(page.getByRole("dialog"), "Remove player").click();
+  await button(page.getByRole("alertdialog"), "Remove player").press("Enter");
   await expect(lineup).toHaveCount(22);
   await button(page, "Save team").click();
   await expect(club).toContainText("22 players");
@@ -416,7 +423,7 @@ test("active clubs protect the roster, retain a changed crest and unlock after a
   await page.goto("/leagues/new");
   await button(page, "Final").click();
   await button(page, "Next").click();
-  await page.getByLabel("Season seed").fill("cup-record");
+  await page.getByLabel("Master seed", { exact: true }).fill("cup-record");
   await button(page, "Next").click();
   await page.getByLabel("League name").fill("December Cup");
   await button(page, "Create League").click();
@@ -446,9 +453,9 @@ test("active clubs protect the roster, retain a changed crest and unlock after a
     crest,
   );
   await open(page, "Home");
-  await button(page, "Continue December Cup").click();
+  await page.getByRole("button", { name: /^Continue December Cup\b/ }).click();
   await button(page, "Simulate all the games left").click();
-  await button(page, "Start simulation").click();
+  await button(page, "Start simulation").press("Enter");
   await expect(button(page, "Schedule and box scores")).toBeVisible({ timeout: 190000 });
   const champion = await page
     .getByText(/Season 1 champions/)
@@ -456,7 +463,7 @@ test("active clubs protect the roster, retain a changed crest and unlock after a
     .getByRole("heading")
     .textContent();
   await open(page, "Home");
-  await expect(button(page, "Start a league")).toBeVisible();
+  await expect(button(page, "Start a League")).toBeVisible();
   const recent = page.getByRole("region", { name: "Most recent champion" });
   await expect(recent).toContainText(champion!.trim());
   await expect(recent).toContainText("December Cup");
@@ -468,7 +475,7 @@ test("active clubs protect the roster, retain a changed crest and unlock after a
   await expect(page.locator(".season-banner")).toContainText("December Cup");
   await page.locator(".season-banner").click();
   await expect(heading(page, champion!.trim())).toBeVisible();
-  await open(page, "Career stats");
+  await open(page, "Career Stats");
   await heading(page, "Game log").locator("../..").getByRole("button").first().click();
   await expect(heading(page, "Box score")).toBeVisible();
   const box = page.url();

@@ -1,7 +1,8 @@
+import { ConfirmWindow } from "@gumlark/blipit-components/game";
 import { PlayerSheet } from "../PlayerSheet";
 import * as React from "react";
 import { Trophy, Medal, ChevronRight, ArrowLeft } from "lucide-react";
-import { Crest, Dialog, Segments, Table, TeamBadge } from "@blipit/sports-core/ui";
+import { Crest, Segments, Table, TeamBadge } from "@blipit/sports-core/ui";
 import {
   standings,
   seeds,
@@ -590,18 +591,18 @@ export function TeamReport({
         )}
       </section>
       {confirm && (
-        <Dialog title={"Manage " + team.name + "?"} onClose={() => show(false)}>
+        <ConfirmWindow
+          title={"Manage " + team.name + "?"}
+          goAhead="Take charge"
+          isSafe
+          onClose={() => show(false)}
+          onGoAhead={() => {
+            save({ ...s, managed: index });
+            show(false);
+          }}
+        >
           <p>This is your club for the rest of this season.</p>
-          <button
-            className="primary"
-            onClick={() => {
-              save({ ...s, managed: index });
-              show(false);
-            }}
-          >
-            Take charge
-          </button>
-        </Dialog>
+        </ConfirmWindow>
       )}
     </div>
   );

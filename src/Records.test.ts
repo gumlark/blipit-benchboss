@@ -1,6 +1,9 @@
 import { it, expect } from "vitest";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { GameThemeProvider } from "@gumlark/blipit-components/game";
+import { renderToStaticMarkup as render } from "react-dom/server";
+const renderToStaticMarkup = (children: React.ReactNode) =>
+  render(createElement(GameThemeProvider, { children }));
 import { makeLeague, newStats, type Team } from "@blipit/league";
 import type { RecordGame } from "./store";
 import { Records, careerGames, careers, clubRecord, leaders } from "./Records";

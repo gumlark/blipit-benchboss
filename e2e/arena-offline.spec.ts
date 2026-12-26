@@ -25,7 +25,7 @@ test(
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
-    if (await button("More sections").isVisible()) await enter("More sections");
+    if (await button("More pages and settings").isVisible()) await enter("More pages and settings");
     await enter("Settings");
     await download.press("Enter");
     const saved = page.getByText("Arena saved for offline play.", { exact: true });

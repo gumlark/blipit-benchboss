@@ -24,9 +24,11 @@ test(
     await cells.first().click();
     await expect(card.getByRole("heading", { level: 1 })).toHaveText(firstName);
     await expect(card.getByText("Did you know?")).toBeVisible();
-    await expect(card.getByText("Career", { exact: false })).toBeVisible();
+    const skating = card.getByRole("table", { name: "Skating by season" });
+    await expect(skating.getByRole("button", { name: "Career · Regular season" })).toBeVisible();
+    await expect(skating.getByRole("columnheader", { name: "Goals", exact: true })).toHaveText("G");
     await expect(btn("Previous player")).toBeDisabled();
-    await expect(card.getByRole("button", { name: /Season 1/ })).toHaveAttribute(
+    await expect(skating.getByRole("button", { name: /Season 1/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -43,9 +45,13 @@ test(
     await expect(p).toHaveURL(path);
     await p.locator("main table").nth(1).locator("tbody button").first().click();
     await expect(card.getByText(/Goaltender · Catches/)).toBeVisible();
-    await expect(card.getByText("SV%", { exact: true })).toBeVisible();
+    const goalies = card.getByRole("table", { name: "Goaltending by season" });
+    const saves = goalies.getByRole("columnheader", { name: "Save percentage" });
+    await expect(saves).toBeVisible();
+    await expect(saves).toHaveText("SV%");
     await btn("Playoffs").click();
     await expect(card.getByText(/No ice time/)).toBeVisible();
+    await expect(card.getByText(/^Also in /)).not.toBeVisible();
     await btn("Regular season").click();
     await p
       .locator("main .card-controls")

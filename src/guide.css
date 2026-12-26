@@ -1,6 +1,14 @@
-.guide {
+/* The app shell already supplies safe-area padding and a scrollable document. */
+main.wrap .guide,
+.guide-support > div:first-child {
   margin: 0 auto;
   max-width: 1060px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
 }
 .guide article {
   align-self: center;
@@ -8,8 +16,21 @@
   font-size: 1.04rem;
   line-height: 1.7;
 }
-.guide:has(article) {
+main.wrap .guide:has(article),
+main.wrap .guide-support {
   max-width: 790px;
+}
+.guide-support a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+.guide-support button {
+  min-height: 44px;
+}
+.guide-support > button {
+  margin-top: 1rem;
 }
 .guide article h2 {
   margin: 1rem 0 0.6rem;

@@ -196,8 +196,17 @@
   font-size: 0.67rem;
   font-weight: 500;
 }
-.day-select select {
-  width: auto;
+.schedule-heading {
+  grid-column: 1/-1;
+  margin-top: 0.8rem;
+}
+[aria-label="Schedule days"] {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+[aria-label="Schedule days"] > div {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 dialog progress {
   width: 100%;
@@ -233,9 +242,6 @@ dialog progress {
   .season-fixture > .row > button {
     flex: 1 1 auto;
   }
-  .season-setup .steps button {
-    padding-inline: 0.28rem;
-  }
   .season-leader {
     gap: 0.42rem;
   }
@@ -269,15 +275,6 @@ dialog progress {
   gap: 0.8rem;
   scroll-margin-top: 1rem;
 }
-.alignment-step .steps {
-  margin: 0;
-  flex-wrap: wrap;
-}
-.alignment-step .steps button {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding: 0.5rem 0.25rem;
-}
 .alignment-step > .card {
   border: none;
   background: none;
@@ -295,11 +292,12 @@ dialog progress {
   min-width: 0;
   gap: 0.55rem;
 }
-.alignment-board {
+.alignment .alignment-board {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   gap: 1rem;
 }
-.alignment-side {
+.alignment .alignment-side {
+  display: grid;
   --tint: var(--accent);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 9rem)), 1fr));
   padding: 0.75rem;
@@ -311,7 +309,7 @@ dialog progress {
     var(--panel) 60%
   );
 }
-.alignment-side:nth-child(2) {
+.alignment .alignment-side:nth-child(2) {
   --tint: var(--gold);
 }
 .alignment-side > :is(.alignment-name, .alignment-heading) {
@@ -423,7 +421,18 @@ dialog progress {
   outline: 2px solid white;
   outline-offset: 1px;
 }
-.alignment-tools,
+.alignment .alignment-tools {
+  top: var(--header-height, 76px);
+  background: var(--bg);
+  padding-block: 0;
+}
+.alignment .alignment-tools[data-too-tall] {
+  position: static;
+}
+.alignment .alignment-board :is(input, button) {
+  scroll-margin-top: var(--draw-height, 0px);
+  scroll-margin-bottom: 5px;
+}
 .alignment-tools [role="status"] {
   display: flex;
   align-items: center;
@@ -448,7 +457,7 @@ dialog progress {
   color: var(--accent);
 }
 @media (max-width: 799px) {
-  .alignment-board {
+  .alignment .alignment-board {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -461,14 +470,9 @@ dialog progress {
     font-size: 1.9rem;
   }
   .alignment,
-  .alignment-board,
-  .alignment-side {
+  .alignment .alignment-board,
+  .alignment .alignment-side {
     gap: 0.35rem;
-  }
-  .alignment-step .steps button {
-    font-size: clamp(0.68rem, 3.25vw, 0.85rem);
-    min-height: 38px;
-    padding: 0 0.18rem;
   }
   .alignment-tools button {
     padding: 0.4rem 0.5rem;
@@ -478,12 +482,12 @@ dialog progress {
   .alignment-tools [role="status"] {
     font-size: 0.84rem;
   }
-  .alignment-side {
+  .alignment .alignment-side {
     padding: 0.32rem;
     border-radius: 12px;
     row-gap: 0.25rem;
   }
-  .alignment-group {
+  .alignment .alignment-group {
     gap: 3px;
   }
   .alignment-side > .alignment-name input {
@@ -526,9 +530,6 @@ dialog progress {
   }
 }
 @media (max-width: 374px) {
-  .alignment-step .steps {
-    gap: 2px;
-  }
   .alignment-tools [role="status"] svg {
     display: none;
   }

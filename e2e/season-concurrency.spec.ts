@@ -8,7 +8,7 @@ const initial = "December Cup";
 async function openInTwoTabs(page: Page) {
   await page.goto("/leagues/new");
   await button(page, "Next").click();
-  await page.getByLabel("Season seed").fill("multi-tab");
+  await page.getByLabel("Master seed", { exact: true }).fill("multi-tab");
   await button(page, "Next").click();
   await page.getByLabel("League name").fill(initial);
   await button(page, "Create League").click();
@@ -71,7 +71,7 @@ test("a stale rename cannot restore a season abandoned in another tab @accessibi
   await rename(peer, "Late change");
   await page.goto("/leagues");
   await button(page, "Abandon season").click();
-  await button(page, "Abandon permanently").click();
+  await button(page, "Abandon permanently").press("Enter");
   await expect(heading(page, "Who takes the Cup?")).toBeVisible();
   // Confirm the deletion reached storage before submitting the old form.
   await page.reload();
@@ -104,7 +104,7 @@ test("a whole day of queued results cannot undo a rename saved in another tab", 
     await expect(heading(tab, "Pacific Cup")).toBeVisible({ timeout: 5000 });
     await expect(heading(tab, "Today · Day 2")).toBeVisible();
     await button(tab, "Schedule").click();
-    await button(tab, "Previous day").click();
+    await button(tab, "Yesterday").click();
     await expect(tab.getByRole("button", { name: /Box score/ })).toHaveCount(4);
   }
 });

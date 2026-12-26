@@ -41,7 +41,13 @@ import {
   type Units,
   type Position,
 } from "@blipit/league";
-import { Crest, Dialog, Steps } from "@blipit/sports-core/ui";
+import {
+  ConfirmWindow,
+  TeamEditorStyles as Form,
+  TeamsStyles as Teams,
+} from "@gumlark/blipit-components/game";
+import { Crest, Steps } from "@blipit/sports-core/ui";
+import { LibraryConflict } from "./synchronizedLibrary";
 import { Drawing, JerseyChoices } from "./editor/Jersey";
 import { BatchLooks, Faces, Gear, PartTools, Swatches } from "./editor/LookTools";
 import {
@@ -64,7 +70,7 @@ interface Props {
   busy: string[];
   id: string;
   save: (team: Team) => Promise<void>;
-  remove: (id: string) => void;
+  remove: (id: string) => Promise<void>;
   go: (path: string) => void;
 }
 type Place = { step: number; player?: string };
@@ -236,27 +242,26 @@ function crestFor(name: string) {
 function promptBox(question: Confirm | null, setQuestion: (q: Confirm | null) => void) {
   if (!question) return null;
   return (
-    <Dialog title={question.title} onClose={() => setQuestion(null)}>
+    <ConfirmWindow
+      title={question.title}
+      onClose={() => setQuestion(null)}
+      goAhead={question.action}
+      isSafe={question.action === "Trade positions"}
+      onGoAhead={() => {
+        setQuestion(null);
+        question.accept();
+      }}
+    >
       <p>{question.body}</p>
-      <div className="row">
-        <button onClick={() => setQuestion(null)}>Cancel</button>
-        <button
-          className="primary"
-          onClick={() => {
-            setQuestion(null);
-            question.accept();
-          }}
-        >
-          {question.action}
-        </button>
-      </div>
-    </Dialog>
+    </ConfirmWindow>
   );
 }
 
 // Keep drafts and the current route intact until the browser has committed the write.
-function useTeamSave(save: Props["save"]) {
-  const [saving, setSaving] = React.useState(false);
+type TeamAction = "save" | "delete";
+function useTeamSave() {
+  const [action, setAction] = React.useState<TeamAction | null>(null);
+  const saving = action !== null;
   const [failure, reportFailure] = React.useReducer((n: number) => n + 1, 0);
   const announced = React.useRef(0);
   const pending = React.useRef(false);
@@ -270,63 +275,172 @@ function useTeamSave(save: Props["save"]) {
     announced.current = failure;
     alert.focus();
   }, [saving, failure]);
-  const commit = async (prepare: () => Team, onFailure: (message: string) => void) => {
+  const commit = async (
+    operation: TeamAction,
+    write: () => Promise<void>,
+    onFailure: (message: string) => void,
+  ) => {
     if (pending.current) return false;
     pending.current = true;
-    setSaving(true);
+    setAction(operation);
     try {
-      await save(prepare());
+      await write();
       return !!page.current;
     } catch (e) {
-      const quota = e instanceof Error && /quota|storage is full/i.test(e.name + " " + e.message);
-      onFailure(
-        quota
-          ? "Could not save this team. Free space on this device and try again."
-          : "Could not save this team. Check browser storage and try again.",
-      );
+      if (e instanceof LibraryConflict) onFailure(e.message);
+      else {
+        const quota = e instanceof Error && /quota|storage is full/i.test(e.name + " " + e.message);
+        const advice = quota ? "Free space on this device" : "Check browser storage";
+        onFailure(`Could not ${operation} this team. ${advice} and try again.`);
+      }
       reportFailure();
       return false;
     } finally {
       pending.current = false;
-      setSaving(false);
+      setAction(null);
     }
   };
-  return { saving, commit, page };
+  return { action, saving, commit, page };
 }
 
 export function Clubs(props: Props) {
-  const { teams, busy, id, remove, go, save } = props;
-  const [question, setQuestion] = React.useState<Confirm | null>(null);
-  const [message, setMessage] = React.useState("");
-  const [problem, setProblem] = React.useState("");
-  const { saving, commit, page } = useTeamSave(save);
+  const { teams, id, go } = props;
   const previous = teams.find((t) => t.id === id);
   if (id === "new" || previous) return <Editor key={id} {...props} previous={previous} />;
   if (id)
     return (
       <div className="stack">
-        <h1>Team not found</h1>
-        <button onClick={() => go("/teams")}>Back to team list</button>
+        <Teams.ScreenTitle>Team not found</Teams.ScreenTitle>
+        <Teams.TeamListLink onClick={() => go("/teams")}>Back to team list</Teams.TeamListLink>
       </div>
     );
+  return <TeamList {...props} />;
+}
+
+// Keep the destination in this history entry, like the editor step. A saved
+// team can move in the list, so find its page by ID instead of remembering a row.
+type TeamVisit = { saved?: string; editing?: string };
+const pageSize = 8;
+const editButton = (id: string) => "club-edit-" + id;
+function TeamList({ teams, busy, remove, go, save }: Props) {
+  const [question, setQuestion] = React.useState<Confirm | null>(null);
+  const [message, setMessage] = React.useState("");
+  const [problem, setProblem] = React.useState("");
+  const { action, saving, commit, page } = useTeamSave();
+  const [visit] = React.useState<TeamVisit>(() =>
+    typeof history === "undefined" ? {} : (history.state?.teamVisit ?? {}),
+  );
+  const [query, setQuery] = React.useState("");
+  const [requested, setRequested] = React.useState<number | null>(null);
+  const [anchor, setAnchor] = React.useState(visit.saved ?? visit.editing);
+  const term = query.trim().toLocaleLowerCase();
+  const matches = term
+    ? teams.filter((t) => [t.city, t.name, t.abbr].join(" ").toLocaleLowerCase().includes(term))
+    : teams;
+  const last = Math.max(0, Math.ceil(matches.length / pageSize) - 1);
+  const at = matches.findIndex((t) => t.id === anchor);
+  const current = Math.min(requested ?? Math.max(0, Math.floor(at / pageSize)), last);
+  const visible = matches.slice(current * pageSize, (current + 1) * pageSize);
+  const saved = teams.find((t) => t.id === visit.saved);
+  const nextFocus = React.useRef(
+    saved
+      ? "club-saved"
+      : visit.editing === "new"
+        ? "club-create"
+        : visit.editing && editButton(visit.editing),
+  );
+  React.useLayoutEffect(() => {
+    if (!nextFocus.current || saving) return;
+    (document.getElementById(nextFocus.current) ?? document.getElementById("club-title"))?.focus();
+    nextFocus.current = undefined;
+  }, [saving, message, teams, current]);
+  const turnPage = (next: number) => {
+    if (next === last) nextFocus.current = "clubs-prev";
+    if (next === 0) nextFocus.current = "clubs-next";
+    setRequested(next);
+  };
   return (
     <section className="club-page stack" ref={page} aria-busy={saving}>
-      <div className="club-rail">
+      <Teams.ScreenHeader className="club-rail">
         <div>
-          <h1>Manage teams</h1>
-          <p className="muted">Saved in this browser. Start with a roster or build your own.</p>
+          <Teams.ScreenTitle id="club-title" tabIndex={-1}>
+            Manage teams
+          </Teams.ScreenTitle>
+          <Teams.InfoBanner>
+            Saved in this browser. Start with a roster or build your own.
+          </Teams.InfoBanner>
         </div>
-        <button className="primary" disabled={saving} onClick={() => go("/teams/new")}>
+        <Teams.CreateBtn id="club-create" disabled={saving} onClick={() => go("/teams/new")}>
           <Plus size={18} />
           {readDraft("new") ? "Continue draft" : "Create new team"}
-        </button>
-      </div>
+        </Teams.CreateBtn>
+      </Teams.ScreenHeader>
       {problem && (
-        <p className="club-warn" data-save-error role="alert" tabIndex={-1}>
+        <Form.ErrorMsg className="club-warn" data-save-error role="alert" tabIndex={-1}>
           {problem}
+        </Form.ErrorMsg>
+      )}
+      {(message || saving) && (
+        <p role="status">
+          {action === "delete" ? "Deleting team…" : saving ? "Saving team…" : message}
         </p>
       )}
-      {(message || saving) && <p role="status">{saving ? "Saving team…" : message}</p>}
+      {saved && !message && !saving && !problem && (
+        <Teams.PlayRow className="club-rail">
+          <Teams.SuccessMessage id="club-saved" tabIndex={-1} role="status">
+            {[saved.city, saved.name].filter(Boolean).join(" ")} is saved.
+          </Teams.SuccessMessage>
+          <Teams.ManageTeamsActionBtn
+            onClick={() => go("/exhibition/new?team=" + encodeURIComponent(saved.id))}
+          >
+            Play a game
+          </Teams.ManageTeamsActionBtn>
+        </Teams.PlayRow>
+      )}
+      {(teams.length > 3 || !!query) && (
+        <Teams.TeamSearch className="club-search">
+          <input
+            type="search"
+            aria-label="Find a team"
+            placeholder="Find a team"
+            value={query}
+            disabled={saving}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setRequested(0);
+            }}
+          />
+          <span role="status">
+            {matches.length} {matches.length === 1 ? "team" : "teams"}
+          </span>
+        </Teams.TeamSearch>
+      )}
+      {last > 0 && (
+        <Teams.TeamPages className="club-pages" aria-label="Team pages">
+          <button
+            id="clubs-prev"
+            disabled={saving || !current}
+            onClick={() => turnPage(current - 1)}
+          >
+            <ArrowLeft size={16} /> Previous
+          </button>
+          <span aria-live="polite">
+            {current + 1} of {last + 1}
+          </span>
+          <button
+            id="clubs-next"
+            disabled={saving || current === last}
+            onClick={() => turnPage(current + 1)}
+          >
+            Next <ArrowRight size={16} />
+          </button>
+        </Teams.TeamPages>
+      )}
+      {!!teams.length && !matches.length && (
+        <Teams.EmptyState>
+          No matching teams. Try a city, team name or abbreviation.
+        </Teams.EmptyState>
+      )}
       {!teams.length && (
         <div className="card">
           <h2>Your first club</h2>
@@ -334,18 +448,20 @@ export function Clubs(props: Props) {
             Create two clubs for an exhibition. You can also generate a league and keep all its
             teams here.
           </p>
-          <button onClick={() => go("/leagues/new")}>Start a league</button>
+          <Teams.ActionBtn onClick={() => go("/leagues/new")}>Start a league</Teams.ActionBtn>
         </div>
       )}
-      <div className="clubs-grid" inert={saving}>
-        {teams.map((t) => {
+      <Teams.TeamList as="div" className="clubs-grid" inert={saving}>
+        {visible.map((t, row) => {
           const locked = busy.includes(t.id),
             draft = readDraft(t.id);
           const edit = () => go("/teams/" + t.id + "/edit");
           return (
-            <article
+            <Teams.TeamListItemCard
+              as="article"
               key={t.id}
-              className="card club-tile"
+              className="club-tile"
+              $stripe={t.primary}
               style={{ "--team": t.primary, "--trim": t.secondary } as React.CSSProperties}
             >
               <button
@@ -355,7 +471,8 @@ export function Clubs(props: Props) {
               >
                 <Crest name={t.crest} primary={t.primary} secondary={t.secondary} size={68} />
                 <span>
-                  <small>{t.city || t.abbr}</small> <strong>{t.name}</strong>
+                  <small>{t.city || t.abbr}</small>{" "}
+                  <Teams.TeamName as="strong">{t.name}</Teams.TeamName>
                 </span>
                 <ChevronRight size={18} />
               </button>
@@ -370,14 +487,14 @@ export function Clubs(props: Props) {
                   </small>
                 ) : null}
               </div>
-              <div className="row">
-                <button onClick={edit}>
+              <Teams.TeamActions className="row">
+                <Teams.ActionBtn id={editButton(t.id)} onClick={edit}>
                   <Pencil size={15} />
                   {draft ? "Continue draft" : "Edit"}
-                </button>
-                <button onClick={() => go("/stats/" + t.id)}>Career stats</button>
-                <button
-                  className="danger"
+                </Teams.ActionBtn>
+                <Teams.ActionBtn onClick={() => go("/stats/" + t.id)}>Career stats</Teams.ActionBtn>
+                <Teams.ActionBtn
+                  $danger
                   aria-label={"Delete " + t.name}
                   disabled={locked}
                   onClick={() =>
@@ -385,34 +502,45 @@ export function Clubs(props: Props) {
                       title: "Delete " + t.name + "?",
                       body: "This removes the club and its draft from this device. You cannot undo this.",
                       action: "Delete team",
-                      accept: () => {
+                      accept: async () => {
+                        setProblem("");
+                        setMessage("");
+                        if (!(await commit("delete", () => remove(t.id), setProblem))) return;
                         clearDraft(t.id);
-                        remove(t.id);
+                        const i = current * pageSize + row;
+                        const neighbor = matches[i + 1] ?? matches[i - 1];
+                        setAnchor(neighbor?.id);
+                        setRequested(null);
+                        nextFocus.current = neighbor ? editButton(neighbor.id) : "club-title";
                         setMessage(t.name + " deleted.");
                       },
                     })
                   }
                 >
                   <Trash2 size={16} />
-                </button>
-              </div>
+                </Teams.ActionBtn>
+              </Teams.TeamActions>
               {t.players.length < target && !locked && !draft && (
-                <button
+                <Teams.ActionBtn
                   disabled={saving}
                   onClick={async () => {
                     setProblem("");
                     setMessage("");
-                    if (await commit(() => lock(fill(t), t), setProblem))
+                    if (await commit("save", () => save(lock(fill(t), t)), setProblem)) {
+                      nextFocus.current = editButton(t.id);
+                      setAnchor(t.id);
+                      setRequested(null);
                       setMessage("Filled open spots for " + t.name + ".");
+                    }
                   }}
                 >
                   Fill to {target}
-                </button>
+                </Teams.ActionBtn>
               )}
-            </article>
+            </Teams.TeamListItemCard>
           );
         })}
-      </div>
+      </Teams.TeamList>
       {promptBox(question, setQuestion)}
     </section>
   );
@@ -722,10 +850,10 @@ function Slider({
 }) {
   const id = React.useId();
   return (
-    <div className="club-slider">
-      <label>
+    <Form.StatRow className="club-slider">
+      <Form.StatLabel>
         <span>{title}</span>
-        <input
+        <Form.StatInput
           id={id}
           aria-label={title}
           aria-valuetext={format}
@@ -736,33 +864,33 @@ function Slider({
           disabled={locked}
           onChange={(e) => change(e.target.valueAsNumber)}
         />
-      </label>
+      </Form.StatLabel>
       <div>
         {locked ? (
           <LockKeyhole size={15} aria-label="Locked" />
         ) : (
-          <button
+          <Form.SmallIconBtn
             aria-label={"Decrease " + title}
             disabled={value <= min}
             onClick={() => change(value - 1)}
           >
             −
-          </button>
+          </Form.SmallIconBtn>
         )}
         <output htmlFor={id} aria-label={title + " value"}>
           {format ?? value}
         </output>
         {!locked && (
-          <button
+          <Form.SmallIconBtn
             aria-label={"Increase " + title}
             disabled={value >= max}
             onClick={() => change(value + 1)}
           >
             +
-          </button>
+          </Form.SmallIconBtn>
         )}
       </div>
-    </div>
+    </Form.StatRow>
   );
 }
 type Ask = (q: Confirm) => void;
@@ -891,18 +1019,18 @@ function PlayerForm({
         {page === 0 && (
           <>
             <div className="club-name-number">
-              <label>
+              <Form.FieldLabel>
                 Player name
-                <input
+                <Form.TextInput
                   id="club-player-name"
                   maxLength={42}
                   value={p.name}
                   onChange={(e) => update({ name: e.target.value })}
                 />
-              </label>
-              <label>
+              </Form.FieldLabel>
+              <Form.FieldLabel>
                 Number
-                <input
+                <Form.TextInput
                   id="club-player-number"
                   type="number"
                   min="0"
@@ -918,7 +1046,7 @@ function PlayerForm({
                   }
                   onBlur={() => p.number < 0 && update({ number: freeNumber(t.players) })}
                 />
-              </label>
+              </Form.FieldLabel>
             </div>
             {t.players.some((q, i) => i !== index && q.number === p.number) && (
               <p role="alert" className="club-warn">
@@ -929,9 +1057,12 @@ function PlayerForm({
               </p>
             )}
             <div className="club-two">
-              <label>
+              <Form.FieldLabel>
                 Position
-                <select value={p.position} onChange={(e) => pos(e.target.value as Position)}>
+                <Form.SelectInput
+                  value={p.position}
+                  onChange={(e) => pos(e.target.value as Position)}
+                >
                   {positions.map((r) => (
                     <option
                       value={r}
@@ -941,23 +1072,23 @@ function PlayerForm({
                       {positionName[r]}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label>
+                </Form.SelectInput>
+              </Form.FieldLabel>
+              <Form.FieldLabel>
                 {p.position === "G" ? "Catches" : "Shoots"}
-                <select
+                <Form.SelectInput
                   value={p.hand}
                   onChange={(e) => update({ hand: e.target.value as Player["hand"] })}
                 >
                   <option value="L">Left</option>
                   <option value="R">Right</option>
-                </select>
-              </label>
+                </Form.SelectInput>
+              </Form.FieldLabel>
             </div>
             {ready(t) && (
-              <label>
+              <Form.FieldLabel>
                 Trade lineup places
-                <select
+                <Form.SelectInput
                   value=""
                   onChange={(e) => {
                     if (e.target.value !== "") edit(swap(t, index, Number(e.target.value)));
@@ -972,17 +1103,17 @@ function PlayerForm({
                         </option>
                       ),
                   )}
-                </select>
-              </label>
+                </Form.SelectInput>
+              </Form.FieldLabel>
             )}
             {p.locked && (
               <small className="muted">
                 Saved goalies and skaters keep their role and main ratings.
               </small>
             )}
-            <button className="danger" onClick={remove}>
+            <Form.RemoveBtn onClick={remove}>
               <Trash2 size={16} /> Remove player
-            </button>
+            </Form.RemoveBtn>
           </>
         )}
         {page === 1 && (
@@ -1145,7 +1276,7 @@ function UnitsPanel({ t, edit }: { t: Team; edit: Edit }) {
           <h3>Starting goalie</h3>
           <small className="muted">The other goalie is the backup.</small>
         </div>
-        <select
+        <Form.SelectInput
           aria-label="Starting goalie"
           value={t.starter}
           onChange={(e) => edit({ starter: Number(e.target.value) })}
@@ -1155,7 +1286,7 @@ function UnitsPanel({ t, edit }: { t: Team; edit: Edit }) {
               #{t.players[i].number} {t.players[i].name}
             </option>
           ))}
-        </select>
+        </Form.SelectInput>
       </div>
       <p className="muted">
         Assignments follow lineup slots. Choosing a skater already in this unit swaps the two
@@ -1168,7 +1299,7 @@ function UnitsPanel({ t, edit }: { t: Team; edit: Edit }) {
             {t.units[k].map((index, i) => (
               <label className="club-unit" key={i}>
                 <span>{i + 1}</span>
-                <select
+                <Form.SelectInput
                   value={index}
                   aria-label={unitName[k] + " " + (i + 1)}
                   onChange={(e) => assign(k, i, Number(e.target.value))}
@@ -1178,7 +1309,7 @@ function UnitsPanel({ t, edit }: { t: Team; edit: Edit }) {
                       {p.position} · #{p.number} {p.name}
                     </option>
                   ))}
-                </select>
+                </Form.SelectInput>
               </label>
             ))}
           </section>
@@ -1289,17 +1420,21 @@ function Roster({
         ) : (
           <>
             <div className="row">
-              <button onClick={add} disabled={t.players.length >= rosterLimit}>
+              <Form.AddPlayerBtn
+                className="club-add"
+                onClick={add}
+                disabled={t.players.length >= rosterLimit}
+              >
                 <Plus size={16} /> Add player
-              </button>
+              </Form.AddPlayerBtn>
               {!isReady || t.players.length < target ? (
-                <button className="primary" onClick={fillTeam}>
+                <Form.GenerateBtn onClick={fillTeam}>
                   <Sparkles size={16} /> Fill them for me
-                </button>
+                </Form.GenerateBtn>
               ) : null}
               {t.players.length > 0 && (
                 <>
-                  <button
+                  <Form.GenerateBtn
                     onClick={() => {
                       hold(null);
                       const next = arrange(t);
@@ -1312,8 +1447,8 @@ function Roster({
                     }}
                   >
                     Auto-arrange
-                  </button>
-                  <button onClick={look}>New looks</button>
+                  </Form.GenerateBtn>
+                  <Form.GenerateBtn onClick={look}>New looks</Form.GenerateBtn>
                 </>
               )}
             </div>
@@ -1511,7 +1646,7 @@ function revealControl(currentTarget: HTMLElement, target: HTMLElement) {
 }
 
 function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Team }) {
-  const { saving, commit, page } = useTeamSave(save);
+  const { saving, commit, page } = useTeamSave();
   // The pinned workspace fits between two bars. Either can grow when type
   // scales, the device rotates or the action buttons wrap onto a new row.
   React.useLayoutEffect(() => {
@@ -1668,9 +1803,9 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     if (place.player && !change.club.players.some((q) => q.id === place.player))
       move({ step: 2 }, true);
   };
-  const exit = () => {
-    clearDraft(id);
+  const leave = (visit: TeamVisit) => {
     go("/teams");
+    history.replaceState({ ...history.state, teamVisit: visit }, "");
   };
   const cancel = () =>
     dirty
@@ -1678,9 +1813,12 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           title: "Discard your changes?",
           body: "The saved roster stays as it was. This draft will be removed from this tab.",
           action: "Discard changes",
-          accept: exit,
+          accept: () => {
+            clearDraft(id);
+            leave({ editing: id });
+          },
         })
-      : go("/teams");
+      : leave({ editing: id });
   const saveTeam = async () => {
     if (errors.length) {
       submit(true);
@@ -1689,19 +1827,25 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     }
     setNotice("");
     const saved = await commit(
+      "save",
       () =>
-        lock(
-          {
-            ...t,
-            name: t.name.trim(),
-            city: t.city.trim(),
-            players: t.players.map((q) => ({ ...q, name: q.name.trim() })),
-          },
-          previous,
+        save(
+          lock(
+            {
+              ...t,
+              name: t.name.trim(),
+              city: t.city.trim(),
+              players: t.players.map((q) => ({ ...q, name: q.name.trim() })),
+            },
+            previous,
+          ),
         ),
       (message) => setNotice(message + " Your draft remains open."),
     );
-    if (saved) exit();
+    if (saved) {
+      clearDraft(id);
+      leave({ saved: t.id });
+    }
   };
   const fillTeam = () => {
     const next = fill(t);
@@ -1808,10 +1952,10 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     >
       <div className="club-rail">
         <div>
-          <h1 ref={editorTitle} tabIndex={-1}>
+          <Form.EditorTitle ref={editorTitle} tabIndex={-1}>
             {p ? p.name || "Unnamed player" : t.name || "New team"}
-          </h1>
-          <small className="muted">
+          </Form.EditorTitle>
+          <Form.EditorKicker>
             {p
               ? positionName[p.position] +
                 " · #" +
@@ -1823,15 +1967,19 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
               : previous
                 ? "Edit team"
                 : "New team"}
-          </small>
+          </Form.EditorKicker>
         </div>
         <div className="row">
-          <button aria-label="Undo" disabled={!past.length} onClick={() => travel(true)}>
+          <Form.SmallIconBtn aria-label="Undo" disabled={!past.length} onClick={() => travel(true)}>
             <Undo2 size={18} />
-          </button>
-          <button aria-label="Redo" disabled={!future.length} onClick={() => travel(false)}>
+          </Form.SmallIconBtn>
+          <Form.SmallIconBtn
+            aria-label="Redo"
+            disabled={!future.length}
+            onClick={() => travel(false)}
+          >
             <Redo2 size={18} />
-          </button>
+          </Form.SmallIconBtn>
         </div>
       </div>
       {locked ? (
@@ -1840,22 +1988,22 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           players unlock when the season ends.
         </div>
       ) : (
-        !p && <Steps current={place.step} onSelect={jump} steps={stepNames} />
+        !p && <Steps position={place.step} onSelect={jump} label="Team setup" steps={stepNames} />
       )}
       {notice && (
-        <p role="alert" className="club-warn" data-save-error tabIndex={-1}>
+        <Form.ErrorMsg role="alert" className="club-warn" data-save-error tabIndex={-1}>
           {notice}
-        </p>
+        </Form.ErrorMsg>
       )}
       {submitted && !!errors.length && (
-        <div ref={issueRef} className="club-errors" tabIndex={-1} role="alert">
+        <Form.ErrorMsg ref={issueRef} className="club-errors" tabIndex={-1} role="alert">
           <strong>Before you save</strong>
           {errors.map((e) => (
-            <button key={e} onClick={() => solve(e)}>
+            <Form.ProblemLink key={e} onClick={() => solve(e)}>
               {e}
-            </button>
+            </Form.ProblemLink>
           ))}
-        </div>
+        </Form.ErrorMsg>
       )}
       {p ? (
         <div className="club-workspace player-edit">
@@ -1901,10 +2049,10 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
         <div className="club-workspace">
           <Preview t={t} />
           {place.step === 0 ? (
-            <div className="club-fields stack">
-              <label>
+            <Form.TeamInfoGrid className="club-fields">
+              <Form.FieldLabel>
                 Team name
-                <input
+                <Form.TextInput
                   id="club-name"
                   autoComplete="off"
                   required
@@ -1920,20 +2068,20 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                     });
                   }}
                 />
-              </label>
+              </Form.FieldLabel>
               <div className="club-name-number">
-                <label>
+                <Form.FieldLabel>
                   City (optional)
-                  <input
+                  <Form.TextInput
                     value={t.city}
                     placeholder="e.g. Crestwood"
                     maxLength={32}
                     onChange={(e) => edit({ city: e.target.value })}
                   />
-                </label>
-                <label>
+                </Form.FieldLabel>
+                <Form.FieldLabel>
                   Short name
-                  <input
+                  <Form.TextInput
                     id="club-abbr"
                     required
                     minLength={2}
@@ -1947,16 +2095,16 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                       )
                     }
                   />
-                </label>
+                </Form.FieldLabel>
               </div>
-              <small className="muted">
+              <Form.FieldHint>
                 The scoreboard uses two or three letters. Use a unique team name without the city.
-              </small>
+              </Form.FieldHint>
               {!previous && (!ready(t) || !t.name) && (
                 <div className="club-quick">
-                  <button onClick={generate}>
+                  <Form.GenerateBtn onClick={generate}>
                     <Dices size={18} /> Make the whole team for me
-                  </button>
+                  </Form.GenerateBtn>
                   <p>
                     Keep what you typed and fill open spots with fictional players. You can edit
                     them before saving.
@@ -1968,7 +2116,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                   <Shield size={16} /> Review {t.players.length} players <ChevronRight size={15} />
                 </button>
               )}
-            </div>
+            </Form.TeamInfoGrid>
           ) : (
             <Look t={t} edit={edit} />
           )}
@@ -1977,35 +2125,31 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       <div className="club-actions">
         {p ? (
           <>
-            <button onClick={done}>
+            <Form.CancelBtn onClick={done}>
               <Check size={16} /> Done
-            </button>
-            <button disabled={index === 0} onClick={() => open(index - 1)}>
+            </Form.CancelBtn>
+            <Form.CancelBtn disabled={index === 0} onClick={() => open(index - 1)}>
               <ArrowLeft size={16} /> Previous
-            </button>
-            <button
-              className="primary"
-              disabled={index + 1 === t.players.length}
-              onClick={() => open(index + 1)}
-            >
+            </Form.CancelBtn>
+            <Form.SaveBtn disabled={index + 1 === t.players.length} onClick={() => open(index + 1)}>
               Next <ArrowRight size={16} />
-            </button>
+            </Form.SaveBtn>
           </>
         ) : (
           <>
-            <button onClick={cancel}>Cancel</button>
+            <Form.CancelBtn onClick={cancel}>Cancel</Form.CancelBtn>
             {!locked && place.step > 0 && (
-              <button onClick={() => jump(place.step - 1)}>Back</button>
+              <Form.CancelBtn onClick={() => jump(place.step - 1)}>Back</Form.CancelBtn>
             )}
             {!locked && place.step < 2 && (
-              <button className={canSave ? "" : "primary"} onClick={() => jump(place.step + 1)}>
+              <Form.SaveBtn $quiet={canSave} onClick={() => jump(place.step + 1)}>
                 Next <ArrowRight size={16} />
-              </button>
+              </Form.SaveBtn>
             )}
             {canSave && (
-              <button className="primary" disabled={saving} onClick={saveTeam}>
+              <Form.SaveBtn disabled={saving} onClick={saveTeam}>
                 {saving ? "Saving team…" : "Save team"}
-              </button>
+              </Form.SaveBtn>
             )}
           </>
         )}
