@@ -1,5 +1,13 @@
 import * as React from "react";
-import { coach, setManager, info, type Game, type Coach, type Side } from "@blipit/engine";
+import {
+  coach,
+  setManager,
+  info,
+  overtime,
+  type Game,
+  type Coach,
+  type Side,
+} from "@blipit/engine";
 import { Pick, Order, Toggle, Segments, Crest } from "@blipit/sports-core/ui";
 import { defaults, type Prefs } from "./store";
 import "./coach.css";
@@ -389,6 +397,49 @@ function Tuning({ g, prefs, update, changed }: BenchProps) {
   );
 }
 
+// A penalty-shot result stays on screen after the bench unlocks. A shootout
+// keeps the same goaltender between attempts, including during the result.
+function goalieControls(g: Game, pulled: boolean, season: boolean) {
+  const shot = g.approach;
+  const shootout = g.phase === "shootout";
+  const committed =
+    !!shot && (shot.kind === "shootout" || (shot.stage !== "save" && shot.stage !== "goal"));
+  const regularOT = !shootout && overtime(g);
+  const liveOT = regularOT && g.phase === "play";
+  const returnLocked = liveOT && pulled;
+  const final = g.phase === "final";
+  const notes: string[] = [];
+  if (final) notes.push("The game is over.");
+  else if (shootout) {
+    notes.push(
+      committed
+        ? "Goaltenders are locked for the rest of the shootout."
+        : "Choose your goaltender before the first shootout attempt.",
+      "Shootout attempts always require a goalie.",
+    );
+  } else {
+    if (committed)
+      notes.push(
+        "You can switch goaltenders after the penalty shot. A pull applies when play resumes.",
+      );
+    if (g.prompt === "Extra attacker")
+      notes.push("Close this panel to answer the extra attacker prompt.");
+    if (regularOT) {
+      if (season)
+        notes.push(
+          "An empty-net loss forfeits the overtime point unless a delayed penalty is pending against the opponent.",
+        );
+      if (returnLocked) notes.push("Wait for a stoppage to return your goalie.");
+      else if (!pulled) notes.push("After a pull, your goalie can only return at a stoppage.");
+    }
+  }
+  return {
+    selectionLocked: final || committed,
+    pullLocked: final || shootout || returnLocked || g.prompt === "Extra attacker",
+    note: notes.join(" "),
+  };
+}
+
 export function Bench(props: BenchProps) {
   const { g, season, changed } = props;
   const [error, report] = React.useState("");
@@ -405,6 +456,8 @@ export function Bench(props: BenchProps) {
   const team = g.teams[side],
     staff = g.coaches[side];
   const waiting = g.prompt;
+  const goalie = goalieControls(g, !!staff?.pull, season);
+  const goalieNote = React.useRef<HTMLParagraphElement>(null);
   const management = React.useRef<HTMLSelectElement>(null);
   const handoff = (next: number) => {
     const activeRisk = g.coaches[side === 0 ? 1 : 0].risk;
@@ -585,7 +638,12 @@ export function Bench(props: BenchProps) {
               />
               <label>
                 Goaltender
-                <select value={staff.goalie} onChange={(e) => change({ goalie: +e.target.value })}>
+                <select
+                  value={staff.goalie}
+                  disabled={goalie.selectionLocked}
+                  aria-describedby={goalie.note ? id + "-goalie" : undefined}
+                  onChange={(e) => change({ goalie: +e.target.value })}
+                >
                   {[18, 19].map((i) => (
                     <option key={i} value={i}>
                       {player(i)} · {g.stats[side * 20 + i].saves} saves
@@ -597,10 +655,28 @@ export function Bench(props: BenchProps) {
                 Selections apply on the next safe change. Return to automatic rotation to release a
                 locked unit.
               </p>
+              {goalie.note && (
+                <p
+                  className="bench-hint"
+                  id={id + "-goalie"}
+                  role="status"
+                  ref={goalieNote}
+                  tabIndex={goalie.selectionLocked || goalie.pullLocked ? 0 : -1}
+                >
+                  {goalie.note}
+                </p>
+              )}
               <div className="bench-buttons">
                 <button
-                  disabled={waiting === "Extra attacker"}
-                  onClick={() => change({ pull: !staff.pull })}
+                  disabled={goalie.pullLocked}
+                  aria-describedby={goalie.note ? id + "-goalie" : undefined}
+                  onClick={() => {
+                    // The button becomes disabled on a live overtime pull.
+                    // Keep keyboard focus at the reason, inside the panel.
+                    if (!staff.pull && overtime(g) && g.phase === "play")
+                      goalieNote.current?.focus();
+                    change({ pull: !staff.pull });
+                  }}
                 >
                   {staff.pull ? "Return goalie" : "Pull goalie"}
                 </button>
