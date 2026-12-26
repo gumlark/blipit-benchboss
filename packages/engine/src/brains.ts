@@ -16,7 +16,7 @@ export function restrict(p: XY, limit = 0) {
 
 // Keep a named special unit together for its entire shift. An energy threshold on
 // every tick makes the exhausted skater jump in and out as soon as they recover.
-function targetUnit(g: Game, s: Side, n: number) {
+function targetUnit(g: Game, s: Side, n: number, alternate = g.alternate?.[s]) {
   const f = g.line[s] * 3,
     b = 12 + g.pair[s] * 2,
     even = [f, f + 1, f + 2, b, b + 1];
@@ -26,22 +26,23 @@ function targetUnit(g: Game, s: Side, n: number) {
   const desired: number[] = [];
   function offer(slot: number) {
     const i = 20 * s + slot;
-    if (!desired.includes(i) && !g.ejected.includes(i) && !g.penalties.some((p) => p.i === i)) desired.push(i);
+    if (!desired.includes(i) && !g.ejected.includes(i) && !g.penalties.some((p) => p.i === i))
+      desired.push(i);
   }
-  if (special && !g.alternate?.[s]) for (const j of special) offer(j);
+  if (special && !alternate) for (const j of special) offer(j);
   // The relief unit keeps at least one defender in OT and two when shorthanded.
   const relief =
     delta < 0 ? [f, f + 1, b, b + 1, f + 2] : overtime(g) ? [f, f + 1, b, f + 2, b + 1] : even;
-  for (const j of relief) if (!special || !g.alternate?.[s] || !special.includes(j)) offer(j);
+  for (const j of relief) if (!special || !alternate || !special.includes(j)) offer(j);
   // Rotate emergency replacements with the line. Starting at slot zero
   // every time would keep the same forward out across successive shifts.
-  if(desired.length<n) {
-    const start=(g.line[s]*3+g.pair[s]*5+(g.alternate?.[s]?9:0))%18;
-    for(let k=0;k<18 && desired.length<n;k++){
-      const j=(start+k)%18;
-      if(!special || !g.alternate?.[s] || !special.includes(j))offer(j)
+  if (desired.length < n) {
+    const start = (g.line[s] * 3 + g.pair[s] * 5 + (alternate ? 9 : 0)) % 18;
+    for (let k = 0; k < 18 && desired.length < n; k++) {
+      const j = (start + k) % 18;
+      if (!special || !alternate || !special.includes(j)) offer(j);
     }
-    for(let k=0;k<18 && desired.length<n;k++)offer((start+k)%18)
+    for (let k = 0; k < 18 && desired.length < n; k++) offer((start + k) % 18);
   }
   return desired.slice(0, n);
 }
@@ -81,7 +82,10 @@ export function units(g: Game, s: Side, draw = false) {
   const carrier = g.puck.owner,
     owned = carrier >= 0 && side(carrier) === s;
   const offensive = owned && g.puck.x * d > 5 && g.offside < 0;
-  const reliefWindow = g.offside < 0 && (owned && g.puck.x*d > -22 || g.puck.x*d > 33) && old.some(i=>isSkater(i)&&g.players[i].shift>360);
+  const reliefWindow =
+    g.offside < 0 &&
+    ((owned && g.puck.x * d > -22) || g.puck.x * d > 33) &&
+    old.some((i) => isSkater(i) && g.players[i].shift > 360);
   const chip =
     g.flight === "dump" && g.last >= 0 && side(g.last) === s && g.puck.x * d > 40 && g.icing < 0;
   const protectedDraw = draw && g.icing === s && old.length > 0;
@@ -114,10 +118,23 @@ export function units(g: Game, s: Side, draw = false) {
     if (c.line < 0) for (let k = 0; k < 3 && tired(line * 3, 3); k++) line = (line + 1) % 4;
     if (c.pair < 0) for (let k = 0; k < 2 && tired(12 + pair * 2, 2); k++) pair = (pair + 1) % 3;
     g.alternate ??= [false, false];
-    g.alternate[s] = special && !g.alternate[s];
-    if (line !== g.line[s] || pair !== g.pair[s] || special) {
-      g.line[s] = line;
-      g.pair[s] = pair;
+    const callChanged = line !== g.line[s] || pair !== g.pair[s];
+    g.line[s] = line;
+    g.pair[s] = pair;
+    let alternate = special && !g.alternate[s];
+    if (special) {
+      // A relief call is only a plan. If the exhausted unit is still on the
+      // ice, do not recall it by the clock before anyone reached the gate.
+      const overdue = skaters.filter((i) => g.players[i].shift >= 450);
+      if (overdue.length) {
+        const overlap = (useRelief: boolean) =>
+          targetUnit(g, s, n, useRelief).filter((i) => overdue.includes(i)).length;
+        if (overlap(alternate) > overlap(!alternate)) alternate = !alternate;
+      }
+    }
+    const unitChanged = alternate !== g.alternate[s];
+    g.alternate[s] = alternate;
+    if (special ? unitChanged || (alternate && callChanged) : callChanged) {
       emit(
         g,
         "change",
@@ -141,7 +158,8 @@ export function units(g: Game, s: Side, draw = false) {
     !draw &&
     !special &&
     !pulled &&
-    !g.penalties.length && !g.ejected.length &&
+    !g.penalties.length &&
+    !g.ejected.length &&
     old.length === 6 &&
     old.includes(goalie) &&
     old.every((i) => g.players[i].replacement === undefined) &&
@@ -155,7 +173,9 @@ export function units(g: Game, s: Side, draw = false) {
   const desired = targetUnit(g, s, n);
   if (draw) {
     const next = protectedDraw
-      ? skaters.filter((i) => !g.ejected.includes(i) && !g.penalties.some((p) => p.i === i)).slice(0, n)
+      ? skaters
+          .filter((i) => !g.ejected.includes(i) && !g.penalties.some((p) => p.i === i))
+          .slice(0, n)
       : desired;
     if (protectedDraw)
       for (const i of desired) if (next.length < n && !next.includes(i)) next.push(i);
@@ -177,7 +197,8 @@ export function units(g: Game, s: Side, draw = false) {
         kind !== "release" ||
         released !== s ||
         next.includes(player) ||
-        g.ejected.includes(player) || g.penalties.some((q) => q.i === player)
+        g.ejected.includes(player) ||
+        g.penalties.some((q) => q.i === player)
       )
         continue;
       next.push(player);
@@ -272,7 +293,7 @@ export function units(g: Game, s: Side, draw = false) {
     const candidates = outgoing.filter(
       (i) =>
         next.includes(i) &&
-        (offensive || chip || g.players[i].shift>360) &&
+        (offensive || chip || g.players[i].shift > 360) &&
         g.players[i].replacement === undefined &&
         i !== carrier &&
         i !== g.intended,
@@ -350,12 +371,17 @@ export function lane(a: XY, b: XY, foes: Brain[]) {
 }
 
 // A body beyond the puck (or behind the netminder) cannot block the view.
-export function isScreen(keeper:XY,target:XY,body:XY) {
- const dx=target.x-keeper.x,dy=target.y-keeper.y,rx=body.x-keeper.x,ry=body.y-keeper.y;
- const length=Math.hypot(dx,dy);
- if(length<4) return false;
- const depth=(rx*dx+ry*dy)/length;
- return depth>1 && depth<Math.min(24,length-1.5) && Math.abs(rx*dy-ry*dx) < length*1.55;
+export function isScreen(keeper: XY, target: XY, body: XY) {
+  const dx = target.x - keeper.x,
+    dy = target.y - keeper.y,
+    rx = body.x - keeper.x,
+    ry = body.y - keeper.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 4) return false;
+  const depth = (rx * dx + ry * dy) / length;
+  return (
+    depth > 1 && depth < Math.min(24, length - 1.5) && Math.abs(rx * dy - ry * dx) < length * 1.55
+  );
 }
 
 // One observation per player's reaction interval. Screening and a puck behind
@@ -372,7 +398,11 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
     puck = g.puck,
     carrier = p.i === puck.owner;
   const separation = dist(p, puck);
-  const traffic = goal && [...mates,...foes].some(q=>q.i!==p.i&&q.i!==puck.owner&&q.i!==g.shotBy&&isScreen(p,puck,q));
+  const traffic =
+    goal &&
+    [...mates, ...foes].some(
+      (q) => q.i !== p.i && q.i !== puck.owner && q.i !== g.shotBy && isScreen(p, puck, q),
+    );
   const behind = !goal && p.vx * (puck.x - p.x) + p.vy * (puck.y - p.y) < -7 * separation;
   const vision = clamp(
     0.72 +

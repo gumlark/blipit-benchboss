@@ -213,3 +213,65 @@ describe("legal line changes", () => {
     expect(invalid).toBe(0);
   });
 });
+
+describe("long-shift relief", () => {
+  it("finishes an overdue OT relief call through the gate with the coach's line and pair", () => {
+    const { g } = situation();
+    g.period = 4;
+    g.strength = [3, 3];
+    g.active[0] = [0, 1, 12, 18];
+    g.alternate = [true, false];
+    g.tick = 520;
+    g.line[0] = 2;
+    g.pair[0] = 1;
+    coach(g, 0, { line: 2, pair: 1 });
+    for (const i of [0, 1, 12]) g.players[i].shift = 510;
+    Object.assign(g.puck, { owner: 0, x: -14 });
+    g.intended = 1;
+    units(g, 0);
+    expect(g.alternate[0]).toBe(true);
+    expect(g.line[0]).toBe(2);
+    expect(g.pair[0]).toBe(1);
+    expect(g.players[0].replacement).toBeUndefined();
+    expect(g.players[1].replacement).toBeUndefined();
+    expect(g.players[12].replacement).toBe(14);
+    expect(g.active[0]).toEqual([0, 1, 12, 18]);
+    Object.assign(g.players[12], { x: -18, y: -40 });
+    units(g, 0);
+    expect(g.active[0]).toEqual([0, 1, 14, 18]);
+    expect(g.stats[14].shifts).toBe(1);
+  });
+  it("protects icing and explicit even-strength choices despite a long shift", () => {
+    const { g } = situation();
+    const old = g.active[0].slice();
+    for (const i of old) g.players[i].shift = 610;
+    g.tick = 612;
+    coach(g, 0, { line: 0, pair: 0 });
+    units(g, 0, true);
+    expect(g.active[0]).toEqual(old);
+    coach(g, 0, { line: 3, pair: 2 });
+    g.icing = 0;
+    units(g, 0, true);
+    expect(g.active[0]).toEqual(old);
+    expect(g.line[0]).toBe(0);
+    expect(g.pair[0]).toBe(0);
+  });
+  it("relieves all three original overtime skaters in clubs-959 before 150 seconds", () => {
+    const [away, home] = makeLeague("clubs-959", 2, "Mix", 80);
+    const g = start(away, home, "realism-959");
+    let peak = 0;
+    const reachedBench = new Set<number>();
+    while (g.phase !== "final" && g.tick < 22000) {
+      step(g);
+      if (g.period !== 4 || g.phase !== "play") continue;
+      for (const i of [0, 1, 12]) {
+        peak = Math.max(peak, g.players[i].shift);
+        if (!g.active[0].includes(i)) reachedBench.add(i);
+      }
+    }
+    expect(g.phase).toBe("final");
+    expect(peak).toBeGreaterThan(450);
+    expect(peak).toBeLessThan(750);
+    expect(reachedBench).toEqual(new Set([0, 1, 12]));
+  });
+});
