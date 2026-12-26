@@ -20,6 +20,7 @@ import {
   type Total,
 } from "@blipit/league";
 import { clubPath, playerPath, root, standingsLine, type SeasonProps } from "./shared";
+import { scopedKey } from "../librarySelection";
 
 interface Detail {
   season: Season;
@@ -223,7 +224,7 @@ const sortOptions: Sort[] = [
 // Keep the league filters and the club report separate. A player link sets
 // the destination's period before navigation, without changing its URL.
 const periods = ["Regular season", "Playoffs"] as const;
-const reportKey = (s: Season, i: number) => "ice:report:" + s.id + ":" + i;
+const reportKey = (s: Season, i: number) => scopedKey("ice:report:" + s.id + ":" + i);
 const temporary = new Map<string, string>();
 function rememberFilter(key: string, value: string) {
   try {
@@ -258,9 +259,9 @@ function openPlayer(s: Season, go: Detail["go"], row: Total, phase: (typeof peri
   go(playerPath(s, row.team, row.slot));
 }
 export function Leaders({ season: s, go }: Detail) {
-  const [sort, choose] = useFilter("ice:leaders:sort:" + s.id, sortOptions);
+  const [sort, choose] = useFilter(scopedKey("ice:leaders:sort:" + s.id), sortOptions);
   const [phase, select] = useFilter(
-    "ice:leaders:period:" + s.id,
+    scopedKey("ice:leaders:period:" + s.id),
     s.series.length ? periods : (["Regular season"] as const),
   );
   const rows = React.useMemo(

@@ -1,3 +1,4 @@
+import { fnv1a } from "@blipit/sports-core/hash";
 import { expect, it } from "vitest";
 import { box, coach, simulate, start, step } from "@blipit/engine";
 import {
@@ -195,7 +196,15 @@ const corruptions: [string, (d: Library) => void, RegExp][] = [
   ["orphaned game", (d) => (d.slots[0].seasonId = "removed"), /matching season/],
   ["orphaned league", (d) => (d.seasons = []), /matching season/],
   ["a league save presented as an exhibition", (d) => (d.slots[0].seasonId = ""), /league game ID/],
-  ["wrong game seed", (d) => (d.slots[0].game.seed = "bad"), /schedule/],
+  [
+    "wrong game seed even with a matching key",
+    (d) => {
+      const game = d.slots[0].game;
+      game.seed = "bad";
+      game.key = parseInt(fnv1a(game.seed), 16);
+    },
+    /schedule/,
+  ],
   ["wrong overtime rules", (d) => (d.slots[0].game.rules.playoff = true), /schedule/],
   ["swapped clubs", (d) => d.slots[0].game.teams.reverse(), /lineup/],
   ["out-of-order events", (d) => (d.slots[0].game.events[0].tick = 1), /out of order/],

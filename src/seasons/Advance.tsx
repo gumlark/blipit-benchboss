@@ -17,6 +17,7 @@ import { clock } from "@blipit/sports-core/playback";
 import { type SeasonProps, clubPath, root, errorText } from "./shared";
 import { applyAIRisk } from "../Coach";
 import { resultLabel } from "./Tables";
+import { scopedKey } from "../librarySelection";
 
 type Mode = "game" | "day" | "week" | "regular" | "all" | "others";
 type Request = { mode: Mode; fixture?: Fixture };
@@ -54,7 +55,7 @@ export function Advance(props: Props) {
   const { season: s, live, play, go, schedule } = props;
   const [day, show] = React.useState<number | "all">(() => {
     try {
-      const saved = sessionStorage.getItem("ice:schedule:" + s.id);
+      const saved = sessionStorage.getItem(scopedKey("ice:schedule:" + s.id));
       if (schedule && saved === "all") return "all";
       const value = Number(saved);
       if (Number.isInteger(value) && value > 0 && schedule)
@@ -94,7 +95,7 @@ export function Advance(props: Props) {
   const scheduleDay = (n: number | "all") => {
     show(n);
     try {
-      sessionStorage.setItem("ice:schedule:" + s.id, String(n));
+      sessionStorage.setItem(scopedKey("ice:schedule:" + s.id), String(n));
     } catch {
       /* Local navigation remains usable. */
     }

@@ -24,11 +24,12 @@ import {
 import { Pick, Segments, Steps, TeamBadge } from "@blipit/sports-core/ui";
 import { type SeasonProps, activeLock, clubName, identifier, root, errorText } from "./shared";
 import { Alignment } from "./Alignment";
+import { scopedKey } from "../librarySelection";
 
 const sources = ["All autogen", "Mixed", "Hand-pick"] as const;
 type Source = (typeof sources)[number];
 const themes = ["Classic", "Sci-fi", "Whimsical", "Mix"] as const;
-const draftKey = "blipit-ice-league-setup-v1";
+const draftKey = scopedKey("blipit-ice-league-setup-v1");
 const initial = () => ({
   days: 14 as Season["days"],
   four: true,

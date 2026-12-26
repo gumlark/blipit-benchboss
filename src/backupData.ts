@@ -1,3 +1,4 @@
+import { fnv1a } from "@blipit/sports-core/hash";
 import { box } from "@blipit/engine";
 import { createSeason, type Box, type Fixture, type Season, type Team } from "@blipit/league";
 import { decode, type Library, type RecordGame, type Slot } from "./store";
@@ -52,7 +53,7 @@ function checkTeams(teams: Team[]) {
 }
 
 function checkScore(
-  game: Pick<Box, "period" | "periods" | "score" | "shootout" | "shots">,
+  game: Pick<Box, "period" | "periods" | "score" | "shootout" | "shots" | "goals" | "stats">,
   final: boolean,
 ) {
   const { period, periods, score, shootout, shots } = game;
@@ -70,6 +71,31 @@ function checkScore(
     })
   )
     invalid("A game score disagrees with its periods or shootout.");
+
+  // Shootout goals count in the tiebreak, never in the period log or on
+  // an individual score sheet. Goals during a penalty shot do count.
+  const remaining = periods.map((pair) => pair.slice());
+  const goals = Array<number>(40).fill(0),
+    assists = Array<number>(40).fill(0);
+  for (const goal of game.goals) {
+    const club = goal.player < 20 ? 0 : 1;
+    const totals = remaining[goal.period - 1];
+    if (
+      !totals ||
+      --totals[club] < 0 ||
+      goal.helpers.length > 2 ||
+      new Set(goal.helpers).size !== goal.helpers.length ||
+      goal.helpers.some((i) => i === goal.player || i < 20 !== (club === 0))
+    )
+      invalid("The goal log disagrees with a period or a player’s team.");
+    goals[goal.player]++;
+    for (const i of goal.helpers) assists[i]++;
+  }
+  if (
+    remaining.some((pair) => pair.some(Boolean)) ||
+    game.stats.some((line, i) => line.goals !== goals[i] || line.assists !== assists[i])
+  )
+    invalid("The goal log disagrees with the score or a player’s totals.");
 }
 
 function checkSchedule(season: Season) {
@@ -173,6 +199,10 @@ export function validateBackup(data: unknown): Library {
     const { game, seasonId } = slot;
     if (saved.has(game.id)) invalid("Two saved games share an ID.");
     saved.add(game.id);
+    if (game.key !== parseInt(fnv1a(game.seed), 16))
+      invalid("The saved game has the wrong seed key.");
+    if (game.commands.some((command, i) => i > 0 && command.tick < game.commands[i - 1].tick))
+      invalid("A saved game’s command order is inconsistent.");
     checkTeams(game.teams);
     checkScore(game, game.phase === "final");
     // A whistle, its penalty and a bench decision can share a simulation tick.
