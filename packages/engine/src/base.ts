@@ -129,7 +129,8 @@ export function start(
     forfeit: -1,
     period: 1,
     clock: periodSeconds,
-    tick: 0,ejected:[],
+    tick: 0,
+    ejected: [],
     players,
     puck: newPuck(),
     active: [[], []],
@@ -172,13 +173,30 @@ export function start(
   return g;
 }
 export const frame = (g: Game): Frame => ({
-  strength:g.strength.slice(),shots:g.shots.slice(),
+  ...(g.approach ? { approach: { ...g.approach } } : {}),
+  ...(g.phase === "shootout" || g.attempts[0] > 0
+    ? { attempts: [...g.attempts], shootout: [...g.shootout] }
+    : {}),
+  strength: g.strength.slice(),
+  shots: g.shots.slice(),
   tick: g.tick,
   period: g.period,
   clock: g.clock,
   score: [...g.score],
   puck: { ...g.puck },
-  ejected:g.ejected.slice(),fight:g.fight?{...g.fight}:undefined, signal:g.delayed?"Delayed · "+g.delayed.reason:g.phase==="play"?g.offside>=0?"Delayed offside":g.icing>=0?"Possible icing":"":g.stoppage, penalized:g.penalties.map(p=>p.i), event: g.events.at(-1)?.tick === g.tick ? g.events.at(-1)!.kind : "",
+  ejected: g.ejected.slice(),
+  fight: g.fight ? { ...g.fight } : undefined,
+  signal: g.delayed
+    ? "Delayed · " + g.delayed.reason
+    : g.phase === "play"
+      ? g.offside >= 0
+        ? "Delayed offside"
+        : g.icing >= 0
+          ? "Possible icing"
+          : ""
+      : g.stoppage,
+  penalized: g.penalties.map((p) => p.i),
+  event: g.events.at(-1)?.tick === g.tick ? g.events.at(-1)!.kind : "",
   players: g.active.flat().map((j) => {
     const { x, y, vx, vy, action, i, slot, side } = g.players[j];
     return { x, y, vx, vy, action, i, slot, side };

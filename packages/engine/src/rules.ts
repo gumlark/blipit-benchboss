@@ -1,5 +1,6 @@
 import type { Game, Side, Penalty, Coach, XY, Command } from "./types";
-import { opp, side, dir, name, emit, info, sides, roll, newPuck, clamp } from "./base";
+import { opp, side, dir, name, emit, sides, newPuck, clamp } from "./base";
+import { converts, keeper, nextShooter, openApproach, resolved, skateApproach } from "./breakaway";
 export const overtime = (g: Game) => g.period > 3 && !g.rules.playoff;
 export const count = (g: Game, s: number) =>
   g.penalties.filter((p) => p.side === s && !p.offset && !p.queued && p.remaining > 0).length;
@@ -135,6 +136,9 @@ export function coach(g: Game, s: Side, patch: Partial<Coach>, source: "human" |
     v = { ...c, ...patch };
   if (
     g.phase === "final" ||
+    (v.goalie !== c.goalie &&
+      !!g.approach &&
+      (g.approach.kind === "shootout" || !resolved(g.approach))) ||
     Object.keys(patch).some((k) => !(k in c)) ||
     ![18, 19].includes(v.goalie) ||
     ![-1, 0, 1, 2, 3].includes(v.line) ||
@@ -310,7 +314,9 @@ export function score(g: Game, i: number, penaltyShot = false) {
   const helpers = penaltyShot
     ? []
     : [...new Set(g.touches.filter((j) => j !== i && side(j) === s))].slice(0, 2);
-  const goalie = penaltyShot ? d * 20 + g.coaches[d].goalie : g.active[d].find((j) => j % 20 >= 18);
+  const goalie = penaltyShot
+    ? (g.approach?.goalie ?? keeper(g, i))
+    : g.active[d].find((j) => j % 20 >= 18);
   const type = penaltyShot ? "PS" : goalie === undefined ? "EN" : pp ? "PP" : sh ? "SH" : "EV";
   g.score[s]++;
   g.periods[g.period - 1][s]++;
@@ -340,11 +346,13 @@ export function score(g: Game, i: number, penaltyShot = false) {
   whistle(g, "Goal · center ice", { x: 0, y: 0 }, true, !released && g.delayed?.side === d);
   if (g.period >= 4) finish(g);
 }
+/** Immediate, single-attempt adjudication for callers outside the live stepper. */
 export function penaltyShot(g: Game, i: number, so = false) {
-  const s = side(i),
-    d = opp(s),
-    j = d * 20 + g.coaches[d].goalie;
-  const goal = roll(g, "breakaway", i) < 0.32 + (info(g, i).shot - info(g, j).reflexes) / 220;
+  const j = keeper(g, i);
+  recordAttempt(g, i, j, so, converts(g, i, j, g.tick));
+}
+function recordAttempt(g: Game, i: number, j: number, so: boolean, goal: boolean) {
+  const s = side(i);
   emit(
     g,
     so ? "shootout" : "penaltyShot",
@@ -366,17 +374,44 @@ export function penaltyShot(g: Game, i: number, so = false) {
     }
   }
 }
-export function shootout(g: Game) {
-  const s: Side = g.attempts[0] === g.attempts[1] ? 0 : 1,
-    order = [...new Set([...g.coaches[s].order, ...Array.from({ length: 18 }, (_, i) => i)])]
-      .map((i) => i + s * 20)
-      .filter(
-        (i) =>
-          !g.ejected.includes(i) &&
-          !g.penalties.some((p) => p.i === i && p.kind === "Misconduct" && p.remaining > 0),
-      );
-  penaltyShot(g, order[g.attempts[s] % order.length], true);
+export function startPenaltyShot(g: Game, shooter: number) {
+  openApproach(g, "penaltyShot", shooter);
+}
+export function advanceApproach(g: Game) {
+  const a = g.approach!;
+  if (!skateApproach(g, a)) return;
+  const so = a.kind === "shootout";
+  recordAttempt(g, a.shooter, a.goalie, so, a.stage === "goal");
+  if (so) {
+    g.stoppage =
+      a.stage === "goal" ? "Shootout goal · " + name(g, a.shooter) : "Save · " + name(g, a.goalie);
+    g.wait = 8;
+    decideShootout(g);
+  }
+}
+export function shootout(g: Game, watched = false) {
+  const next = nextShooter(g);
+  if (next.unavailable !== undefined) {
+    const winner = opp(next.unavailable);
+    emit(
+      g,
+      "shootout",
+      g.teams[next.unavailable].abbr + " · No eligible shooter",
+      -1,
+      -1,
+      next.unavailable,
+    );
+    g.shootout[winner]++;
+    g.score[winner]++;
+    finish(g);
+    return;
+  }
+  if (watched) return openApproach(g, "shootout", next.shooter);
+  penaltyShot(g, next.shooter, true);
   g.wait = 15;
+  decideShootout(g);
+}
+function decideShootout(g: Game) {
   for (const t of sides)
     if (
       g.shootout[t] > g.shootout[opp(t)] + Math.max(0, 3 - g.attempts[opp(t)]) &&
@@ -397,6 +432,9 @@ export function horn(g: Game) {
   }
   if (overtime(g)) {
     g.phase = "shootout";
+    g.stoppage = "Shootout";
+    g.puck = newPuck();
+    g.active = [[], []];
     g.wait = 12;
     g.asked = -500;
     bench(g);

@@ -1,4 +1,6 @@
-import { bench, horn, restart, runPenalties, shootout } from "./rules";
+import { closeApproach, resolved } from "./breakaway";
+export { validApproach } from "./breakaway";
+import { advanceApproach, bench, horn, restart, runPenalties, shootout } from "./rules";
 import { drop, lineUp, skate, units } from "./brains";
 import { play } from "./play";
 import type { Game } from "./types";
@@ -8,12 +10,21 @@ export * from "./draw";
 export * from "./rules";
 export function step(g: Game) {
   if (g.phase === "final") return;
-  g.tick++;if(g.fight&&g.tick>=g.fight.until)g.fight=undefined;
+  g.tick++;
+  if (g.fight && g.tick >= g.fight.until) g.fight = undefined;
+  if (g.approach && !resolved(g.approach)) {
+    advanceApproach(g);
+    return;
+  }
   if (g.phase !== "play") {
+    if (g.approach?.kind === "penaltyShot" && g.wait === 5) {
+      closeApproach(g);
+      if (g.clock <= 0) return horn(g);
+    }
     if (g.phase === "faceoff" && (!g.active[0].length || g.wait === 5)) lineUp(g);
     if (--g.wait > 0) return;
     if (g.phase === "intermission") restart(g);
-    else if (g.phase === "shootout") shootout(g);
+    else if (g.phase === "shootout") shootout(g, true);
     else {
       if (g.tick <= 10) bench(g);
       lineUp(g);
@@ -28,7 +39,7 @@ export function step(g: Game) {
   units(g, 1);
   skate(g);
   play(g);
-  if (g.clock <= 0) horn(g);
+  if (g.clock <= 0 && !g.approach) horn(g);
 }
 export function simulate(g: Game) {
   while (g.phase !== "final") {

@@ -5,7 +5,18 @@ export type XY = { x: number; y: number };
 export type Body = XY & { vx: number; vy: number };
 export type Actor = Body & { i: number; side: Side; slot: number; action: string };
 export type Puck = Body & { z: number; vz: number; owner: number };
+export type Approach = {
+  kind: "shootout" | "penaltyShot";
+  shooter: number;
+  goalie: number;
+  round: number;
+  started: number;
+  stage: "setup" | "skate" | "release" | "goal" | "save";
+};
 export type Frame = {
+  approach?: Approach;
+  attempts?: number[];
+  shootout?: number[];
   shots?: number[];
   strength?: number[];
   fight?: Game["fight"];
@@ -110,6 +121,9 @@ export type Brain = Actor & {
   since: number;
 };
 export type Game = Omit<Box, "teams"> & {
+  approach?: Approach;
+  /** Pre-penalty-shot units retained through the stopped-clock attempt. */
+  priorUnits?: [number[], number[]];
   pendingDiscipline?: {
     eject?: boolean;
     i: number;

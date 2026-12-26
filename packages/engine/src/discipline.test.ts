@@ -196,7 +196,12 @@ it("requires a real breakaway beyond the defending zone and awards a goal on an 
     else if (mode === "empty") {
       expect(g.goals[0].type).toBe("EN");
       expect(g.shots[0]).toBe(1);
-    } else expect(g.events.some((e) => e.kind === "penaltyShot")).toBe(true);
+    } else {
+      expect(g.approach).toMatchObject({ kind: "penaltyShot", shooter: 0, stage: "setup" });
+      expect(g.events.some((e) => e.kind === "penaltyShot")).toBe(false);
+      for (let n = 0; n < 35 && g.approach; n++) step(g);
+      expect(g.events.filter((e) => e.kind === "penaltyShot")).toHaveLength(1);
+    }
   }
 });
 it("uses spatial gates for off-puck interference, keeper contact and a premature bench change", () => {

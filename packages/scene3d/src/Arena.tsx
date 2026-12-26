@@ -35,7 +35,7 @@ type Props = {
   reduced: boolean;
   onError: (message: string) => void;
 };
-const end = (a: Actor, f: Frame) => ((a.side + f.period) % 2 ? 1 : -1);
+const end = (a: Actor, f: Frame) => ((a.side + (f.approach?.kind==="shootout"?1:f.period)) % 2 ? 1 : -1);
 const bench = (i: number): Actor => ({
   i,
   side: i >= 20 ? 1 : 0,

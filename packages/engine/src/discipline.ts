@@ -1,6 +1,6 @@
 import type { Game, Penalty, Side } from "./types";
 import { clamp, dir, dist, emit, info, name, opp, roll, side, sides } from "./base";
-import { assess, count, overtime, penaltyShot, score, whistle } from "./rules";
+import { assess, count, overtime, startPenaltyShot, score, whistle } from "./rules";
 
 // On-ice calls. Outcome codes distinguish on-clock minutes, personal minutes and removal.
 // See docs/discipline.md for the table sources, context gates and omitted league actions.
@@ -286,7 +286,7 @@ function breakaway(g: Game, offender: number, victim: number) {
     g.stats[victim].shots++;
     g.shots[s]++;
     score(g, victim);
-  } else penaltyShot(g, victim);
+  } else startPenaltyShot(g, victim);
   return true;
 }
 function violentContact(g: Game, a: number, b: number): Foul {

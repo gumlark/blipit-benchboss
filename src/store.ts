@@ -10,7 +10,7 @@ import {
   type Box,
   type Stats,
 } from "@blipit/league";
-import type { Game, Coach, Penalty } from "@blipit/engine";
+import {validApproach,type Game,type Coach,type Penalty} from "@blipit/engine";
 import { defaultAudio, type AudioSettings } from "@blipit/broadcast";
 export type Slot = { game: Game; label: string; seasonId: string; time: number };
 export type RecordGame = { box: Box; teams: [Team, Team]; seasonId: string };
@@ -403,6 +403,7 @@ function playable(g: Game) {
         possiblePlayer(e.other) &&
         pair(e.score),
     ) &&
+    validApproach(g) &&
     Array.isArray(g.commands) &&
     g.commands.every(
       (c) =>
