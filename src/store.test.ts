@@ -214,6 +214,30 @@ it("saves a snapshot before the next mutable tick, even for queued writes", asyn
   }
 });
 
+it("restores game completion order across mixed league and exhibition writes", async () => {
+  const db = await openStore("icechronology");
+  const { game } = slot();
+  const result = box(simulate(game));
+  const ids = ["z-last-by-key", "middle", "a-first-by-key"];
+  await Promise.all(
+    ids.map((id, i) =>
+      db.put("record:" + id, {
+        teams: game.teams,
+        box: { ...result, id },
+        seasonId: i === 1 ? "season" : "",
+      }),
+    ),
+  );
+  await db.db.close();
+  const restored = await openStore("icechronology");
+  try {
+    expect(restored.error).toBe("");
+    expect(restored.data.history.map((row) => row.box.id)).toEqual([...ids].reverse());
+  } finally {
+    await restored.db.remove();
+  }
+});
+
 it("round trips managed inputs and checkpoints through periods and a final without changing results", () => {
   const entry = slot();
   const g = entry.game;

@@ -388,8 +388,8 @@ const statColumns = (r: Stats, goalie: boolean) =>
         time(r.toi),
         r.against,
         r.saves,
-        (rates(r).sv * 100).toFixed(1) + "%",
-        rates(r).gaa.toFixed(2),
+        r.against ? (rates(r).sv * 100).toFixed(1) + "%" : "—",
+        r.toi ? rates(r).gaa.toFixed(2) : "—",
         r.shutouts,
       ]
     : [
@@ -419,14 +419,33 @@ export function TeamReport({
   seasons,
 }: Detail & { index: number; playerId?: string; save: SeasonProps["save"]; seasons: Season[] }) {
   const [confirm, show] = React.useState(false);
-  const [phase, change] = React.useState("Regular season");
+  const phaseKey = "ice:report:" + s.id + ":" + index;
+  const [phase, setPhase] = React.useState<string>(() => {
+    try {
+      return sessionStorage.getItem(phaseKey) === "Playoffs" ? "Playoffs" : "Regular season";
+    } catch {
+      return "Regular season";
+    }
+  });
+  const change = (selected: string) => {
+    setPhase(selected);
+    try {
+      sessionStorage.setItem(phaseKey, selected);
+    } catch {
+      /* This page works with session storage disabled. */
+    }
+  };
   const team = s.teams[index],
     rows = standings(s);
   const recordRow = rows.find((r) => r.team === index);
   const slot = team?.players.findIndex((p) => p.id === playerId) ?? -1;
   const player = team?.players[slot];
   const completed = s.games.filter((g) => g.box && inGame(g, index));
-  const games = completed.filter((f) => !!f.series === (phase === "Playoffs"));
+  const games = completed.filter(
+    (f) =>
+      !!f.series === (phase === "Playoffs") &&
+      (!player || (slot < 20 && f.box!.stats[(f.away === index ? 0 : 20) + slot].toi > 0)),
+  );
   const totals = seasonTotals(s, phase === "Playoffs" ? "playoffs" : "regular").filter(
     (r) => r.team === index,
   );

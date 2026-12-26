@@ -10,7 +10,7 @@ import {
   type Box,
   type Stats,
 } from "@blipit/league";
-import {validApproach,type Game,type Coach,type Penalty} from "@blipit/engine";
+import { validApproach, type Game, type Coach, type Penalty } from "@blipit/engine";
 import { defaultAudio, type AudioSettings } from "@blipit/broadcast";
 export type Slot = { game: Game; label: string; seasonId: string; time: number };
 export type RecordGame = { box: Box; teams: [Team, Team]; seasonId: string };
@@ -477,6 +477,7 @@ export async function openStore(name = "blipiticev1") {
   // Keep unreadable rows in place. Do not let a later autosave or initial team
   // generation replace data the current build could not understand.
   const protectedIds = new Set<string>();
+  const records: { entry: RecordGame; time: number }[] = [];
   try {
     await db.addCollections({
       items: {
@@ -508,7 +509,10 @@ export async function openStore(name = "blipiticev1") {
             data.seasons.push(item.data);
             break;
           case "record":
-            data.history = remember(data.history, item.data);
+            // Completed games are written once, in sequence. RxDB timestamps
+            // that write even for older saves and distinguishes same-ms writes.
+            // A primary-key scan alone gives arbitrary streaks after reload.
+            records.push({ entry: item.data, time: row.toJSON(true)._meta.lwt });
             break;
         }
       } catch {
@@ -523,6 +527,7 @@ export async function openStore(name = "blipiticev1") {
     throw cause;
   }
   data.slots.sort((a, b) => b.time - a.time);
+  data.history = records.sort((a, b) => b.time - a.time).map((r) => r.entry);
   let pending = Promise.resolve();
   async function put(id: string, value?: unknown) {
     if (protectedIds.has(id))

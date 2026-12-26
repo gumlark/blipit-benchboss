@@ -315,6 +315,23 @@ function Board(props: Detail) {
 export function Seasons(props: SeasonProps) {
   const { path, go, seasons } = props;
   const [, , id, sub, item, view, player] = path.split("/");
+  // Keep the origin while moving between the schedule, a club report and a
+  // box. Browser Back and the in-app link can both return to the selected row.
+  const origin = React.useRef<{ box: string; from: string; y: number } | null>(null);
+  React.useLayoutEffect(() => {
+    const saved = origin.current;
+    if (!saved || saved.box === path) return;
+    if (saved.from === path) {
+      const frame = requestAnimationFrame(() => {
+        if (origin.current === saved) {
+          origin.current = null;
+          window.scrollTo(0, saved.y);
+        }
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    origin.current = null;
+  }, [path]);
   if (!id) return <List {...props} />;
   if (id === "new") return <Setup {...props} />;
   const season = seasons.find((s) => s.id === id);
@@ -325,7 +342,15 @@ export function Seasons(props: SeasonProps) {
         <button onClick={() => go("/leagues")}>My leagues</button>
       </section>
     );
-  const detail = { ...props, season };
+  const detail = {
+    ...props,
+    season,
+    go: (to: string) => {
+      if (to.startsWith(root(season) + "/games/"))
+        origin.current = { box: to, from: path, y: window.scrollY };
+      go(to);
+    },
+  };
   if (sub === "schedule")
     return (
       <div className="stack" key={id}>
@@ -337,8 +362,19 @@ export function Seasons(props: SeasonProps) {
     );
   if (sub === "games") {
     const fixture = season.games.find((f) => f.id === item);
+    const from = origin.current?.box === path ? origin.current.from : undefined;
     return (
       <div className="stack">
+        {from && from !== root(season) + "/schedule" && (
+          <button className="link" onClick={() => go(from)}>
+            <ArrowLeft size={16} />
+            {from.includes("/players/")
+              ? "Player report"
+              : from.includes("/teams/")
+                ? "Club report"
+                : season.name}
+          </button>
+        )}
         <button className="link" onClick={() => go(root(season) + "/schedule")}>
           <ArrowLeft size={16} />
           Schedule
