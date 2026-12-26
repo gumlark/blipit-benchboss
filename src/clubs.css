@@ -268,6 +268,13 @@ article.club-tile {
   height: 100%;
   display: block;
 }
+.club-portrait canvas:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -4px;
+}
+.club-view button {
+  min-width: 44px;
+}
 .club-portrait {
   position: relative;
   overflow: hidden;
@@ -945,6 +952,23 @@ article.club-tile {
   .club-workspace .club-view,
   .club-workspace .club-shortlist {
     max-height: calc(100dvh - var(--club-top) - var(--club-bottom) - 8px);
+  }
+}
+/* On a short landscape screen even one pinned bar cuts through face and
+   equipment rows. Scroll the editor as a page, keeping the side-by-side
+   portrait in its own column. The team list retains its regular header. */
+@media (orientation: landscape) and (max-width: 1000px) and (max-height: 540px) {
+  .sports-header:has(~ #ice-main .club-page > .club-actions),
+  .club-page :is(.club-actions, .club-tabs, .club-hint.active) {
+    position: relative;
+    inset: auto;
+  }
+  .club-page :is(h1, input, select, button, summary) {
+    scroll-margin-block: 0.5rem;
+  }
+  .club-workspace .club-view {
+    top: 0;
+    max-height: 100dvh;
   }
 }
 @container club (width < 40rem) {

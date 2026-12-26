@@ -8,6 +8,8 @@ const TAP = 8;
 const clamp = (v: number, low: number, high: number): number => Math.min(high, Math.max(low, v));
 
 interface Handlers {
+  /** Rotate the subject in place instead of steering a spectator camera. */
+  turnSubject?: boolean;
   /** Radians to the left and up. */
   onTurn: (yaw: number, pitch: number) => void;
   onZoom: (factor: number) => void;
@@ -97,18 +99,23 @@ export class LookControls {
   };
 
   private handleWheel = (event: WheelEvent): void => {
-    if (!this.active) return;
+    if (!this.active || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    this.handlers.onZoom(Math.exp(-clamp(event.deltaY, -240, 240) * WHEEL));
+    // WheelEvent deltas may be pixels (0), lines (1) or pages (2).
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.canvas.clientHeight : 1;
+    this.handlers.onZoom(Math.exp(-clamp(event.deltaY * unit, -240, 240) * WHEEL));
   };
 
   private handleKey = (event: KeyboardEvent): void => {
     if (!this.active || event.ctrlKey || event.metaKey || event.altKey) return;
     const { onTurn, onZoom, onHome, lens } = this.handlers;
     const step = TURN / lens().zoom;
+    const subject = this.handlers.turnSubject;
+    if (subject && (event.key === "ArrowUp" || event.key === "ArrowDown")) return;
+    const yaw = subject ? -step : step;
     const actions: Record<string, () => void> = {
-      ArrowLeft: () => onTurn(step, 0),
-      ArrowRight: () => onTurn(-step, 0),
+      ArrowLeft: () => onTurn(yaw, 0),
+      ArrowRight: () => onTurn(-yaw, 0),
       ArrowUp: () => onTurn(0, step),
       ArrowDown: () => onTurn(0, -step),
       "+": () => onZoom(STEP),
@@ -116,7 +123,7 @@ export class LookControls {
       "-": () => onZoom(1 / STEP),
       Home: onHome,
     };
-    const act = actions[event.key];
+    const act = Object.hasOwn(actions, event.key) && actions[event.key];
     if (!act) return;
     event.preventDefault();
     act();

@@ -12,6 +12,7 @@ type Props = {
   zoom: boolean;
   focus?: "head" | "chest" | "gloves" | "skates" | "full";
   turn?: number;
+  onReset?: () => void;
   onError: (message: string) => void;
 };
 export function Portrait(props: Props) {
@@ -49,16 +50,19 @@ export function Portrait(props: Props) {
       signature = "",
       angle = 0,
       scale = 1,
-      last = "";
+      last = "",
+      previousArea: Props["focus"];
     const reset = () => {
       angle = 0;
       scale = 1;
+      setting.current.onReset?.();
       stage.invalidate();
     };
     const controls = new LookControls(
       canvas.current!,
-      "Uniform preview. Drag or use arrows to turn, + and − to zoom, Home to reset.",
+      "Uniform preview. Drag or use left and right arrows to turn, + and − to zoom, Home to reset.",
       {
+        turnSubject: true,
         lens: () => ({ fov: camera.fov, zoom: scale }),
         onTurn: (x) => {
           angle += x * 3;
@@ -89,6 +93,12 @@ export function Portrait(props: Props) {
         away,
       ]);
       const area = focus ?? (zoom ? "head" : "full");
+      // Manual zoom belongs to this framing. A switch back to full uniform
+      // must fit the entire figure, including after a close-up pinch.
+      if (previousArea !== area) {
+        scale = 1;
+        previousArea = area;
+      }
       const state = key + area + turn;
       if (!dirty && last === state) return false;
       if (!model || signature !== key) {

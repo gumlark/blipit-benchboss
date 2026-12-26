@@ -668,6 +668,10 @@ function Preview({
                 zoom={focus === "head"}
                 focus={focus}
                 turn={turn}
+                onReset={() => {
+                  setTurn(0);
+                  (onAim ?? setView)("full");
+                }}
                 onError={setFailure}
               />
             </React.Suspense>
@@ -1657,12 +1661,13 @@ function Roster({
 function revealFocus(event: React.FocusEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) {
   const { target, currentTarget } = event;
   if (!(target instanceof HTMLElement)) return;
-  // A slider picked with the pointer can subsequently be adjusted by
-  // keyboard without firing another focus event. Never move a drag in progress.
+  // A slider or swatch picked with the pointer can subsequently be adjusted
+  // by keyboard without another focus event. Never move a drag in progress.
   const keyAdjustment = "key" in event;
   if (
     keyAdjustment &&
-    (!target.matches('input[type="range"]') || !/^(Arrow|Page|Home|End)/.test(event.key))
+    !(target.matches('input[type="range"]') && /^(Arrow|Page|Home|End)/.test(event.key)) &&
+    !(target.matches(".club-color button") && (event.key === " " || event.key === "Enter"))
   )
     return;
   if (
@@ -1681,6 +1686,7 @@ function revealControl(currentTarget: HTMLElement, target: HTMLElement) {
   const start = viewport?.offsetTop ?? 0;
   const clearTop = Math.max(start, header?.getBoundingClientRect().bottom ?? 0) + 7;
   const clearBottom = start + (viewport?.height ?? window.innerHeight) - 7;
+  const palette = target.closest(".club-color");
   let top = clearTop,
     bottom = clearBottom;
   const overlays = currentTarget.querySelectorAll<HTMLElement>(
@@ -1696,11 +1702,25 @@ function revealControl(currentTarget: HTMLElement, target: HTMLElement) {
       bottom = Math.min(bottom, box.top - 7);
     } else if (box.top <= parseFloat(style.top) + 1) {
       top = Math.max(top, box.bottom + 7);
+    } else if (palette && box.bottom <= rect.top) {
+      // Revealing the next palette can pin a preview or tab strip that is
+      // still in flow. Reserve its final position before choosing a group.
+      top = Math.max(top, parseFloat(style.top) + box.height + 7);
     }
   }
   // Keep related choices and their labels together when the whole group fits.
   const group = target.closest(".club-styles,.club-slider,.club-color")?.getBoundingClientRect();
-  const view = group && group.height <= bottom - top ? group : rect;
+  let view: Pick<DOMRect, "top" | "bottom"> = group && group.height <= bottom - top ? group : rect;
+  if (palette) {
+    // Show related palettes together, including the reset between equipment
+    // and tape. A short viewport still gets the active palette or swatch.
+    const choices = palette.parentElement?.querySelectorAll(":scope > .club-color");
+    if (choices && choices.length > 1) {
+      const first = choices[0].getBoundingClientRect();
+      const last = choices[choices.length - 1].getBoundingClientRect();
+      if (last.bottom - first.top <= bottom - top) view = { top: first.top, bottom: last.bottom };
+    }
+  }
   // On a phone place the complete uniform options below the sticky tabs, with
   // a clean break between the color palette and the first group of samples.
   const alignUniforms = top > clearTop && group === view && target.closest(".club-styles");

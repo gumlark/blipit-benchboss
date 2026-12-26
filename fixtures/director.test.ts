@@ -128,6 +128,16 @@ describe("shared director for a relay broadcast", () => {
     show("North");
     expect(camera.fov).toBeCloseTo(original);
     expect(camera.quaternion.equals(turned)).toBe(false);
+    for (const modifier of ["ctrlKey", "metaKey"]) {
+      const pageZoom = Object.assign(new Event("wheel", { cancelable: true }), {
+        deltaY: -100,
+        [modifier]: true,
+      });
+      canvas.dispatchEvent(pageZoom);
+      expect(pageZoom.defaultPrevented).toBe(false);
+      show("North");
+      expect(camera.fov).toBeCloseTo(original);
+    }
     canvas.dispatchEvent(Object.assign(new Event("wheel", { cancelable: true }), { deltaY: -100 }));
     show("North");
     expect(camera.fov).toBeLessThan(original);
