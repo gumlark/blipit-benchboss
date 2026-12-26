@@ -63,7 +63,7 @@ interface Props {
   teams: Team[];
   busy: string[];
   id: string;
-  save: (team: Team) => void;
+  save: (team: Team) => Promise<void>;
   remove: (id: string) => void;
   go: (path: string) => void;
 }
@@ -252,10 +252,43 @@ function promptBox(question: Confirm | null, setQuestion: (q: Confirm | null) =>
   );
 }
 
+// Keep drafts and the current route intact until the browser has committed the write.
+function useTeamSave(save: Props["save"]) {
+  const [saving, setSaving] = React.useState(false);
+  const pending = React.useRef(false);
+  const page = React.useRef<HTMLElement>(null);
+  const commit = async (prepare: () => Team, onFailure: (message: string) => void) => {
+    if (pending.current) return false;
+    pending.current = true;
+    setSaving(true);
+    try {
+      await save(prepare());
+      return !!page.current;
+    } catch (e) {
+      const quota = e instanceof Error && /quota|storage is full/i.test(e.name + " " + e.message);
+      onFailure(
+        quota
+          ? "Could not save this team. Free space on this device and try again."
+          : "Could not save this team. Check browser storage and try again.",
+      );
+      requestAnimationFrame(() =>
+        page.current?.querySelector<HTMLElement>("[data-save-error]")?.focus(),
+      );
+      return false;
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
+  return { saving, commit, page };
+}
+
 export function Clubs(props: Props) {
   const { teams, busy, id, remove, go, save } = props;
   const [question, setQuestion] = React.useState<Confirm | null>(null);
   const [message, setMessage] = React.useState("");
+  const [problem, setProblem] = React.useState("");
+  const { saving, commit, page } = useTeamSave(save);
   const previous = teams.find((t) => t.id === id);
   if (id === "new" || previous) return <Editor key={id} {...props} previous={previous} />;
   if (id)
@@ -266,18 +299,23 @@ export function Clubs(props: Props) {
       </div>
     );
   return (
-    <section className="club-page stack">
+    <section className="club-page stack" ref={page} aria-busy={saving}>
       <div className="club-rail">
         <div>
           <h1>Manage teams</h1>
           <p className="muted">Saved in this browser. Start with a roster or build your own.</p>
         </div>
-        <button className="primary" onClick={() => go("/teams/new")}>
+        <button className="primary" disabled={saving} onClick={() => go("/teams/new")}>
           <Plus size={18} />
           {readDraft("new") ? "Continue draft" : "Create new team"}
         </button>
       </div>
-      {message && <p role="status">{message}</p>}
+      {problem && (
+        <p className="club-warn" data-save-error role="alert" tabIndex={-1}>
+          {problem}
+        </p>
+      )}
+      {(message || saving) && <p role="status">{saving ? "Saving team…" : message}</p>}
       {!teams.length && (
         <div className="card">
           <h2>Your first club</h2>
@@ -288,7 +326,7 @@ export function Clubs(props: Props) {
           <button onClick={() => go("/leagues/new")}>Start a league</button>
         </div>
       )}
-      <div className="clubs-grid">
+      <div className="clubs-grid" inert={saving}>
         {teams.map((t) => {
           const locked = busy.includes(t.id),
             draft = readDraft(t.id);
@@ -349,13 +387,12 @@ export function Clubs(props: Props) {
               </div>
               {t.players.length < target && !locked && !draft && (
                 <button
-                  onClick={() => {
-                    try {
-                      save(lock(fill(t), t));
+                  disabled={saving}
+                  onClick={async () => {
+                    setProblem("");
+                    setMessage("");
+                    if (await commit(() => lock(fill(t), t), setProblem))
                       setMessage("Filled open spots for " + t.name + ".");
-                    } catch (e) {
-                      setMessage(String(e));
-                    }
                   }}
                 >
                   Fill to {target}
@@ -672,12 +709,15 @@ function Slider({
   locked?: boolean;
   format?: string;
 }) {
+  const id = React.useId();
   return (
     <div className="club-slider">
       <label>
         <span>{title}</span>
         <input
+          id={id}
           aria-label={title}
+          aria-valuetext={format}
           type="range"
           min={min}
           max={max}
@@ -698,7 +738,9 @@ function Slider({
             −
           </button>
         )}
-        <output>{format ?? value}</output>
+        <output htmlFor={id} aria-label={title + " value"}>
+          {format ?? value}
+        </output>
         {!locked && (
           <button
             aria-label={"Increase " + title}
@@ -1010,7 +1052,7 @@ function PlayerForm({
                   {spent} / {budget} points
                 </span>
               </div>
-              <progress value={spent} max={budget} />
+              <progress aria-label="Main rating points spent" value={spent} max={budget} />
               <small>
                 {spent > budget
                   ? "Reduce the main ratings by " + (spent - budget) + " to save."
@@ -1384,7 +1426,45 @@ function Roster({
   );
 }
 
+// Chromium can focus a control that's inside the viewport but behind a sticky panel.
+function revealFocus({ target, currentTarget }: React.FocusEvent<HTMLElement>) {
+  if (
+    !currentTarget.contains(target) ||
+    !target.matches(":focus-visible") ||
+    target.tagName === "H1"
+  )
+    return;
+  const rect = target.getBoundingClientRect();
+  let top = 7,
+    bottom = window.innerHeight - 7;
+  const overlays = currentTarget.querySelectorAll<HTMLElement>(
+    ".club-actions,.club-tabs,.club-view,.club-hint.active",
+  );
+  for (const overlay of Array.from(overlays)) {
+    if (overlay.contains(target)) continue;
+    const style = getComputedStyle(overlay);
+    if (style.position !== "sticky") continue;
+    const box = overlay.getBoundingClientRect();
+    if (box.left >= rect.right || box.right <= rect.left) continue;
+    if (overlay.classList.contains("club-actions")) {
+      bottom = Math.min(bottom, box.top - 7);
+    } else if (box.top <= parseFloat(style.top) + 1) {
+      top = Math.max(top, box.bottom + 7);
+    }
+  }
+  // Keep related choices and their labels together when the whole group fits.
+  const group = target.closest(".club-styles,.club-slider,.club-color")?.getBoundingClientRect();
+  const view = group && group.height <= bottom - top ? group : rect;
+  // On a phone place the complete uniform options below the sticky tabs, with
+  // a clean break between the color palette and the first group of samples.
+  const alignUniforms = top > 7 && group === view && target.closest(".club-styles");
+  const offset =
+    alignUniforms || view.top < top ? view.top - top : Math.max(0, view.bottom - bottom);
+  if (Math.abs(offset) >= 1) window.scrollBy({ top: offset, behavior: "instant" });
+}
+
 function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Team }) {
+  const { saving, commit, page } = useTeamSave(save);
   const locked = busy.includes(id);
   const [cached] = React.useState(() => {
     const draft = readDraft(id);
@@ -1511,24 +1591,27 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           accept: exit,
         })
       : go("/teams");
-  const saveTeam = () => {
+  const saveTeam = async () => {
     if (errors.length) {
       submit(true);
       requestAnimationFrame(() => issueRef.current?.focus());
       return;
     }
-    try {
-      const team = {
-        ...t,
-        name: t.name.trim(),
-        city: t.city.trim(),
-        players: t.players.map((q) => ({ ...q, name: q.name.trim() })),
-      };
-      save(lock(team, previous));
-      exit();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not save this team.");
-    }
+    setNotice("");
+    const saved = await commit(
+      () =>
+        lock(
+          {
+            ...t,
+            name: t.name.trim(),
+            city: t.city.trim(),
+            players: t.players.map((q) => ({ ...q, name: q.name.trim() })),
+          },
+          previous,
+        ),
+      (message) => setNotice(message + " Your draft remains open."),
+    );
+    if (saved) exit();
   };
   const fillTeam = () => {
     const next = fill(t);
@@ -1625,7 +1708,13 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     }
   };
   return (
-    <section className="club-page stack">
+    <section
+      className="club-page stack"
+      ref={page}
+      aria-busy={saving}
+      inert={saving}
+      onFocusCapture={revealFocus}
+    >
       <div className="club-rail">
         <div>
           <h1 ref={editorTitle} tabIndex={-1}>
@@ -1663,7 +1752,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
         !p && <Steps current={place.step} onSelect={jump} steps={stepNames} />
       )}
       {notice && (
-        <p role="alert" className="club-warn">
+        <p role="alert" className="club-warn" data-save-error tabIndex={-1}>
           {notice}
         </p>
       )}
@@ -1823,8 +1912,8 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
               </button>
             )}
             {canSave && (
-              <button className="primary" onClick={saveTeam}>
-                Save team
+              <button className="primary" disabled={saving} onClick={saveTeam}>
+                {saving ? "Saving team…" : "Save team"}
               </button>
             )}
           </>

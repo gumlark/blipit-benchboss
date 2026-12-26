@@ -1,7 +1,17 @@
 .club-page {
+  container: club / inline-size;
   --soft: color-mix(in srgb, var(--accent) 8%, var(--panel));
   --rim: color-mix(in srgb, var(--accent) 40%, var(--line));
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.club-label-prefix {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 .club-page :where(h1, h2, h3, p) {
   margin: 0;
@@ -166,6 +176,9 @@
   bottom: 12px;
   font-size: 0.85rem;
   color: #f8fcff;
+  padding: 0.16rem 0.48rem;
+  border-radius: 6px;
+  background: #06111ecf;
 }
 .club-view-bottom strong {
   overflow: hidden;
@@ -272,6 +285,7 @@
 }
 .club-tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 3px;
   border-bottom: 1px solid var(--line);
@@ -280,7 +294,7 @@
 .club-tabs button {
   padding: 0.4rem 0.2rem;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 max-content;
   border: none;
   background: none;
   border-radius: 0;
@@ -298,6 +312,7 @@
 }
 .club-color > label {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem;
 }
@@ -431,7 +446,7 @@
   text-transform: capitalize;
 }
 .club-slider > div {
-  width: 126px;
+  width: max(126px, 8.4rem);
   justify-content: end;
   gap: 0.2rem;
 }
@@ -441,7 +456,7 @@
   font-size: 1.1rem;
 }
 .club-slider output {
-  min-width: 38px;
+  min-width: max(38px, 2.5rem);
   text-align: center;
   color: var(--accent);
   font-weight: 700;
@@ -626,7 +641,7 @@
   }
   .club-page input,
   .club-page select {
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
   .club-slider label {
     grid-template-columns: 1fr;
@@ -773,11 +788,12 @@
 }
 .club-samples > div {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 .club-samples button {
   display: grid;
-  flex: 1 1 0;
+  flex: 1 1 4.5rem;
   justify-items: center;
   min-width: 0;
   gap: 0.4rem;
@@ -814,6 +830,7 @@
 }
 .club-skills a {
   color: var(--accent);
+  display: inline-block;
 }
 .club-page .club-toggle {
   display: flex;
@@ -861,5 +878,95 @@
   .club-workspace .club-shortlist {
     top: 0.5rem;
     max-height: calc(100dvh - 6rem);
+  }
+}
+/* With large type, reserve the screen for the active input instead of pinned panels. */
+@container club (width < 19rem) {
+  .club-workspace .club-view,
+  .club-workspace .club-tabs,
+  .club-actions,
+  .club-hint.active {
+    position: relative;
+    inset: auto;
+  }
+  .club-workspace .club-view {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.3rem;
+    height: auto;
+    background: var(--panel);
+    padding: 0.25rem;
+  }
+  .club-view:after {
+    display: none;
+  }
+  .club-view-top,
+  .club-view-bottom,
+  .club-view [class^="turn-"] {
+    position: static;
+    width: auto;
+    flex-wrap: wrap;
+  }
+  .club-view-top,
+  .club-view-bottom,
+  .club-portrait {
+    grid-column: 1 / -1;
+  }
+  .club-view-top .club-chips {
+    display: flex;
+  }
+  .club-view-bottom :is(strong, span) {
+    white-space: normal;
+  }
+  .club-portrait {
+    height: min(320px, 45dvh);
+    background: radial-gradient(ellipse at 50% 90%, #d6f6ff, #325376);
+  }
+  .club-workspace :is(input, select, button, summary) {
+    scroll-margin-block: 0.5rem;
+  }
+  .club-face-picks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .club-slider label,
+  .club-name-number > label,
+  .club-name-number > label:last-child {
+    flex: 1 1 100%;
+  }
+  .club-slider > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .club-slider button {
+    width: 44px;
+  }
+  .club-actions button,
+  .club-view button {
+    padding: 0.3rem 0.45rem;
+    min-height: 44px;
+  }
+  .club-person .club-open {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .club-open > svg {
+    display: none;
+  }
+  .club-open strong {
+    white-space: normal;
+  }
+  .club-name-number,
+  .club-color > label {
+    flex-wrap: wrap;
+  }
+}
+@media (forced-colors: active) {
+  .club-page [aria-selected="true"],
+  .club-page [aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+  .club-color button span,
+  .club-kit i,
+  .club-avatar {
+    forced-color-adjust: none;
   }
 }

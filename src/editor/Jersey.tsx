@@ -115,14 +115,9 @@ function Options<K extends "front" | "stripes" | "sleeves">({
       <legend>{title}</legend>
       <div>
         {values.map((v) => (
-          <button
-            type="button"
-            key={v}
-            onClick={() => change(v)}
-            aria-label={title + " " + v}
-            aria-pressed={selected === v}
-          >
+          <button type="button" key={v} onClick={() => change(v)} aria-pressed={selected === v}>
             <Drawing t={{ ...team, [field]: v }} away={false} mini />
+            <span className="club-label-prefix">{title} </span>
             {v}
           </button>
         ))}
@@ -138,7 +133,7 @@ export function JerseyChoices({
   edit: (patch: Partial<Team>) => void;
 }) {
   return (
-    <>
+    <div className="club-styles stack">
       <Options
         team={team}
         title="Front"
@@ -163,6 +158,6 @@ export function JerseyChoices({
         selected={team.stripes}
         change={(stripes) => edit({ stripes })}
       />
-    </>
+    </div>
   );
 }

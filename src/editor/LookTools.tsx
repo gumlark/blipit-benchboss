@@ -165,7 +165,9 @@ export function Faces({
             (face + 1) +
             ". " +
             option.name +
-            (wearer ? ". Also worn by " + (wearer.name || "a teammate") : "");
+            (wearer
+              ? ". Also worn by #" + wearer.number + " " + (wearer.name || "a teammate")
+              : "");
           return (
             <button
               type="button"

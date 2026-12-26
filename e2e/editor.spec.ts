@@ -136,6 +136,37 @@ test("editor restores drafts, links validation errors, protects cancel and team 
   await expect(pageButton(page, identity)).toHaveCount(0);
 });
 
+test("failed storage keeps the draft editable and a retry persists before returning", async ({
+  page,
+}) => {
+  await page.goto("/teams/new");
+  const name = page.getByLabel("Team name", { exact: true });
+  await name.fill("Shoreline Owls");
+  await page.getByLabel("City (optional)").fill("Mill Valley");
+  await pageButton(page, "Make the whole team for me").click();
+  // Block writes in this tab only after the initial library has opened.
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (args[0]?.id === "teams")
+        throw new DOMException("Browser storage is full.", "QuotaExceededError");
+      return Reflect.apply(original, this, args);
+    };
+  });
+  await pageButton(page, "Save team").click();
+  const failure = page.getByRole("alert").filter({ hasText: /draft remains open/i });
+  await expect(failure).toBeVisible();
+  await expect(failure).toBeFocused();
+  await expect(page).toHaveURL(/\/teams\/new$/);
+  await name.fill("Silver Owls");
+  await page.reload();
+  await expect(name).toHaveValue("Silver Owls");
+  await pageButton(page, "Save team").click();
+  await expect(page).toHaveURL(/\/teams$/);
+  await page.reload();
+  await expect(pageButton(page, "Open Mill Valley Silver Owls")).toBeVisible();
+});
+
 test("drag a forward into scratches and restore with undo, or use tap in compact view", async ({
   page,
 }) => {
@@ -165,6 +196,8 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await page.goto("/teams/new");
   await page.getByLabel("Team name", { exact: true }).fill("Sunbeam Falcons");
   await click("Make the whole team for me");
+  const city = await page.getByLabel("City (optional)").inputValue();
+  const saved = pageButton(page, "Open " + city + " Sunbeam Falcons");
   await click("Next");
   await tab("Colors").click();
   await tab("Colors").press("End");
@@ -228,8 +261,11 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await window.getByRole("button", { name: "Change 6 players" }).click();
   await expect(page.getByText("Updated looks for 6 players.")).toBeVisible();
   await click("Save team");
+  await expect(saved).toBeVisible();
+  await expect(page.getByText(/Could not save/)).toHaveCount(0);
   await page.reload();
-  await page.getByRole("button", { name: /^Open .+ Sunbeam Falcons$/ }).click();
+  await expect(saved).toBeVisible();
+  await saved.click();
   await click("Next");
   await click("Jersey");
   for (const button of ["Front Number", "Sleeves Shoulders", "Stripes Plain"])
