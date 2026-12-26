@@ -252,6 +252,29 @@ const releasedVersions = (): string[] =>
     .map((tag) => tag.slice(1))
     .filter(isVersion);
 
+function mainVersion(): string | undefined {
+  if (!git("branch", "--remotes", "--list", "origin/main")) return;
+  let base: string;
+  try {
+    base = git("merge-base", "origin/main", "HEAD");
+  } catch (error) {
+    // A shallow checkout can have both refs without a common ancestor.
+    if ((error as { status?: number }).status === 1) return;
+    throw error;
+  }
+  if (!git("ls-tree", "--name-only", base, "--", "package.json")) return;
+  return versionIn(git("show", `${base}:package.json`));
+}
+
+// Without history, undo the lowest nonzero increment. This keeps a draft
+// patch in place for a second patch but lets a minor or major raise it.
+function inferredBase(draft: string): string {
+  const parts = checkedVersion(draft).split(".").map(Number);
+  const last = parts.findLastIndex((part) => part > 0);
+  if (last >= 0) parts[last]--;
+  return parts.join(".");
+}
+
 /** Repeating the cut before tagging folds new bullets into the untagged draft. */
 export function planRelease(
   before: string,
@@ -259,19 +282,21 @@ export function planRelease(
   released: string[],
   notes: Note[],
   named?: string,
+  initialBase?: string,
 ) {
   const newest = newestOf(released);
   const lines = released.includes(before) ? "" : releaseLines(changelog, before);
-  let asked = nextVersion(newestOf([before, ...released])!, notes);
+  let asked: string;
   if (lines) {
-    asked = newestOf([before, ...(newest ? [nextVersion(newest, notes)] : [])])!;
+    const base = newest ?? initialBase ?? inferredBase(before);
+    asked = newestOf([before, nextVersion(base, notes)])!;
     changelog = withoutRelease(changelog, before);
     const made = lines
       .split(/\r?\n/)
       .filter(Boolean)
       .map((line) => line.replace(/^- /, ""));
     notes = [{ file: "", level: "major", lines: made }, ...notes];
-  }
+  } else asked = nextVersion(newestOf([before, ...released])!, notes);
   if (named !== undefined && (!isVersion(named) || compareVersions(named, asked) < 0))
     throw new Error(`${named} has to be a version like ${asked}, or a later one`);
   const version = checkedVersion(named ?? asked);
@@ -283,13 +308,11 @@ const release = (named?: string): void => {
   const notes = waitingNotes();
   const json = readFileSync("package.json", "utf8");
   const before = versionIn(json);
-  const { version, changelog } = planRelease(
-    before,
-    readFileSync(CHANGELOG, "utf8"),
-    releasedVersions(),
-    notes,
-    named,
-  );
+  const previous = readFileSync(CHANGELOG, "utf8");
+  const released = releasedVersions();
+  const initialBase =
+    !released.length && releaseLines(previous, before) ? mainVersion() : undefined;
+  const { version, changelog } = planRelease(before, previous, released, notes, named, initialBase);
   const changed = json.replace(
     /("version"\s*:\s*")[^"]+(")/,
     (_, lead, end) => lead + version + end,

@@ -125,6 +125,37 @@ describe("Node release commands", () => {
     expect(() => runRelease(["check", "--help", branch])).toThrow(/Check against/);
     expect(() => runRelease(["decide", "--help"])).toThrow(/commit ID/);
   });
+
+  it.each([
+    ["0.1.1", "minor", "0.2.0"],
+    ["0.1.1", "major", "1.0.0"],
+    ["0.2.0", "major", "1.0.0"],
+    ["1.2.0", "major", "1.2.0"],
+  ])("recuts the first draft %s for a %s change against main", (draft, level, expected) => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    sandbox.files.set("package.json", JSON.stringify({ version: draft }));
+    sandbox.files.set("CHANGELOG.md", `# What's new\n\n## ${draft}\n\n- First fix.\n`);
+    sandbox.files.set(".changes/late.md", `---\nlevel: ${level}\n---\n- Later change.\n`);
+    const calls = new Map([
+      ["fetch --quiet --tags origin", ""],
+      ["tag --list v*", ""],
+      ["branch --remotes --list origin/main", "origin/main"],
+      ["merge-base origin/main HEAD", "base"],
+      ["ls-tree --name-only base -- package.json", "package.json"],
+      ["show base:package.json", '{"version":"0.1.0"}'],
+    ]);
+    sandbox.git.mockImplementation((_, args) => {
+      const result = calls.get(args.join(" "));
+      if (result === undefined) throw new Error("Unexpected command.");
+      return result;
+    });
+    runRelease(["cut"]);
+    expect(sandbox.files.get("package.json")).toBe(JSON.stringify({ version: expected }));
+    expect(releasesIn(sandbox.files.get("CHANGELOG.md")!)).toEqual([
+      { version: expected, notes: ["First fix.", "Later change."] },
+    ]);
+    expect(sandbox.files.has(".changes/late.md")).toBe(false);
+  });
 });
 
 const note = (level: Note["level"], ...lines: string[]): Note => ({
@@ -327,6 +358,15 @@ describe("what goes live", () => {
 describe("collecting a release", () => {
   const initial = "# What's new\n";
   const first = [note("minor", "Choose a seat."), note("none")];
+  it("keeps the draft floor and honors higher levels without main history", () => {
+    const draft = planRelease("0.1.0", initial, [], [note("patch", "A fix.")]);
+    const next = (level: Note["level"], named?: string) =>
+      planRelease(draft.version, draft.changelog, [], [note(level, "New gear.")], named);
+    expect(next("patch").version).toBe("0.1.1");
+    expect(next("minor").version).toBe("0.2.0");
+    expect(next("major").version).toBe("1.0.0");
+    expect(() => next("major", "0.2.0")).toThrow(/1\.0\.0/);
+  });
   it("accepts a named milestone and preserves exactly one draft section on another cut", () => {
     expect(planRelease("0.1.0", initial, [], first).version).toBe("0.2.0");
     const made = planRelease("0.1.0", initial, [], first, "1.0.0");
@@ -344,6 +384,19 @@ describe("collecting a release", () => {
     expect(releaseLines(raised.changelog, "1.9.1")).toBe("");
     expect(releaseLines(raised.changelog, "1.9.0")).toBe("- New skates.");
     expect(releaseLines(raised.changelog, "1.10.0")).toBe("- A fix.\n- Choose a seat.");
+    const milestone = planRelease(
+      raised.version,
+      raised.changelog,
+      ["1.9.0"],
+      [note("major", "New save format.")],
+      undefined,
+      "0.1.0",
+    );
+    expect(milestone.version).toBe("2.0.0");
+    expect(releasesIn(milestone.changelog).map(({ version }) => version)).toEqual([
+      "2.0.0",
+      "1.9.0",
+    ]);
   });
   it("numbers a hotfix above every published tag after restoring an old release", () => {
     expect(
