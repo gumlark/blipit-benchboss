@@ -31,7 +31,14 @@ import { useOpening } from "./Opening";
 import { eligible } from "./warmup";
 import { scoreContext, eventLabel } from "./scoreContext";
 import { Highlights } from "./Highlights";
-import { captureReplay, newTape, attemptRole, replayCursor } from "./replay";
+import {
+  captureReplay,
+  newTape,
+  attemptRole,
+  replayCursor,
+  crossingGoal,
+  playbackRate,
+} from "./replay";
 import { createBooth } from "@blipit/broadcast";
 import { restoreCamera, switchCamera, switchView, replayView } from "./viewing";
 import { cameraChoices, replayAngle } from "@blipit/scene3d/cameras";
@@ -58,6 +65,27 @@ async function loadRink() {
   }
   return (loaded ??= await import("@blipit/scene3d"));
 }
+function useTelecastFrame(frame: Frame, tv: boolean) {
+  const last = React.useRef(frame);
+  const [held, hold] = React.useState<{ before: Frame; after: Frame }>();
+  React.useLayoutEffect(() => {
+    const before = last.current;
+    last.current = frame;
+    if (!tv || !crossingGoal(before, frame)) return;
+    hold({ before, after: frame });
+    // A lost or suspended canvas must not keep a paused score hidden.
+    const fallback = setTimeout(() => hold(undefined), 300);
+    return () => {
+      clearTimeout(fallback);
+      hold(undefined);
+    };
+  }, [frame, tv]);
+  const onGoalLine = React.useCallback((shown: Frame) => {
+    hold((current) => (current?.after === shown ? undefined : current));
+  }, []);
+  return { graphic: held?.after === frame ? held.before : frame, onGoalLine };
+}
+
 function Arena(props: RinkProps) {
   const [scene, setScene] = React.useState(loaded);
   const fail = props.onError;
@@ -171,6 +199,7 @@ export function Match({
     radio = p.view === "Radio",
     mode = tv ? p.pace : p.speed,
     instant = mode === "Instant";
+  const { graphic, onGoalLine } = useTelecastFrame(f, tv);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)") || p.reduced;
   React.useEffect(() => {
     if (!tv) setPanel(null);
@@ -432,17 +461,15 @@ export function Match({
     if (replay) {
       // Restart the time origin after a scrub, pause, chapter or rate change.
       // Advancing the displayed frame alone must not restart the clock.
-      const cursor = replayCursor(pos, clips.length, parseFloat(rate), performance.now());
-      const id = setInterval(
-        () => {
-          const frame = cursor(performance.now());
-          if (frame < clips.length) seek(frame);
-          else if (chapter !== null && chapter + 1 < tape.highlights.length)
-            selectChapter(chapter + 1);
-          else live();
-        },
-        200 / parseFloat(rate),
-      );
+      const pace = playbackRate(rate, chapter);
+      const cursor = replayCursor(pos, clips.length, pace, performance.now());
+      const id = setInterval(() => {
+        const frame = cursor(performance.now());
+        if (frame < clips.length) seek(frame);
+        else if (chapter !== null && chapter + 1 < tape.highlights.length)
+          selectChapter(chapter + 1);
+        else live();
+      }, 200 / pace);
       return () => clearInterval(id);
     }
     if (over) return;
@@ -777,6 +804,7 @@ export function Match({
                 camera={camera}
                 quality={p.quality}
                 lighting={p.lighting}
+                onGoalLine={onGoalLine}
                 reduced={reduced}
                 onError={onFail}
               />
@@ -792,7 +820,9 @@ export function Match({
             )}
             {tv && (
               <Telecast
-                {...{ g, f, camera, paused, replay, over, live }}
+                {...{ g, camera, paused, replay, live }}
+                f={graphic}
+                over={over && graphic === f}
                 opening={opening.card}
                 menu={{
                   game: g,
@@ -808,7 +838,7 @@ export function Match({
                   camera,
                   cameras,
                   choose: cam,
-                  report: <BroadcastReport game={g} frame={f} replay={replay} />,
+                  report: <BroadcastReport game={g} frame={graphic} replay={replay} />,
                   manager: (
                     <Bench
                       g={g}

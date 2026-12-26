@@ -230,7 +230,7 @@ export function Telecast({
           ? "Paused"
           : g.phase === "intermission"
             ? "Intermission"
-            : g.phase === "faceoff" && g.stoppage.startsWith("Goal") && goal
+            : f.phase === "faceoff" && g.stoppage.startsWith("Goal") && goal
               ? "Goal · " + info(g, goal.player).name
               : f.signal);
   return (

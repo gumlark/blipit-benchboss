@@ -2,9 +2,23 @@ import { describe, it, expect } from "vitest";
 import { frame, start, startPenaltyShot, step } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
 import { Tape } from "@blipit/sports-core/playback";
-import { captureReplay, newTape, replayCursor } from "./replay";
+import { captureReplay, newTape, replayCursor, crossingGoal, playbackRate } from "./replay";
 
 describe("replay timing", () => {
+  it("runs the highlight reel at normal speed without changing the manual choice", () => {
+    expect([null, 0, 1, null].map((chapter) => playbackRate("0.25×", chapter))).toEqual([
+      0.25, 1, 1, 0.25,
+    ]);
+  });
+  it("waits for the scoring sample, never a seek, rewind or shootout tally", () => {
+    const [a, b] = makeLeague("onair");
+    const previous = frame(start(a, b, "onair9"));
+    const next = { ...previous, tick: previous.tick + 1, score: [1, 0] as [number, number] };
+    expect(crossingGoal(previous, next)).toBe(true);
+    expect(crossingGoal(next, previous)).toBe(false);
+    expect(crossingGoal(previous, { ...next, tick: next.tick + 1 })).toBe(false);
+    expect(crossingGoal(previous, { ...next, attempts: [1, 0] })).toBe(false);
+  });
   it("keeps time on a slow display and presents the last frame before returning", () => {
     const frame = replayCursor(0, 44, 1, 1000);
     expect([1200, 1470, 3900, 9500, 11200, 13000].map(frame)).toEqual([1, 2, 14, 42, 43, 44]);

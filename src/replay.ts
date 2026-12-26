@@ -1,6 +1,22 @@
 import { approachResultTick, type Frame } from "@blipit/engine";
 import { Tape } from "@blipit/sports-core/playback";
 
+// The 3D picture interpolates to the scoring sample. The previous score
+// remains on air during that last fraction of the shot. Ignore seeks,
+// new games and shootout tallies, which have separate timing.
+export function crossingGoal(previous: Frame, next: Frame) {
+  return (
+    previous.tick + 1 === next.tick &&
+    previous.period === next.period &&
+    !next.attempts &&
+    next.score.some((score, side) => score > previous.score[side])
+  );
+}
+
+export function playbackRate(rate: string, chapter: number | null) {
+  return chapter === null ? parseFloat(rate) : 1;
+}
+
 // A busy GPU may take longer than one 200 ms tape sample to draw. Anchor
 // the cursor to elapsed playback time, still displaying the outcome before
 // returning to the live feed. This never advances the underlying game.

@@ -40,6 +40,7 @@ type Props = {
   lighting?: Lighting;
   reduced: boolean;
   onError: (message: string) => void;
+  onGoalLine?: (sample: Frame) => void;
 };
 import { orient, benchPlaces, onBench, strideState } from "./motion";
 import { followOfficial, officialPerson } from "./crew";
@@ -127,6 +128,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
   const impact = new Vector3();
   const places = new Map<number, number>();
   const crew = new Map<number, ReturnType<typeof official>>();
+  let crossing: Frame | undefined;
   let sampled = initial.frame.tick;
   let slow = 0;
   const squad = new Map<number, ReturnType<typeof cast>>();
@@ -167,7 +169,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const jumped = reset || cut;
     const changed = lineup || advanced || shot.handoff;
     if (changed) {
-      if (!jumped && next.score.some((n, i) => n > current.score[i])) {
+      if (next.score.some((n, i) => n > current.score[i])) {
+        crossing = next;
         side = next.score[0] > current.score[0] ? 0 : 1;
         goalTick = next.tick;
       }
@@ -205,6 +208,10 @@ function broadcast(stage: Venue, preferences: () => Props) {
     reduced = options.reduced;
     const alpha = duration === 0 ? 1 : limit((now - stamp) / duration, 0, 1);
     const f = sample(previous, current, alpha);
+    if (crossing && (jumped || f.tick >= crossing.tick)) {
+      options.onGoalLine?.(crossing);
+      crossing = undefined;
+    }
     const drop = puckDrop(f, current.tick);
     idle = alpha === 1;
     const simdt = jumped ? 0 : limit((f.tick - sampled) / 5, 0, 0.45);
@@ -359,7 +366,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const pov = attached ? squad.get(focus) : undefined;
     if (pov) pov.root.visible = false;
     const looking = focus !== undefined || mode.startsWith("Seat");
-    scoreboard(f, looking || mode === "Free");
+    scoreboard(crossing ? previous : f, looking || mode === "Free");
     const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
     const covered =
       station === "Penalty call" ||
