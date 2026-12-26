@@ -134,6 +134,23 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     await expect(panel.getByRole("checkbox", { name: "Power play" })).toBeChecked();
   });
 
+  test("an explicit handoff ends a pending exhibition decision without applying it", async ({
+    page,
+  }) => {
+    await start(page, true);
+    const pending = page.getByRole("group", { name: "Manager decision" });
+    await button(page, "STS bench").click();
+    const panel = bench(page);
+    await expect(panel.getByLabel("Manager Mode")).toBeDisabled();
+    await button(panel, "Keep current and hand both benches to AI").press("Enter");
+    await expect(panel.getByLabel("Manager Mode")).toBeFocused();
+    await expect(panel.getByLabel("Manager Mode")).toHaveValue("-1");
+    await button(page, "Close").click();
+    await expect(pending).toHaveCount(0);
+    await expect(button(page, "Manager Mode")).toBeVisible();
+    await button(page, "Resume").press("Enter");
+    await expect(page.locator(".time b")).not.toHaveText("20:00");
+  });
   test("a pending decision survives bench adjustments and describes its paused countdown", async ({
     page,
   }) => {

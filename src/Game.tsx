@@ -38,7 +38,8 @@ import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports
 import { Rink } from "./Board";
 import { period, Scoring, Score } from "./Records";
 import { LiveStats, PlayerDetails, previousTotals, type Scope } from "./LiveStats";
-import { Bench, choices, ManagerDecision } from "./Coach";
+import { answerDecision, Bench, choices, ManagerDecision } from "./Coach";
+import { requestDecisionAlert } from "./decisionAlerts";
 import type { RecordGame, Slot, Prefs } from "./store";
 type RinkProps = React.ComponentProps<typeof import("@blipit/scene3d").Arena>;
 let loaded: typeof import("@blipit/scene3d") | undefined;
@@ -157,8 +158,7 @@ export function Match({
   const cameras = React.useMemo(() => cameraChoices(g.teams, camera), [g.teams, camera]);
   const [panel, setPanel] = React.useState<Panel>(null);
   const [hidden, hide] = React.useState(document.hidden);
-  const screen = React.useRef<HTMLDivElement>(null),
-    note = React.useRef<Notification | null>(null);
+  const screen = React.useRef<HTMLDivElement>(null);
   const last = React.useRef({ save, slot, done, prefs: p }),
     [tab, select] = React.useState<Scope>("Live");
   last.current = { save, slot, done, prefs: p };
@@ -373,7 +373,6 @@ export function Match({
     return () => {
       if (g.phase !== "final") last.current.save(slot);
       booth.dispose();
-      note.current?.close();
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("pagehide", visibility);
       window.removeEventListener("pointerdown", unlock);
@@ -400,21 +399,18 @@ export function Match({
     screen,
   });
   React.useEffect(() => {
-    if (!g.prompt) return;
-    booth.chime();
-    if (p.alerts && "Notification" in window && Notification.permission === "granted") {
-      try {
-        note.current = new Notification("BlipIt Hockey Dynasty · " + g.prompt, {
-          body: choices[g.prompt].detail,
-          tag: "ice-" + g.id,
-        });
-        note.current.onclick = () => window.focus();
-      } catch {
-        warn("This device only supports in-game alerts.");
-      }
-    }
-    return () => note.current?.close();
-  }, [g.prompt]);
+    if (g.prompt) booth.chime();
+  }, [booth, g.prompt]);
+  React.useEffect(() => {
+    const { prompt, tick, managed } = g;
+    if (!prompt || !p.alerts || managed === -1) return;
+    const decision = choices[prompt];
+    return requestDecisionAlert(g, decision.label + ". " + decision.detail, (accept) => {
+      if (answerDecision(g, managed as Side, prompt, tick, accept)) {
+        change();
+      } else if (g.prompt === prompt) warn("The bench changed. Answer this decision in the game.");
+    });
+  }, [g, g.prompt, g.managed, p.alerts]);
   const next = React.useRef(run);
   next.current = run;
   React.useEffect(() => {

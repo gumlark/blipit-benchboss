@@ -6,6 +6,7 @@ import {
 } from "workbox-precaching";
 import { registerRoute, NavigationRoute } from "workbox-routing";
 import { CacheFirst } from "workbox-strategies";
+import { handleDecisionOwner, handleNotificationClick } from "./decisionAlerts";
 declare const self: ServiceWorkerGlobalScope;
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
@@ -37,7 +38,5 @@ registerRoute(
 self.addEventListener("message", (e) => {
   if (e.data === "activate") void self.skipWaiting();
 });
-self.addEventListener("notificationclick", (e) => {
-  e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window" }).then((w) => w[0]?.focus()));
-});
+self.addEventListener("message", handleDecisionOwner);
+self.addEventListener("notificationclick", handleNotificationClick);

@@ -3,11 +3,26 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { applyInput, start } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
-import { applyAIRisk, Bench, promptPatch } from "./Coach";
+import { answerDecision, applyAIRisk, Bench, promptPatch } from "./Coach";
 import { defaults } from "./store";
 
 const [away, home] = makeLeague();
 const fresh = (managed = -1) => start(away, home, "bench-check", { managed });
+it("accepts one bench answer only for the original team, tick and prompt", () => {
+  const g = fresh(0);
+  g.prompt = "Opening strategy";
+  const before = structuredClone(g);
+  expect(answerDecision(g, 1, g.prompt, g.tick, true)).toBe(false);
+  expect(answerDecision(g, 0, g.prompt, g.tick + 1, true)).toBe(false);
+  expect(answerDecision(g, 0, "Power play", g.tick, false)).toBe(false);
+  expect(g).toEqual(before);
+  expect(answerDecision(g, 0, g.prompt, g.tick, true)).toBe(true);
+  expect(g.coaches[0].forecheck).toBe(3);
+  expect(g.prompt).toBe("");
+  expect(answerDecision(g, 0, before.prompt, g.tick, true)).toBe(false);
+  expect(answerDecision(before, 0, before.prompt, before.tick, false)).toBe(true);
+  expect(before.commands).toHaveLength(0);
+});
 
 it.each([-1, 0, 1])(
   "records each AI risk change once and preserves the managed bench %i",

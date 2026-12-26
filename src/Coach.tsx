@@ -56,6 +56,23 @@ export const promptPatch = (g: Game, s: Side) =>
       }
     : choices[g.prompt].patch;
 
+// All entry points, including a notification click, must still refer to
+// the same decision when a coach finally answers it.
+export function answerDecision(g: Game, side: Side, prompt: string, tick: number, accept: boolean) {
+  if (
+    !prompt ||
+    !Object.hasOwn(choices, prompt) ||
+    g.prompt !== prompt ||
+    g.managed !== side ||
+    g.tick !== tick ||
+    g.phase === "final"
+  )
+    return false;
+  if (accept) return coach(g, side, promptPatch(g, side));
+  g.prompt = "";
+  return true;
+}
+
 type BenchProps = {
   g: Game;
   season: boolean;
@@ -99,15 +116,10 @@ export function ManagerDecision({ g, decision, count, held, change }: DecisionPr
     };
   }, [action, decision]);
   if (!action || !g.teams[side]) return null;
+  const { prompt, tick } = g;
   const choose = (accept: boolean) => {
-    if (!g.prompt || g.managed !== side) return;
-    if (accept) {
-      if (!coach(g, side, promptPatch(g, side))) {
-        report("That change is unavailable. Keep the current setup to continue.");
-        return;
-      }
-    } else g.prompt = "";
-    change();
+    if (answerDecision(g, side, prompt, tick, accept)) change();
+    else report("That change is unavailable. Keep the current setup to continue.");
   };
   return (
     <div
@@ -344,6 +356,17 @@ export function Bench(props: BenchProps) {
   const team = g.teams[side],
     staff = g.coaches[side];
   const waiting = g.prompt;
+  const management = React.useRef<HTMLSelectElement>(null);
+  const handoff = (next: number) => {
+    const activeRisk = g.coaches[side === 0 ? 1 : 0].risk;
+    if (setManager(g, next)) {
+      select(0);
+      applyAIRisk(g, activeRisk);
+      report("");
+      changed();
+      if (waiting) requestAnimationFrame(() => management.current?.focus());
+    }
+  };
   const change = (patch: Partial<Coach>) => {
     if (coach(g, side, patch)) {
       // Changing a separate tactic isn't an answer to the current prompt.
@@ -379,21 +402,19 @@ export function Bench(props: BenchProps) {
           <p>Close this panel to answer.</p>
         </div>
       )}
+      {waiting && !season && (
+        <button type="button" onClick={() => handoff(-1)}>
+          Keep current and hand both benches to AI
+        </button>
+      )}
       {!season && (
         <label className="bench-mode">
           Manager Mode
           <select
+            ref={management}
             value={side}
             disabled={!!waiting}
-            onChange={(e) => {
-              const activeRisk = g.coaches[side === 0 ? 1 : 0].risk;
-              if (setManager(g, +e.target.value)) {
-                select(0);
-                applyAIRisk(g, activeRisk);
-                report("");
-                changed();
-              }
-            }}
+            onChange={(e) => handoff(+e.target.value)}
           >
             <option value={-1}>Watch both teams</option>
             {g.teams.map((t, i) => (

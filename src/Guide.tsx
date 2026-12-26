@@ -161,7 +161,7 @@ const topics: Topic[] = [
     sections: [
       [
         "A quieter bench",
-        "Use decision preferences to turn off questions you prefer to leave alone. A skipped question keeps play moving. The notification option needs browser permission.",
+        "Use decision preferences to turn off questions you prefer to leave alone. A skipped question keeps play moving. In an exhibition, open your bench during a question and choose Keep current and hand both benches to AI to leave Manager Mode. Closing the bench by itself preserves the question. The notification option needs browser permission.",
       ],
       [
         "Protect a lead",
@@ -399,7 +399,7 @@ const topics: Topic[] = [
       ],
       [
         "Notifications are missing",
-        "Turn on decision alerts only if you want them. If you blocked notifications, open your browser’s permissions for this site. Some devices cannot deliver alerts. Check the on-screen prompt instead.",
+        "Turn on decision alerts only if you want them. If you blocked notifications, open your browser’s permissions for this site. On supported devices you can accept the suggested change or keep your setup from the alert while the game stays open. Tap the alert to return to the game. If your device cannot show notifications, use the on-screen prompt.",
       ],
       [
         "The picture is blank",
