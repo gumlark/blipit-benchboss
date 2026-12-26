@@ -1,3 +1,6 @@
+import { Settings } from "./Settings";
+import { applyAIRisk } from "./Coach";
+import { Footer } from "./Footer";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -15,15 +18,7 @@ import {
   Settings2,
 } from "lucide-react";
 import StudioIntro from "@blipit/sports-core/studio";
-import {
-  AppHeader,
-  VolumeRow,
-  Dialog,
-  Pick,
-  Segments,
-  TeamBadge,
-  Toggle,
-} from "@blipit/sports-core/ui";
+import { AppHeader, Dialog, Pick, TeamBadge, Toggle } from "@blipit/sports-core/ui";
 import { clock } from "@blipit/sports-core/playback";
 import {
   makeLeague,
@@ -80,6 +75,9 @@ function Home({
   return (
     <div className="stack home">
       <div className="hero">
+        <picture>
+          <img width={1952} height={816} src="/rush.jpg" alt="" fetchPriority="high" />
+        </picture>
         <div className="hero-copy">
           <div className="kicker">
             <span /> Gumlark presents
@@ -347,98 +345,8 @@ function Setup({
     </section>
   );
 }
-export function Settings({
-  prefs: p,
-  update,
-}: {
-  prefs: Prefs;
-  update: (x: Partial<Prefs>) => void;
-}) {
-  const a = p.audio,
-    [note, set] = React.useState("");
-  return (
-    <div className="stack">
-      <h3>Jules & Mara</h3>
-      <p className="muted">Two synthetic voices. Radio describes the play and the clock.</p>
-      <Segments
-        label="Commentary"
-        values={["TV", "Radio", "Off"] as const}
-        value={a.mode}
-        change={(mode) => update({ audio: { ...a, mode } })}
-      />
-      <Toggle
-        label="Use recorded voices"
-        value={a.pack}
-        change={(pack) => update({ audio: { ...a, pack } })}
-      />
-      <Toggle label="Captions" value={p.captions} change={(captions) => update({ captions })} />
-      {(["voice", "crowd", "effects", "music", "pa", "chime"] as const).map((k, i) => (
-        <VolumeRow
-          key={k}
-          label={["Voice", "Crowd", "Ice sounds", "Music", "Arena PA", "Alerts"][i]}
-          sliderLabel={k + " volume"}
-          value={a[k]}
-          change={(value) => update({ audio: { ...a, [k]: value } })}
-        />
-      ))}
-      <h3>Picture & controls</h3>
-      <Pick
-        label="Graphics quality"
-        values={["Auto", "High", "Low"] as const}
-        value={p.quality}
-        change={(quality) => update({ quality })}
-      />
-      <Toggle label="Reduce motion" value={p.reduced} change={(reduced) => update({ reduced })} />
-      <Toggle
-        label="Automatic goal replays"
-        value={p.replays}
-        change={(replays) => update({ replays })}
-      />
-      <Toggle label="Keyboard shortcuts" value={p.keys} change={(keys) => update({ keys })} />
-      <button
-        onClick={async () => {
-          if (p.alerts) {
-            update({ alerts: false });
-            return;
-          }
-          try {
-            if (!("Notification" in window)) throw Error();
-            const ok = (await Notification.requestPermission()) === "granted";
-            update({ alerts: ok });
-            set(
-              ok
-                ? "Decision alerts enabled."
-                : "Permission denied. You can change notifications in site settings.",
-            );
-          } catch {
-            set("Notifications unavailable. In-game prompts still work.");
-          }
-        }}
-      >
-        {p.alerts ? "Disable" : "Enable"} decision alerts
-      </button>
-      <button
-        onClick={async () => {
-          try {
-            set("Downloading arena and faces…");
-            await import("@blipit/scene3d");
-            const list: string[] = await (await fetch("/arena-files.json")).json();
-            const cache = await caches.open("ice-arena-v1");
-            await cache.addAll(list);
-            set("Arena saved for offline play.");
-          } catch {
-            set("Download unavailable. Reconnect and try again.");
-          }
-        }}
-      >
-        Download 3D for offline play
-      </button>
-      <p role="status">{note}</p>
-    </div>
-  );
-}
 type Storage = Awaited<ReturnType<typeof openStore>>;
-function App({ store }: { store: Storage }) {
+function App({ store, updateAction }: { store: Storage; updateAction?: React.ReactNode }) {
   const [path, route] = React.useState(location.pathname),
     [prefs, preferences] = React.useState(readPrefs),
     [data, refresh] = React.useState(store.data),
@@ -519,6 +427,7 @@ function App({ store }: { store: Storage }) {
         return;
       remove(slots.at(-1)!.game.id);
     }
+    if (!old && game.tick === 0) applyAIRisk(game, prefs.aiRisk);
     const slot = old ?? {
       game,
       seasonId,
@@ -576,7 +485,11 @@ function App({ store }: { store: Storage }) {
         teams={data.teams}
         busy={busy}
         id={path.split("/")[2] || ""}
-        save={(team) => saveTeams([team, ...data.teams.filter((t) => t.id !== team.id)])}
+        save={async (team) => {
+          const teams = [team, ...store.data.teams.filter((t) => t.id !== team.id)];
+          await store.put("teams", teams);
+          change({ teams });
+        }}
         remove={(id) => saveTeams(data.teams.filter((t) => t.id !== id))}
         go={go}
       />
@@ -584,6 +497,7 @@ function App({ store }: { store: Storage }) {
   else if (path.startsWith("/leagues"))
     page = (
       <Seasons
+        records={data.history}
         path={path}
         teams={data.teams}
         seasons={data.seasons}
@@ -605,7 +519,15 @@ function App({ store }: { store: Storage }) {
   else if (path === "/exhibition/new")
     page = <Setup {...{ go, prefs, update, launch, rematch }} teams={data.teams} />;
   else if (path.startsWith("/stats") || path === "/career-stats")
-    page = <Records path={path} go={go} records={data.history} teams={data.teams} />;
+    page = (
+      <Records
+        seasons={data.seasons}
+        path={path}
+        go={go}
+        records={data.history}
+        teams={data.teams}
+      />
+    );
   else if (path === "/saves" || path.startsWith("/game"))
     page = (
       <section className="stack">
@@ -667,14 +589,7 @@ function App({ store }: { store: Storage }) {
         )}
         <React.Suspense fallback={<p>Opening…</p>}>{page}</React.Suspense>
       </main>
-      <footer className="wrap row between">
-        <span>GUMLARK · HOCKEY DYNASTY</span>
-        <div className="row">
-          <button onClick={() => go("/credits")}>Credits</button>
-          <button onClick={() => go("/contact")}>Contact</button>
-          <button onClick={() => go("/help")}>How to play</button>
-        </div>
-      </footer>
+      <Footer go={go} update={updateAction} />
       {settings && (
         <Dialog title="Settings" onClose={() => show(false)}>
           <Settings {...{ prefs, update }} />
@@ -726,7 +641,22 @@ function Root() {
         reduced={initial.reduced}
       />
       {store ? (
-        <App store={store} />
+        <App
+          store={store}
+          updateAction={
+            worker && (
+              <button
+                className="update"
+                onClick={() => {
+                  navigator.serviceWorker.oncontrollerchange = () => location.reload();
+                  worker.postMessage("activate");
+                }}
+              >
+                Update ready · Reload
+              </button>
+            )
+          }
+        />
       ) : (
         <div className="wrap">
           <Brand />
@@ -739,17 +669,6 @@ function Root() {
             <p>Preparing the ice…</p>
           )}
         </div>
-      )}
-      {worker && (
-        <button
-          className="update"
-          onClick={() => {
-            navigator.serviceWorker.oncontrollerchange = () => location.reload();
-            worker.postMessage("activate");
-          }}
-        >
-          Update ready · Reload
-        </button>
       )}
     </>
   );

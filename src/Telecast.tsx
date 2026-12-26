@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Info, Maximize2, Minimize2, PictureInPicture2, SlidersHorizontal } from "lucide-react";
+import { Info } from "lucide-react";
+import { TvMenu, type TvControls } from "./TvMenu";
 import { clock, useIdleControls } from "@blipit/sports-core/playback";
 import { Crest, inkOn } from "@blipit/sports-core/ui";
 import { info, sides, type Game, type Frame } from "@blipit/engine";
@@ -51,7 +52,7 @@ function CornerScore({
     <div className="network-score">
       <button
         className="score-dial"
-        aria-label="Scoreboard"
+        title="Scoreboard details"
         aria-expanded={details}
         onClick={() => toggle((v) => !v)}
       >
@@ -124,48 +125,36 @@ type Props = {
   g: Game;
   f: Frame;
   camera: string;
-  tools: React.ReactNode;
+  menu: Omit<TvControls, "fullscreen">;
   decision: React.ReactNode;
-  playback: React.ReactNode;
   paused: boolean;
   replay: boolean;
   over: boolean;
   captions: string;
-  settings: () => void;
-  full: () => void;
-  float: () => void;
   live: () => void;
-  pip: boolean;
   locked: boolean;
   automatic: boolean;
-  backToDirector: () => void;
 };
 export function Telecast({
   g,
   f,
   camera,
-  tools,
+  menu,
   decision,
-  playback,
   paused,
   replay,
   over,
   captions,
-  settings,
-  full,
-  float,
   live,
-  pip,
   locked,
   automatic,
-  backToDirector,
 }: Props) {
   const overlay = React.useRef<HTMLDivElement>(null);
   const [focus, keep] = React.useState(false);
   const [expanded, expand] = React.useState(false);
   const { idle } = useIdleControls(overlay, {
     held: paused || over || replay || focus,
-    locked: locked || !!decision,
+    locked: locked || !!decision || !!menu.panel,
     tapEndsReplay: automatic,
   });
   React.useEffect(() => {
@@ -208,6 +197,7 @@ export function Telecast({
       ref={overlay}
       data-idle={idle && !focus}
       data-testid="broadcast-overlay"
+      data-panel={menu.panel ?? undefined}
       onFocusCapture={(e) => {
         if (e.target.matches(":focus-visible")) keep(true);
       }}
@@ -215,22 +205,11 @@ export function Telecast({
     >
       {!rinkside || !idle ? <CornerScore g={g} f={f} over={over} replay={replay} /> : null}
       <img className="watermark" src="/images/logo-mark-white.svg" alt="" draggable={false} />
-      <div className="view-actions">
-        <button
-          title="Picture in Picture"
-          aria-label="Picture in Picture"
-          aria-pressed={pip}
-          onClick={float}
-        >
-          <PictureInPicture2 />
-          <span>Pop out</span>
-        </button>
-        <button aria-label={expanded ? "Exit full screen" : "Full screen"} onClick={full}>
-          {expanded ? <Minimize2 /> : <Maximize2 />}
-          <span>{expanded ? "Exit" : "Full screen"}</span>
-        </button>
-      </div>
-      {decision && <div className="bench-choice">{decision}</div>}
+      {decision && (
+        <div className="bench-choice" hidden={!!menu.panel}>
+          {decision}
+        </div>
+      )}
       <div className="tv-lower">
         {!decision && <Attempt g={g} f={f} />}
         {!decision && note && <div className="call-card">{note}</div>}
@@ -240,20 +219,7 @@ export function Telecast({
           </div>
         )}
       </div>
-      <div className="broadcast-controls" role="group" aria-label="Broadcast controls">
-        {playback}
-        {rinkside && !replay && (
-          <button className="return-director" onClick={backToDirector}>
-            Return to Director
-          </button>
-        )}
-        <div className="transport">
-          {tools}
-          <button aria-label="Broadcast settings" title="Settings" onClick={settings}>
-            <SlidersHorizontal size={18} />
-          </button>
-        </div>
-      </div>
+      <TvMenu {...menu} fullscreen={expanded} />
     </div>
   );
 }

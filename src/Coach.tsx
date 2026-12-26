@@ -1,7 +1,15 @@
 import * as React from "react";
 import { coach, setManager, info, type Game, type Coach, type Side } from "@blipit/engine";
-import { Pick, Order, Toggle, Segments } from "@blipit/sports-core/ui";
-import type { Prefs } from "./store";
+import { Pick, Order, Toggle, Segments, Crest } from "@blipit/sports-core/ui";
+import { defaults, type Prefs } from "./store";
+import "./coach.css";
+
+// Use the engine's input path so live tuning is included in deterministic playback.
+export function applyAIRisk(g: Game, risk: number) {
+  for (const side of [0, 1] as const) {
+    if (side !== g.managed && g.coaches[side].risk !== risk) coach(g, side, { risk });
+  }
+}
 export const choices: Record<string, { label: string; patch: Partial<Coach>; detail: string }> = {
   "Opening strategy": {
     label: "Press high",
@@ -47,34 +55,302 @@ export const promptPatch = (g: Game, s: Side) =>
           .sort((i, j) => g.teams[s].players[j].shot - g.teams[s].players[i].shot),
       }
     : choices[g.prompt].patch;
-export function Bench({
-  g,
-  season,
-  prefs,
-  update,
-  changed,
-}: {
+
+type BenchProps = {
   g: Game;
   season: boolean;
   prefs: Prefs;
   update: (p: Partial<Prefs>) => void;
   changed: () => void;
-}) {
-  const [error, set] = React.useState("");
-  const s = g.managed as Side,
-    t = g.teams[s],
-    c = g.coaches[s];
-  const change = (patch: Partial<Coach>) => {
-    if (coach(g, s, patch)) {
-      set("");
-      changed();
-    } else set("That change is unavailable until the next legal stoppage.");
+};
+type DecisionProps = Pick<BenchProps, "g"> & {
+  decision: React.RefObject<HTMLDivElement | null>;
+  count: number;
+  held: boolean;
+  change: () => void;
+};
+
+export function ManagerDecision({ g, decision, count, held, change }: DecisionProps) {
+  const action = choices[g.prompt];
+  const heading = React.useId();
+  const detail = React.useId();
+  const [error, report] = React.useState("");
+  const side = g.managed as Side;
+  React.useLayoutEffect(() => {
+    const root = decision.current;
+    if (!root || !action) return;
+    const previous = document.activeElement;
+    if (
+      previous instanceof HTMLElement &&
+      previous !== document.body &&
+      (!root.closest(".game")?.contains(previous) ||
+        previous.closest('dialog,[role="dialog"],input,textarea,select'))
+    )
+      return;
+    root.focus({ preventScroll: true });
+    return () => {
+      if (
+        previous instanceof HTMLElement &&
+        previous.isConnected &&
+        (root.contains(document.activeElement) || document.activeElement === document.body)
+      ) {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, [action, decision]);
+  if (!action || !g.teams[side]) return null;
+  const choose = (accept: boolean) => {
+    if (!g.prompt || g.managed !== side) return;
+    if (accept) {
+      if (!coach(g, side, promptPatch(g, side))) {
+        report("That change is unavailable. Keep the current setup to continue.");
+        return;
+      }
+    } else g.prompt = "";
+    change();
   };
-  const player = (slot: number) => t.players[slot].name;
+  return (
+    <div
+      className="decision bench-decision"
+      ref={decision}
+      tabIndex={-1}
+      role="group"
+      aria-label="Manager decision"
+      aria-describedby={heading + " " + detail}
+    >
+      <div className="bench-request">
+        <small role="alert">{g.teams[side].abbr} · Your call</small>
+        <strong id={heading}>{g.prompt}</strong>
+      </div>
+      <p id={detail}>{action.detail}</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="bench-buttons">
+        <button onClick={() => choose(false)}>Keep current</button>
+        <button className="primary" onClick={() => choose(true)}>
+          {action.label}
+        </button>
+      </div>
+      <div className="bench-count">
+        <progress
+          aria-label="Decision countdown until auto-skip"
+          aria-valuetext={count + " seconds remaining" + (held ? ", paused" : "")}
+          value={count}
+          max={10}
+        />
+        <span>{held ? "Timer paused" : "Auto-skip in " + count + "s"}</span>
+      </div>
+    </div>
+  );
+}
+
+function Range({
+  label,
+  value,
+  onChange,
+  ends,
+  hint,
+  percent = false,
+}: {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  ends: readonly [string, string, string];
+  hint: string;
+  percent?: boolean;
+}) {
+  const id = React.useId();
+  const mode = ends[value < 46 ? 0 : value > 54 ? 2 : 1];
+  const display = value + (percent ? "%" : "");
+  return (
+    <div className="bench-range">
+      <div className="bench-between">
+        <label htmlFor={id}>{label}</label>
+        <b>{display}</b>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={value}
+        list={id + "-ticks"}
+        aria-describedby={id + "-scale " + id + "-hint"}
+        aria-valuetext={mode + ", " + display}
+        onChange={(event) => onChange(+event.target.value)}
+      />
+      <datalist id={id + "-ticks"}>
+        {ends.map((end, i) => (
+          <option key={end} value={i * 50} label={end} />
+        ))}
+      </datalist>
+      <div className="bench-scale" id={id + "-scale"}>
+        {ends.map((end) => (
+          <span key={end} data-active={mode === end}>
+            {end}
+          </span>
+        ))}
+      </div>
+      <p className="bench-hint" id={id + "-hint"}>
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+const styles = ["Cautious", "Balanced", "Bold"] as const;
+function Tuning({ g, prefs, update, changed }: BenchProps) {
+  const watch = g.managed < 0;
+  const [confirming, confirm] = React.useState(false);
+  const reset = React.useRef<HTMLButtonElement>(null);
+  const cancel = React.useRef<HTMLButtonElement>(null);
+  const initial =
+    prefs.aiRisk === defaults.aiRisk &&
+    (watch || (prefs.threshold === defaults.threshold && !prefs.disabled.length));
+  const risk = (value: number) => {
+    if (g.phase === "final") return;
+    applyAIRisk(g, value);
+    update({ aiRisk: value });
+    changed();
+  };
+  const end = (restore: boolean) => {
+    if (restore) {
+      applyAIRisk(g, defaults.aiRisk);
+      update(
+        watch
+          ? { aiRisk: defaults.aiRisk }
+          : { aiRisk: defaults.aiRisk, threshold: defaults.threshold, disabled: [] },
+      );
+      changed();
+    }
+    confirm(false);
+    requestAnimationFrame(() => reset.current?.focus());
+  };
+  React.useLayoutEffect(() => {
+    if (confirming) cancel.current?.focus();
+  }, [confirming]);
+  return (
+    <section className="bench-tuning">
+      <div className="bench-between">
+        <h3>{watch ? "AI simulation style" : "Manager and AI decision values"}</h3>
+        <small className="bench-setting" role="status">
+          {initial ? "Defaults" : "Custom"}
+        </small>
+      </div>
+      <Range
+        label="AI risk"
+        value={prefs.aiRisk}
+        ends={styles}
+        onChange={risk}
+        hint={
+          "Applies to " +
+          (watch ? "both benches" : "the other bench") +
+          ". Bolder teams take more chances and may pull their goalie earlier."
+        }
+      />
+      {!watch && (
+        <>
+          <Range
+            label="Minimum energy loss for matchup prompts"
+            value={prefs.threshold}
+            percent
+            ends={["Any", "Half", "All"]}
+            hint="Offer a line match when at least one player on the ice has lost this much energy."
+            onChange={(threshold) => update({ threshold })}
+          />
+          <fieldset className="bench-prompts">
+            <legend>Ask before changing</legend>
+            {Object.keys(choices).map((key) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={!prefs.disabled.includes(key)}
+                  disabled={key === g.prompt}
+                  onChange={(event) =>
+                    update({
+                      disabled: event.target.checked
+                        ? prefs.disabled.filter((x) => x !== key)
+                        : [...prefs.disabled, key],
+                    })
+                  }
+                />
+                <span>{key}</span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="bench-hint">
+            Uncheck a situation to keep your current tactics without a prompt. A decision already
+            waiting stays open.
+          </p>
+        </>
+      )}
+      {confirming ? (
+        <div
+          className="bench-confirm"
+          role="group"
+          aria-label="Reset tuning"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              end(false);
+            }
+          }}
+        >
+          <strong>Reset to defaults?</strong>
+          <div className="bench-buttons">
+            <button ref={cancel} onClick={() => end(false)}>
+              Cancel
+            </button>
+            <button className="primary" onClick={() => end(true)}>
+              Reset
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          ref={reset}
+          aria-disabled={initial}
+          onClick={() => {
+            if (!initial) confirm(true);
+          }}
+        >
+          Reset to defaults
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function Bench(props: BenchProps) {
+  const { g, season, prefs, changed } = props;
+  const [error, report] = React.useState("");
+  const [tab, select] = React.useState(0);
+  const tabs = ["Game plan", "Lines", "Decision tuning"] as const;
+  const id = React.useId();
+  const panel = (n: number) => ({
+    id: id + "-panel-" + n,
+    role: "tabpanel",
+    "aria-labelledby": id + "-" + n,
+    hidden: n !== tab,
+  });
+  const side = g.managed as Side;
+  const team = g.teams[side],
+    staff = g.coaches[side];
+  const waiting = g.prompt;
+  const change = (patch: Partial<Coach>) => {
+    if (coach(g, side, patch)) {
+      // Changing a separate tactic isn't an answer to the current prompt.
+      if (waiting) g.prompt = waiting;
+      report("");
+      changed();
+    } else report("That change is unavailable until the next legal stoppage.");
+  };
+  const player = (i: number) => team.players[i].name;
   const unit = (key: "line" | "pair", n: number) => (
     <label>
       {key === "line" ? "Forward line" : "Defense pair"}
-      <select value={c[key]} onChange={(e) => change({ [key]: +e.target.value })}>
+      <select value={staff[key]} onChange={(e) => change({ [key]: +e.target.value })}>
         <option value={-1}>Rotate automatically</option>
         {Array.from({ length: n }, (_, i) => (
           <option key={i} value={i}>
@@ -87,15 +363,29 @@ export function Bench({
       </select>
     </label>
   );
+  const canCall =
+    !!staff && !staff.timeout && g.phase !== "play" && g.icing !== side && waiting !== "Timeout";
   return (
-    <>
+    <div className="bench-panel" data-testid="broadcast-manager-panel">
+      {waiting && (
+        <div className="bench-hold" role="status">
+          <strong>{waiting} · Timer paused</strong>
+          <p>Close this panel to answer the pending decision.</p>
+        </div>
+      )}
       {!season && (
         <label>
           Manager Mode
           <select
-            value={s}
+            value={side}
+            disabled={!!waiting}
             onChange={(e) => {
-              if (setManager(g, +e.target.value)) changed();
+              if (setManager(g, +e.target.value)) {
+                select(0);
+                applyAIRisk(g, prefs.aiRisk);
+                report("");
+                changed();
+              }
             }}
           >
             <option value={-1}>Watch both teams</option>
@@ -107,27 +397,76 @@ export function Bench({
           </select>
         </label>
       )}
-      {c ? (
+      {!staff ? (
         <>
-          <h3>{t.name} bench</h3>
-          <Segments
-            label="Strategy"
-            values={["Protect", "Balanced", "Attack"] as const}
-            value={c.strategy}
-            change={(strategy) => change({ strategy })}
-          />
-          <p className="muted">
-            {c.strategy === "Attack"
-              ? "Defenders pinch more often to extend zone time."
-              : c.strategy === "Protect"
-                ? "Hold the blue line and reduce odd-man rushes."
-                : "Balance pressure with defensive cover."}
-          </p>
-          <div className="grid">
+          <p className="bench-hint">Both coaches are running their benches.</p>
+          <Tuning {...props} />
+        </>
+      ) : (
+        <>
+          <div className="bench-team">
+            <Crest name={team.crest} primary={team.primary} secondary={team.secondary} size={40} />
+            <div>
+              <small>{team.city || team.abbr}</small>
+              <h3>{team.name} bench</h3>
+            </div>
+            <b aria-label={team.abbr + " " + g.score[side] + " to " + g.score[1 - side]}>
+              {g.score[side]}–{g.score[1 - side]}
+            </b>
+          </div>
+          {error && (
+            <p className="danger" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="bench-tabs" role="tablist" aria-label="Bench controls">
+            {tabs.map((name, n) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                id={id + "-" + n}
+                aria-selected={tab === n}
+                aria-controls={id + "-panel-" + n}
+                tabIndex={tab === n ? 0 : -1}
+                onClick={() => select(n)}
+                onKeyDown={(event) => {
+                  const to = (
+                    {
+                      Home: 0,
+                      End: tabs.length - 1,
+                      ArrowLeft: (n + tabs.length - 1) % tabs.length,
+                      ArrowRight: (n + 1) % tabs.length,
+                    } as Record<string, number>
+                  )[event.key];
+                  if (!Number.isInteger(to)) return;
+                  event.preventDefault();
+                  select(to);
+                  document.getElementById(id + "-" + to)?.focus();
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <section {...panel(0)} className="bench-block">
+            <Segments
+              label="Strategy"
+              values={["Protect", "Balanced", "Attack"] as const}
+              value={staff.strategy}
+              change={(strategy) => change({ strategy })}
+            />
+            <p className="bench-hint">
+              {staff.strategy === "Attack"
+                ? "Defenders pinch more often to extend zone time."
+                : staff.strategy === "Protect"
+                  ? "Hold the blue line and reduce odd-man rushes."
+                  : "Balance pressure with defensive cover."}
+            </p>
             <label>
               Forecheck
               <select
-                value={c.forecheck}
+                value={staff.forecheck}
                 onChange={(e) => change({ forecheck: +e.target.value as 1 | 2 | 3 })}
               >
                 <option value={1}>1–2–2 · contain</option>
@@ -135,135 +474,125 @@ export function Bench({
                 <option value={3}>3–2 · aggressive</option>
               </select>
             </label>
-            <Pick
-              label="Breakout"
-              value={c.breakout}
-              values={["Carry", "Stretch", "Chip"] as const}
-              change={(breakout) => change({ breakout })}
-            />
-            <Pick
-              label="Power play"
-              value={c.special}
-              values={["Crash", "Umbrella"] as const}
-              change={(special) => change({ special })}
-            />
-            <label>
-              Defensive pressure · {c.pressure}
-              <input
-                type="range"
-                value={c.pressure}
-                onChange={(e) => change({ pressure: +e.target.value })}
+            <div className="bench-pair">
+              <Pick
+                label="Breakout"
+                value={staff.breakout}
+                values={["Carry", "Stretch", "Chip"] as const}
+                change={(breakout) => change({ breakout })}
               />
-            </label>
-            <label>
-              Risk tolerance · {c.risk}
-              <input
-                type="range"
-                value={c.risk}
-                onChange={(e) => change({ risk: +e.target.value })}
+              <Pick
+                label="Power play"
+                value={staff.special}
+                values={["Crash", "Umbrella"] as const}
+                change={(special) => change({ special })}
               />
-            </label>
-            {unit("line", 4)}
-            {unit("pair", 3)}
-            <Toggle
-              label="Match opponent lines"
-              value={c.match}
-              change={(match) => change({ match })}
-            />
-            <label>
-              Goaltender
-              <select value={c.goalie} onChange={(e) => change({ goalie: +e.target.value })}>
-                {[18, 19].map((i) => (
-                  <option key={i} value={i}>
-                    {player(i)} · {g.stats[s * 20 + i].saves} saves
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <p>Changes take effect when it’s safe. A locked line stays on until you change it.</p>
-          <div className="row">
-            <button onClick={() => change({ pull: !c.pull })}>
-              {c.pull ? "Return goalie" : "Pull goalie"}
-            </button>
-            <button
-              disabled={c.timeout || g.phase === "play" || g.icing === s}
-              onClick={() => change({ timeout: true })}
-            >
-              {c.timeout ? "Timeout used" : "Take timeout"}
-            </button>
-          </div>
-          {error && <p role="alert">{error}</p>}
-          <h3>On the ice</h3>
-          {g.active[s].map((i) => (
-            <div key={i} className="row between">
-              {info(g, i).name}
-              <span>{Math.round(g.players[i].energy * 100)}% energy</span>
             </div>
-          ))}
-          <h3>Shootout order</h3>
-          <p className="muted">Drag, select two names or use the left and right arrows.</p>
-          <Order
-            items={c.order}
-            label={player}
-            move={(a, b) => {
-              const order = c.order.slice();
-              [order[a], order[b]] = [order[b], order[a]];
-              change({ order });
-            }}
-          />
+            <Range
+              label="Defensive pressure"
+              value={staff.pressure}
+              ends={["Contain", "Balanced", "Press"]}
+              onChange={(pressure) => change({ pressure })}
+              hint="Higher pressure sends skaters after the puck sooner."
+            />
+            <Range
+              label="Risk tolerance"
+              value={staff.risk}
+              ends={styles}
+              onChange={(risk) => change({ risk })}
+              hint="A bold team attempts more aggressive plays. It can also leave more room behind the puck."
+            />
+          </section>
+          <div {...panel(1)} className="bench-sheet">
+            <section className="bench-block">
+              {unit("line", 4)}
+              {unit("pair", 3)}
+              <Toggle
+                label="Match opponent lines"
+                value={staff.match}
+                change={(match) => change({ match })}
+              />
+              <label>
+                Goaltender
+                <select value={staff.goalie} onChange={(e) => change({ goalie: +e.target.value })}>
+                  {[18, 19].map((i) => (
+                    <option key={i} value={i}>
+                      {player(i)} · {g.stats[side * 20 + i].saves} saves
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="bench-hint">
+                Selections apply on the next safe change. Return to automatic rotation to release a
+                locked unit.
+              </p>
+              <div className="bench-buttons">
+                <button
+                  disabled={waiting === "Extra attacker"}
+                  onClick={() => change({ pull: !staff.pull })}
+                >
+                  {staff.pull ? "Return goalie" : "Pull goalie"}
+                </button>
+                <button disabled={!canCall} onClick={() => change({ timeout: true })}>
+                  {staff.timeout ? "Timeout used" : "Take timeout"}
+                </button>
+              </div>
+              {!canCall && !staff.timeout && (
+                <p className="bench-hint">
+                  {waiting === "Timeout"
+                    ? "Answer the timeout prompt when this panel closes."
+                    : g.icing === side
+                      ? "You cannot call timeout after icing the puck."
+                      : "Timeouts are available at legal stoppages."}
+                </p>
+              )}
+            </section>
+            <section className="bench-block">
+              <h3>On the ice</h3>
+              {g.active[side].length === 0 && (
+                <p className="bench-hint">Players are off the ice.</p>
+              )}
+              {g.active[side].map((i) => {
+                const p = info(g, i),
+                  energy = Math.round(g.players[i].energy * 100);
+                return (
+                  <div className="bench-player" key={i}>
+                    <small>
+                      {p.position} #{p.number}
+                    </small>
+                    <span>{p.name}</span>
+                    <b data-low={energy < 35}>{energy}%</b>
+                    <meter
+                      min={0}
+                      max={100}
+                      low={35}
+                      high={70}
+                      optimum={100}
+                      aria-label={p.name + " energy"}
+                      value={energy}
+                    />
+                  </div>
+                );
+              })}
+            </section>
+            <details className="bench-more">
+              <summary>Shootout order</summary>
+              <p className="bench-hint">Drag, select two names or use the left and right arrows.</p>
+              <Order
+                items={staff.order}
+                label={player}
+                move={(a, b) => {
+                  if (a === b) return;
+                  const order = staff.order.slice();
+                  [order[a], order[b]] = [order[b], order[a]];
+                  change({ order });
+                }}
+              />
+            </details>
+          </div>
+          <div {...panel(2)}>{tab === 2 && <Tuning {...props} />}</div>
         </>
-      ) : (
-        <p>Both coaches are running their benches.</p>
       )}
-      <details>
-        <summary>Decision tuning</summary>
-        <div className="stack">
-          {Object.keys(choices).map((x) => (
-            <Toggle
-              key={x}
-              label={x}
-              value={!prefs.disabled.includes(x)}
-              change={(enabled) =>
-                update({
-                  disabled: enabled
-                    ? prefs.disabled.filter((k) => k !== x)
-                    : [...prefs.disabled, x],
-                })
-              }
-            />
-          ))}
-          <label>
-            Minimum energy loss for matchup prompts · {prefs.threshold}%
-            <input
-              type="range"
-              value={prefs.threshold}
-              onChange={(e) => update({ threshold: +e.target.value })}
-            />
-          </label>
-          <label>
-            AI risk · {prefs.aiRisk}
-            <input
-              type="range"
-              value={prefs.aiRisk}
-              onChange={(e) => {
-                const risk = +e.target.value;
-                update({ aiRisk: risk });
-                for (const i of [0, 1] as const) if (i !== s) coach(g, i, { risk }, "human");
-                changed();
-              }}
-            />
-          </label>
-          <button
-            onClick={() => {
-              if (confirm("Reset decision tuning?"))
-                update({ aiRisk: 50, threshold: 50, disabled: [] });
-            }}
-          >
-            Reset tuning
-          </button>
-        </div>
-      </details>
-    </>
+    </div>
   );
 }

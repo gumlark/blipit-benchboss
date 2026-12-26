@@ -1,3 +1,4 @@
+import type { Panel } from "./TvMenu";
 import * as React from "react";
 import { matchUniforms } from "@blipit/league";
 import { Attempt, Telecast } from "./Telecast";
@@ -17,7 +18,6 @@ import {
 import {
   step,
   box,
-  coach,
   info,
   frame,
   sides,
@@ -33,7 +33,7 @@ import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports
 import { Rink } from "./Board";
 import { period, Scoring, Score } from "./Records";
 import { LiveStats, PlayerDetails, previousTotals, type Scope } from "./LiveStats";
-import { Bench, choices, promptPatch } from "./Coach";
+import { Bench, choices, ManagerDecision } from "./Coach";
 import type { RecordGame, Slot, Prefs } from "./store";
 const Arena = React.lazy(() =>
   import("@blipit/scene3d")
@@ -111,7 +111,8 @@ export function Match({
   const [tape] = React.useState(() => new Tape<Frame>(44)),
     [booth] = React.useState(() => createBooth(say));
   const uniforms = React.useMemo(() => matchUniforms(g.teams), [g.teams]);
-  const cameras = React.useMemo(() => cameraChoices(g.teams), [g.teams]);
+  const cameras = React.useMemo(() => cameraChoices(g.teams, camera), [g.teams, camera]);
+  const [panel, setPanel] = React.useState<Panel>(null);
   const [hidden, hide] = React.useState(document.hidden);
   const screen = React.useRef<HTMLDivElement>(null),
     note = React.useRef<Notification | null>(null);
@@ -125,10 +126,18 @@ export function Match({
     mode = tv ? p.pace : p.speed,
     instant = mode === "Instant";
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)") || p.reduced;
+  React.useEffect(() => {
+    if (!tv) setPanel(null);
+  }, [tv]);
   const decision = React.useRef<HTMLDivElement>(null);
   const unseen = useOutOfSight(decision, !!g.prompt && !replay);
   const automatic = React.useRef(false);
-  const blocked = paused || !!popup || settings || (hidden && !radio && !pip);
+  const blocked =
+    paused ||
+    (tv && !!panel && (!!g.prompt || panel === "manager")) ||
+    !!popup ||
+    settings ||
+    (hidden && !radio && !pip);
   const change = () => {
     setFrame(frame(g));
     save(slot);
@@ -148,7 +157,19 @@ export function Match({
       pause(false);
     }
   };
-  const nextCamera = () => cam(cameras[(cameras.indexOf(camera) + 1) % cameras.length]);
+  const nextCamera = () => {
+    if (camera.startsWith("Seat")) {
+      screen.current
+        ?.querySelector("canvas")
+        ?.dispatchEvent(new CustomEvent("seat-aim", { detail: "screen" }));
+      return;
+    }
+    const people = cameras.filter(
+      (c) => c.includes(" #") || c.endsWith("goalie") || c === "Referee",
+    );
+    const list = people.includes(camera) ? people : cameras;
+    cam(list[(list.indexOf(camera) + 1) % list.length]);
+  };
   const onFail = React.useCallback(
     (msg: string) => {
       warn("3D unavailable. " + msg);
@@ -257,7 +278,7 @@ export function Match({
       if (!g.tick) {
         booth.configure({
           ...last.current.prefs.audio,
-          mode: last.current.prefs.view === "Radio" ? "Radio" : last.current.prefs.audio.mode,
+          mode: last.current.prefs.audio.mode,
         });
         if (!instant) booth.play(g.events[0], g);
       }
@@ -274,7 +295,7 @@ export function Match({
   React.useEffect(() => {
     booth.configure({
       ...p.audio,
-      mode: radio && p.audio.mode !== "Off" ? "Radio" : p.audio.mode,
+      mode: p.audio.mode,
       fast: mode === "Fast",
     });
     booth.pause(blocked || instant || (replay && !automatic.current));
@@ -311,11 +332,6 @@ export function Match({
     }
     if (over) return;
     if (g.prompt) {
-      if (p.disabled.includes(g.prompt)) {
-        g.prompt = "";
-        setFrame(frame(g));
-        return;
-      }
       if (hidden || unseen) return;
       const id = setTimeout(() => {
         if (count <= 1) {
@@ -346,7 +362,7 @@ export function Match({
   }, [unseen, blocked, replay, over, g.prompt, count, hidden, mode, pos, rate, clips, p.disabled]);
   React.useEffect(() => {
     const fn = (e: KeyboardEvent) => {
-      if (!p.keys || popup || settings) return;
+      if (!p.keys || popup || settings || (panel && e.key === "Escape")) return;
       switch (keyAction(e)) {
         case "k":
           pause((x) => !x);
@@ -437,29 +453,6 @@ export function Match({
         <RotateCcw size={17} />
         <span>{replay ? "Return to live" : "Replay"}</span>
       </button>
-      {tv && (
-        <>
-          <select aria-label="Camera" value={camera} onChange={(e) => cam(e.target.value)}>
-            {["Broadcast", "Seats", "On the ice"].map((section, i) => (
-              <optgroup label={section} key={section}>
-                {cameras
-                  .filter(
-                    (c) =>
-                      i ===
-                      (c.startsWith("Seat ")
-                        ? 1
-                        : c.includes(" #") || c.includes("goalie") || c === "Referee"
-                          ? 2
-                          : 0),
-                  )
-                  .map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-        </>
-      )}
       {!tv && (
         <button aria-label="Full screen" onClick={full}>
           <Maximize2 size={17} />
@@ -503,33 +496,14 @@ export function Match({
     </div>
   );
   const decisionUi = prompt && !replay && (
-    <div ref={decision} className="card decision row between" role="status">
-      <div>
-        <h3>
-          {g.prompt} · {count}s
-        </h3>
-        <p>{prompt.detail}</p>
-      </div>
-      <div className="row">
-        <button
-          onClick={() => {
-            g.prompt = "";
-            change();
-          }}
-        >
-          Keep current
-        </button>
-        <button
-          className="primary"
-          onClick={() => {
-            coach(g, g.managed as Side, promptPatch(g, g.managed as Side));
-            change();
-          }}
-        >
-          {prompt.label}
-        </button>
-      </div>
-    </div>
+    <ManagerDecision
+      key={g.prompt}
+      g={g}
+      decision={decision}
+      count={count}
+      held={blocked || hidden || unseen}
+      change={change}
+    />
   );
   return (
     <div className="stack game">
@@ -628,13 +602,43 @@ export function Match({
             )}
             {tv && (
               <Telecast
-                {...{ g, f, camera, tools, playback, paused, replay, over, full, float, live, pip }}
+                {...{ g, f, camera, paused, replay, over, live }}
+                menu={{
+                  game: g,
+                  paused,
+                  over,
+                  replay,
+                  pause: () => pause(!paused),
+                  skip,
+                  playReplay: () => (replay ? live() : replayFrames(tape.frames)),
+                  canReplay: tape.frames.length > 0,
+                  prefs: p,
+                  update,
+                  camera,
+                  cameras,
+                  choose: cam,
+                  manager: (
+                    <Bench
+                      g={g}
+                      season={!!slot.seasonId}
+                      prefs={p}
+                      update={update}
+                      changed={change}
+                    />
+                  ),
+                  panel,
+                  setPanel,
+                  full,
+                  float,
+                  pip,
+                  save: slot.seasonId ? undefined : () => open("Save game"),
+                  home: () => go(where(slot)),
+                  playback,
+                }}
                 decision={decisionUi}
-                settings={() => show(true)}
                 captions={p.captions && !replay ? caption : ""}
                 locked={settings || !!popup}
                 automatic={automatic.current}
-                backToDirector={() => cam("Director")}
               />
             )}
             {!tv && (p.captions || radio) && caption && !replay && (

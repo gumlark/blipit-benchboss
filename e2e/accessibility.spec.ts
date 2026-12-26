@@ -41,6 +41,9 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await p.goto("/");
     await expect(button(p, "Start a league")).toBeVisible();
     await scan(p, "home");
+    const more = button(p, "More sections");
+    const compact = await more.isVisible();
+    if (compact) await more.click();
     const settings = button(p, "Settings");
     await settings.focus();
     await p.keyboard.press("Enter");
@@ -48,7 +51,7 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await scan(p, "settings");
     await p.keyboard.press("Escape");
     await expect(p.getByRole("dialog")).toHaveCount(0);
-    await expect.soft(settings).toBeFocused({ timeout: 1800 });
+    await expect.soft(compact ? more : settings).toBeFocused({ timeout: 1800 });
     await p.goto("/teams");
     await expect(button(p, "Create new team")).toBeVisible();
     await scan(p, "clubs");

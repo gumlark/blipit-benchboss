@@ -1,0 +1,243 @@
+import AxeBuilder from "@axe-core/playwright";
+import { test, expect, type Locator, type Page } from "@playwright/test";
+
+const button = (target: Page | Locator, name: string) =>
+  target.getByRole("button", { name, exact: true });
+const controls = (page: Page) => page.getByRole("toolbar", { name: "Broadcast controls" });
+const bench = (page: Page) => page.getByTestId("broadcast-manager-panel");
+async function start(page: Page, managed = false) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/exhibition/new");
+  await page.getByLabel("Game seed").fill("winter0");
+  if (managed) await page.getByLabel("Manager Mode").selectOption("0");
+  await button(page, "Drop the puck").click();
+  await expect(page.locator(".bug")).toBeVisible();
+  if (managed) await expect(button(page, "Press high")).toBeVisible();
+  await button(page, "Pause").click();
+}
+async function audit(page: Page, label: string) {
+  expect
+    .soft(
+      await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      label + " overflow",
+    )
+    .toBeLessThanOrEqual(1);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  if (violations.length)
+    await test.info().attach(label + ".json", {
+      body: JSON.stringify(violations, null, 2),
+      contentType: "application/json",
+    });
+  expect
+    .soft(
+      violations.map((v) => [v.id, v.nodes.length, v.nodes[0].target, v.nodes[0].failureSummary]),
+      label,
+    )
+    .toEqual([]);
+}
+
+test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
+  test.describe.configure({ timeout: 150000 });
+  test("spectator style, confirmed reset and manager controls share the same bench", async ({
+    page,
+  }) => {
+    await start(page);
+    const trigger = button(page, "Manager Mode");
+    await trigger.press("Enter");
+    const panel = bench(page);
+    await expect(panel.getByText("AI simulation style")).toBeVisible();
+    await expect(panel.getByLabel("Breakout")).toHaveCount(0);
+    const risk = panel.getByRole("slider", { name: "AI risk" });
+    await expect(risk).toHaveValue("50");
+    await expect(panel.getByText("Defaults", { exact: true })).toBeVisible();
+    await risk.press("End");
+    await expect(panel.getByText("Custom", { exact: true })).toBeVisible();
+    await expect(risk).toHaveAttribute("aria-valuetext", "Bold, 100");
+    await audit(page, "spectator");
+    const reset = button(panel, "Reset to defaults");
+    await reset.press("Enter");
+    await expect(button(panel, "Cancel")).toBeFocused();
+    await button(panel, "Cancel").press("Enter");
+    await expect(reset).toBeFocused();
+    await expect(risk).toHaveValue("100");
+    await reset.press("Enter");
+    await button(panel, "Reset").press("Enter");
+    await expect(risk).toHaveValue("50");
+    await expect(reset).toHaveAttribute("aria-disabled", "true");
+    await panel.getByLabel("Manager Mode").selectOption("0");
+    await panel.getByLabel("Breakout").selectOption("Chip");
+    await button(panel, "Protect").click();
+    const plan = panel.getByRole("tab", { name: "Game plan" });
+    const lines = panel.getByRole("tab", { name: "Lines" });
+    await plan.press("ArrowRight");
+    await expect(lines).toBeFocused();
+    await panel.getByLabel("Forward line").selectOption("1");
+    await panel.getByLabel("Defense pair").selectOption("2");
+    await lines.press("End");
+    await expect(panel.getByRole("tab", { name: "Decision tuning" })).toBeFocused();
+    const threshold = panel.getByRole("slider", { name: /Minimum energy loss/ });
+    await threshold.press("Home");
+    await panel.getByRole("checkbox", { name: "Power play" }).uncheck();
+    await audit(page, "manager");
+    await button(page, "Close").click();
+    await button(page, "STS bench").click();
+    await expect(panel.getByLabel("Breakout")).toHaveValue("Chip");
+    await expect(button(panel, "Protect")).toHaveAttribute("aria-pressed", "true");
+    await lines.click();
+    await expect(panel.getByLabel("Forward line")).toHaveValue("1");
+    await expect(panel.getByLabel("Defense pair")).toHaveValue("2");
+    await panel.getByText("Decision tuning", { exact: true }).click();
+    await expect(threshold).toHaveValue("0");
+    await expect(panel.getByRole("checkbox", { name: "Power play" })).not.toBeChecked();
+    await reset.click();
+    await button(panel, "Reset").click();
+    await expect(threshold).toHaveValue("50");
+    await expect(panel.getByRole("checkbox", { name: "Power play" })).toBeChecked();
+  });
+
+  test("a pending decision survives bench adjustments and describes its paused countdown", async ({
+    page,
+  }) => {
+    await start(page, true);
+    const pending = page.getByRole("group", { name: "Manager decision" });
+    const timer = pending.getByRole("progressbar", { name: "Decision countdown until auto-skip" });
+    await expect(timer).toHaveAttribute("aria-valuetext", /seconds remaining, paused/);
+    const seconds = await timer.getAttribute("value");
+    await button(page, "STS bench").click();
+    const panel = bench(page);
+    await expect(panel.getByLabel("Manager Mode")).toBeDisabled();
+    await panel.getByLabel("Breakout").selectOption("Stretch");
+    await panel.getByRole("tab", { name: "Decision tuning" }).click();
+    await expect(panel.getByRole("checkbox", { name: "Opening strategy" })).toBeDisabled();
+    await panel.getByRole("slider", { name: "AI risk" }).press("Home");
+    await button(page, "Close").click();
+    await expect(timer).toHaveAttribute("value", seconds!);
+    await button(pending, "Press high").click();
+    await expect(pending).toHaveCount(0);
+    await button(page, "STS bench").click();
+    await expect(panel.getByLabel("Forecheck")).toHaveValue("3");
+    await expect(panel.getByLabel("Breakout")).toHaveValue("Stretch");
+  });
+  test("broadcast toolbar quick controls, settings, More, point of view and radio", async ({
+    page,
+    hasTouch,
+  }) => {
+    await start(page);
+    await button(page, "3D").click();
+    const transport = controls(page);
+    await expect(transport).toBeVisible();
+    await expect(page.locator(".arena canvas")).toBeVisible();
+    const settings = button(transport, "Broadcast settings");
+    const more = button(transport, "More");
+    const camera = transport.getByLabel("Camera", { exact: true });
+    const speed = transport.getByLabel("Game speed");
+    if (hasTouch) {
+      await expect(camera).toBeHidden();
+      await expect(speed).toBeHidden();
+    } else {
+      await expect(camera).toBeVisible();
+      await expect(speed).toBeVisible();
+    }
+    await settings.press("Enter");
+    const panel = page.getByRole("region", { name: "Broadcast settings" });
+    await expect(
+      page.locator('.transport button[aria-label="Broadcast settings"]'),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(button(panel, "Close broadcast settings")).toBeFocused();
+    await panel.getByLabel("Game speed").selectOption("Brisk");
+    await panel.getByLabel("Camera", { exact: true }).selectOption("Free");
+    await audit(page, "tv-settings");
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeFocused();
+    await expect(panel).toHaveCount(0);
+    await expect(button(page, "Return to Director")).toBeVisible();
+    await button(page, "Return to Director").click();
+    await more.press("Enter");
+    const extras = page.getByRole("region", { name: "More", exact: true });
+    await expect(button(extras, "Close more")).toBeFocused();
+    const watching = extras.getByRole("combobox", { name: "Watch from" });
+    await expect(watching).toHaveAccessibleDescription(/picture/);
+    await audit(page, "tv-more");
+    await watching.selectOption("eyes");
+    const people = page.getByRole("region", { name: "Whose eyes" });
+    await expect(button(people, "Close whose eyes")).toBeFocused();
+    const players = people.getByRole("button", { name: /^#\d+/ });
+    await expect(players).toHaveCount(40);
+    await audit(page, "tv-eyes");
+    await players.first().click();
+    await expect(more).toBeFocused();
+    await expect(button(page, "Change person")).toBeVisible();
+    await button(page, "Return to Director").click();
+    await more.click();
+    await button(extras, "Announcers and sound").click();
+    await expect(panel.getByLabel("Game speed")).toHaveValue("Brisk");
+    await button(panel, "Close broadcast settings").click();
+    await more.click();
+    await button(extras, "Radio").click();
+    await expect(page.getByText("Ice Radio")).toBeVisible();
+    await expect(button(page, "Resume")).toBeVisible();
+  });
+  test("simulation, seat map and named save remain reachable from the picture", async ({
+    page,
+  }) => {
+    await start(page);
+    await button(page, "3D").click();
+    const transport = controls(page);
+    const simulation = button(transport, "Simulation");
+    const more = button(transport, "More");
+    const extras = page.getByRole("region", { name: "More", exact: true });
+    await simulation.press("Enter");
+    const panel = page.getByRole("region", { name: "Simulation", exact: true });
+    await expect(button(panel, "Close simulation")).toBeFocused();
+    const risk = panel.getByRole("slider", { name: "AI risk" });
+    await risk.press("ArrowRight");
+    await expect(risk).toHaveValue("55");
+    await audit(page, "tv-simulation");
+    await button(panel, "Close simulation").click();
+    await expect(simulation).toBeFocused();
+    await more.press("Enter");
+    await button(extras, "Choose a seat").click();
+    const seats = page.getByRole("region", { name: "Seat map" });
+    await expect(button(seats, "Close seat map")).toBeFocused();
+    await expect(seats.getByLabel("Section", { exact: true })).toBeVisible();
+    await audit(page, "tv-seats");
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await button(page, "Return to Director").click();
+    await more.press("Enter");
+    await button(extras, "Save game").click();
+    await page.getByLabel("Save name").fill("Night watch");
+    await button(page, "Save").click();
+    await expect(page.getByText("Saved on this device.")).toBeVisible();
+    await more.click();
+    await button(extras, "Home").click();
+    await expect(
+      page.getByRole("region", { name: "Games in progress" }).getByText(/Night watch/),
+    ).toBeVisible();
+  });
+  test("broadcast manager panel keeps a paused decision and returns focus to the opener", async ({
+    page,
+  }) => {
+    await start(page, true);
+    await button(page, "3D").click();
+    const transport = controls(page);
+    await expect(transport).toBeVisible();
+    const trigger = button(transport, "Manager");
+    const choice = page.getByRole("group", { name: "Manager decision" });
+    await expect(choice).toBeVisible();
+    await trigger.press("Enter");
+    const panel = page.getByRole("region", { name: "Manager", exact: true });
+    await expect(button(panel, "Close manager")).toBeFocused();
+    await expect(choice).toBeHidden();
+    await panel.getByLabel("Breakout").selectOption("Chip");
+    await audit(page, "tv-manager");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(choice).toBeVisible();
+    await button(choice, "Keep current").click();
+    await expect(choice).toHaveCount(0);
+    await expect(button(transport, "Resume")).toBeVisible();
+  });
+});

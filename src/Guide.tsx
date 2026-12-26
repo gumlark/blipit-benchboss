@@ -418,8 +418,16 @@ const topics: Topic[] = [
   {
     key: "whats-new",
     title: "What’s new",
-    summary: "Meet the first hockey edition of Blipit.",
+    summary: "Follow a league, flip through player cards and watch the new goalies.",
     sections: [
+      [
+        "Build a league",
+        "The home screen opens your active league or helps you start one. Pick two clubs in the division grid to swap places. Open a club from the standings, then choose a name for its player card. Select a season row to see the games behind it.",
+      ],
+      [
+        "At the crease",
+        "Goalies read the height and angle of the shot, seal the ice with their pads and reach for pucks with the catcher or blocker. Look for an outlet after a clean stop.",
+      ],
       [
         "Every shift has a story",
         "The rink, booth and box score share one running game. Follow the same club from the first faceoff through overtime, a shootout or a playoff series.",

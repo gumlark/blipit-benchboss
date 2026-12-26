@@ -1,0 +1,99 @@
+import { expect, test } from "@playwright/test";
+import {
+  seatChoice,
+  seatEye,
+  seatName,
+  seats,
+  seatSections,
+  rowCount,
+  seatsPerRow,
+  cameras,
+  type SeatChoice,
+} from "../packages/scene3d/src/cameras";
+
+test("each seat resolves to a unique viewing position and the original camera order is intact", () => {
+  expect(cameras[cameras.indexOf("Free") + 1]).toBe("Seat · center");
+  expect(cameras.at(-1)).toBe("Crease");
+  for (const [name, eye] of seats) expect(seatEye(name)).toEqual(eye);
+  const places = new Set<string>();
+  for (const section of Object.keys(seatSections) as SeatChoice["section"][]) {
+    for (let row = 1; row <= rowCount; row++)
+      for (let place = 1; place <= seatsPerRow; place++) {
+        const choice = { section, row, place },
+          name = seatName(choice);
+        expect(seatChoice(name)).toEqual(choice);
+        const eye = seatEye(name)!;
+        // The rink has 28-foot corners centred at each (±72, ±14.5).
+        const radius = Math.hypot(
+          Math.max(0, Math.abs(eye.x) - 72),
+          Math.max(0, Math.abs(eye.z) - 14.5),
+        );
+        expect(radius).toBeGreaterThan(28);
+        places.add([eye.x, eye.y, eye.z].join(","));
+      }
+  }
+  expect(places.size).toBe(Object.keys(seatSections).length * rowCount * seatsPerRow);
+  expect(seatEye("Seat B · blue line · row 15")).toBeUndefined();
+  expect(seatEye("Seat B · blue line · row 8 · seat 18")).toBeUndefined();
+});
+
+test(
+  "pick a row by keyboard, watch the score, follow the puck and change sections",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    test.setTimeout(250000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+    const activate = async (name: string) => {
+      await button(name).focus();
+      await page.keyboard.press("Enter");
+    };
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/exhibition/new");
+    await page.getByLabel("Game seed").fill("skate110");
+    await activate("Drop the puck");
+    await activate("Pause");
+    await activate("3D");
+    const rink = page.locator(".arena canvas");
+    await expect(rink).toHaveAccessibleName("Rink · Director", { timeout: 60000 });
+    await activate("More");
+    await activate("Choose a seat");
+    const panel = page.getByTestId("seat-picker");
+    await expect(panel).toBeVisible();
+    await activate("Upper deck");
+    await expect(button("Upper deck")).toHaveAttribute("aria-pressed", "true");
+    const section = panel.getByRole("combobox", { name: "Section" });
+    await expect(section).toHaveValue("B");
+    await section.selectOption("C");
+    const row = panel.getByRole("slider", { name: "Row, front to back" });
+    const seat = panel.getByRole("slider", { name: "Seat along the row" });
+    await row.press("End");
+    await seat.press("Home");
+    await expect(row).toHaveAttribute("aria-valuetext", "Row 14");
+    await expect(seat).toHaveAttribute("aria-valuetext", "Seat 1");
+    await panel.locator('path[data-section="B"]').click();
+    await expect(section).toHaveValue("B");
+    await expect(seat).toHaveValue("1");
+    await expect(row).toHaveValue("14");
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await activate("Close seat map");
+    await expect(rink).toHaveAttribute("data-seat-look", "play", { timeout: 40000 });
+    await activate("Big screen");
+    await expect(rink).toHaveAttribute("data-seat-look", "screen");
+    await expect(button("Big screen")).toHaveAttribute("aria-pressed", "true");
+    await rink.press("ArrowLeft");
+    await expect(rink).toHaveAttribute("data-seat-look", "manual");
+    await activate("Watch the play");
+    await expect(rink).toHaveAttribute("data-seat-look", "play");
+    await activate("Change seat");
+    await expect(row).toHaveValue("14");
+    await activate("Behind goal");
+    await activate("Close seat map");
+    await expect(button("Change seat")).toBeVisible();
+    await activate("Return to Director");
+    await expect(rink).toHaveAccessibleName("Rink · Director");
+    await expect(button("Resume")).toBeVisible();
+    expect(errors).toEqual([]);
+  },
+);

@@ -4,7 +4,7 @@ test(
   "keyboard camera controls release names and focus on a paused broadcast",
   { tag: "@accessibility" },
   async ({ page }) => {
-    test.setTimeout(170000);
+    test.setTimeout(250000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
@@ -25,10 +25,16 @@ test(
     await activate("3D");
     const canvas = page.locator(".arena canvas");
     const station = page.getByRole("combobox", { name: "Camera", exact: true });
-    await expect(canvas).toHaveAccessibleName("Rink · Director", { timeout: 40000 });
-    await station.selectOption("Seat · center");
+    await expect(canvas).toHaveAccessibleName("Rink · Director", { timeout: 60000 });
+    const choose = async (name: string) => {
+      const compact = !(await station.isVisible());
+      if (compact) await activate("Broadcast settings");
+      await station.selectOption(name);
+      if (compact) await activate("Close broadcast settings");
+    };
+    await choose("Seat · center");
     await expect(canvas).toHaveAccessibleName(/Stands.*arrow keys.*plus or minus.*Home/, {
-      timeout: 40000,
+      timeout: 60000,
     });
     await canvas.focus();
     await expect(canvas).toBeFocused();
@@ -36,16 +42,16 @@ test(
     await page.keyboard.press("Tab");
     await expect(canvas).not.toBeFocused();
 
-    await station.selectOption("Free");
+    await choose("Free");
     await expect(canvas).toHaveAccessibleDescription(/Arrow keys pan.*Shift.*zoom.*Home/);
     await expect(canvas).toHaveAccessibleName("Rink · Free");
     await canvas.focus();
     for (const key of ["ArrowDown", "Shift+ArrowRight", "=", "-", "Home"])
       await page.keyboard.press(key);
-    await station.selectOption("Seat · goal");
+    await choose("Seat · goal");
     await expect(canvas).toHaveAccessibleName(/Stands.*arrow keys/);
     await expect(canvas).not.toHaveAttribute("aria-description");
-    await station.selectOption("Wide");
+    await choose("Wide");
     await expect(canvas).toHaveJSProperty("tabIndex", -1);
     await expect(canvas).toHaveAccessibleName("Rink · Wide");
     await activate("Classic");

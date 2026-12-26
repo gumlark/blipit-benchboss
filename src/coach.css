@@ -1,0 +1,323 @@
+.bench-panel,
+.bench-sheet,
+.bench-block,
+.bench-tuning,
+.bench-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.bench-panel {
+  container: bench / inline-size;
+  color: var(--text);
+}
+.bench-panel [hidden] {
+  display: none;
+}
+.bench-tabs {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.bench-tabs button {
+  flex: 1 1 max-content;
+  color: #c8def1;
+  font-size: 0.88rem;
+  min-width: 0;
+  font-weight: 700;
+  padding: 0.5rem 0.3rem;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid var(--line);
+  border-radius: 4px 4px 0 0;
+}
+.bench-tabs button[aria-selected="true"] {
+  background: #123850;
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.bench-panel [role="tabpanel"] > .bench-block:first-child,
+.bench-panel [role="tabpanel"] > .bench-tuning:first-child,
+.bench-panel .bench-block[role="tabpanel"] {
+  border-top: 0;
+  padding-top: 0;
+}
+.bench-panel > *,
+.bench-panel label,
+.bench-panel .segments,
+.bench-confirm,
+.bench-buttons button {
+  min-width: 0;
+}
+.bench-panel :is(input[type="range"], select) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.bench-panel select {
+  font-size: max(1rem, 16px);
+}
+.bench-panel :is(select, button, summary) {
+  min-height: 42px;
+}
+.bench-panel button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.bench-panel label:not(.row) {
+  display: grid;
+  gap: 0.35rem;
+}
+.bench-panel label.row {
+  gap: 0.6rem;
+}
+.bench-panel label.row input {
+  flex-shrink: 0;
+}
+.bench-panel :is(button, input, summary, select):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+  scroll-margin-block: 4.25rem 1rem;
+}
+.bench-team,
+.bench-request,
+.bench-between,
+.bench-confirm,
+.bench-buttons,
+.bench-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.bench-buttons {
+  flex-wrap: wrap;
+}
+.bench-buttons > button {
+  flex: 1 1 auto;
+  padding: 0.5rem 0.6rem;
+}
+.bench-team {
+  padding: 0.7rem;
+  background: linear-gradient(100deg, #143449, #0b1c30);
+  border: 1px solid #32536f;
+  border-radius: 12px;
+}
+.bench-team > div {
+  flex: 1;
+  min-width: 0;
+}
+.bench-team svg {
+  flex-shrink: 0;
+}
+.bench-team small {
+  color: #bbd1e4;
+}
+.bench-team b {
+  font: 700 1.7rem var(--heading);
+}
+.bench-team h3 {
+  font-size: 1.28rem;
+}
+.bench-block,
+.bench-more,
+.bench-tuning {
+  padding-top: 0.7rem;
+  border-top: 1px solid #38536a;
+}
+.bench-block h3,
+.bench-tuning h3 {
+  font-size: 1.35rem;
+}
+.bench-panel .segments button {
+  font-size: 0.91rem;
+  padding-inline: 0.45rem;
+}
+.bench-panel .bench-hint {
+  color: #b4c9dc;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  margin: 0;
+}
+.bench-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
+  gap: 0.6rem;
+}
+.bench-range {
+  gap: 0.25rem;
+}
+.bench-range b {
+  padding: 0.1rem 0.45rem;
+  background: #123952;
+  border-radius: 6px;
+  color: #7ce7ff;
+}
+.bench-setting {
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.2rem 0.45rem;
+  border-radius: 5px;
+  background: #123952;
+}
+.bench-panel input[type="range"] {
+  min-height: 30px;
+}
+.bench-scale {
+  display: flex;
+  justify-content: space-between;
+  color: #b4c9dc;
+  font-size: 0.8rem;
+  gap: 0.35rem;
+}
+.bench-scale [data-active="true"] {
+  font-weight: 750;
+  color: #71e9ff;
+}
+.bench-player {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  gap: 0 0.5rem;
+}
+.bench-player small {
+  color: var(--muted);
+}
+.bench-player b {
+  font-variant-numeric: tabular-nums;
+}
+.bench-player b[data-low="true"] {
+  color: var(--gold);
+}
+.bench-player meter {
+  grid-column: 2/-1;
+  width: 100%;
+  height: 0.8rem;
+}
+.bench-more summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.98rem;
+  font-weight: 700;
+  padding: 0.6rem 0.1rem;
+  line-height: 1.3;
+}
+.bench-more > .row {
+  display: grid;
+  gap: 0.32rem;
+  margin-top: 0.6rem;
+}
+.bench-more > .row button {
+  justify-content: flex-start;
+  text-align: left;
+}
+.bench-prompts {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.bench-prompts legend {
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+.bench-panel .bench-prompts label {
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 42px;
+}
+.bench-prompts input {
+  min-height: 22px;
+  width: 22px;
+  accent-color: var(--accent);
+}
+.bench-tuning button[aria-disabled="true"] {
+  color: #b4c9dc;
+  cursor: default;
+  background: var(--input);
+  border-color: var(--line);
+}
+.bench-confirm {
+  flex-wrap: wrap;
+}
+.bench-hold {
+  background: #372d1c;
+  color: #ffdf9e;
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+}
+.bench-hold p {
+  margin: 0;
+  font-size: 0.87rem;
+}
+.bench-decision {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 0.8rem 1rem;
+  color: var(--text);
+  background: #0c2439;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.bench-decision:focus-visible {
+  outline-offset: -3px;
+}
+.bench-request {
+  flex-wrap: wrap;
+}
+.bench-request small {
+  color: #8de9ff;
+}
+.bench-decision p {
+  margin: 0;
+  font-size: 0.95em;
+}
+.bench-decision .bench-buttons button {
+  min-height: 42px;
+  font-size: 0.95em;
+}
+.bench-count {
+  color: #b4c9dc;
+  font-size: 0.82em;
+}
+.bench-count span {
+  white-space: nowrap;
+}
+.bench-count progress {
+  min-width: 0;
+  width: auto;
+  flex: 1;
+  height: 0.62rem;
+  accent-color: var(--gold);
+}
+@container bench (width < 20rem) {
+  .bench-team h3 {
+    font-size: 1.14rem;
+  }
+  .bench-panel .segments button {
+    font-size: 0.83rem;
+  }
+  .bench-panel .bench-prompts label {
+    font-size: 0.9rem;
+  }
+  .bench-tabs button {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 740px), (max-height: 500px) {
+  .bench-choice .bench-decision {
+    gap: 0.3rem;
+    padding: 0.5rem 0.65rem;
+  }
+  .bench-choice .bench-decision p {
+    margin: 0;
+  }
+}

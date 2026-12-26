@@ -14,7 +14,7 @@
   width: 100%;
   aspect-ratio: 16/9;
   max-height: 78dvh;
-  container-type: inline-size;
+  container-type: size;
 }
 .watch.tv .arena:fullscreen {
   width: 100vw;
@@ -154,10 +154,20 @@
   background: var(--glass);
   gap: 3px;
 }
-.telecast .view-actions,
-.telecast .transport,
-.telecast .return-director,
-.telecast .broadcast-controls > .row {
+
+.broadcast-controls {
+  position: absolute;
+  bottom: var(--inset);
+  left: var(--inset);
+  right: var(--inset);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.24s;
+}
+.telecast :is(.transport, .return-director, .broadcast-controls > .row),
+.tv-panel {
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -165,67 +175,60 @@
   padding: 4px;
   background: var(--glass);
   border: 1px solid var(--edge);
-  border-radius: 12px;
-  box-shadow: 0 2px 10px #00122530;
+  border-radius: 10px;
+  box-shadow: 0 2px 12px #00122542;
 }
-.telecast .view-actions {
-  position: absolute;
-  right: var(--inset);
-  bottom: var(--inset);
-}
-.broadcast-controls {
-  position: absolute;
-  bottom: var(--inset);
-  left: var(--inset);
-  right: calc(var(--inset) + 108px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-.telecast .transport > .game-tools {
-  display: flex;
-  gap: 3px;
-  flex-wrap: nowrap;
+.telecast .transport {
+  min-height: 46px;
   max-width: 100%;
+  padding: 2px 4px;
+  gap: 0;
 }
 .telecast .transport button,
-.telecast .view-actions button {
-  flex: none;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0 0.5rem;
-  color: white;
-  font-size: 0.84rem;
-  border: 0;
+.tv-panel > header button,
+.telecast .tv-list button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
   background: transparent;
+  border: 0;
+  font-size: 0.9rem;
+  color: white;
+}
+.telecast .transport button {
+  flex: none;
   white-space: nowrap;
 }
 .telecast .transport button:hover,
-.telecast .view-actions button:hover,
-.telecast .transport button.primary {
-  color: #001a30;
-  background: var(--accent);
+.telecast .transport [aria-expanded="true"],
+.tv-panel > header button:hover,
+.telecast .tv-list button:is(:hover, [aria-pressed="true"]) {
+  background: #224865;
+  color: var(--accent);
 }
-.telecast .transport select {
+.telecast .transport svg,
+.tv-list svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.tv-quick {
+  display: none;
+}
+.tv-quick select {
   width: auto;
-  max-width: 154px;
-  min-width: 86px;
+  max-width: 150px;
+  min-width: 0;
   font-size: 0.86rem;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.4rem 0.55rem;
   background: #143450;
   color: white;
   border-color: var(--edge);
 }
-.telecast .transport svg,
-.telecast .view-actions svg {
-  width: 19px;
-  height: 19px;
-}
 .telecast .return-director {
   font-size: 0.78rem;
-  padding: 6px 12px;
+  padding: 4px 8px;
 }
 .telecast .broadcast-controls > .row {
   width: min(600px, 100%);
@@ -234,16 +237,103 @@
 .telecast .broadcast-controls > .row input {
   min-width: 80px;
 }
-.telecast .broadcast-controls,
-.telecast .view-actions {
-  transition: opacity 0.24s;
-}
-.telecast[data-idle="true"] :is(.broadcast-controls, .view-actions) {
+.telecast[data-idle="true"] .broadcast-controls {
   opacity: 0;
 }
-.telecast[data-idle="true"] :is(.broadcast-controls, .view-actions) *,
-.telecast[data-idle="true"] :is(.transport, .view-actions) {
+.telecast[data-idle="true"] .broadcast-controls * {
   pointer-events: none;
+}
+.tv-panel {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  right: var(--inset);
+  top: var(--inset);
+  width: min(385px, 48cqw);
+  max-height: calc(100% - 2 * var(--inset) - 62px);
+  padding: 0 14px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 60px 12px;
+  background: #081d32fa;
+  color: white;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.tv-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -6px 10px;
+  padding: 3px 0 3px 6px;
+  background: #081d32;
+  border-bottom: 1px solid var(--edge);
+}
+.tv-panel > header h2 {
+  margin: 0;
+  font-size: 1.06rem;
+}
+.tv-panel h3 {
+  font-size: 0.85rem;
+  color: var(--accent);
+  margin: 0.3rem 0 0;
+}
+.tv-panel .ice-settings {
+  gap: 9px;
+}
+.tv-panel .ice-settings p {
+  margin: 0;
+}
+.tv-panel .tv-list,
+.tv-panel .ice-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.telecast .tv-list button,
+.tv-list .watch-from {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 9px 6px;
+  text-align: left;
+  width: 100%;
+}
+.tv-list small {
+  text-transform: none;
+  letter-spacing: normal;
+  display: block;
+  font-size: 0.77rem;
+  font-weight: 450;
+  color: #c4dbee;
+  margin-top: 3px;
+}
+.tv-list .watch-from {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.tv-list .watch-from select {
+  max-width: none;
+  grid-column: 1/-1;
+  width: 100%;
+}
+.tv-panel label.tv-choice,
+.tv-panel .ice-settings > label:has(select) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: 6px;
+}
+.tv-panel select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.telecast[data-panel] :is(.watermark, .tv-lower) {
+  display: none;
 }
 .bench-choice {
   position: absolute;
@@ -326,39 +416,17 @@
     max-height: none;
   }
 }
-@container (min-width:1050px) {
-  .broadcast-controls {
-    left: 50%;
-    right: auto;
-    transform: translateX(calc(-50% - 115px));
-    width: max-content;
-  }
-  .telecast .view-actions {
-    right: 4%;
-  }
-  .telecast .transport select {
-    max-width: 128px;
-  }
-}
-@container (max-width:1049px) {
-  .telecast .view-actions span {
-    display: none;
-  }
-}
-@container (max-width:900px) {
-  .telecast .transport button span {
-    display: none;
-  }
-  .telecast .transport select {
-    max-width: 138px;
-  }
-  .telecast .transport button {
-    padding: 0 6px;
+
+@container (min-width:900px) and (min-height:431px) {
+  .tv-quick {
+    display: flex;
+    gap: 8px;
+    padding: 0 8px;
   }
 }
 @container (max-width:710px) {
   .telecast {
-    --foot: 77px;
+    --foot: 72px;
   }
   .linestrip {
     max-width: 170px;
@@ -389,82 +457,54 @@
   .bug-clock small {
     font-size: 9px;
   }
-  .telecast .view-actions {
-    top: var(--inset);
-    bottom: auto;
-  }
-  .telecast:not([data-idle="true"]) .watermark {
-    opacity: 0;
-  }
-  .broadcast-controls {
-    right: var(--inset);
-  }
+
   .telecast .transport {
-    max-width: 100%;
-  }
-  .telecast .transport > .game-tools {
-    max-width: calc(100% - 44px);
-    flex-wrap: wrap;
-    gap: 0;
-  }
-  .telecast .transport select {
-    font-size: 0.8rem;
-    max-width: 116px;
+    width: 100%;
+    justify-content: space-between;
   }
   .telecast .transport button {
-    min-width: 38px;
+    min-width: min(44px, 14cqw);
+    padding: 0 5px;
+  }
+  .telecast .transport button span {
+    display: none;
   }
   .tv-lower {
     font-size: 0.82rem;
   }
   .bench-choice {
     top: auto;
-    bottom: 112px;
+    bottom: 76px;
     max-width: 100%;
     left: var(--inset);
   }
-}
-@container (max-width:545px) {
-  .telecast {
-    --foot: 110px;
+  .telecast[data-panel] .broadcast-controls {
+    visibility: hidden;
   }
-  .telecast:has(.broadcast-controls > .row) .tv-lower {
-    bottom: 205px;
-  }
-  .telecast:has(.return-director) .tv-lower {
-    bottom: 152px;
-  }
-  .telecast .transport {
-    width: 100%;
-  }
-  .telecast .transport > .game-tools {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    row-gap: 3px;
-    width: 100%;
-  }
-  .telecast .transport select {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    grid-column: span 3;
-    grid-row: 2;
-  }
-  .telecast .transport button {
-    min-width: 0;
-    padding: 0;
-    justify-content: center;
-  }
-  .telecast .transport > button {
-    min-width: 38px;
+  .tv-panel {
+    width: calc(100% - 2 * var(--inset));
+    max-height: calc(100% - 105px);
+    top: auto;
+    bottom: var(--inset);
+    padding-inline: 12px;
   }
   .telecast .segments button {
     font-size: 0.78rem;
     padding: 0.4rem;
   }
 }
+@container (max-height:370px) and (min-width:540px) {
+  .tv-panel {
+    width: min(385px, 51cqw);
+    max-height: calc(100% - 2 * var(--inset));
+    top: var(--inset);
+    bottom: auto;
+  }
+  .telecast[data-panel] .broadcast-controls {
+    visibility: hidden;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .telecast .view-actions,
   .telecast .broadcast-controls {
     transition: none;
   }

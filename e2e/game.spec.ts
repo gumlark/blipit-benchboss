@@ -26,6 +26,7 @@ test("studio intro, live bench decisions, named save, reload, replay and career"
   await p.getByLabel("Save name").fill("Winter derby");
   await button(p, "Save").click();
   await expect(p.getByText("Saved on this device.")).toBeVisible();
+  if (await button(p, "More sections").isVisible()) await button(p, "More sections").click();
   await button(p, "Saves").click();
   await expect(p.getByText("Winter derby")).toBeVisible();
   await p.reload();
@@ -60,11 +61,19 @@ test("3D, camera, replay, live, radio and Classic share one paused score", async
   const clock = await p.locator(".time b").innerText();
   await button(p, "3D").click();
   await expect(p.locator(".arena canvas")).toBeVisible();
-  await p.getByLabel("Camera", { exact: true }).selectOption("Free");
+  const camera = p.getByRole("combobox", { name: "Camera", exact: true });
+  const compact = !(await camera.isVisible());
+  if (compact) await button(p, "Broadcast settings").click();
+  await camera.selectOption("Free");
   await expect(p.getByLabel("Rink · Free")).toBeVisible();
-  await p.getByLabel("Camera", { exact: true }).blur();
+  await camera.blur();
+  if (compact) {
+    const close = button(p, "Close broadcast settings");
+    await close.click();
+    await button(p, "Broadcast settings").blur();
+  }
   await p.keyboard.press("c");
-  await expect(p.getByLabel("Camera", { exact: true })).toHaveValue("Seat · center");
+  await expect(p.locator(".tv-quick select[aria-label=Camera]")).toHaveValue("Seat · center");
   await expect(p.getByRole("img", { name: /Stands.*Drag|Rink · Seat · center/ })).toBeVisible();
   await button(p, "Radio").click();
   await expect(p.getByText("Ice Radio")).toBeVisible();
