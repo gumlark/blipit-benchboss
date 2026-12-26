@@ -1,0 +1,152 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const names = (clubs: Locator) =>
+  clubs.evaluateAll((elements) => elements.map((e) => e.textContent!.trim()));
+async function openDraw(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/leagues/new");
+  await button(page, "16 teams").click();
+  await button(page, "Next").click();
+  await page.getByLabel("Season seed").fill("alignment");
+  await button(page, "Next").click();
+  await expect(page.getByRole("region", { name: "Division assignment" })).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+async function fit(page: Page) {
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+  ).toBeLessThanOrEqual(1);
+}
+
+test("all four divisions fit, swap between conferences, validate names and keep alignment through review", async ({
+  page,
+  hasTouch,
+}) => {
+  await openDraw(page);
+  const clubs = page.locator(".alignment-club");
+  await expect(clubs).toHaveCount(16);
+  const before = await names(clubs);
+  expect(new Set(before).size).toBe(16);
+  expect(
+    await clubs.evaluateAll((rows) =>
+      rows.every((row) => {
+        const r = row.getBoundingClientRect();
+        return (
+          r.height >= 40 &&
+          r.top >= 0 &&
+          r.bottom <= innerHeight &&
+          r.left >= 0 &&
+          r.right <= innerWidth
+        );
+      }),
+    ),
+  ).toBe(true);
+  await fit(page);
+  await expect(button(page, "Next")).toBeInViewport({ ratio: 1 });
+  const activate = async (target: Locator) => (hasTouch ? target.tap() : target.click());
+  await activate(clubs.first());
+  await expect(clubs.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "Cancel swap")).toBeVisible();
+  await activate(clubs.last());
+  const after = [before[15], ...before.slice(1, 15), before[0]];
+  expect(await names(clubs)).toEqual(after);
+  await expect(page.getByRole("status")).toContainText("traded places");
+  await expect(clubs.first()).toHaveAttribute("aria-pressed", "false");
+  const west = page.getByLabel("Conference 2", { exact: true });
+  const north = page.getByLabel("Division 1", { exact: true });
+  await north.fill("  ");
+  await button(page, "Next").click();
+  await expect(page.getByRole("alert")).toHaveText("Name both conferences and all four divisions.");
+  await expect(north).toBeFocused();
+  await expect(north).toHaveAttribute("aria-invalid", "true");
+  await north.fill("Mountain");
+  await west.fill("Pacific");
+  await button(page, "Next").click();
+  await expect(page.getByRole("region", { name: "League alignment" })).toBeVisible();
+  await expect(page.getByText("Pacific", { exact: true })).toBeVisible();
+  await expect(page.getByText("Mountain", { exact: true })).toBeVisible();
+  expect(await names(clubs)).toEqual(after);
+  await activate(clubs.first());
+  await expect(page.getByLabel("Who will you manage?").locator("option:checked")).toHaveText(
+    after[0],
+  );
+  await button(page, "Back").click();
+  await expect(north).toHaveValue("Mountain");
+  await expect(west).toHaveValue("Pacific");
+  expect(await names(clubs)).toEqual(after);
+  await button(page, "Next").click();
+  await expect(clubs.first()).toHaveAttribute("aria-pressed", "true");
+  await fit(page);
+  await page.getByLabel("League name").fill("Mountain Draw");
+  await button(page, "Create League").click();
+  await expect(page.getByRole("button", { name: "Play in Manager Mode" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Play in Manager Mode" })).toBeVisible();
+  await fit(page);
+});
+
+test("draw supports keyboard traversal, cancelling and redrawing with visible focus and narrow reflow", async ({
+  page,
+}) => {
+  await openDraw(page);
+  const clubs = page.locator(".alignment-club");
+  await expect(button(page, "3 · Divisions")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "4 · Review")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Draw again")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Conference 1", { exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Division 1", { exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(clubs.first()).toBeFocused();
+  await expect(clubs.first()).toHaveCSS("outline-style", "solid");
+  await expect(clubs.first()).toHaveAccessibleName((await names(clubs))[0]);
+  await expect(clubs.first()).toHaveAccessibleDescription("East · North");
+  const old = await names(clubs);
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await expect(clubs.nth(4)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(clubs.nth(5)).toBeFocused();
+  await page.keyboard.press("Enter");
+  const swapped = old.slice();
+  [swapped[0], swapped[5]] = [swapped[5], swapped[0]];
+  expect(await names(clubs)).toEqual(swapped);
+  await expect(clubs.nth(5)).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("End");
+  await expect(clubs.last()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("status")).toHaveText("Selection cleared.");
+  await page.keyboard.press("Home");
+  await expect(clubs.first()).toBeFocused();
+  await page.keyboard.press("Space");
+  await button(page, "Cancel swap").click();
+  await expect(clubs.first()).toBeFocused();
+  expect(await names(clubs)).toEqual(swapped);
+  await button(page, "Draw again").click();
+  const draw = await names(clubs);
+  expect(draw).not.toEqual(swapped);
+  expect(draw.slice().sort()).toEqual(old.slice().sort());
+  await page.setViewportSize({ width: 320, height: 680 });
+  await fit(page);
+  const title = "Pacific North Conference";
+  await page.getByLabel("Conference 2", { exact: true }).fill(title);
+  await page.getByLabel("Division 4", { exact: true }).fill("Continental Coastal");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await fit(page);
+  await expect(clubs.last()).toHaveAccessibleDescription(title + " · Continental Coastal");
+  await clubs.first().press("End");
+  await expect(clubs.last()).toBeFocused();
+  await expect(clubs.last()).toBeInViewport();
+  await button(page, "Next").click();
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await fit(page);
+});

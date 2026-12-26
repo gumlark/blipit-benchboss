@@ -259,3 +259,293 @@ dialog progress {
     min-height: 42px;
   }
 }
+
+.season-setup.alignment-step {
+  width: 100%;
+  max-width: 1100px;
+  gap: 0.8rem;
+  scroll-margin-top: 1rem;
+}
+.alignment-step .steps {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.alignment-step .steps button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 0.5rem 0.25rem;
+}
+.alignment-step > .card {
+  border: none;
+  background: none;
+  padding: 0;
+  gap: 0.72rem;
+}
+.alignment-step .grid {
+  gap: 0.65rem;
+}
+.alignment,
+.alignment-board,
+.alignment-side,
+.alignment-group {
+  display: grid;
+  min-width: 0;
+  gap: 0.55rem;
+}
+.alignment-board {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 1rem;
+}
+.alignment-side {
+  --tint: var(--accent);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 9rem)), 1fr));
+  padding: 0.75rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--tint) 32%, var(--line));
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--tint) 9%, var(--panel)),
+    var(--panel) 60%
+  );
+}
+.alignment-side:nth-child(2) {
+  --tint: var(--gold);
+}
+.alignment-side > :is(.alignment-name, .alignment-heading) {
+  grid-column: 1/-1;
+}
+.alignment-name,
+.alignment-heading {
+  display: flex;
+  min-width: 0;
+  position: relative;
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.alignment-heading {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.alignment-name input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem 1.9rem 0.3rem 0.55rem;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  background: #04122277;
+}
+.alignment-name svg {
+  color: var(--muted);
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.alignment-side > :is(.alignment-name, .alignment-heading) {
+  color: var(--tint);
+  font: 700 1.38rem/1 var(--heading);
+  letter-spacing: 0.04em;
+}
+.alignment-side > .alignment-name input {
+  background: transparent;
+  border-color: transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--tint) 40%, var(--line));
+  border-radius: 0;
+}
+.alignment-side > .alignment-name svg {
+  color: var(--tint);
+}
+.alignment-side .alignment-name input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.alignment-group {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+}
+.season-setup .alignment-club {
+  gap: 0.52rem;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  min-width: 0;
+  width: 100%;
+  padding: 0.42rem 0.55rem;
+  min-height: 50px;
+  background: #061525a6;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  line-height: 1.16;
+  color: var(--text);
+}
+.alignment-club > span {
+  min-width: 0;
+  text-align: left;
+  flex: 1;
+}
+.alignment-club svg {
+  flex-shrink: 0;
+}
+.alignment-club small,
+.alignment-club b {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alignment-club small {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+  color: var(--muted);
+}
+.alignment-club b {
+  font-size: 0.97rem;
+  font-weight: 700;
+}
+.season-setup .alignment-club[aria-pressed="true"] {
+  color: #051321;
+  background: var(--tint);
+  border-color: var(--tint);
+}
+.season-setup .alignment-club[aria-pressed="true"] small {
+  color: #173044;
+}
+.alignment-club:focus-visible,
+.alignment-name input:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.alignment-tools,
+.alignment-tools [role="status"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.alignment-tools button {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.alignment-tools [role="status"] {
+  font-size: 0.92rem;
+  line-height: 1.25;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.alignment-tools [role="status"] svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+@media (max-width: 799px) {
+  .alignment-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 970px) {
+  .season-setup.alignment-step {
+    gap: 0.42rem;
+    scroll-margin-top: 0.4rem;
+  }
+  .alignment-step h1 {
+    font-size: 1.9rem;
+  }
+  .alignment,
+  .alignment-board,
+  .alignment-side {
+    gap: 0.35rem;
+  }
+  .alignment-step .steps button {
+    font-size: clamp(0.68rem, 3.25vw, 0.85rem);
+    min-height: 38px;
+    padding: 0 0.18rem;
+  }
+  .alignment-tools button {
+    padding: 0.4rem 0.5rem;
+    min-height: 38px;
+    font-size: 0.83rem;
+  }
+  .alignment-tools [role="status"] {
+    font-size: 0.84rem;
+  }
+  .alignment-side {
+    padding: 0.32rem;
+    border-radius: 12px;
+    row-gap: 0.25rem;
+  }
+  .alignment-group {
+    gap: 3px;
+  }
+  .alignment-side > .alignment-name input {
+    min-height: 35px;
+    padding-block: 0;
+    font-size: 1.25rem;
+  }
+  .alignment-group input {
+    font-size: max(16px, 1rem);
+    min-height: 34px;
+    padding-block: 0;
+  }
+  .season-setup .alignment-club {
+    padding: 2px 5px;
+    gap: 6px;
+    min-height: 42px;
+    border-radius: 7px;
+  }
+  .alignment-club b {
+    font-size: 0.85rem;
+  }
+  .alignment-club small {
+    font-size: 0.66rem;
+  }
+  .alignment-club svg:first-child {
+    width: 26px;
+    height: 26px;
+  }
+  .alignment-step > .card {
+    gap: 0.45rem;
+  }
+  .alignment-step .grid {
+    gap: 0.35rem;
+  }
+  .alignment-step .grid label {
+    font-size: 0.85rem;
+  }
+  .alignment-step > .card .muted {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 374px) {
+  .alignment-step .steps {
+    gap: 2px;
+  }
+  .alignment-tools [role="status"] svg {
+    display: none;
+  }
+  .alignment-tools [role="status"] {
+    font-size: 0.8rem;
+  }
+  .alignment-club b {
+    font-size: 0.8rem;
+  }
+  .alignment-club svg:first-child {
+    width: 22px;
+    height: 22px;
+  }
+  .season-setup .alignment-club {
+    min-height: 40px;
+    gap: 4px;
+  }
+}
+@media (forced-colors: active) {
+  .season-setup .alignment-club[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+}

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeftRight, Dices, LockKeyhole, Check } from "lucide-react";
+import { Dices, LockKeyhole, Check } from "lucide-react";
 import {
   createSeason,
   defaultConferences,
@@ -14,6 +14,7 @@ import {
 } from "@blipit/league";
 import { Pick, Segments, Steps, TeamBadge } from "@blipit/sports-core/ui";
 import { type SeasonProps, activeLock, clubName, identifier, root, errorText } from "./shared";
+import { Alignment } from "./Alignment";
 
 const sources = ["All autogen", "Mixed", "Hand-pick"] as const;
 type Source = (typeof sources)[number];
@@ -45,7 +46,11 @@ function load(): Draft {
       Array.isArray(data.order) &&
       Array.isArray(data.autoFill) &&
       Array.isArray(data.conferences) &&
-      Array.isArray(data.divisions)
+      data.conferences.length === 2 &&
+      data.conferences.every((v: unknown) => typeof v === "string") &&
+      Array.isArray(data.divisions) &&
+      data.divisions.length === 4 &&
+      data.divisions.every((v: unknown) => typeof v === "string")
     )
       return { ...initial(), ...data };
   } catch {
@@ -83,7 +88,15 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
   const [draft, set] = React.useState(load);
   const [step, move] = React.useState(0);
   const [error, fail] = React.useState("");
-  const [swap, choose] = React.useState(-1);
+  const setup = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const wizard = setup.current;
+    if (!wizard || step === 0) return;
+    wizard
+      .querySelector<HTMLButtonElement>('[aria-current="step"]')
+      ?.focus({ preventScroll: true });
+    wizard.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [step]);
   const change = (patch: Partial<Draft>) => {
     fail("");
     set((prev) => ({ ...prev, ...patch }));
@@ -135,7 +148,9 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     [draft, teams, chosen, size],
   );
   const order =
-    draft.order.length === size
+    draft.order.length === size &&
+    new Set(draft.order).size === size &&
+    draft.order.every((i) => Number.isInteger(i) && i >= 0 && i < size)
       ? draft.order
       : shuffle(
           field.map((_, i) => i),
@@ -170,6 +185,9 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     if (next > 2 && size === 16 && [...divisions, ...conferences].some((v) => !v.trim())) {
       move(2);
       fail("Name both conferences and all four divisions.");
+      requestAnimationFrame(() =>
+        setup.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus(),
+      );
       return;
     }
     move(next);
@@ -207,15 +225,10 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
       fail(errorText(e));
     }
   };
-  const switchClub = (i: number) => {
-    if (swap < 0) {
-      choose(i);
-      return;
-    }
+  const switchClub = (a: number, b: number) => {
     const next = order.slice();
-    [next[i], next[swap]] = [next[swap], next[i]];
+    [next[a], next[b]] = [next[b], next[a]];
     change({ order: next });
-    choose(-1);
   };
   const select = (id: string) => {
     change({
@@ -226,7 +239,10 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
   };
   const short = chosen.filter((t) => t.players.length < 23);
   return (
-    <div className="stack season-setup">
+    <div
+      ref={setup}
+      className={"stack season-setup" + (size === 16 && step >= 2 ? " alignment-step" : "")}
+    >
       <div className="row between">
         <h1>Start a league</h1>
         <button
@@ -249,7 +265,6 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             value={size + " teams"}
             change={(v) => {
               change({ days: v === "16 teams" ? 60 : 14, order: [], managed: "", selected: [] });
-              choose(-1);
             }}
           />
           {size === 8 ? (
@@ -296,10 +311,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             label="Club source"
             values={sources}
             value={source}
-            change={(v) => {
-              change({ source: v, order: [], managed: "" });
-              choose(-1);
-            }}
+            change={(v) => change({ source: v, order: [], managed: "" })}
           />
           <div className="grid">
             <label>
@@ -404,65 +416,17 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
         </section>
       )}
       {size === 16 && step === 2 && (
-        <div className="stack">
-          <div className="row between">
-            <span className="row">
-              <ArrowLeftRight /> Select two clubs to trade places.
-            </span>
-            <button
-              onClick={() => {
-                change({ order: shuffle(order, identifier()) });
-                choose(-1);
-              }}
-            >
-              Draw again
-            </button>
-          </div>
-          {[0, 1].map((c) => (
-            <section className="card stack" key={c}>
-              <label>
-                Conference {c + 1}
-                <input
-                  value={conferences[c]}
-                  maxLength={25}
-                  onChange={(e) =>
-                    change({
-                      conferences: conferences.map((v, i) => (i === c ? e.target.value : v)),
-                    })
-                  }
-                />
-              </label>
-              <div className="grid">
-                {[c * 2, c * 2 + 1].map((d) => (
-                  <div className="stack" key={d}>
-                    <label>
-                      Division {d + 1}
-                      <input
-                        value={divisions[d]}
-                        maxLength={25}
-                        onChange={(e) =>
-                          change({
-                            divisions: divisions.map((v, i) => (i === d ? e.target.value : v)),
-                          })
-                        }
-                      />
-                    </label>
-                    {aligned.slice(d * 4, d * 4 + 4).map((team, n) => (
-                      <button
-                        className="season-club"
-                        key={team.id}
-                        aria-pressed={swap === d * 4 + n}
-                        onClick={() => switchClub(d * 4 + n)}
-                      >
-                        <TeamBadge team={team} size={34} />
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        <Alignment
+          clubs={aligned}
+          conferences={conferences}
+          divisions={divisions}
+          editor={{
+            rename: change,
+            reorder: switchClub,
+            redraw: () => change({ order: shuffle(order, identifier()) }),
+            invalid: !!error,
+          }}
+        />
       )}
       {step === review && (
         <section className="card stack">
@@ -490,23 +454,28 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
           <small>
             {size} clubs · {days} games each · {seed}
           </small>
-          <div className="grid">
-            {aligned.map((team, i) => (
-              <button
-                key={team.id}
-                className="season-club"
-                aria-pressed={managed === team.id}
-                onClick={() => change({ managed: managed === team.id ? "" : team.id })}
-              >
-                <TeamBadge team={team} size={42} />
-                {size === 16 && (
-                  <span className="muted">
-                    {conferences[Math.floor(i / 8)]} · {divisions[Math.floor(i / 4)]}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+          {size === 16 ? (
+            <Alignment
+              clubs={aligned}
+              conferences={conferences}
+              divisions={divisions}
+              managed={managed}
+              manage={(id) => change({ managed: id })}
+            />
+          ) : (
+            <div className="grid">
+              {aligned.map((team) => (
+                <button
+                  key={team.id}
+                  className="season-club"
+                  aria-pressed={managed === team.id}
+                  onClick={() => change({ managed: managed === team.id ? "" : team.id })}
+                >
+                  <TeamBadge team={team} size={42} />
+                </button>
+              ))}
+            </div>
+          )}
           <p className="muted">
             This season keeps its own roster snapshots. Saved club edits apply to future seasons.
           </p>
