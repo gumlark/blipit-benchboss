@@ -1,5 +1,23 @@
 import type { Season } from "@blipit/league";
-import type { Slot } from "./store";
+import type { Slot, RecordGame } from "./store";
+
+// A rename can move an old season to the top of the library. The newest
+// completed title game still owns the champion shortcut.
+export function mostRecentChampion(seasons: Season[], history: RecordGame[]) {
+  const champions = seasons.filter((s) => s.champion && s.teams.some((t) => t.id === s.champion));
+  const byId = new Map(champions.map((s) => [s.id, s]));
+  for (const record of history) {
+    const season = byId.get(record.seasonId);
+    if (
+      season &&
+      season.games.some(
+        (f) => f.box && f.id === record.box.id && f.series === season.series.at(-1)?.id,
+      )
+    )
+      return season;
+  }
+  return champions[0];
+}
 
 export function progress(season: Season) {
   const stage = season.series.at(-1)?.title ?? "Day " + season.day + " of " + season.days;

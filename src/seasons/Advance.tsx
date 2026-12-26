@@ -142,16 +142,23 @@ export function Advance(props: Props) {
         open: state.games.filter((f) => !f.box).length,
         stop: false,
       });
-      worker.onmessage = ({ data }: MessageEvent<{ box?: Box; error?: string }>) => {
+      worker.onmessage = async ({ data }: MessageEvent<{ box?: Box; error?: string }>) => {
         if (!mounted.current || run.current !== task) return;
         if (!data.box) {
           finish(data.error ?? "No result returned.");
           return;
         }
         try {
-          state = finalize(state, data.box);
+          // The persisted schedule may include a newer name, manager or
+          // simultaneous result. Use that revision for the next game.
+          const saved = await current.current.save(finalize(state, data.box));
+          if (!saved) {
+            finish();
+            return;
+          }
+          state = saved;
           current.current.record(data.box, teams, state.id);
-          current.current.save(state);
+          if (!mounted.current || run.current !== task) return;
           count++;
           next();
         } catch (e) {

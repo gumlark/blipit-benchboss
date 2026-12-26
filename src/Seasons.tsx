@@ -27,6 +27,7 @@ import "./seasons.css";
 type Detail = SeasonProps & { season: Season };
 function NextSeason({ seasons, season: s, teams, save, go }: Detail) {
   const [error, fail] = React.useState("");
+  const [creating, setCreating] = React.useState(false);
   if (
     !s.champion ||
     seasons.some((other) => other.franchise === s.franchise && other.year > s.year)
@@ -34,7 +35,9 @@ function NextSeason({ seasons, season: s, teams, save, go }: Detail) {
     return null;
   const clubs = s.teams.map((t) => teams.find((newer) => newer.id === t.id) ?? t);
   const blocked = clubs.find((t) => activeLock(seasons, t));
-  const next = () => {
+  const next = async () => {
+    if (creating) return;
+    setCreating(true);
     try {
       for (const club of clubs) {
         const errors = validate(club);
@@ -53,15 +56,16 @@ function NextSeason({ seasons, season: s, teams, save, go }: Detail) {
         conferences: s.conferences,
         divisions: s.divisions,
       });
-      save(item);
-      go(root(item));
+      if (await save(item)) go(root(item));
     } catch (e) {
       fail(errorText(e));
+    } finally {
+      setCreating(false);
     }
   };
   return (
     <div className="stack">
-      <button className="primary" disabled={!!blocked} onClick={next}>
+      <button className="primary" disabled={!!blocked || creating} onClick={next}>
         Play season {s.year + 1}
         <ChevronRight size={18} />
       </button>

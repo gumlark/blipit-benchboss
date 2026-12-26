@@ -1,0 +1,141 @@
+import { test, expect, type Page } from "@playwright/test";
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
+const fixture = (page: Page, i: number) => page.locator(".season-fixture").nth(i);
+const initial = "December Cup";
+
+async function openInTwoTabs(page: Page) {
+  await page.goto("/leagues/new");
+  await button(page, "Next").click();
+  await page.getByLabel("Season seed").fill("multi-tab");
+  await button(page, "Next").click();
+  await page.getByLabel("League name").fill(initial);
+  await button(page, "Create League").click();
+  await expect(heading(page, initial)).toBeVisible();
+  const peer = await page.context().newPage();
+  // Both pages must read the same durable snapshot before either starts an edit.
+  await expect(async () => {
+    await peer.goto(page.url());
+    await expect(heading(peer, initial)).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 12000 });
+  for (const tab of [page, peer]) await expect(button(tab, "Auto-simulate")).toHaveCount(4);
+  return peer;
+}
+
+async function rename(page: Page, to: string) {
+  await button(page, "Rename " + initial).click();
+  await page.getByRole("dialog").getByLabel("League name").fill(to);
+}
+
+async function finish(page: Page, i: number) {
+  const row = fixture(page, i);
+  await row.getByRole("button", { name: "Auto-simulate" }).click();
+  const result = row.getByRole("button", { name: /Box score/ });
+  await expect(result).toBeVisible({ timeout: 30000 });
+  return result.innerText();
+}
+
+test("two league tabs keep a rename and both separately simulated games on reload", async ({
+  page,
+}) => {
+  const peer = await openInTwoTabs(page);
+  await rename(page, "Aurora Cup");
+  await button(page, "Save name").click();
+  await expect(heading(page, "Aurora Cup")).toBeVisible();
+  const a = await finish(page, 0);
+  // The peer stays open throughout and submits a different day-one game.
+  const b = await finish(peer, 1);
+  await expect(async () => {
+    await page.reload();
+    await expect(fixture(page, 1).getByRole("button", { name: /Box score/ })).toHaveText(b, {
+      timeout: 1500,
+    });
+  }).toPass({ timeout: 12000 });
+  await peer.reload();
+  for (const tab of [page, peer]) {
+    await expect(heading(tab, "Aurora Cup")).toBeVisible();
+    await expect(fixture(tab, 0).getByRole("button", { name: /Box score/ })).toHaveText(a);
+    await expect(fixture(tab, 1).getByRole("button", { name: /Box score/ })).toHaveText(b);
+    await expect(button(tab, "Auto-simulate")).toHaveCount(2);
+    const played = await tab.locator(".season-standings tbody td:nth-child(3)").allTextContents();
+    expect(played.sort()).toEqual(["0", "0", "0", "0", "1", "1", "1", "1"]);
+    await expect(tab.getByRole("alert")).toHaveCount(0);
+  }
+});
+
+test("a stale rename cannot restore a season abandoned in another tab @accessibility", async ({
+  page,
+}) => {
+  const peer = await openInTwoTabs(page);
+  await rename(peer, "Late change");
+  await page.goto("/leagues");
+  await button(page, "Abandon season").click();
+  await button(page, "Abandon permanently").click();
+  await expect(heading(page, "Who takes the Cup?")).toBeVisible();
+  // Confirm the deletion reached storage before submitting the old form.
+  await page.reload();
+  await expect(heading(page, "Who takes the Cup?")).toBeVisible();
+  await button(peer, "Save name").focus();
+  await peer.keyboard.press("Enter");
+  await expect(peer.getByRole("alert")).toContainText(/removed|abandoned|reload/i);
+  await peer.reload();
+  await expect(heading(peer, "League unavailable")).toBeVisible();
+  await page.reload();
+  await expect(heading(page, "Who takes the Cup?")).toBeVisible();
+  await expect(button(page, "Continue")).toHaveCount(0);
+});
+
+test("a whole day of queued results cannot undo a rename saved in another tab", async ({
+  page,
+}) => {
+  const peer = await openInTwoTabs(page);
+  await rename(page, "Pacific Cup");
+  await button(page, "Save name").click();
+  await expect(heading(page, "Pacific Cup")).toBeVisible();
+  await button(peer, "Simulate today's games").click();
+  await expect(heading(peer, "Today · Day 2")).toBeVisible({ timeout: 60000 });
+  await expect(async () => {
+    await page.reload();
+    await expect(heading(page, "Today · Day 2")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 12000 });
+  await peer.reload();
+  for (const tab of [page, peer]) {
+    await expect(heading(tab, "Pacific Cup")).toBeVisible({ timeout: 5000 });
+    await expect(heading(tab, "Today · Day 2")).toBeVisible();
+    await button(tab, "Schedule").click();
+    await button(tab, "Previous day").click();
+    await expect(tab.getByRole("button", { name: /Box score/ })).toHaveCount(4);
+  }
+});
+
+test("a late watched final with a different goalie cannot replace a completed fixture or its career entry", async ({
+  page,
+}) => {
+  const peer = await openInTwoTabs(page);
+  // Choose a different starter before the other tab records the match. Even
+  // if the final scores tie across runs, the goalies’ ice time must differ.
+  await fixture(peer, 0).getByRole("button", { name: "Watch" }).click();
+  const selector = peer.getByRole("dialog").getByRole("combobox").first();
+  await expect(selector).toHaveValue("18");
+  await selector.selectOption("19");
+  await finish(page, 0);
+  await fixture(page, 0)
+    .getByRole("button", { name: /Box score/ })
+    .click();
+  await expect(page.locator("table")).toHaveCount(3);
+  const original = await page.locator("table").allTextContents();
+  await button(peer, "Drop the puck").click();
+  await peer.getByLabel("Game speed").selectOption("Instant");
+  await expect(heading(peer, "Final recap")).toBeVisible({ timeout: 30000 });
+  await expect(peer.getByRole("alert")).toContainText(/reload|different result/i);
+  await page.reload();
+  await expect(page.locator("table")).toHaveText(original);
+  await peer.goto("/stats");
+  const log = heading(peer, "Game log").locator("../..").getByRole("button");
+  await expect(log).toHaveCount(1);
+  await log.click();
+  await expect(peer.locator("table")).toHaveText(original);
+  await peer.goto("/saves");
+  await expect(peer.getByText("No saved games yet.")).toBeVisible({ timeout: 5000 });
+});

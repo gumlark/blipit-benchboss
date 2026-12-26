@@ -61,10 +61,11 @@ const buttons = [
   ["/help", "Help", BookOpen],
 ] as const;
 const Brand = () => <img alt="BlipIt Hockey Dynasty" width={158} height={45} src="/logo.svg" />;
-import { homeLeagues, progress } from "./homeLeagues";
+import { SeasonConflict, same } from "./synchronizedSeason";
+import { homeLeagues, progress, mostRecentChampion } from "./homeLeagues";
 function Home({
   music,
-  hasStats,
+  records,
   go,
   slots,
   seasons,
@@ -72,7 +73,7 @@ function Home({
 }: {
   go: Go;
   music: number;
-  hasStats: boolean;
+  records: Library["history"];
   slots: Slot[];
   seasons: Season[];
   launch: (g: Game, seasonId: string) => void;
@@ -89,7 +90,7 @@ function Home({
     };
   }, []);
   React.useEffect(() => score.current?.setVolume(music), [music]);
-  const lastSeason = seasons.find((s) => s.champion && s.teams.some((t) => t.id === s.champion));
+  const lastSeason = mostRecentChampion(seasons, records);
   const winner = lastSeason?.teams.find((t) => t.id === lastSeason.champion);
   return (
     <div className="stack home">
@@ -198,7 +199,7 @@ function Home({
                     active.length ? active.length + " in play" : "Seasons & playoffs",
                     "Rosters & uniforms",
                     slots.length ? slots.length + " on this device" : "Load saved games",
-                    hasStats ? "Records & leaders" : "After a full game",
+                    records.length ? "Records & leaders" : "After a full game",
                   ][i]
                 }
               </small>
@@ -397,11 +398,13 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
     }
   }
   const write = (id: string, value?: unknown) => {
-    store
-      .put(id, value)
-      .catch(() =>
-        warn("Could not save on this device. Free some space and try again before leaving."),
+    return store.put(id, value).catch((e: unknown) => {
+      warn(
+        e instanceof SeasonConflict
+          ? e.message
+          : "Could not save on this device. Free some space and try again before leaving.",
       );
+    });
   };
   const change = (next: Partial<Library>) => {
     Object.assign(store.data, next);
@@ -428,18 +431,31 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
     change({ teams });
     write("teams", teams);
   };
-  const saveSeason = (s: Season) => {
-    change({ seasons: [s, ...store.data.seasons.filter((x) => x.id !== s.id)] });
-    write("season:" + s.id, s);
+  const saveSeason = async (s: Season) => {
+    const saved = await write("season:" + s.id, s);
+    if (!saved) return;
+    change({ seasons: [saved, ...store.data.seasons.filter((x) => x.id !== saved.id)] });
+    return saved;
   };
-  const remove = (id: string) => {
-    change({ slots: store.data.slots.filter((x) => x.game.id !== id) });
-    write("slot:" + id);
+  const remove = async (id: string) => {
+    try {
+      await store.put("slot:" + id);
+      change({ slots: store.data.slots.filter((x) => x.game.id !== id) });
+    } catch {
+      warn("Could not delete this saved game. Please try again.");
+    }
   };
-  const save = (slot: Slot) => {
+  const save = (slot: Slot, explicit = false) => {
     slot.time = Date.now();
     change({ slots: [slot, ...store.data.slots.filter((x) => x.game.id !== slot.game.id)] });
-    write("slot:" + slot.game.id, slot);
+    return store.put("slot:" + slot.game.id, slot).then(
+      () => true,
+      () => {
+        if (!explicit)
+          warn("Could not save on this device. Free some space and try again before leaving.");
+        return false;
+      },
+    );
   };
   const record = (box: Box, teams: [Team, Team], seasonId: string) => {
     const entry = { box, teams, seasonId };
@@ -500,12 +516,22 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
         settings={settings}
         show={show}
         records={data.history}
-        done={(b) => {
+        done={async (b) => {
           finish(active);
           const s = store.data.seasons.find((x) => x.id === active.seasonId);
-          if (s) saveSeason(finalize(s, b));
+          if (active.seasonId) {
+            if (!s) {
+              warn("This league is no longer available. Reload to see your saved leagues.");
+              return;
+            }
+            const saved = await saveSeason(finalize(s, b));
+            if (!saved) return;
+            if (!same(saved.games.find((f) => f.id === b.id)?.box, b)) {
+              warn("Another result is saved for this game. Reload to see the saved season.");
+              return;
+            }
+          } else save(active);
           record(b, active.game.teams, active.seasonId);
-          if (!s) save(active);
         }}
         rematch={() => {
           setRematch(active.game);
@@ -539,10 +565,14 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
         seasons={data.seasons}
         go={go}
         save={saveSeason}
-        remove={(id) => {
-          data.slots.filter((x) => x.seasonId === id).forEach((x) => remove(x.game.id));
-          change({ seasons: data.seasons.filter((s) => s.id !== id) });
-          write("season:" + id);
+        remove={async (id) => {
+          try {
+            await store.put("season:" + id);
+            store.data.slots.filter((x) => x.seasonId === id).forEach((x) => remove(x.game.id));
+            change({ seasons: store.data.seasons.filter((s) => s.id !== id) });
+          } catch {
+            warn("Could not remove this season from this device. Please try again.");
+          }
         }}
         addTeams={(ts) =>
           saveTeams([...ts, ...store.data.teams.filter((t) => !ts.some((x) => x.id === t.id))])
@@ -630,7 +660,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
       <Home
         {...{ go, launch }}
         music={prefs.audio.music}
-        hasStats={data.history.length > 0}
+        records={data.history}
         seasons={data.seasons}
         slots={data.slots}
       />

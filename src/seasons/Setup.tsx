@@ -192,7 +192,9 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     }
     move(next);
   };
-  const finish = () => {
+  const [creating, setCreating] = React.useState(false);
+  const finish = async () => {
+    if (creating) return;
     const issue = errors();
     if (issue) {
       fail(issue);
@@ -202,6 +204,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
       fail("Name your league.");
       return;
     }
+    setCreating(true);
     try {
       const s = createSeason({
         id: identifier(),
@@ -218,11 +221,13 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
         (t) => !teams.some((a) => a.id === t.id) || draft.autoFill.includes(t.id),
       );
       if (updates.length) addTeams(updates);
-      save(s);
+      if (!(await save(s))) return;
       clear();
       go(root(s));
     } catch (e) {
       fail(errorText(e));
+    } finally {
+      setCreating(false);
     }
   };
   const switchClub = (a: number, b: number) => {
@@ -493,7 +498,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             Next
           </button>
         ) : (
-          <button className="primary" onClick={finish}>
+          <button className="primary" disabled={creating} onClick={finish}>
             Create League
           </button>
         )}

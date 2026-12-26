@@ -12,6 +12,7 @@ import {
 } from "@blipit/league";
 import { validApproach, type Game, type Coach, type Penalty } from "@blipit/engine";
 import { defaultAudio, type AudioSettings } from "@blipit/broadcast";
+import { same, SeasonConflict, syncSeason } from "./synchronizedSeason";
 import { readViewing, type Viewing } from "./viewing";
 export type Slot = { game: Game; label: string; seasonId: string; time: number };
 export type RecordGame = { box: Box; teams: [Team, Team]; seasonId: string };
@@ -496,6 +497,7 @@ export async function openStore(name = "blipiticev1") {
   // Keep unreadable rows in place. Do not let a later autosave or initial team
   // generation replace data the current build could not understand.
   const protectedIds = new Set<string>();
+  const seasonRows: { entry: Season; time: number }[] = [];
   const records: { entry: RecordGame; time: number }[] = [];
   try {
     await db.addCollections({
@@ -525,7 +527,7 @@ export async function openStore(name = "blipiticev1") {
             data.slots.push(item.data);
             break;
           case "season":
-            data.seasons.push(item.data);
+            seasonRows.push({ entry: item.data, time: row.toJSON(true)._meta.lwt });
             break;
           case "record":
             // Completed games are written once, in sequence. RxDB timestamps
@@ -547,7 +549,19 @@ export async function openStore(name = "blipiticev1") {
   }
   data.slots.sort((a, b) => b.time - a.time);
   data.history = records.sort((a, b) => b.time - a.time).map((r) => r.entry);
-  let pending = Promise.resolve();
+  data.seasons = seasonRows.sort((a, b) => b.time - a.time).map((r) => r.entry);
+  // Keep a separate baseline from the optimistic library in the current tab.
+  // Retain it after removal so a late worker result cannot reinsert a season.
+  const prior = new Map(data.seasons.map((s) => [s.id, s]));
+  // Autosaves from a second tab can arrive after the final or abandonment.
+  // Ignore those stale slots on load without deleting potentially recoverable data.
+  data.slots = data.slots.filter(
+    (slot) =>
+      !slot.seasonId ||
+      prior.get(slot.seasonId)?.games.some((f) => f.id === slot.game.id && !f.box),
+  );
+  const accepted = new Map(prior);
+  let pending: Promise<Season | undefined> = Promise.resolve(undefined);
   async function put(id: string, value?: unknown) {
     if (protectedIds.has(id))
       throw Error("Cannot overwrite a record from an incompatible version.");
@@ -556,12 +570,52 @@ export async function openStore(name = "blipiticev1") {
     // Serialize before joining the write queue. Simulation ticks may mutate the
     // caller's object while IndexedDB finishes a preceding request.
     const row = value === undefined ? undefined : { id, v: 1, value: JSON.stringify(value) };
-    if (row) readRow(row);
+    const entry = row && readRow(row);
     pending = pending
       .catch(() => {})
       .then(async () => {
-        if (row) await db.items.incrementalUpsert(row);
-        else await db.items.findOne(id).remove();
+        if (!row) {
+          await db.items.findOne(id).remove();
+          if (id.startsWith("season:")) accepted.delete(id.slice(7));
+          return;
+        }
+        if (entry?.kind === "season") {
+          const proposed = entry.data;
+          const saved = await syncSeason(
+            db.items,
+            prior.get(proposed.id),
+            proposed,
+            (r) => decode(r) as Season,
+          );
+          accepted.set(saved.id, saved);
+          prior.set(saved.id, saved);
+          return saved;
+        }
+        if (entry?.kind === "record") {
+          const { box, seasonId } = entry.data;
+          if (seasonId && prior.has(seasonId)) {
+            const result = accepted.get(seasonId)?.games.find((g) => g.id === box.id)?.box;
+            if (!same(result, box))
+              throw new SeasonConflict("This result doesn't match the saved schedule.");
+          }
+          // A second tab recording the same final must not rewrite its
+          // completion timestamp, or substitute a different score sheet.
+          try {
+            await db.items.insert(row);
+          } catch (cause) {
+            const winner = await db.items.findOne(id).exec();
+            if (!winner) throw cause;
+            const found = readRow(winner);
+            if (
+              found.kind !== "record" ||
+              found.data.seasonId !== seasonId ||
+              !same(found.data.box, box)
+            )
+              throw new SeasonConflict("A different result is already in career history.");
+          }
+          return;
+        }
+        await db.items.incrementalUpsert(row);
       });
     return pending;
   }

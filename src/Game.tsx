@@ -51,7 +51,7 @@ type Props = {
   prefs: Prefs;
   update: (p: Partial<Prefs>) => void;
   go: (path: string) => void;
-  save: (slot: Slot) => void;
+  save: (slot: Slot, explicit?: boolean) => Promise<boolean>;
   done: (b: Box) => void;
   rematch: () => void;
   records: RecordGame[];
@@ -97,6 +97,8 @@ export function Match({
   const [paused, pause] = React.useState(false),
     [popup, open] = React.useState(""),
     [notice, warn] = React.useState(""),
+    [saving, setSaving] = React.useState(false),
+    [saveError, setSaveError] = React.useState(""),
     [label, rename] = React.useState(slot.label);
   const [liveCamera, setLiveCamera] = React.useState(() =>
       restoreCamera(p, cameraChoices(g.teams)),
@@ -852,17 +854,37 @@ export function Match({
           ) : popup === "Manager Mode" ? (
             <Bench g={g} season={!!slot.seasonId} prefs={p} update={update} changed={change} />
           ) : (
-            <SaveName
-              value={label}
-              change={rename}
-              save={(name) => {
-                slot.label = name;
-                change();
-                open("");
-                warn("Saved on this device.");
-              }}
-              load={() => go("/saves")}
-            />
+            <>
+              <SaveName
+                value={label}
+                change={rename}
+                busy={saving}
+                save={async (name) => {
+                  const previous = slot.label;
+                  slot.label = name;
+                  setSaveError("");
+                  warn("");
+                  setSaving(true);
+                  const written = await save(slot, true);
+                  setSaving(false);
+                  if (!written) {
+                    slot.label = previous;
+                    setSaveError(
+                      "Save failed. Free some space and try again. Your name is still here.",
+                    );
+                    return;
+                  }
+                  open((current) => (current === "Save game" ? "" : current));
+                  warn("Saved on this device.");
+                }}
+                load={() => go("/saves")}
+              />
+              {saveError && (
+                <p role="alert" className="danger">
+                  {saveError}
+                </p>
+              )}
+            </>
           )}
         </Dialog>
       )}
