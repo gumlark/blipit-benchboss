@@ -25,3 +25,10 @@ Node 24.24.0 with pinned Yarn install, node node_modules/vitest/vitest.mjs run (
 - Verified GitHub account attribution for 7efb9ba, direct push through 6d16be0 and the disabled deployment rule. No automatic deployment appeared on that push.
 - Integrated ef2a05a through 3522f59 for clash-safe kits, 30 faces, full-body rigs, suited bench staff, seated fans, skater and goalie helmets, editor details, goalie decision logic, calls and records. e9aa401 relieves overdue skaters. 5f8e92b adapts the league-led launch of Legends PR 584. 6d16be0 keeps saved units on replay and the result hidden.
 - Node 24 with yarn typecheck, yarn lint, yarn test (218 passed) and yarn build. Browser checks use the pinned Playwright container. Current assignments in swarm-status.md cover compact division editing, league cards, rendering cost, real-time motion, regression checks and accessibility. Recheck desktop and phone on exact pushed revision before publishing.
+
+## December 25, 21:35 Eastern
+
+- bcfc303 is on main. Last known ready production release is 7efb9ba. Subsequent pushes through bcfc303 did not trigger a new Vercel deployment.
+- Integrated the Legends-style player card over saved league rosters, club editor save failures and keyboard navigation, mobile header and footer, and the in-game TV settings and coaching panels. AppHeader now provides a deterministic server media fallback for consumers. The desktop player journey had two Career stats buttons and now exercises the player link explicitly.
+- In 260 matched games, away versus home breakaway attempts were 512 to 265. Reversing the move order flipped them to 250 to 543. Reading positions before anyone glides gave 591 to 570. Check the tuned threshold and resolve shot contacts in order of flight, then repeat on unseen seeds.
+- See sibling-parity.md, swarm-status.md and deployments.md. Next review the net, broadcast angles, real gameplay home art and browser histories before the next manual release.
