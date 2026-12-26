@@ -15,3 +15,7 @@ Verified [live site](https://blipit-ice.vercel.app) in Chromium at 1360 × 880 a
 ## 2026-12-25, Git guard check
 
 The CLI still listed 65ddbcb as the latest ready deployment after pushes through 69217de and be56704. No additional deployment appeared. GitHub CI succeeded for both.
+
+## 2026-12-25, manual Git deployment blocked
+
+The push through 0f89913 passed both check and browser jobs in run 51877477529. No automatic build appeared. At 20:32 Eastern the owner manually requested a Git build. Vercel blocked dpl_8qTG19veSihpbrPbZ5C5YY1g1B3Y before a build because the public feedback address was unlinked to GitHub. Production still served 65ddbcb. Reinstated the authenticated account for new commits using its private GitHub address. Retained git.deploymentEnabled false. Removed the blanket exit-zero build command to allow owner-requested Git builds. Verify the next push and deployment independently.

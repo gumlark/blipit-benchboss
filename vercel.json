@@ -1,7 +1,6 @@
 {
   "version": 2,
   "framework": "vite",
-  "ignoreCommand": "exit 0",
   "installCommand": "node .yarn/releases/yarn-4.19.0.cjs install --immutable",
   "buildCommand": "node .yarn/releases/yarn-4.19.0.cjs build",
   "outputDirectory": "dist",
