@@ -19,3 +19,10 @@ Earlier bounded reviews used Qwen and Gemma. Direct tests supersede model sugges
 - **/root/parity** compared live Legends settings and reviewed the workflow code. The review identified stale cleanup and CI concurrency risks. The lead added scheduled cleanup, branch ownership checks, run-specific push groups and exact source and version verification.
 
 No game interface changed. Desktop and mobile accessibility jobs remain required. Public DNS and the first real production release are separate from local verification.
+
+## December 26, public repository and delivery verification
+
+- **/root** owns the public repository, protected branches, staging and release verification. Published the reviewed history, archived the original privately and verified the staging commit after [PR #1](https://github.com/gumlark/blipit-dynasty/pull/1). The production job skipped. Next check the preview label and cleanup on a separate PR.
+- **/root/arena** reviewed the delivery scripts and identified the dependency on a trusted main checkout. Verify the deployed source stamp and alias for each labeled update.
+- **/root/booth** reviewed the Git connection change and registrar transition. The project kept its production deployment. Verify public DNS independently of alias assignment.
+- **/root/parity** audited the previous history before publication. Sensitive history was excluded. The lead checked the rewritten objects and ran secret scanning. A separate review covers repository links and handoff notes.
