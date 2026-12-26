@@ -93,6 +93,8 @@ export function Settings({
     [note, set] = React.useState("");
   return (
     <div className="stack ice-settings" data-testid="broadcast-settings">
+      <h3>Sound</h3>
+      <SoundControls audio={a} change={(audio) => update({ audio })} />
       <h3>Commentary</h3>
       <p className="muted">Jules &amp; Mara · Two synthetic voices.</p>
       <Pick
@@ -159,9 +161,6 @@ export function Settings({
       >
         {p.alerts ? "Disable" : "Enable"} decision alerts
       </button>
-      <h3>Sound</h3>
-      <SoundControls audio={a} change={(audio) => update({ audio })} />
-
       <h3>Picture</h3>
       <Pick
         label="Graphics quality"

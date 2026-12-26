@@ -2,9 +2,9 @@ import type { Prefs } from "./store";
 
 export const channels = [
   ["voice", "Voice"],
+  ["music", "Music"],
   ["crowd", "Crowd"],
   ["effects", "Ice sounds", "Ice sounds and effects volume"],
-  ["music", "Music"],
   ["pa", "Arena PA"],
   ["chime", "Alerts", "Alerts and chime volume"],
 ] as const;
