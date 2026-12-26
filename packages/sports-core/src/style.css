@@ -122,6 +122,137 @@ button svg,
 .team-badge svg {
   flex-shrink: 0;
 }
+.sports-header {
+  background: #05101fdf;
+  border-bottom: 1px solid var(--line);
+}
+.sports-bar {
+  display: flex;
+  align-items: center;
+  width: min(1220px, 94%);
+  min-height: 75px;
+  margin: auto;
+  gap: 1rem;
+}
+.sports-header button {
+  min-height: 44px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  font-size: 0.9rem;
+}
+.sports-header .sports-brand {
+  flex: none;
+  padding: 0;
+}
+.sports-header .sports-brand[aria-current],
+.sports-header .sports-brand:hover:enabled {
+  background: transparent;
+}
+.sports-brand > img,
+.sports-brand > svg {
+  display: block;
+  width: clamp(132px, 14vw, 158px);
+  height: auto;
+}
+.sports-header .sports-nav {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+.sports-nav > button {
+  min-width: 40px;
+  padding: 0.5rem 0.8rem;
+}
+.sports-nav > button[aria-current],
+.sports-nav > button[data-selected="true"],
+.sports-nav > button[aria-expanded="true"] {
+  color: var(--accent);
+  background: #123850;
+}
+.sports-nav button .sports-nav-label {
+  display: block;
+  min-width: 0;
+}
+.sports-nav > button .sports-nav-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sports-nav > .sports-settings,
+.sports-nav[data-compact="true"] > button {
+  width: 44px;
+  padding: 0.4rem;
+}
+.sports-nav[data-compact="true"] {
+  gap: 0;
+}
+.sports-nav[data-compact="true"] > button .sports-nav-label {
+  display: none;
+}
+.sports-overflow {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  width: min(226px, calc(100vw - 32px));
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 14px 45px #01091289;
+  padding: 0.55rem;
+}
+.sports-overflow button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+@media (max-width: 680px) {
+  .sports-bar {
+    min-height: 62px;
+    gap: 4px;
+  }
+  .sports-brand > img,
+  .sports-brand > svg {
+    width: 94px;
+  }
+}
+.sports-volume {
+  display: grid;
+  align-items: center;
+  grid-template-columns: min(8.8rem, 43%) minmax(0, 1fr) 3.1rem;
+  gap: clamp(0.35rem, 2vw, 0.9rem);
+}
+.sports-volume > button {
+  font-size: 0.9rem;
+  padding: 0.55rem 0.35rem;
+  gap: 0.4rem;
+  min-height: 44px;
+}
+.sports-volume > button[data-muted="true"] {
+  background: transparent;
+  color: var(--muted);
+}
+.sports-volume > input {
+  padding: 0;
+  margin: 0;
+  min-height: 44px;
+}
+.sports-volume > span {
+  text-align: right;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.sports-save > button,
+.sports-save input {
+  min-height: 44px;
+}
 button:hover:enabled,
 button[aria-pressed="true"],
 button[aria-current] {
@@ -288,8 +419,44 @@ summary::marker {
     scroll-behavior: auto !important;
   }
 }
-.studio-intro{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;margin:0;padding:0;background:#fff0dc;transition:opacity .25s}
-.studio-intro[data-leaving=true]{opacity:0}
-.studio-intro button,.studio-intro button:enabled:hover,.studio-intro canvas{display:block;background:none;width:100%;height:100%;border:0;padding:0;outline:0}
-.studio-intro span{position:absolute;bottom:calc(2rem + env(safe-area-inset-bottom,0px));background:#fff0dc;color:#23395b;left:50%;transform:translateX(-50%);border-radius:50px;padding:.3rem 1rem}
-.studio-intro button:focus-visible span{outline:2px solid #23395b}
+.studio-intro {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  background: #fff0dc;
+  transition: opacity 0.25s;
+}
+.studio-intro[data-leaving="true"] {
+  opacity: 0;
+}
+.studio-intro button,
+.studio-intro button:enabled:hover,
+.studio-intro canvas {
+  display: block;
+  background: none;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  outline: 0;
+}
+.studio-intro span {
+  position: absolute;
+  bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+  background: #fff0dc;
+  color: #23395b;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50px;
+  padding: 0.3rem 1rem;
+}
+.studio-intro button:focus-visible span {
+  outline: 2px solid #23395b;
+}

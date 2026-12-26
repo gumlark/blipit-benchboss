@@ -2,10 +2,81 @@
 import * as React from "react";
 import { fnv1a } from "@blipit/sports-core/hash";
 import { clock, Tape } from "@blipit/sports-core/playback";
-import { Dialog, Order, Pick, Steps, Table, TeamBadge, Toggle } from "@blipit/sports-core/ui";
+import {
+  AppHeader,
+  Dialog,
+  Order,
+  Pick,
+  SaveName,
+  Steps,
+  Table,
+  TeamBadge,
+  Toggle,
+  VolumeRow,
+} from "@blipit/sports-core/ui";
 import "@blipit/sports-core/style";
 
 export type Split = Readonly<{ runner: string; elapsed: number }>;
+
+function FinishFlag({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
+      <path fill="currentColor" d="M3 2h14l-4 4 4 4H5v8H3z" />
+    </svg>
+  );
+}
+const sections = [
+  ["/meets", "Meets", FinishFlag],
+  ["/runners", "Runners", FinishFlag],
+  ["/results", "Results", FinishFlag],
+  ["/standings", "Standings", FinishFlag],
+  ["/records", "Records", FinishFlag],
+] as const;
+
+export function RelayHeader({
+  path,
+  go,
+  settings,
+}: {
+  path: string;
+  go: (route: string) => void;
+  settings: () => void;
+}) {
+  return (
+    <AppHeader
+      path={path}
+      go={go}
+      items={sections}
+      settings={{ open: settings, icon: <FinishFlag size={20} /> }}
+      brand={
+        <svg viewBox="0 0 158 42" aria-hidden="true">
+          <text x="1" y="32" fill="white" fontSize="29" fontWeight="bold">
+            Relay
+          </text>
+        </svg>
+      }
+    />
+  );
+}
+
+export function RelayPanel({
+  initial,
+  save,
+  load,
+}: {
+  initial: string;
+  save: (name: string) => void;
+  load: () => void;
+}) {
+  const [name, rename] = React.useState(initial);
+  const [volume, change] = React.useState(0.37);
+  return (
+    <div className="stack">
+      <VolumeRow label="Announcer" value={volume} change={change} />
+      <SaveName value={name} change={rename} save={save} load={load} />
+    </div>
+  );
+}
 export function meet() {
   const tape = new Tape<Split>(2);
   const times: Split[] = [];

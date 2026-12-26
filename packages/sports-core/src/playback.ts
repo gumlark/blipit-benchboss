@@ -27,3 +27,6 @@ export const keyAction = (e: KeyboardEvent) => {
     return "";
   return e.key.toLowerCase();
 };
+
+export {useIdleControls} from "./useIdleControls"
+export {useOutOfSight} from "./useOutOfSight"

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { crestPath } from "./crests";
 export { useMediaQuery } from "./media";
+export { AppHeader, SaveName, VolumeRow } from "./controls";
 type Content = { children: React.ReactNode };
 // Adapted from Legends ModalShell, native dialog maintains focus and keyboard escape.
 export function Dialog({
@@ -204,7 +205,8 @@ export function Order<T>({
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            const text=e.dataTransfer.getData("text/plain");if(/^\d+$/.test(text)&&Number(text)<items.length)move(Number(text),i);
+            const text = e.dataTransfer.getData("text/plain");
+            if (/^\d+$/.test(text) && Number(text) < items.length) move(Number(text), i);
             set(-1);
           }}
           aria-pressed={picked === i}

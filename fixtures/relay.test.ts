@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { meet, MeetSheet, commentator, medalStand } from "./relay";
+import { meet, MeetSheet, commentator, medalStand, RelayHeader, RelayPanel } from "./relay";
 import { findClips, type VoiceManifest } from "@blipit/sports-core/sound";
 import { FrameGovernor } from "@blipit/sports-core/stage";
 import StudioIntro from "@blipit/sports-core/studio";
@@ -11,6 +11,38 @@ const second = { runner: "Ben", elapsed: 83 };
 const last = { runner: "Ruth", elapsed: 124 };
 
 describe("relay meet consuming only public sports-core paths", () => {
+  it.each([
+    ["/", "Home"],
+    ["/runners/rosa", "Runners"],
+    ["/standings", "Standings"],
+  ])("identifies the current navigation section for %s", (path, label) => {
+    const header = renderToStaticMarkup(
+      createElement(RelayHeader, { path, go: vi.fn(), settings: vi.fn() }),
+    );
+    expect(header).toContain('aria-label="Main navigation"');
+    expect(header).toContain('aria-label="Settings"');
+    expect(header.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(header).toMatch(
+      new RegExp('<button[^>]+aria-label="' + label + '"[^>]*aria-current="page"'),
+    );
+  });
+  it("does not highlight a section on a similar route", () => {
+    const header = renderToStaticMarkup(
+      createElement(RelayHeader, { path: "/runners-up", go: vi.fn(), settings: vi.fn() }),
+    );
+    expect(header).not.toContain("aria-current");
+  });
+  it("exposes the actual volume and requires a nonblank save name", () => {
+    const sheet = (initial: string) =>
+      renderToStaticMarkup(createElement(RelayPanel, { initial, save: vi.fn(), load: vi.fn() }));
+    const blank = sheet("  ");
+    expect(blank).toContain('aria-label="Mute Announcer"');
+    expect(blank).toContain('aria-label="Announcer volume"');
+    expect(blank).toContain('aria-valuetext="37%"');
+    expect(blank).toMatch(/type="submit"[^>]*disabled/);
+    expect(blank).toContain("Load saved game");
+    expect(sheet("North meet")).not.toMatch(/type="submit"[^>]*disabled/);
+  });
   it("renders the meet sheet with an accessible order, clock and crest", () => {
     const sheet = renderToStaticMarkup(createElement(MeetSheet, { times: [first, second] }));
     for (const token of [
