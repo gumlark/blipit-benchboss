@@ -13,6 +13,18 @@ test(
       await control.focus();
       await page.keyboard.press("Enter");
     };
+    // Count actual WebGL draws without replacing the renderer or its controls.
+    await page.addInitScript(() => {
+      const proto = WebGL2RenderingContext.prototype;
+      const clear = proto.clear;
+      proto.clear = function (mask: number) {
+        if (this.canvas instanceof HTMLCanvasElement) {
+          const node = this.canvas;
+          node.dataset.draws = String(Number(node.dataset.draws ?? 0) + 1);
+        }
+        return clear.call(this, mask);
+      };
+    });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("skate110");
@@ -46,8 +58,15 @@ test(
     await expect(canvas).toHaveAccessibleDescription(/Arrow keys pan.*Shift.*zoom.*Home/);
     await expect(canvas).toHaveAccessibleName("Rink · Free");
     await canvas.focus();
+    const draws = () => canvas.evaluate((el) => Number(el.dataset.draws ?? 0));
+    const before = await draws();
     for (const key of ["ArrowDown", "Shift+ArrowRight", "=", "-", "Home"])
       await page.keyboard.press(key);
+    await expect.poll(draws).toBeGreaterThan(before);
+    const shift = await draws();
+    await canvas.hover({ position: { x: 60, y: 110 } });
+    await page.mouse.wheel(0, -120);
+    await expect.poll(draws).toBeGreaterThan(shift);
     await choose("Seat · goal");
     await expect(canvas).toHaveAccessibleName(/Stands.*arrow keys/);
     await expect(canvas).not.toHaveAttribute("aria-description");

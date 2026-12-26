@@ -152,7 +152,7 @@ export function Telecast({
   const overlay = React.useRef<HTMLDivElement>(null);
   const [focus, keep] = React.useState(false);
   const [expanded, expand] = React.useState(false);
-  const { idle } = useIdleControls(overlay, {
+  const { idle, dismissed } = useIdleControls(overlay, {
     held: paused || over || replay || focus,
     locked: locked || !!decision || !!menu.panel,
     tapEndsReplay: automatic,
@@ -196,6 +196,7 @@ export function Telecast({
       className="telecast"
       ref={overlay}
       data-idle={idle && !focus}
+      data-dismissed={dismissed}
       data-testid="broadcast-overlay"
       data-panel={menu.panel ?? undefined}
       onFocusCapture={(e) => {

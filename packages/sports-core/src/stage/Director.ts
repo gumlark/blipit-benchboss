@@ -74,6 +74,7 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
   private station?: string;
   private attention: "play" | "screen" | "manual" = "play";
   private watchingScreen = false;
+  private recenter = false;
   private notifySeat(next: "play" | "screen" | "manual") {
     this.attention = next;
     this.canvas.setAttribute("data-seat-look", next);
@@ -105,7 +106,10 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
   ) {}
   private reset = () => {
     this.watchingScreen = false;
-    if (this.seat) this.notifySeat("play");
+    if (this.seat) {
+      this.recenter = true;
+      this.notifySeat("play");
+    }
     this.zoom = 1;
     this.yaw = 0;
     this.pitch = 0;
@@ -118,7 +122,7 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
     this.reset();
     if (program.kind === "free") {
       this.camera.near = 1;
-      this.free = new FreeCamera(this.camera, this.canvas, program.home);
+      this.free = new FreeCamera(this.camera, this.canvas, program.home, this.invalidate);
     } else if (program.kind === "seat") {
       this.seat = new LookControls(
         this.canvas,
@@ -166,7 +170,9 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
     const onScreen = program.kind === "seat" && this.watchingScreen;
     const v =
       (onScreen && this.adapter.seatScreen?.(station, frame, camera.aspect)) || program.shot;
-    const cut = fresh || change || program.kind === "subject" || program.kind === "insert";
+    const cut =
+      fresh || change || this.recenter || program.kind === "subject" || program.kind === "insert";
+    this.recenter = false;
     const speed = cut ? 1 : 1 - Math.exp(-Math.max(0, seconds) * 6.2);
     camera.position.lerp(this.desired.set(...v.eye), speed);
     const held = program.kind === "seat" && this.attention === "manual";

@@ -25,6 +25,7 @@ export class FreeCamera {
     private readonly camera: PerspectiveCamera,
     private readonly canvas: HTMLCanvasElement,
     private readonly home: FreeView,
+    private readonly invalidate?: () => void,
   ) {
     this.touchAction = canvas.style.touchAction;
     this.controls = new OrbitControls(camera, canvas);
@@ -38,11 +39,19 @@ export class FreeCamera {
     this.tabIndex = canvas.tabIndex;
     canvas.tabIndex = 0;
     this.controls.listenToKeyEvents(canvas);
+    this.controls.addEventListener("change", this.redraw);
     canvas.addEventListener("pointerdown", this.handleDown);
     canvas.addEventListener("pointerup", this.handleUp);
     canvas.addEventListener("keydown", this.handleKey);
     this.reset();
   }
+
+  // OrbitControls emits change during keyboard, wheel, touch and pointer
+  // input, and during update() while inertia is settling. Defer the dirty
+  // flag until the current renderer pass has cleared its own invalidation.
+  private redraw = () => {
+    if (this.invalidate) queueMicrotask(this.invalidate);
+  };
 
   reset(): void {
     this.camera.position.set(...this.home.position);
@@ -87,6 +96,7 @@ export class FreeCamera {
   };
 
   dispose(): void {
+    this.controls.removeEventListener("change", this.redraw);
     this.controls.dispose();
     this.canvas.tabIndex = this.tabIndex;
     if (this.canvas.getAttribute("aria-description") === HELP) {

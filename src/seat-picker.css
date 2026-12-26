@@ -121,8 +121,21 @@
 .telecast:has(.seat-bar) .tv-lower {
   bottom: calc(var(--foot) + 58px);
 }
-.telecast[data-idle="true"]:has(.seat-bar[data-attention="play"]) .tv-lower {
+.telecast[data-idle="true"]:is([data-dismissed="true"], :has(.seat-bar[data-attention="play"]))
+  .tv-lower {
   bottom: var(--inset);
+}
+/* Keep the way back to the puck visible after the timer expires. A viewer
+   who taps the picture still gets an unobstructed view until the next input. */
+.telecast[data-idle="true"][data-dismissed="false"]:has(.seat-bar:not([data-attention="play"]))
+  .broadcast-controls {
+  opacity: 1;
+}
+.telecast[data-idle="true"] .broadcast-controls:has(.seat-bar) .transport {
+  opacity: 0;
+}
+.telecast[data-idle="true"][data-dismissed="false"] .seat-bar:not([data-attention="play"]) button {
+  pointer-events: auto;
 }
 @container (max-width:740px) {
   .telecast .seat-bar button {

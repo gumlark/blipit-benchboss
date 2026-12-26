@@ -332,6 +332,7 @@
   min-width: 0;
   min-height: 44px;
 }
+.telecast:has(.bench-choice:not([hidden])) .watermark,
 .telecast[data-panel] :is(.watermark, .tv-lower) {
   display: none;
 }

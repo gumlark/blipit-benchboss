@@ -13,7 +13,8 @@ import {
 
 test("each seat resolves to a unique viewing position and the original camera order is intact", () => {
   expect(cameras[cameras.indexOf("Free") + 1]).toBe("Seat · center");
-  expect(cameras.at(-1)).toBe("Crease");
+  expect(cameras.indexOf("Crease")).toBe(cameras.indexOf("Seat H · end · row 12") + 1);
+  expect(cameras.filter((name) => name.startsWith("Seat "))).toEqual([...seats.keys()]);
   for (const [name, eye] of seats) expect(seatEye(name)).toEqual(eye);
   const places = new Set<string>();
   for (const section of Object.keys(seatSections) as SeatChoice["section"][]) {
@@ -94,6 +95,20 @@ test(
     await activate("Return to Director");
     await expect(rink).toHaveAccessibleName("Rink · Director");
     await expect(button("Resume")).toBeVisible();
+    // Leave the puck and let the controls time out during a real game.
+    // The way back remains operable until the viewer explicitly hides it.
+    await activate("More");
+    await page.getByLabel("Watch from").selectOption("seat");
+    await activate("Close seat map");
+    await button("Big screen").click();
+    await button("Resume").click();
+    const overlay = page.getByTestId("broadcast-overlay");
+    await expect(overlay).toHaveAttribute("data-idle", "true", { timeout: 25000 });
+    await expect(button("Watch the play")).toHaveCSS("pointer-events", "auto");
+    await expect(page.getByTestId("broadcast-transport")).toHaveCSS("opacity", "0");
+    await button("Watch the play").click();
+    await expect(rink).toHaveAttribute("data-seat-look", "play");
+    await activate("Pause");
     expect(errors).toEqual([]);
   },
 );
