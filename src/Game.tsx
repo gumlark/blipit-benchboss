@@ -34,20 +34,33 @@ const tv=p.view==='3D',radio=p.view==='Radio',mode=tv?p.pace:p.speed,instant=mod
 const reduced=useMediaQuery('(prefers-reduced-motion: reduce)')||p.reduced
 const blocked=paused||!!popup||settings||hidden&&!radio&&!pip
 const change=()=>{setFrame(frame(g));save(slot)}
-const live=()=>{showClips([]);seek(0)}
-const replayFrames=(frames:Frame[])=>{if(frames.length){showClips(frames.slice());seek(0);pause(false)}}
+const pausedBeforeReplay=React.useRef(false)
+const live=()=>{if(replay)pause(pausedBeforeReplay.current);showClips([]);seek(0)}
+const replayFrames=(frames:Frame[])=>{if(frames.length){if(!replay)pausedBeforeReplay.current=paused;showClips(frames.slice());seek(0);pause(false)}}
 const nextCamera=()=>cam(cameras[(cameras.indexOf(camera)+1)%cameras.length])
 const onFail=React.useCallback((msg:string)=>{warn('3D unavailable. '+msg);update({view:'Classic'})},[update])
 const full=()=>{if(document.fullscreenElement)void document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>warn('Fullscreen is unavailable on this device.'))}
+const floatingVideo=React.useRef<HTMLVideoElement|null>(null)
+const releaseVideo=React.useCallback(()=>{
+ const video=floatingVideo.current
+ if(!video)return
+ floatingVideo.current=null
+ video.onleavepictureinpicture=null
+ if(document.pictureInPictureElement===video)void document.exitPictureInPicture().catch(()=>{})
+ const stream=video.srcObject as MediaStream|null
+ stream?.getTracks().forEach(t=>t.stop())
+ video.srcObject=null
+},[])
+React.useEffect(()=>{if(!tv){releaseVideo();pop(false)}return releaseVideo},[tv,releaseVideo])
 const float=async()=>{
 try{if(document.pictureInPictureElement){await document.exitPictureInPicture();return}
 const canvas=screen.current?.querySelector('canvas')
 if(!canvas||!document.pictureInPictureEnabled)throw Error()
 const video=document.createElement('video'),stream=canvas.captureStream(30)
-video.srcObject=stream;video.muted=true;video.playsInline=true
-video.onleavepictureinpicture=()=>{pop(false);stream.getTracks().forEach(t=>t.stop())}
-await video.play();await video.requestPictureInPicture();pop(true)
-}catch{warn('Picture-in-Picture needs a supported browser and an active 3D picture.')}}
+floatingVideo.current=video;video.srcObject=stream;video.muted=true;video.playsInline=true
+video.onleavepictureinpicture=()=>{pop(false);releaseVideo()}
+await video.play();if(video!==floatingVideo.current)return;await video.requestPictureInPicture();pop(true)
+}catch{releaseVideo();warn('Picture-in-Picture needs a supported browser and an active 3D picture.')}}
 const run=(n:number,skip=false)=>{
 let replayGoal=false
 for(let i=0;i<n&&g.phase!=='final';i++){
@@ -55,8 +68,7 @@ const before=g.events.length
 step(g)
 const events=g.events.slice(before)
 const goal=events.some(e=>e.kind==='goal')
-const snapshot=!instant||goal?frame(g):undefined
-if(snapshot)tape.capture(snapshot,goal)
+tape.capture(frame(g),goal)
 if(!instant&&!skip)for(const e of events)booth.play(e,g)
 if(trigger(g,p)){second(10);break}
 if(tv&&goal&&p.replays&&!instant&&!skip&&mode!=='Fast'&&!reduced){replayGoal=true;break}
@@ -113,17 +125,17 @@ default:return}
 e.preventDefault()}
 window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)})
 const [all,team]=[g.events,g.teams[stats]]
-const filtered=all.filter(e=>filter==='All events'||(filter==='Goals'?e.kind==='goal':!['carry','pass','change','takeaway','boards'].includes(e.kind))).slice(-logCount).reverse()
+const filtered=(replay?all.filter(e=>e.tick<=f.tick):all).filter(e=>filter==='All events'||(filter==='Goals'?e.kind==='goal':!['carry','pass','change','takeaway','boards'].includes(e.kind))).slice(-logCount).reverse()
 const history=React.useMemo(()=>tab==='Career'?careers(records):[],[records,tab])
 const selected=popup.startsWith('player:')?+popup.split(':')[1]:-1
 const prompt=g.prompt?choices[g.prompt]:null
 return <div className="stack game">
 <div className="row between"><button className="subtle" onClick={()=>go(where(slot))}><ArrowLeft size={16}/>{slot.seasonId?'Schedule':'Home'}</button><Segments label="Watch" values={['Classic','3D','Radio'] as const} value={p.view} change={view=>{warn('');update({view})}}/><div className="row">{!slot.seasonId&&<button aria-label="Save game" onClick={()=>open('Save game')}><Save size={17}/></button>}<button aria-label="Broadcast settings" onClick={()=>show(true)}><Settings2 size={18}/></button></div></div>
 {notice&&<div className="muted" role="status">{notice}</div>}
-<div className="bug">{sides.map(s=><div className="side-score" key={s}><Crest name={g.teams[s].crest} primary={g.teams[s].primary} secondary={g.teams[s].secondary} size={49}/><span><b>{g.teams[s].abbr}</b><small>{g.shots[s]} SOG</small></span><strong>{f.score[s]}</strong></div>)}<div className="time"><small>{replay?'Replay':over?'Final':g.phase==='shootout'?'Shootout':period(f.period)} · {g.strength.join(' v ')}</small><b>{g.phase==='shootout'?g.shootout.join(' – '):clock(f.clock)}</b></div></div>
+<div className="bug">{sides.map(s=><div className="side-score" key={s}><Crest name={g.teams[s].crest} primary={g.teams[s].primary} secondary={g.teams[s].secondary} size={49}/><span><b>{g.teams[s].abbr}</b><small>{f.shots?.[s]??g.shots[s]} SOG</small></span><strong>{f.score[s]}</strong></div>)}<div className="time"><small>{replay?'Replay':over?'Final':g.phase==='shootout'?'Shootout':period(f.period)} · {(f.strength??g.strength).join(' v ')}</small><b>{!replay&&g.phase==='shootout'?g.shootout.join(' – '):clock(f.clock)}</b></div></div>
 <div className="game-tools row"><button className="primary" aria-label={paused?'Resume':'Pause'} onClick={()=>pause(!paused)} disabled={over&&!replay}>{paused?<Play size={18}/>:<Pause size={18}/>}</button><button onClick={skip} aria-label="Next play" disabled={over&&!replay}><SkipForward size={18}/></button>
 <select aria-label="Game speed" value={mode} onChange={e=>update(tv?{pace:e.target.value}:{speed:e.target.value})}>{(tv?['Realistic','Brisk','Fast','Instant']:['Slow','Normal','Fast','Instant']).map(v=><option key={v}>{v}</option>)}</select>
-<button disabled={!tape.frames.length} onClick={()=>replay?live():replayFrames(tape.frames)}><RotateCcw size={17}/>{replay?'Live':'Replay'}</button>
+<button disabled={!tape.frames.length} onClick={()=>replay?live():replayFrames(tape.frames)}><RotateCcw size={17}/>{replay?'Return to live':'Replay'}</button>
 {tv&&<><select aria-label="Camera" value={camera} onChange={e=>cam(e.target.value)}>{cameras.map(c=><option key={c}>{c}</option>)}</select><button aria-label="Picture in Picture" onClick={float}><PictureInPicture2 size={18}/></button></>}
 <button aria-label="Full screen" onClick={full}><Maximize2 size={17}/></button>
 <button aria-label="Mute voices" onClick={()=>update({audio:{...p.audio,voice:p.audio.voice?0:.88}})}>{p.audio.voice?<Volume2 size={18}/>:<VolumeX size={18}/>}</button>
@@ -135,7 +147,7 @@ return <div className="stack game">
 {(p.captions||radio)&&caption&&!replay&&<div className="caption" aria-live="polite">{caption}</div>}
 {!replay&&(paused||g.phase==='intermission'||over)&&<div className="stamp">{over?g.teams[+(g.score[1]>g.score[0])].name+' win':paused?'Paused':'Intermission'}</div>}</div>
 <div className="row between"><b>{replay?'Replay':g.phase==='final'?'Final':g.delayed?'Delayed penalty':g.offside>=0?'Delayed offside':g.stoppage|| (g.puck.owner<0?'Loose puck':info(g,g.puck.owner).name+' · '+g.teams[+(g.puck.owner>=20)].abbr)}</b><small>Seed {g.seed}</small></div>
-{g.penalties.map((q,i)=><div className="penalty" key={i}>{g.teams[q.side].abbr} · {info(g,q.i).name} · {q.reason} · {q.queued?'Queued':clock(q.remaining)}</div>)}
+{!replay&&g.penalties.map((q,i)=><div className="penalty" key={i}>{g.teams[q.side].abbr} · {info(g,q.i).name} · {q.reason} · {q.waiting?'Awaiting release':q.queued?'Queued':clock(q.remaining)}</div>)}
 {over&&<div className="stack card"><h2>Final recap</h2><Scoring teams={g.teams} box={g}/><div className="row">{tape.highlights.length>0&&<button onClick={()=>replayFrames(tape.highlights.flat())}>Highlights</button>}{!slot.seasonId&&<button onClick={rematch}>Same matchup</button>}<button className="primary" onClick={()=>go(slot.seasonId?where(slot):'/stats/game/'+g.id)}>{slot.seasonId?'Back to league':'Box score'}</button></div></div>}
 <Score teams={g.teams} box={g}/>
 <div className="grid">{g.active.map((unit,s)=><div className="card" key={s}><h3>{g.teams[s].abbr} · Line {g.line[s]+1} / Pair {g.pair[s]+1}</h3>{unit.map(i=><button key={i} className="link player" onClick={()=>open('player:'+i)}><span>#{info(g,i).number} {info(g,i).name}</span><small>{g.players[i].intent}</small></button>)}</div>)}</div></section>

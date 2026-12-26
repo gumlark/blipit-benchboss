@@ -1,20 +1,9 @@
-const soundUrl="/big-chew.mp3"
 
 /** Seconds the sound may be off from the picture before it is put right. */
 const OUT_OF_STEP = 0.12;
 /** On a device too slow to stay in step, silence is better than a stutter. */
 const MOST_STARTS = 4;
 const FADE_OUT = 0.2;
-
-/** The music volume from the game's own controls (`useVolumeControls`), from 0 to 1. */
-const readVolume = (): number => {
-  try {
-    const volume: unknown = JSON.parse(localStorage.getItem("alertVolume") ?? "1");
-    return typeof volume === "number" && volume >= 0 && volume <= 1 ? volume : 1;
-  } catch {
-    return 1;
-  }
-};
 
 export interface IntroSound {
   /** Called with every picture: plays from there, or gets back in step after a hold-up. */
@@ -30,8 +19,7 @@ const SILENCE: IntroSound = { follow: () => {}, pause: () => {}, stop: () => {} 
  * or on a computer where someone often plays sound on this site. Elsewhere the intro stays silent,
  * and nothing is downloaded. It never holds up the picture.
  */
-export const createIntroSound = (): IntroSound => {
-  const volume = readVolume();
+export const createIntroSound = (soundUrl:string, volume:number): IntroSound => {
   if (volume === 0 || typeof AudioContext === "undefined") return SILENCE;
   try {
     const context = new AudioContext();

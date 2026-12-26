@@ -6,7 +6,7 @@ import {Dialog,Pick,Segments,TeamBadge,Toggle} from '@blipit/sports-core/ui'
 import {clock} from '@blipit/sports-core/playback'
 import {makeLeague,finalize,type Team,type Season,type Box} from '@blipit/league'
 import {start,type Game} from '@blipit/engine'
-import {openStore,readPrefs,remember,type Prefs,type Slot,type Library} from './store'
+import {openStore,readPrefs,writePrefs,remember,type Prefs,type Slot,type Library} from './store'
 import {period,Records} from './Records'
 import {Match} from './Game'
 import '@fontsource-variable/inter'
@@ -64,9 +64,11 @@ type Storage=Awaited<ReturnType<typeof openStore>>
 function App({store}:{store:Storage}){
 const [path,route]=React.useState(location.pathname),[prefs,preferences]=React.useState(readPrefs),[data,refresh]=React.useState(store.data),[error,warn]=React.useState(store.error),[settings,show]=React.useState(false)
 const [rematch,setRematch]=React.useState<Game>()
+const current=React.useRef<string|null>(null)
+if(current.current===null) {try {current.current=sessionStorage.getItem('ice:current')??''} catch {current.current=''}}
 const write=(id:string,value?:unknown)=>{store.put(id,value).catch(()=>warn('Could not save on this device. Free some space and try again before leaving.'))}
 const change=(next:Partial<Library>)=>{Object.assign(store.data,next);refresh({...store.data})}
-const update=(x:Partial<Prefs>)=>{const next={...prefs,...x};preferences(next);try{localStorage.setItem('ice:settings:v1',JSON.stringify(next))}catch{warn('Settings will last for this visit only.')}}
+const update=(x:Partial<Prefs>)=>{const next={...prefs,...x};preferences(next);if(!writePrefs(next)) warn('Settings will last for this visit only.')}
 const go=(to:string)=>{if(to!=='/exhibition/new')setRematch(undefined);history.pushState({},'',to);route(to);window.scrollTo(0,0)}
 React.useEffect(()=>{const pop=()=>route(location.pathname);window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop)},[])
 const saveTeams=(teams:Team[])=>{change({teams});write('teams',teams)}
@@ -80,11 +82,11 @@ const launch=(game:Game,seasonId:string)=>{
 const old=data.slots.find(x=>x.game.id===game.id)
 const slots=data.slots.filter(x=>!x.seasonId)
 if(!seasonId&&!old&&slots.length>=3){if(!confirm('Replace your oldest save, '+slots.at(-1)!.label+'? Completed career records stay.'))return;remove(slots.at(-1)!.game.id)}
-const slot=old??{game,seasonId,label:game.teams.map(t=>t.name).join(' at '),time:0};save(slot);sessionStorage.setItem('ice:current',game.id);go(seasonId?'/game/league/'+game.id:'/game')}
-const slot=data.slots.find(x=>x.game.id===(path.startsWith('/game/league/')?path.split('/').at(-1):sessionStorage.getItem('ice:current')))
-const inGame=path.startsWith('/game')&&slot
+const slot=old??{game,seasonId,label:game.teams.map(t=>t.name).join(' at '),time:0};save(slot);current.current=game.id;try{sessionStorage.setItem('ice:current',game.id)}catch{warn('To resume after reload, open Saves.')}go(seasonId?'/game/league/'+game.id:'/game')}
+const leagueGame=path.match(/^\/game\/league\/([^/]+)$/)?.[1]
+const id=leagueGame??(path==='/game'?current.current:undefined)
 const [finished,finish]=React.useState<Slot>()
-const active=inGame||path.startsWith('/game')&&finished
+const active=data.slots.find(x=>x.game.id===id&&Boolean(x.seasonId)===Boolean(leagueGame))??(finished&&finished.game.id===id&&Boolean(finished.seasonId)===Boolean(leagueGame)?finished:undefined)
 const busy=data.seasons.filter(s=>!s.champion).flatMap(s=>s.teams.map(t=>t.id))
 let page:React.ReactNode
 if(active)page=<Match key={active.game.id} slot={active} prefs={prefs} update={update} save={save} go={go} settings={settings} show={show} records={data.history} done={b=>{finish(active);const s=store.data.seasons.find(x=>x.id===active.seasonId);if(s)saveSeason(finalize(s,b));record(b,active.game.teams,active.seasonId);if(!s)save(active)}} rematch={()=>{setRematch(active.game);go('/exhibition/new')}}/>
@@ -100,8 +102,9 @@ return <><header><div className="wrap row between"><button className="brand-link
 <footer className="wrap row between"><span>GUMLARK · BLIPIT ICE 1.0</span><div className="row"><button onClick={()=>go('/credits')}>Credits</button><button onClick={()=>go('/contact')}>Contact</button><button onClick={()=>go('/help')}>How to play</button></div></footer>
 {settings&&<Dialog title="Settings" onClose={()=>show(false)}><Settings {...{prefs,update}}/></Dialog>}</>}
 function Root(){
+const [initial]=React.useState(readPrefs)
 const [store,set]=React.useState<Storage>(),[fail,error]=React.useState(false),[worker,setWorker]=React.useState<ServiceWorker>()
 React.useEffect(()=>{void openStore().then(async s=>{if(s.first){s.data.teams=makeLeague();await s.put('teams',s.data.teams)}set(s)}).catch(e=>{console.error(e);error(true)})
 if(import.meta.env.PROD&&'serviceWorker'in navigator)void navigator.serviceWorker.register('/sw.js').then(r=>{if(r.waiting)setWorker(r.waiting);r.onupdatefound=()=>{const w=r.installing;if(w)w.onstatechange=()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)setWorker(w)}}}).catch(()=>{})},[])
-return <><StudioIntro/>{store?<App store={store}/>:<div className="wrap"><Brand/>{fail?<p>Device storage could not open. Allow site storage and reload. Your existing records have been left in place.</p>:<p>Preparing the ice…</p>}</div>}{worker&&<button className="update" onClick={()=>{navigator.serviceWorker.oncontrollerchange=()=>location.reload();worker.postMessage('activate')}}>Update ready · Reload</button>}</>}
+return <><StudioIntro storageKey="blipit-ice:studioIntroSeen" home="/" volume={initial.audio.music} soundUrl="/big-chew.mp3" reduced={initial.reduced}/>{store?<App store={store}/>:<div className="wrap"><Brand/>{fail?<p>Device storage could not open. Allow site storage and reload. Your existing records have been left in place.</p>:<p>Preparing the ice…</p>}</div>}{worker&&<button className="update" onClick={()=>{navigator.serviceWorker.oncontrollerchange=()=>location.reload();worker.postMessage('activate')}}>Update ready · Reload</button>}</>}
 createRoot(document.getElementById('root')!).render(<Root/>)
