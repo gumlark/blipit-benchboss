@@ -214,10 +214,10 @@ export function Match({
     !!popup ||
     settings ||
     (hidden && !radio && !pip);
-  const change = () => {
+  const change = React.useCallback(() => {
     setFrame(frame(g));
-    save(slot);
-  };
+    last.current.save(slot);
+  }, [g, slot]);
   const pausedBeforeReplay = React.useRef(false);
   const highlightsButton = React.useRef<HTMLButtonElement>(null);
   const selectChapter = (i: number) => {
@@ -394,6 +394,15 @@ export function Match({
     }
     if (!over && !g.prompt) run(225, true);
   };
+  // Start the booth once. Changing speeds later must not replay the first call.
+  const startBooth = React.useEffectEvent(() => {
+    if (g.phase === "final") return;
+    booth.unlock();
+    if (!g.tick) {
+      booth.configure(p.audio);
+      if (!instant && !eligible(g, p.view, mode)) booth.play(g.events[0], g);
+    }
+  });
   React.useEffect(() => {
     const visibility = () => {
       hide(document.hidden);
@@ -403,16 +412,7 @@ export function Match({
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pagehide", visibility);
     window.addEventListener("pointerdown", unlock);
-    if (g.phase !== "final") {
-      booth.unlock();
-      if (!g.tick) {
-        booth.configure({
-          ...last.current.prefs.audio,
-          mode: last.current.prefs.audio.mode,
-        });
-        if (!instant && !eligible(g, p.view, mode)) booth.play(g.events[0], g);
-      }
-    }
+    startBooth();
     return () => {
       if (g.phase !== "final") last.current.save(slot);
       booth.dispose();
@@ -421,14 +421,17 @@ export function Match({
       window.removeEventListener("pointerdown", unlock);
     };
   }, [g, slot, booth]);
+  const beforePuckDrop = !g.tick;
   React.useEffect(() => {
     booth.configure({
       ...p.audio,
       amongCrowd: tv && !replay && camera.startsWith("Seat "),
       fast: mode === "Fast",
     });
-    booth.pause(blocked || instant || (replay && !automatic.current) || (!g.tick && tv && !!panel));
-  }, [p, booth, tv, camera, mode, blocked, instant, replay, panel, !!g.tick]);
+    booth.pause(
+      blocked || instant || (replay && !automatic.current) || (beforePuckDrop && tv && !!panel),
+    );
+  }, [p, booth, tv, camera, mode, blocked, instant, replay, panel, beforePuckDrop]);
   const opening = useOpening({
     game: g,
     frame: view,
@@ -453,22 +456,24 @@ export function Match({
         change();
       } else if (g.prompt === prompt) warn("The bench changed. Answer this decision in the game.");
     });
-  }, [g, g.prompt, g.managed, p.alerts]);
-  const next = React.useRef(run);
-  next.current = run;
+  }, [g, g.prompt, g.managed, p.alerts, change]);
+  const advance = React.useEffectEvent(run);
+  const replayStart = React.useEffectEvent(() => pos);
+  const endClip = React.useEffectEvent(() => {
+    if (chapter !== null && chapter + 1 < tape.highlights.length) selectChapter(chapter + 1);
+    else live();
+  });
   React.useEffect(() => {
     if (blocked || opening.active) return;
     if (replay) {
       // Restart the time origin after a scrub, pause, chapter or rate change.
       // Advancing the displayed frame alone must not restart the clock.
       const pace = playbackRate(rate, chapter);
-      const cursor = replayCursor(pos, clips.length, pace, performance.now());
+      const cursor = replayCursor(replayStart(), clips.length, pace, performance.now());
       const id = setInterval(() => {
         const frame = cursor(performance.now());
         if (frame < clips.length) seek(frame);
-        else if (chapter !== null && chapter + 1 < tape.highlights.length)
-          selectChapter(chapter + 1);
-        else live();
+        else endClip();
       }, 200 / pace);
       return () => clearInterval(id);
     }
@@ -503,13 +508,16 @@ export function Match({
         const n = instant ? 750 : Math.floor(owed);
         if (n > 0 && g.phase !== "final" && !g.prompt) {
           owed -= n;
-          next.current(n);
+          advance(n);
         }
       },
       instant ? 8 : Math.min(100, 1000 / fps),
     );
     return () => clearInterval(id);
   }, [
+    g,
+    instant,
+    change,
     unseen,
     blocked,
     replay,
