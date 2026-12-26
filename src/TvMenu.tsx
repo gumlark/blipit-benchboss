@@ -1,25 +1,25 @@
 import * as React from "react";
 import {
-  ClipboardList,
   ChartNoAxesColumn,
-  Ellipsis,
   Eye,
   Headphones,
   Home,
   Maximize2,
   Minimize2,
-  Pause,
-  Play,
   PictureInPicture2,
-  RotateCcw,
   Save,
-  Settings2,
-  SkipForward,
   Tv,
-  X,
   Armchair,
   Camera as CameraIcon,
 } from "lucide-react";
+import {
+  BroadcastPanel,
+  MorePanel,
+  TransportBar,
+  type MenuItem,
+  type PanelName,
+} from "@gumlark/blipit-tv";
+import "./tv-controls.css";
 import { remembered, switchView } from "./viewing";
 import { Settings } from "./Settings";
 import { SeatPicker, SeatBar } from "./SeatPicker";
@@ -27,7 +27,7 @@ import type { Prefs } from "./store";
 import type { Game } from "@blipit/engine";
 import { Crest } from "@blipit/sports-core/ui";
 
-type Name = "more" | "manager" | "settings" | "eyes" | "seat" | "report";
+type Name = PanelName | "report";
 export type Panel = Name | null;
 export type TvControls = {
   game: Game;
@@ -57,6 +57,47 @@ export type TvControls = {
 };
 const isPerson = (name: string) =>
   name.includes(" #") || name.endsWith("goalie") || name === "Referee";
+const paces = ["Realistic", "Brisk", "Fast", "Instant"].map((value) => ({ value, label: value }));
+
+// Keep slot identity stable while the clock, replay and active panel change.
+// Only the hockey labels and the drawer relationship differ from Core.
+const Controls = React.createContext({ replay: false, showQuick: true, panelId: "" });
+function Bar(props: React.ComponentPropsWithoutRef<"div">) {
+  return <div {...props} className={props.className + " transport"} />;
+}
+function QuickSelects(props: React.ComponentPropsWithoutRef<"div">) {
+  const { showQuick } = React.useContext(Controls);
+  return showQuick ? <div {...props} className={props.className + " tv-quick"} /> : null;
+}
+function SelectBox(props: React.ComponentPropsWithoutRef<"select">) {
+  return (
+    <select
+      {...props}
+      aria-label={props["aria-label"] === "Broadcast speed" ? "Game speed" : props["aria-label"]}
+    />
+  );
+}
+function IconButton(props: React.ComponentPropsWithoutRef<"button">) {
+  const { replay, panelId } = React.useContext(Controls);
+  const label = props["aria-label"];
+  const name =
+    label === "Replay the last play"
+      ? replay
+        ? "Return to live"
+        : "Replay"
+      : label === "Skip to the end of this play"
+        ? "Next play"
+        : label;
+  return (
+    <button
+      {...props}
+      title={name}
+      aria-label={name}
+      aria-controls={props["aria-expanded"] ? panelId : undefined}
+    />
+  );
+}
+const slots = { Bar, QuickSelects, SelectBox, IconButton };
 export function TvMenu(props: TvControls) {
   const {
     game: g,
@@ -83,12 +124,10 @@ export function TvMenu(props: TvControls) {
     save,
     playback,
   } = props;
-  const side = React.useRef<HTMLElement>(null);
-  const closer = React.useRef<HTMLButtonElement>(null);
+  const side = React.useRef<HTMLDivElement>(null);
   const opener = React.useRef<HTMLButtonElement | null>(null);
   const transport = React.useRef<HTMLDivElement>(null);
-  const panelId = React.useId(),
-    note = React.useId();
+  const panelId = React.useId();
   const labels = {
     more: "More",
     report: "Stats and play-by-play",
@@ -101,10 +140,6 @@ export function TvMenu(props: TvControls) {
   const person = isPerson(camera);
   const source = seated ? "seat" : person ? "eyes" : "tv";
   const close = () => setPanel(null);
-  const toggle = (event: React.MouseEvent<HTMLButtonElement>, name: Name) => {
-    opener.current = event.currentTarget;
-    setPanel(panel === name ? null : name);
-  };
   const closeAnd = (action: () => void) => {
     close();
     action();
@@ -114,24 +149,37 @@ export function TvMenu(props: TvControls) {
     if (document.fullscreenElement) void document.exitFullscreen()?.catch(() => {});
     update(switchView(p, view));
   };
-  const shown = React.useRef(false);
+  const shown = React.useRef<Panel>(null);
   React.useLayoutEffect(() => {
-    if (panel) {
-      shown.current = true;
-      closer.current?.focus({ preventScroll: true });
-      if (side.current) side.current.scrollTop = 0;
-    } else if (shown.current) {
-      shown.current = false;
+    if (!panel || shown.current === panel) return;
+    // Core owns initial focus. Switching from More to another drawer keeps
+    // that same panel mounted, so explicitly focus its new close action.
+    const drawer = side.current?.querySelector<HTMLElement>(".blipit-panel");
+    if (shown.current)
+      drawer
+        ?.querySelector<HTMLButtonElement>(":scope > header button")
+        ?.focus({ preventScroll: true });
+    if (drawer) drawer.scrollTop = 0;
+  }, [panel]);
+  React.useEffect(() => {
+    if (!panel && shown.current) {
+      // Touch browsers may never focus the launch button. The compact
+      // layout hides the toolbar while a panel is open, too.
       const target = opener.current?.isConnected
         ? opener.current
         : transport.current?.querySelector<HTMLButtonElement>("button[aria-label=More]");
       target?.focus({ preventScroll: true });
+      opener.current = null;
     }
+    shown.current = panel;
   }, [panel]);
   React.useEffect(() => {
     if (!panel) return;
     const hide = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (
+        event.key === "Escape" &&
+        !(event.target instanceof Node && side.current?.contains(event.target))
+      ) {
         event.preventDefault();
         event.stopPropagation();
         setPanel(null);
@@ -172,8 +220,10 @@ export function TvMenu(props: TvControls) {
       value={p.pace}
       onChange={(e) => update({ pace: e.target.value })}
     >
-      {["Realistic", "Brisk", "Fast", "Instant"].map((v) => (
-        <option key={v}>{v}</option>
+      {paces.map(({ value, label }) => (
+        <option key={value} value={value}>
+          {label}
+        </option>
       ))}
     </select>
   );
@@ -189,173 +239,171 @@ export function TvMenu(props: TvControls) {
     choose(remembered(p, v === "seat" ? "seat" : "eyes", cameras));
     setPanel(v === "seat" ? "seat" : "eyes");
   };
-  const panelButton = (name: Name, icon: React.ReactNode, text = false) => (
-    <button
-      aria-label={labels[name]}
-      aria-expanded={panel === name}
-      aria-controls={panel === name ? panelId : undefined}
-      title={labels[name]}
-      onClick={(e) => toggle(e, name)}
-    >
-      {icon}
-      {text && <span>{labels[name]}</span>}
-    </button>
-  );
-  const reduce = paused ? "Resume" : "Pause";
+  const more: MenuItem[] = [
+    {
+      kind: "choice",
+      id: "watch",
+      label: "Watch from",
+      icon: <Tv />,
+      value: source,
+      note: seated
+        ? "Look around from a seat in the stands"
+        : person
+          ? "Follow a player or official on the ice"
+          : "Choose the picture separately from the announcers",
+      options: [
+        { value: "tv", label: "TV" },
+        { value: "radio", label: "Radio" },
+        { value: "seat", label: "A seat in the arena" },
+        { value: "eyes", label: "A player or referee" },
+        { value: "classic", label: "Classic" },
+      ],
+      onChange: watch,
+    },
+    {
+      kind: "action",
+      id: "seat",
+      label: "Choose a seat",
+      icon: <Armchair />,
+      onPress: () => {
+        if (!seated) choose(remembered(p, "seat", cameras));
+        setPanel("seat");
+      },
+    },
+    {
+      kind: "action",
+      id: "eyes",
+      label: "Whose eyes",
+      icon: <Eye />,
+      onPress: () => setPanel("eyes"),
+    },
+    {
+      kind: "action",
+      id: "settings",
+      label: "Announcers and sound",
+      icon: <Headphones />,
+      onPress: () => setPanel("settings"),
+    },
+    {
+      kind: "action",
+      id: "report",
+      label: "Stats and play-by-play",
+      icon: <ChartNoAxesColumn />,
+      onPress: () => setPanel("report"),
+    },
+    {
+      kind: "action",
+      id: "fullscreen",
+      label: fullscreen ? "Exit full screen" : "Full screen",
+      icon: fullscreen ? <Minimize2 /> : <Maximize2 />,
+      onPress: full,
+    },
+    {
+      kind: "action",
+      id: "pip",
+      label: "Picture in Picture",
+      icon: <PictureInPicture2 />,
+      pressed: pip,
+      onPress: float,
+    },
+  ];
+  if (save)
+    more.push({ kind: "action", id: "save", label: "Save game", icon: <Save />, onPress: save });
+  more.push({
+    kind: "action",
+    id: "home",
+    label: save ? "Home" : "Schedule",
+    icon: <Home />,
+    onPress: home,
+  });
+  const finished = over && !replay;
   return (
     <>
       {panel && (
-        <section
-          role="region"
-          aria-label={labels[panel]}
-          id={panelId}
-          className="tv-panel"
-          data-panel={panel}
-          ref={side}
-        >
-          <header>
-            <h2>{labels[panel]}</h2>
-            <button
-              aria-label={"Close " + labels[panel].toLowerCase()}
-              ref={closer}
-              onClick={close}
-            >
-              <X size={20} />
-            </button>
-          </header>
-          {panel === "settings" && (
-            <Settings
-              prefs={p}
-              update={update}
-              transport={
-                <>
-                  <label className="tv-choice">Speed{speed}</label>
-                  <label className="tv-choice">Camera{cameraField}</label>
-                </>
-              }
-            />
-          )}
-          {panel === "report" && props.report}
-          {panel === "manager" && <div className="tv-bench">{manager}</div>}
-          {panel === "more" && (
-            <div className="tv-list" data-testid="broadcast-more">
-              <label className="watch-from">
-                <Tv />
-                <span>
-                  Watch from
-                  <small id={note}>
-                    {seated
-                      ? "Look around from a seat in the stands"
-                      : person
-                        ? "Follow a player or official on the ice"
-                        : "Choose the picture separately from the announcers"}
-                  </small>
-                </span>
-                <select
-                  aria-label="Watch from"
-                  aria-describedby={note}
-                  value={source}
-                  onChange={(e) => watch(e.target.value)}
-                >
-                  <option value="tv">TV</option>
-                  <option value="radio">Radio</option>
-                  <option value="seat">A seat in the arena</option>
-                  <option value="eyes">A player or referee</option>
-                  <option value="classic">Classic</option>
-                </select>
-              </label>
-              <button
-                onClick={() => {
-                  if (!seated) choose(remembered(p, "seat", cameras));
-                  setPanel("seat");
-                }}
-              >
-                <Armchair />
-                Choose a seat
-              </button>
-              <button onClick={() => setPanel("eyes")}>
-                <Eye />
-                Whose eyes
-              </button>
-              <button onClick={() => setPanel("settings")}>
-                <Headphones />
-                Announcers and sound
-              </button>
-              <button onClick={() => setPanel("report")}>
-                <ChartNoAxesColumn />
-                Stats and play-by-play
-              </button>
-              <button onClick={() => closeAnd(full)}>
-                {fullscreen ? <Minimize2 /> : <Maximize2 />}
-                {fullscreen ? "Exit full screen" : "Full screen"}
-              </button>
-              <button aria-pressed={pip} onClick={() => closeAnd(float)}>
-                <PictureInPicture2 />
-                Picture in Picture
-              </button>
-              {save && (
-                <button onClick={() => closeAnd(save)}>
-                  <Save />
-                  Save game
-                </button>
-              )}
-              <button onClick={() => closeAnd(home)}>
-                <Home />
-                {save ? "Home" : "Schedule"}
-              </button>
-            </div>
-          )}
-          {panel === "seat" && <SeatPicker camera={camera} choose={choose} />}
-          {panel === "eyes" && (
-            <div className="tv-list">
-              {cameras
-                .filter((c) => isPerson(c) && !c.includes(" #"))
-                .map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => closeAnd(() => choose(c))}
-                    aria-pressed={c === camera}
-                  >
-                    <Eye />
-                    {c}
-                  </button>
+        <div id={panelId} className="tv-panel ice-drawer" data-panel={panel} ref={side}>
+          <BroadcastPanel
+            title={labels[panel]}
+            closeLabel={"Close " + labels[panel].toLowerCase()}
+            onClose={close}
+          >
+            {panel === "settings" && (
+              <Settings
+                prefs={p}
+                update={update}
+                transport={
+                  <>
+                    <label className="tv-choice">Speed{speed}</label>
+                    <label className="tv-choice">Camera{cameraField}</label>
+                  </>
+                }
+              />
+            )}
+            {panel === "report" && props.report}
+            {panel === "manager" && <div className="tv-bench">{manager}</div>}
+            {panel === "more" && <MorePanel items={more} onClose={close} />}
+            {panel === "seat" && <SeatPicker camera={camera} choose={choose} />}
+            {panel === "eyes" && (
+              <div className="tv-list">
+                {cameras
+                  .filter((c) => isPerson(c) && !c.includes(" #"))
+                  .map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => closeAnd(() => choose(c))}
+                      aria-pressed={c === camera}
+                    >
+                      <Eye />
+                      {c}
+                    </button>
+                  ))}
+                {g.teams.map((t, s) => (
+                  <React.Fragment key={t.id}>
+                    <h3>
+                      {t.city} {t.name}
+                    </h3>
+                    {t.players.slice(0, 20).map((athlete, i) => {
+                      const choice = cameras.filter((c) => c.includes(" #"))[s * 20 + i];
+                      return (
+                        <button
+                          key={athlete.id}
+                          aria-pressed={choice === camera}
+                          onClick={() => closeAnd(() => choose(choice))}
+                        >
+                          <Crest
+                            name={t.crest}
+                            primary={t.primary}
+                            secondary={t.secondary}
+                            size={24}
+                          />
+                          <span>
+                            #{athlete.number} {athlete.name}
+                            <small>
+                              {athlete.position} ·{" "}
+                              {g.active[s].includes(s * 20 + i) ? "On the ice" : "Off ice"}
+                            </small>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </React.Fragment>
                 ))}
-              {g.teams.map((t, s) => (
-                <React.Fragment key={t.id}>
-                  <h3>
-                    {t.city} {t.name}
-                  </h3>
-                  {t.players.slice(0, 20).map((athlete, i) => {
-                    const choice = cameras.filter((c) => c.includes(" #"))[s * 20 + i];
-                    return (
-                      <button
-                        key={athlete.id}
-                        aria-pressed={choice === camera}
-                        onClick={() => closeAnd(() => choose(choice))}
-                      >
-                        <Crest
-                          name={t.crest}
-                          primary={t.primary}
-                          secondary={t.secondary}
-                          size={24}
-                        />
-                        <span>
-                          #{athlete.number} {athlete.name}
-                          <small>
-                            {athlete.position} ·{" "}
-                            {g.active[s].includes(s * 20 + i) ? "On the ice" : "Off ice"}
-                          </small>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
-            </div>
-          )}
-        </section>
+              </div>
+            )}
+          </BroadcastPanel>
+        </div>
       )}
-      <div className="broadcast-controls" ref={transport}>
+      <div
+        className="broadcast-controls"
+        ref={transport}
+        onClickCapture={(event) => {
+          if (event.target instanceof Element) {
+            const button = event.target.closest<HTMLButtonElement>(
+              ".transport button[aria-expanded]",
+            );
+            if (button) opener.current = button;
+          }
+        }}
+      >
         {playback}
         {!panel && !replay && seated && (
           <SeatBar
@@ -370,7 +418,7 @@ export function TvMenu(props: TvControls) {
         {!panel && !replay && person && (
           <div className="return-director">
             <button onClick={() => choose("Director")}>Return to Director</button>
-            <button onClick={(e) => toggle(e, "eyes")}>Change person</button>
+            <button onClick={() => setPanel("eyes")}>Change person</button>
           </div>
         )}
         {!panel && !replay && camera === "Free" && (
@@ -379,41 +427,29 @@ export function TvMenu(props: TvControls) {
             Return to Director
           </button>
         )}
-        <div
-          className="transport"
-          role="toolbar"
-          aria-label="Broadcast controls"
-          data-testid="broadcast-transport"
-        >
-          <button aria-label={reduce} title={reduce} onClick={pause} disabled={over && !replay}>
-            {paused ? <Play /> : <Pause />}
-          </button>
-          <button
-            aria-label="Next play"
-            title="Next play"
-            disabled={over && !replay}
-            onClick={skip}
-          >
-            <SkipForward />
-          </button>
-          <button
-            aria-label={replay ? "Return to live" : "Replay"}
-            title={replay ? "Return to live" : "Replay"}
-            disabled={!canReplay && !replay}
-            onClick={playReplay}
-          >
-            <RotateCcw />
-          </button>
-          {panel !== "settings" && (
-            <div className="tv-quick">
-              {speed}
-              {cameraField}
-            </div>
-          )}
-          {panelButton("manager", <ClipboardList />, true)}
-          {panelButton("settings", <Settings2 />)}
-          {panelButton("more", <Ellipsis />)}
-        </div>
+        <Controls.Provider value={{ replay, panelId, showQuick: panel !== "settings" }}>
+          <TransportBar
+            slots={slots}
+            playback={{
+              paused,
+              onPausedChange: pause,
+              onSkip: finished ? null : skip,
+              onReplay: canReplay || replay ? playReplay : null,
+              pregame: null,
+            }}
+            settings={{ watching: "tv", pacing: p.pace, camera }}
+            pacingOptions={paces}
+            cameraOptions={cameras.map((value) => ({ value, label: value }))}
+            onSettingsChange={({ pacing, camera: next }) => {
+              if (pacing) update({ pace: pacing });
+              if (next) choose(next);
+            }}
+            canManage={g.managed >= 0}
+            gameOver={finished}
+            openPanel={panel === "report" ? null : panel}
+            onTogglePanel={(name) => setPanel(panel === name ? null : name)}
+          />
+        </Controls.Provider>
       </div>
     </>
   );

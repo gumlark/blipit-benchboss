@@ -1,0 +1,76 @@
+/* Core controls share the frame with the score, man advantage strip and
+   telestration. The hockey shell supplies each panel's outer bounds. */
+.telecast .blipit-transport,
+.telecast .blipit-quick {
+  flex-wrap: nowrap;
+}
+.telecast .blipit-quick {
+  display: none;
+}
+@container (min-width: 900px) and (min-height: 431px) {
+  .telecast .blipit-quick {
+    display: flex;
+  }
+}
+.telecast .tv-panel.ice-drawer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+.telecast .ice-drawer .blipit-panel {
+  min-height: 0;
+  max-height: none;
+  padding: 0 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 60px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.telecast .blipit-panel > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-wrap: nowrap;
+  margin: 0 -6px 10px;
+  padding: 3px 0 3px 6px;
+  background: #081d32;
+  border-bottom: 1px solid var(--edge);
+}
+.telecast .blipit-panel > header h2 {
+  font-size: 1.06rem;
+}
+.telecast .blipit-panel > header button {
+  flex: none;
+}
+.telecast .blipit-more {
+  margin: 0;
+}
+.telecast .blipit-more li > * {
+  gap: 12px;
+  padding: 9px 6px;
+}
+.telecast .blipit-more label:has(select) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.telecast .blipit-more select {
+  max-width: none;
+  grid-column: 1/-1;
+}
+.telecast .blipit-more small {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.77rem;
+  font-weight: 450;
+  color: #c4dbee;
+  margin-top: 3px;
+}
+.telecast .blipit-more svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}

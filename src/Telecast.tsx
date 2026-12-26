@@ -1,7 +1,9 @@
+import "@gumlark/blipit-tv/tv.css";
 import * as React from "react";
 import { Info } from "lucide-react";
 import { TvMenu, type TvControls } from "./TvMenu";
-import { clock, useIdleControls } from "@blipit/sports-core/playback";
+import { useIdleControls } from "@gumlark/blipit-tv";
+import { clock } from "@blipit/sports-core/playback";
 import { Crest, inkOn } from "@blipit/sports-core/ui";
 import { info, sides, type Game, type Frame } from "@blipit/engine";
 import { period } from "./Records";
@@ -165,7 +167,7 @@ type Props = {
   g: Game;
   f: Frame;
   camera: string;
-  menu: Omit<TvControls, "fullscreen">;
+  menu: TvControls;
   decision: React.ReactNode;
   paused: boolean;
   replay: boolean;
@@ -193,17 +195,11 @@ export function Telecast({
 }: Props) {
   const overlay = React.useRef<HTMLDivElement>(null);
   const [focus, keep] = React.useState(false);
-  const [expanded, expand] = React.useState(false);
   const { idle, dismissed } = useIdleControls(overlay, {
-    held: paused || over || replay || focus,
+    held: paused || over || replay || focus || !!opening,
     locked: locked || !!decision || !!menu.panel,
     tapEndsReplay: automatic,
   });
-  React.useEffect(() => {
-    const update = () => expand(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, []);
   React.useEffect(() => {
     const canvas = overlay.current?.parentElement;
     if (!automatic || !canvas) return;
@@ -235,7 +231,7 @@ export function Telecast({
               : f.signal);
   return (
     <div
-      className="telecast"
+      className="telecast blipit-tv"
       ref={overlay}
       data-attempt={f.approach?.kind}
       data-idle={idle && !focus}
@@ -269,7 +265,7 @@ export function Telecast({
           </div>
         )}
       </div>
-      <TvMenu {...menu} fullscreen={expanded} />
+      <TvMenu {...menu} />
     </div>
   );
 }

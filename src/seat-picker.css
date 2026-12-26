@@ -1,18 +1,24 @@
-.seat-picker {
-  display: grid;
-  gap: 6px;
-  width: 100%;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
-.seat-picker label {
+.seat-picker .blipit-seats {
   display: grid;
   align-items: center;
-  grid-template-columns: 5.5em minmax(0, 1fr);
+  gap: 6px 0.6rem;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: min(5.5em, 38%) minmax(0, 1fr);
   font-size: 1rem;
+}
+.seat-picker .blipit-seats > :not(span, select) {
+  grid-column: 1 / -1;
+}
+.seat-picker .blipit-seats label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: subgrid;
+  gap: 0.6rem;
+}
+.seat-picker :is(span, label) {
   font-weight: 650;
   color: var(--text);
-  gap: 0.6rem;
 }
 .seat-picker input[type="range"] {
   width: 100%;
@@ -28,8 +34,10 @@
   min-width: 0;
   text-transform: capitalize;
 }
-.seat-favorites {
+.seat-picker .blipit-seats [role="group"] {
   display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
   gap: 0.45rem;
   overflow-x: auto;
   scroll-padding-inline: 1rem;
@@ -37,12 +45,13 @@
   margin: 0;
   scrollbar-width: thin;
 }
-.seat-favorites button {
+.seat-picker .blipit-seats button {
   flex: none;
+  min-height: 44px;
   font-size: 0.9rem;
   padding: 0.55rem 0.82rem;
 }
-.seat-picker button[aria-pressed="true"],
+.seat-picker .blipit-seats button[aria-pressed="true"],
 .telecast .seat-bar button[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
@@ -51,6 +60,12 @@
 .seat-picker p {
   color: var(--muted);
   font-size: 0.93rem;
+}
+.picture.arena > .blipit-binoculars {
+  /* An open portrait panel anchors the top edge and limits max-height.
+     The empty overlay needs the same starting height as the rink canvas. */
+  height: 100%;
+  place-self: stretch;
 }
 .seat-diagram {
   display: block;
@@ -137,10 +152,11 @@
 .telecast[data-idle="true"][data-dismissed="false"] .seat-bar:not([data-attention="play"]) button {
   pointer-events: auto;
 }
-@container (max-width:740px) {
+@container (max-width:740px) or (max-width:46rem) or (max-height:370px) {
   .telecast .seat-bar button {
-    padding: 0.26rem 0.55rem;
-    min-width: 42px;
+    padding: 4px 8px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .telecast .seat-bar span {
     display: none;

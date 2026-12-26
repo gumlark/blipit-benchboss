@@ -410,7 +410,7 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     const seat = page.getByRole("region", { name: "Seat map" });
     const section = seat.getByLabel("Section", { exact: true });
     const row = seat.getByRole("slider", { name: "Row, front to back" });
-    await section.selectOption("I");
+    await section.selectOption({ label: "I · near corner" });
     await row.press("End");
     await page.keyboard.press("Escape");
     await settings.click();
@@ -426,7 +426,7 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     await expect(camera).toHaveValue(skater);
     await expect(announcers).toHaveValue("Radio");
     await watch("seat");
-    await expect(section).toHaveValue("I");
-    await expect(row).toHaveValue("14");
+    await expect(section.locator("option:checked")).toHaveText("I · near corner");
+    await expect(row).toHaveAttribute("aria-valuetext", "Row 14 of 14");
   });
 });

@@ -48,16 +48,19 @@ export function handleNotificationClick(event: NotificationEvent) {
   );
 }
 
-function identify(worker: ServiceWorker) {
+function identify(worker: ServiceWorker, signal: AbortSignal) {
   return new Promise<string>((resolve) => {
     const { port1, port2 } = new MessageChannel();
     // An older worker can still control the page during an app update.
     const timer = setTimeout(() => finish(""), 1200);
+    const abort = () => finish("");
     function finish(id: string) {
       clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
       port1.close();
       resolve(id);
     }
+    signal.addEventListener("abort", abort);
     port1.onmessage = ({ data }) => finish(typeof data === "string" ? data : "");
     try {
       worker.postMessage(ownerRequest, [port2]);
@@ -80,16 +83,49 @@ export function requestDecisionAlert(
     Notification.permission !== "granted"
   )
     return () => {};
+  // The prompt and chime are sufficient while the game is in view. Each
+  // hidden interval gets its own ticket so a retired action cannot answer
+  // the same prompt after the player leaves the tab a second time.
+  let retire: (() => void) | undefined;
+  const current = () =>
+    g.id === id && g.prompt === prompt && g.tick === tick && g.managed === managed;
+  function stop() {
+    document.removeEventListener("visibilitychange", visibility);
+    retire?.();
+    retire = undefined;
+  }
+  function visibility() {
+    if (!current() || Notification.permission !== "granted") return stop();
+    if (!document.hidden) {
+      retire?.();
+      retire = undefined;
+    } else if (!retire) {
+      retire = sendHidden(prompt, detail, current, (accept) => {
+        stop();
+        onAnswer(accept);
+      });
+    }
+  }
+  document.addEventListener("visibilitychange", visibility);
+  visibility();
+  return stop;
+}
+
+function sendHidden(
+  prompt: string,
+  detail: string,
+  pending: () => boolean,
+  onAnswer: (accept: boolean) => void,
+) {
   const request = crypto.randomUUID();
   const tag = tagFor(request);
   const title = "BlipIt Hockey Dynasty · " + prompt;
   const tap = detail + " Tap to open your bench and decide.";
-  let disposed = false;
+  const lifetime = new AbortController();
   let local: Notification | undefined;
   let persistent: ServiceWorkerRegistration | undefined;
   let unlisten: (() => void) | undefined;
-  const current = () =>
-    !disposed && g.id === id && g.prompt === prompt && g.tick === tick && g.managed === managed;
+  const current = () => !lifetime.signal.aborted && document.hidden && pending();
   const dismiss = async () => {
     if (!persistent) return;
     try {
@@ -101,8 +137,8 @@ export function requestDecisionAlert(
     }
   };
   function cancel() {
-    if (disposed) return;
-    disposed = true;
+    if (lifetime.signal.aborted) return;
+    lifetime.abort();
     unlisten?.();
     local?.close();
     void dismiss();
@@ -125,7 +161,7 @@ export function requestDecisionAlert(
       if (!current()) return;
       const worker = reg?.active;
       if (!reg || !worker || !reg.showNotification) return fallback();
-      const owner = await identify(worker);
+      const owner = await identify(worker, lifetime.signal);
       if (!current()) return;
       if (!owner) return fallback();
       const data: Ticket = { kind, owner, request };
@@ -142,7 +178,6 @@ export function requestDecisionAlert(
           (reply.action !== "accept" && reply.action !== "keep")
         )
           return;
-        cancel();
         onAnswer(reply.action === "accept");
       };
       if (buttons) {

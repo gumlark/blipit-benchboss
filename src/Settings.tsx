@@ -1,22 +1,37 @@
 import * as React from "react";
-import { Pick, Toggle, VolumeRow } from "@blipit/sports-core/ui";
+import { AudioMixer } from "@gumlark/blipit-tv";
+import { Pick, Toggle } from "@blipit/sports-core/ui";
 import { lightingOptions, type Prefs } from "./store";
 import { Downloads } from "./Downloads";
+import { channels, setChannel } from "./channelLevels";
 import { qualities, type Quality, resolveQuality } from "@blipit/sports-core/quality";
+
+// The lazy renderer replaces the loading status with a direct canvas child.
+// Watch that boundary and the drawing buffer, never the live score or menus.
+export function watchPictureSize(report: (size: string) => void) {
+  const arena = document.querySelector(".arena");
+  const initial = document.querySelector<HTMLCanvasElement>(".picture canvas");
+  if (!arena && !initial) return;
+  let canvas: HTMLCanvasElement | null | undefined;
+  function measure() {
+    const next = arena ? arena.querySelector("canvas") : initial;
+    if (next !== canvas) {
+      observer.disconnect();
+      if (arena) observer.observe(arena, { childList: true });
+      canvas = next;
+      if (canvas)
+        observer.observe(canvas, { attributes: true, attributeFilter: ["width", "height"] });
+    }
+    report(canvas ? canvas.width + " × " + canvas.height : "");
+  }
+  const observer = new MutationObserver(measure);
+  measure();
+  return () => observer.disconnect();
+}
 
 function PictureInfo({ quality }: { quality: Quality }) {
   const [size, setSize] = React.useState("");
-  React.useEffect(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>(".arena canvas");
-    if (!canvas) return;
-    function measure() {
-      if (canvas) setSize(canvas.width + " × " + canvas.height);
-    }
-    const observer = new MutationObserver(measure);
-    observer.observe(canvas, { attributes: true, attributeFilter: ["width", "height"] });
-    measure();
-    return () => observer.disconnect();
-  }, []);
+  React.useEffect(() => watchPictureSize(setSize), []);
   return (
     <p className="muted" data-testid="picture-info">
       {quality === "Auto"
@@ -32,20 +47,35 @@ function PictureInfo({ quality }: { quality: Quality }) {
     </p>
   );
 }
-const channels = [
-  ["voice", "Voice"],
-  ["crowd", "Crowd"],
-  ["effects", "Ice sounds", "Ice sounds and effects volume"],
-  ["music", "Music"],
-  ["pa", "Arena PA"],
-  ["chime", "Alerts", "Alerts and chime volume"],
-] as const;
-const shortcuts = [
+type Audio = Prefs["audio"];
+function SoundControls({ audio, change }: { audio: Audio; change: (a: Audio) => void }) {
+  return (
+    <AudioMixer
+      channels={channels.map(([id, label, description]) => ({
+        id,
+        label,
+        sliderLabel: description ?? label + " volume",
+        level: Math.round(audio[id] * 100),
+        muted: audio[id] === 0,
+      }))}
+      onChange={(next) => {
+        const channel = channels.find(([id]) => id === next.id);
+        if (channel) change(setChannel(audio, channel[0], next.level, next.muted));
+      }}
+    />
+  );
+}
+const shortcuts = (view: Prefs["view"]) => [
   ["K", "Pause or resume"],
-  ["N", "Next play"],
+  [
+    "N",
+    view === "Classic"
+      ? "Next play or return to live"
+      : "Skip intro, advance a play or return to live",
+  ],
   ["R", "Replay or return to live"],
-  ["Esc", "Close a panel or exit replay"],
-  ["C", "Change camera or look at the arena screen from a seat"],
+  ["Esc", "Close a panel, leave full screen or exit replay"],
+  ...(view === "3D" ? [["C", "Change camera or look at the arena screen from a seat"]] : []),
   ["F", "Enter or exit full screen"],
 ];
 export function Settings({
@@ -91,7 +121,7 @@ export function Settings({
         <details>
           <summary>Shortcut keys</summary>
           <dl>
-            {shortcuts.map(([key, action]) => (
+            {shortcuts(p.view).map(([key, action]) => (
               <div className="row" key={key}>
                 <dt>
                   <kbd>{key}</kbd>
@@ -100,7 +130,9 @@ export function Settings({
               </div>
             ))}
           </dl>
-          <p className="muted">Single-letter keys pause while you edit a field.</p>
+          <p className="muted">
+            Close panels to use playback shortcuts. Single-letter keys pause while you edit a field.
+          </p>
         </details>
       )}
       <button
@@ -126,16 +158,7 @@ export function Settings({
         {p.alerts ? "Disable" : "Enable"} decision alerts
       </button>
       <h3>Sound</h3>
-      {channels.map(([k, label, sliderLabel]) => (
-        <VolumeRow
-          key={k}
-          label={label}
-          memoryKey={`ice:settings:unmute:${k}`}
-          sliderLabel={sliderLabel}
-          value={a[k]}
-          change={(value) => update({ audio: { ...a, [k]: value } })}
-        />
-      ))}
+      <SoundControls audio={a} change={(audio) => update({ audio })} />
 
       <h3>Picture</h3>
       <Pick
@@ -154,11 +177,6 @@ export function Settings({
       />
       <Downloads />
       <p role="status">{note}</p>
-      {transport && p.keys && (
-        <p className="muted">
-          K play or pause · N next play · R replay · C change camera · F full screen · Esc close
-        </p>
-      )}
     </div>
   );
 }

@@ -1,0 +1,23 @@
+.update-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+body {
+  padding-bottom: var(--update-notice-height, 0px);
+}
+.update-recovery {
+  max-width: 38rem;
+  overflow-wrap: anywhere;
+}
+.update-error {
+  overflow-wrap: anywhere;
+}
+.update-error h1 {
+  margin-bottom: 1rem;
+}
+.update-error p {
+  margin-block: 0.75rem;
+}

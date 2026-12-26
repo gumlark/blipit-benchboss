@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   seatChoice,
   seatEye,
@@ -10,6 +10,11 @@ import {
   cameras,
   type SeatChoice,
 } from "../packages/scene3d/src/cameras";
+
+const more = (page: Page) =>
+  page
+    .getByRole("toolbar", { name: "Broadcast controls" })
+    .getByRole("button", { name: "More", exact: true });
 
 test("each seat resolves to a unique viewing position and the original camera order is intact", () => {
   expect(cameras[cameras.indexOf("Free") + 1]).toBe("Seat · center");
@@ -58,25 +63,27 @@ test(
     await activate("3D");
     const rink = page.locator(".arena canvas");
     await expect(rink).toHaveAccessibleName("Rink · Director", { timeout: 60000 });
-    await activate("More");
+    await more(page).press("Enter");
     await activate("Choose a seat");
     const panel = page.getByTestId("seat-picker");
     await expect(panel).toBeVisible();
     await activate("Upper deck");
     await expect(button("Upper deck")).toHaveAttribute("aria-pressed", "true");
     const section = panel.getByRole("combobox", { name: "Section" });
-    await expect(section).toHaveValue("B");
-    await section.selectOption("C");
+    await expect(section.locator("option:checked")).toHaveText("B · blue line");
+    await section.selectOption({ label: "C · corner" });
     const row = panel.getByRole("slider", { name: "Row, front to back" });
     const seat = panel.getByRole("slider", { name: "Seat along the row" });
     await row.press("End");
     await seat.press("Home");
-    await expect(row).toHaveAttribute("aria-valuetext", "Row 14");
-    await expect(seat).toHaveAttribute("aria-valuetext", "Seat 1");
+    await expect(row).toHaveAttribute("aria-valuetext", "Row 14 of 14");
+    await expect(seat).toHaveAttribute("aria-valuetext", "Seat 1 of 9");
     await panel.locator('path[data-section="B"]').click();
-    await expect(section).toHaveValue("B");
-    await expect(seat).toHaveValue("1");
-    await expect(row).toHaveValue("14");
+    await expect(section.locator("option:checked")).toHaveText("B · blue line");
+    await expect(seat).toHaveValue("0");
+    await expect(seat).toHaveAttribute("aria-valuetext", "Seat 1 of 9");
+    await expect(row).toHaveValue("13");
+    await expect(row).toHaveAttribute("aria-valuetext", "Row 14 of 14");
     expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await activate("Close seat map");
     await expect(rink).toHaveAttribute("data-seat-look", "play", { timeout: 40000 });
@@ -88,7 +95,7 @@ test(
     await activate("Watch the play");
     await expect(rink).toHaveAttribute("data-seat-look", "play");
     await activate("Change seat");
-    await expect(row).toHaveValue("14");
+    await expect(row).toHaveAttribute("aria-valuetext", "Row 14 of 14");
     await activate("Behind goal");
     await activate("Close seat map");
     await expect(button("Change seat")).toBeVisible();
@@ -97,7 +104,7 @@ test(
     await expect(button("Resume")).toBeVisible();
     // Leave the puck and let the controls time out during a real game.
     // The way back remains operable until the viewer explicitly hides it.
-    await activate("More");
+    await more(page).press("Enter");
     await page.getByLabel("Watch from").selectOption("seat");
     await activate("Close seat map");
     await button("Big screen").click();
@@ -128,20 +135,24 @@ test(
     await hit("3D");
     const rink = page.locator(".arena canvas");
     await expect(rink).toHaveAccessibleName("Rink · Director", { timeout: 60000 });
-    await hit("More");
+    await more(page).press("Enter");
     await page.getByRole("combobox", { name: "Watch from" }).selectOption("seat");
     await hit("Upper deck");
     await page.getByRole("slider", { name: "Seat along the row" }).press("End");
     await hit("Close seat map");
     const station = "Seat B · blue line · row 12 · seat 9";
     await expect(rink).toHaveAttribute("data-shot", station);
+    const glasses = page.getByTestId("binoculars");
     await rink.press("=");
     await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await expect(glasses).toHaveCount(0);
     await rink.press("=");
     await expect(rink).toHaveAttribute("data-binoculars", "true");
-    await expect(rink).toHaveCSS("mask-image", /radial-gradient/);
+    await expect(glasses).toBeVisible();
+    await expect(glasses).toHaveCSS("mask-image", /radial-gradient/);
     await rink.press("Home");
     await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await expect(glasses).toHaveCount(0);
     await expect(rink).toHaveAttribute("data-seat-look", "play");
 
     await rink.scrollIntoViewIfNeeded();
@@ -166,12 +177,14 @@ test(
       await page.mouse.wheel(0, -240);
     }
     await expect(rink).toHaveAttribute("data-binoculars", "true");
+    await expect(glasses).toBeVisible();
     await hit("Replay");
     await hit("Pause");
     await expect(page.getByLabel("Replay position")).toBeVisible();
     await expect(rink).toHaveAccessibleName("Rink · Director");
     await expect(rink).toHaveAttribute("data-shot", /^(Rinkside|Draw|High slot|Goal line)$/);
     await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await expect(glasses).toHaveCount(0);
     await expect(rink).toHaveCSS("mask-image", "none");
     await hit("Return to live");
     await expect(rink).toHaveAttribute("data-shot", station);
@@ -180,8 +193,10 @@ test(
     await rink.press("=");
     await rink.press("=");
     await expect(rink).toHaveAttribute("data-binoculars", "true");
+    await expect(glasses).toBeVisible();
     await hit("Return to Director");
     await expect(rink).toHaveAccessibleName("Rink · Director");
     await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await expect(glasses).toHaveCount(0);
   },
 );

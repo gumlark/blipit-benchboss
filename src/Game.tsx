@@ -42,7 +42,11 @@ import {
 import { createBooth } from "@blipit/broadcast";
 import { restoreCamera, switchCamera, switchView, replayView } from "./viewing";
 import { cameraChoices, replayAngle } from "@blipit/scene3d/cameras";
-import { clock, keyAction, useOutOfSight } from "@blipit/sports-core/playback";
+import { toggleVoice } from "./channelLevels";
+import { useUpdateMoment } from "./Updates";
+import { ReplayBar, useFullscreen, useShortcuts } from "@gumlark/blipit-tv";
+import { SeatBinoculars } from "./SeatPicker";
+import { clock, useOutOfSight } from "@blipit/sports-core/playback";
 import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports-core/ui";
 import { Rink } from "./Board";
 import { period, Scoring, Score } from "./Records";
@@ -111,7 +115,7 @@ type Props = {
   prefs: Prefs;
   update: (p: Partial<Prefs>) => void;
   go: (path: string) => void;
-  save: (slot: Slot, explicit?: boolean) => Promise<boolean>;
+  save: (slot: Slot, explicit?: boolean, conflict?: (message: string) => void) => Promise<boolean>;
   done: (b: Box) => void;
   rematch: () => void;
   records: RecordGame[];
@@ -140,6 +144,8 @@ function trigger(g: Game, p: Prefs) {
   return true;
 }
 const where = (slot: Slot) => (slot.seasonId ? "/leagues/" + slot.seasonId : "/");
+const rates = [2, 1, 0.5, 0.25].map((value) => ({ value, label: value + "x" }));
+
 export function Match({
   slot,
   prefs: p,
@@ -208,7 +214,23 @@ export function Match({
   const unseen = useOutOfSight(decision, !!g.prompt && !replay);
   const automatic = React.useRef(false);
   const pendingGoal = React.useRef<number | null>(null);
+  const gamePage = React.useRef<HTMLDivElement>(null);
+  const { active: expanded, fillsViewport, toggle: full } = useFullscreen(tv ? screen : gamePage);
+  const updating = useUpdateMoment(
+    settings || popup || panel || expanded || replay
+      ? "hidden"
+      : g.prompt
+        ? "decision"
+        : over
+          ? "over"
+          : !g.tick && !paused
+            ? "opening"
+            : paused || g.phase !== "play"
+              ? "break"
+              : "play",
+  );
   const blocked =
+    updating ||
     paused ||
     (tv && !!panel && (!!g.prompt || panel === "manager")) ||
     !!popup ||
@@ -269,13 +291,16 @@ export function Match({
     },
     [update],
   );
-  const full = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else
-      (tv ? screen.current : document.documentElement)
-        ?.requestFullscreen?.()
-        .catch(() => warn("Fullscreen is unavailable on this device."));
-  };
+  const previousView = React.useRef(tv);
+  React.useEffect(() => {
+    if (previousView.current !== tv) {
+      const leaving = previousView.current ? screen.current : gamePage.current;
+      if (fillsViewport) full();
+      else if (leaving && document.fullscreenElement === leaving)
+        void document.exitFullscreen().catch(() => warn("Exit full screen to see the new view."));
+    }
+    previousView.current = tv;
+  }, [tv, fillsViewport, full]);
   const floatingVideo = React.useRef<HTMLVideoElement | null>(null);
   const releaseVideo = React.useCallback(() => {
     const video = floatingVideo.current;
@@ -537,36 +562,13 @@ export function Match({
     opening.active,
     chapter,
   ]);
-  React.useEffect(() => {
-    const fn = (e: KeyboardEvent) => {
-      if (!p.keys || popup || settings || (panel && e.key === "Escape")) return;
-      switch (keyAction(e)) {
-        case "k":
-          pause((x) => !x);
-          break;
-        case "n":
-          skip();
-          break;
-        case "r":
-          if (replay) live();
-          else replayFrames(tape.frames);
-          break;
-        case "c":
-          nextCamera();
-          break;
-        case "f":
-          full();
-          break;
-        case "escape":
-          live();
-          break;
-        default:
-          return;
-      }
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", fn);
-    return () => window.removeEventListener("keydown", fn);
+  useShortcuts(p.keys && !panel && !updating && !popup && !settings, {
+    k: over && !replay ? null : () => pause((x) => !x),
+    n: over && !replay ? null : skip,
+    r: replay ? live : tape.frames.length ? () => replayFrames(tape.frames) : null,
+    c: tv ? nextCamera : null,
+    f: full,
+    escape: panel || expanded || !replay ? null : live,
   });
   React.useEffect(() => {
     if (!tv) return;
@@ -580,7 +582,7 @@ export function Match({
         const element = screen.current;
         if (
           !element ||
-          document.fullscreenElement ||
+          expanded ||
           !matchMedia("(orientation: landscape) and (max-height:760px)").matches
         )
           return;
@@ -599,7 +601,7 @@ export function Match({
       window.removeEventListener("resize", align);
       document.removeEventListener("fullscreenchange", align);
     };
-  }, [tv]);
+  }, [tv, expanded]);
   const strength = scoreContext(f, g, over && !replay);
   const all = g.events;
   const filtered = (replay ? all.filter((e) => e.tick <= f.tick) : all)
@@ -654,13 +656,14 @@ export function Match({
         <span>{replay ? "Return to live" : "Replay"}</span>
       </button>
       {!tv && (
-        <button aria-label="Full screen" onClick={full}>
+        <button aria-label={expanded ? "Exit full screen" : "Full screen"} onClick={full}>
           <Maximize2 size={17} />
         </button>
       )}
       <button
         aria-label="Mute voices"
-        onClick={() => update({ audio: { ...p.audio, voice: p.audio.voice ? 0 : 0.88 } })}
+        aria-pressed={p.audio.voice === 0}
+        onClick={() => update({ audio: toggleVoice(p.audio) })}
       >
         {p.audio.voice ? <Volume2 size={18} /> : <VolumeX size={18} />}
       </button>
@@ -688,26 +691,19 @@ export function Match({
       />
     ) : (
       replay && (
-        <div className="row">
-          <input
-            style={{ flex: 1 }}
-            aria-label="Replay position"
-            type="range"
-            min="0"
-            max={clips.length - 1}
-            value={pos}
-            onChange={(e) => {
-              seek(+e.target.value);
+        <ReplayBar
+          replay={{
+            position: pos / Math.max(1, clips.length - 1),
+            onSeek: (fraction) => {
+              seek(Math.round(fraction * (clips.length - 1)));
               resetCursor();
-            }}
-          />
-          <Segments
-            label="Replay speed"
-            values={["0.25×", "0.5×", "1×", "2×"]}
-            value={rate}
-            change={speed}
-          />
-        </div>
+            },
+            rate: parseFloat(rate),
+            onRateChange: (next) => speed(next + "×"),
+            onExit: live,
+          }}
+          rates={rates}
+        />
       )
     );
   const decisionUi = prompt && !replay && (
@@ -721,7 +717,7 @@ export function Match({
     />
   );
   return (
-    <div className="stack game">
+    <div ref={gamePage} className="stack game" data-fill={!tv && fillsViewport}>
       <div className="row between">
         <button
           className="subtle"
@@ -802,7 +798,11 @@ export function Match({
       )}
       <div className={"watch " + (tv ? "tv" : "")}>
         <section className="stack">
-          <div ref={screen} className={"picture " + (tv ? "arena" : "")}>
+          <div
+            ref={screen}
+            data-fill={tv && fillsViewport}
+            className={"picture " + (tv ? "arena" : "")}
+          >
             {tv ? (
               <Arena
                 frame={opening.active ? opening.frame : f}
@@ -826,6 +826,7 @@ export function Match({
             ) : (
               <Rink f={f} teams={uniforms} />
             )}
+            {tv && <SeatBinoculars arena={screen} />}
             {tv && (
               <Telecast
                 {...{ g, camera, paused, replay, live }}
@@ -858,6 +859,7 @@ export function Match({
                   ),
                   panel,
                   setPanel,
+                  fullscreen: expanded,
                   full,
                   float,
                   pip,
@@ -1050,12 +1052,16 @@ export function Match({
                   setSaveError("");
                   warn("");
                   setSaving(true);
-                  const written = await save(slot, true);
+                  let conflict = "";
+                  const written = await save(slot, true, (message) => {
+                    conflict = message;
+                  });
                   setSaving(false);
                   if (!written) {
                     slot.label = previous;
                     setSaveError(
-                      "Save failed. Free some space and try again. Your name is still here.",
+                      conflict ||
+                        "Save failed. Free some space and try again. Your name is still here.",
                     );
                     return;
                   }
