@@ -1,3 +1,4 @@
+export { playHomeMusic } from "./homeMusic";
 import type { GameEvent, Game } from "@blipit/engine";
 import { createNarrator } from "@blipit/sports-core/sound";
 import { createArena } from "./arena";

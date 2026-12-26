@@ -1,3 +1,4 @@
+import { playHomeMusic } from "@blipit/broadcast";
 import { switchView } from "./viewing";
 import { Settings } from "./Settings";
 import { applyAIRisk } from "./Coach";
@@ -62,17 +63,34 @@ const buttons = [
 const Brand = () => <img alt="BlipIt Hockey Dynasty" width={158} height={45} src="/logo.svg" />;
 import { homeLeagues, progress } from "./homeLeagues";
 function Home({
+  music,
+  hasStats,
   go,
   slots,
   seasons,
   launch,
 }: {
   go: Go;
+  music: number;
+  hasStats: boolean;
   slots: Slot[];
   seasons: Season[];
   launch: (g: Game, seasonId: string) => void;
 }) {
   const { active, solo, games, leagueLabel, leagueRoute } = homeLeagues(seasons, slots);
+  const score = React.useRef<ReturnType<typeof playHomeMusic> | null>(null);
+  const initialVolume = React.useRef(music);
+  React.useEffect(() => {
+    const theme = playHomeMusic(initialVolume.current);
+    score.current = theme;
+    return () => {
+      score.current = null;
+      theme.dispose();
+    };
+  }, []);
+  React.useEffect(() => score.current?.setVolume(music), [music]);
+  const lastSeason = seasons.find((s) => s.champion && s.teams.some((t) => t.id === s.champion));
+  const winner = lastSeason?.teams.find((t) => t.id === lastSeason.champion);
   return (
     <div className="stack home">
       <div className="hero">
@@ -154,6 +172,20 @@ function Home({
         </section>
       )}
 
+      {lastSeason && winner && (
+        <section className="home-games" aria-label="Most recent champion">
+          <button className="resume" onClick={() => go("/leagues/" + lastSeason.id)}>
+            <Trophy size={22} />
+            <span>
+              <small>
+                Most recent champion · {lastSeason.name} · Season {lastSeason.year}
+              </small>
+              {winner.city} {winner.name}
+            </span>
+            <ChevronRight size={18} />
+          </button>
+        </section>
+      )}
       <div className="home-links">
         {buttons.slice(0, 4).map(([to, name, Icon], i) => (
           <button key={to} onClick={() => go(to)}>
@@ -166,7 +198,7 @@ function Home({
                     active.length ? active.length + " in play" : "Seasons & playoffs",
                     "Rosters & uniforms",
                     slots.length ? slots.length + " on this device" : "Load saved games",
-                    "Records & leaders",
+                    hasStats ? "Records & leaders" : "After a full game",
                   ][i]
                 }
               </small>
@@ -500,6 +532,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
   else if (path.startsWith("/leagues"))
     page = (
       <Seasons
+        aiRisk={prefs.aiRisk}
         records={data.history}
         path={path}
         teams={data.teams}
@@ -531,7 +564,28 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
         teams={data.teams}
       />
     );
-  else if (path === "/saves" || path.startsWith("/game"))
+  else if (leagueGame) {
+    const previous = data.history.find((item) => item.box.id === leagueGame);
+    page = (
+      <section className="stack">
+        <h1>{previous ? "Game complete" : "League game unavailable"}</h1>
+        <p>
+          {previous
+            ? "This game has already ended. View the final box score or return to your leagues."
+            : "This league game isn't saved on this device. Check your league schedule or choose another saved game."}
+        </p>
+        <div className="row">
+          {previous && (
+            <button className="primary" onClick={() => go("/stats/game/" + previous.box.id)}>
+              Box score
+            </button>
+          )}
+          <button onClick={() => go("/leagues")}>Your leagues</button>
+          <button onClick={() => go("/saves")}>Saved games</button>
+        </div>
+      </section>
+    );
+  } else if (path === "/saves" || path.startsWith("/game"))
     page = (
       <section className="stack">
         <h1>Saved games</h1>
@@ -571,7 +625,16 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
       </section>
     );
   else if (/^\/(help|contact|credits)/.test(path)) page = <Guide path={path} go={go} />;
-  else page = <Home {...{ go, launch }} seasons={data.seasons} slots={data.slots} />;
+  else
+    page = (
+      <Home
+        {...{ go, launch }}
+        music={prefs.audio.music}
+        hasStats={data.history.length > 0}
+        seasons={data.seasons}
+        slots={data.slots}
+      />
+    );
   return (
     <>
       <a className="skip-content" href="#ice-main">
@@ -580,7 +643,7 @@ function App({ store, updateAction }: { store: Storage; updateAction?: React.Rea
       <AppHeader
         brand={<Brand />}
         items={buttons}
-        path={path}
+        path={leagueGame ? "/leagues" : path}
         go={go}
         settings={{ icon: <Settings2 size={20} />, open: () => show(true) }}
       />

@@ -44,12 +44,9 @@ export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
       : items.length;
   const compact =
     useMediaQuery("(max-width: 1023px)") || width < items.length * 122 + (settings ? 120 : 0);
-  const currentPath = path.startsWith("/game/league/") ? "/leagues" : path;
   const active = items.reduce(
     (best, [route]) =>
-      (currentPath === route || currentPath.startsWith(route + "/")) && route.length > best.length
-        ? route
-        : best,
+      (path === route || path.startsWith(route + "/")) && route.length > best.length ? route : best,
     "",
   );
   const hidden = items.slice(count);

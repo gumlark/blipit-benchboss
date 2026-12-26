@@ -5,6 +5,7 @@ import { isIntroDue, markIntroSeen } from "./seen";
 import { createIntroSound } from "./sound";
 const LEAVING_MS = 250;
 import { setIntroPlaying } from "./turn";
+export { afterStudioIntro } from "./turn";
 
 /** Seconds the finished logo stays up. */
 const HOLD = 0.4;

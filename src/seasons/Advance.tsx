@@ -22,6 +22,7 @@ import {
 import { Crest, Dialog } from "@blipit/sports-core/ui";
 import { clock } from "@blipit/sports-core/playback";
 import { type SeasonProps, clubPath, root, errorText } from "./shared";
+import { applyAIRisk } from "../Coach";
 import { resultLabel } from "./Tables";
 
 type Mode = "game" | "day" | "week" | "regular" | "all" | "others";
@@ -158,7 +159,9 @@ export function Advance(props: Props) {
         }
       };
       try {
-        worker.postMessage(opening(state, game, teams, -1));
+        const simulation = opening(state, game, teams, -1);
+        applyAIRisk(simulation, props.aiRisk ?? 50);
+        worker.postMessage(simulation);
       } catch (e) {
         finish(errorText(e));
       }
