@@ -80,6 +80,37 @@ it("applies goalie sample minimums to rate categories only", () => {
   expect(leaders(rows, "Saves")).toHaveLength(2);
   expect(leaders(rows, "Points").map((row) => row.club)).toEqual([a.id, b.id]);
 });
+it("keeps a goalie's scoring and shots distinct from their saves in every ledger", () => {
+  const first = game("outlet"),
+    next = game("bank");
+  first.box.stats[18].assists = 2;
+  first.box.stats[18].shots = 1;
+  next.box.stats[18].goals = 1;
+  next.box.stats[18].shots = 2;
+  next.box.stats[0].goals--;
+  const records = [next, first];
+  const rows = careers(records);
+  for (const category of [
+    "Goalie points",
+    "Goalie goals",
+    "Goalie assists",
+    "Goalie shots on goal",
+  ] as const)
+    expect(leaders(rows, category)[0]).toMatchObject({
+      p: { id: a.players[18].id },
+      games: 2,
+      v: { goals: 1, assists: 2, shots: 3, saves: 48, against: 50 },
+    });
+  const page = (path: string) =>
+    renderToStaticMarkup(createElement(Records, { path, teams, go: () => {}, records }))
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ");
+  const report = page("/stats/players/" + a.players[18].id);
+  expect(report).toContain("SA SV GA SV% GAA SO TOI G A PTS SOG PIM TA");
+  expect(report).toContain("50 48 2 96.0 1.00 0 120:00 1 2 3 3 0 0");
+  expect(report).toContain("25 24 1 96.0 1.00 0 60:00 1 0 1 2 0 0");
+  expect(page("/stats/game/outlet")).toContain("25 24 1 96.0 1.00 0 60:00 0 2 2 1 0 0");
+});
 it("renders scoped records, a goalie alone and helpful missing cases", () => {
   const page = (path: string) =>
     renderToStaticMarkup(

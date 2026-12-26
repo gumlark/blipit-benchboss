@@ -53,7 +53,21 @@ const skaterHeaders = [
   "TA",
   "Shifts",
 ];
-const goalieHeaders = ["SA", "SV", "GA", "SV%", "GAA", "SO", "TOI"];
+const goalieHeaders = [
+  "SA",
+  "SV",
+  "GA",
+  "SV%",
+  "GAA",
+  "SO",
+  "TOI",
+  "G",
+  "A",
+  "PTS",
+  "SOG",
+  "PIM",
+  "TA",
+];
 function statCells(v: Stats, goalie: boolean) {
   if (goalie)
     return [
@@ -64,6 +78,12 @@ function statCells(v: Stats, goalie: boolean) {
       v.toi ? rates(v).gaa.toFixed(2) : "—",
       v.shutouts,
       clock(v.toi),
+      v.goals,
+      v.assists,
+      <b>{v.goals + v.assists}</b>,
+      v.shots,
+      v.pim,
+      v.takeaways,
     ];
   return [
     v.goals,
@@ -233,6 +253,10 @@ const inNet = {
   Shutouts: (v: Stats) => v.shutouts,
   "Save percentage": (v: Stats) => rates(v).sv,
   "Goals against average": (v: Stats) => rates(v).gaa,
+  "Goalie points": scoring.Points,
+  "Goalie goals": scoring.Goals,
+  "Goalie assists": scoring.Assists,
+  "Goalie shots on goal": scoring.Shots,
 };
 const metrics = { ...scoring, ...inNet };
 type Category = keyof typeof metrics;
