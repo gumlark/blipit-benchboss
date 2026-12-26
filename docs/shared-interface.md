@@ -33,6 +33,14 @@ Paths below start in `src` unless indicated.
 3. **Keep the Core adapters aligned.** The published HelpReader, LookControls and useLookControls now serve the guide and both editors. Preserve hockey writing, equipment framing and drafts. [Wizard review](wizard-parity.md) and [forms review](forms-parity.md) compare the remaining differences.
 4. **Reduce general-purpose duplication.** The team step navigation and field descriptions, undo history, division swap traversal and save-name form are reusable across sports. Core's linear `Steps` alone cannot express the saved-team navigation. Compare these interactions before extracting them. Keep club eligibility, player roles and playoff rules in Dynasty. The six-channel mixer already serves both Settings and TV, so a second volume bar would duplicate controls.
 
+## Audio preferences across sports
+
+The Music fader controls the menu soundtrack and the arena organ. The decision chime has a separate fader. Chrome rendered all four mute combinations through the real audio graph. The active channel retained its output level and the muted channel delivered silence. The settings also survived reload on desktop and phone.
+
+Keep local defaults. [Browser storage belongs to each origin](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage). A shared [parent-domain cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) would give unrelated subdomains access too.
+
+A possible future option is an explicit **Use my BlipIt music settings** action. Share a version, a finite level from 0 through 1, the last nonzero level and a mute flag. Use a trusted bridge with [exact message targets](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage), checking source window, origin and schema on receipt. Allow only the named game origins, using separate storage and allowlists for staging. Exclude PR previews. Keep alerts, game audio, saves, player data and identifiers local. If storage isolation, authentication or an offline launch prevents sharing, retain the local values. Test installed apps separately before promising synchronization. There is no cross-origin write in this release.
+
 ## Verification scope
 
 - `e2e/shared-chrome.spec.ts`, `shared-flows.spec.ts`, `shared-seats.spec.ts`, `shared-transport.spec.ts` and `shared-updates.spec.ts` exercise shared navigation, broadcast controls, save dialogs and updates.

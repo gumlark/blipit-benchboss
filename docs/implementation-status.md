@@ -4,7 +4,7 @@
 
 Draft PR 3 uses the five official Core 0.6.1 packages. At 69cb58a the full GitHub matrix passed. The signed-in preview uses a separate origin from permanent staging. See [swarm status](swarm-status.md) for follow-up results and [deployments](deployments.md) for access and revision history. Portable .blipit restore verifies and opens a separate library, keeping the original. App upgrades preserve the origin, manifest id and existing database selection.
 
-The next changes are 1240201 for optional league replay settings, fb901e5 for Core 0.6.1, 9a00537 for staging identity, fdf6468 for continuous menu playback and 7652d20 for grips and skating. Keep contact and personal data out of shared preferences. The cross-sport audio investigation must separate music from alert volume and never send saves. Staging and production must remain isolated.
+League setup uses optional repeat settings and guards discards and duplicate names. The staging build has its own visible identity. Music continues through Help. The rink now includes shared house artwork and an organ that responds to whistles. The revised grips, pads and planted blades are visible in play and in the two new home photographs. The [shared UI review](shared-interface.md) records the cross-sport music proposal. Next up are the common wizard and editor controls, and a staging-only route back to sign-in.
 
 Ice main cb9087db5ca217a7d74a8772604bb1c089736ecb was clean. Isolated feature/ice-rink. Removed tracked src and packages by path without reading them. Legends separate clean master checkout, commit in legends-parity.md. Node 24.24.0, pinned Yarn 4.19.0. Manager Mode follows the brief over the old CLAUDE file.
 

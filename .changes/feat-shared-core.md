@@ -20,3 +20,4 @@ level: minor
 - Hear the arena organ answer a penalty or big stop. Music and decision alerts have separate volume controls.
 - See the puck approach the blocker in the new home photos and see shared sponsor signs around the rink.
 - Check a duplicate division name before scheduling and confirm before discarding a league draft.
+- Compare both starting goalies and swap home and away from one exhibition screen.
