@@ -17,3 +17,9 @@ Each game owns its code and its own copy of these notes. Compare the current sib
 | League setup | Preserve predictable step history and swaps with no dragging requirement. Sport-specific conference and playoff rules.                                                      | Ice 3bb77aa. Sixteen clubs and Next in view at 390 × 844 and 1360 × 900. Keyboard, reflow and validation checks in e2e/divisions.spec.ts.  |
 | Broadcast    | Preserve automatic coverage, seats, player views, replay and alternatives to audio and WebGL. The game supplies its own direction and event semantics.                      | Ice TV overlay, shared stage, playback and voice scheduling. Camera keyboard checks on desktop and phone.                                  |
 | Review       | Require keyboard, zoom, focus, motion, state names and visual contrast review alongside axe.                                                                                | Ice 4952497, AGENTS.md, PR template and CI. Six desktop and phone journeys and two camera journeys passed on the first integrated pass.    |
+
+## December 25 review
+
+- b16c7fd brought Legends-style compact navigation, cards, footer and in-picture controls to Ice. A later PR 584 head, e1aa818a, was observed while the Legends agent reviewed the release. Keep workflows independent and recheck its release before changing shell geometry.
+- The desktop and phone test suite covered division setup, card navigation, footer links, header overflow and keyboard restoration. Checked 320, 390, 768 and 1360 CSS pixels for the home. Ice uses a dedicated phone lens to keep the attacking skater, net and goalie together.
+- More, Settings, Manager and Simulation sit in the broadcast area. Choose a seat and Whose eyes preserve the current game. Opening the menu holds a pending coaching decision. The replay camera has its own state so a replay change cannot replace the live view. Announcer preferences follow the viewing source.

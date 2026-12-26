@@ -565,7 +565,7 @@ main.wrap {
 .game-footer {
   justify-content: space-between;
   border-top: 1px solid var(--line);
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   padding: 1rem 0 calc(1rem + env(safe-area-inset-bottom));
 }
 .game-footer a,
@@ -575,7 +575,7 @@ main.wrap {
   align-items: center;
   justify-content: center;
   color: var(--accent);
-  font-size: 1rem;
+  font-size: 0.9rem;
   min-height: 44px;
   text-decoration: none;
 }
@@ -604,6 +604,9 @@ main.wrap {
   border-radius: 8px;
   min-height: 54px;
   padding: 12px 20px;
+}
+.hero .league-ctas button {
+  text-transform: capitalize;
 }
 .hero .league-first {
   font-weight: 750;
@@ -678,8 +681,8 @@ main.wrap {
     margin: 10px 0;
   }
   .hero p {
-    max-width: none;
-    font-size: 0.9rem;
+    max-width: 27ch;
+    font-size: 1rem;
     margin: 0;
   }
   .hero .kicker {

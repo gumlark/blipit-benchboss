@@ -188,7 +188,6 @@ button svg,
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sports-nav > .sports-settings,
 .sports-nav[data-compact="true"] > button {
   width: 44px;
   padding: 0.4rem;
@@ -232,7 +231,7 @@ button svg,
 .sports-nav .sports-more {
   flex-direction: column;
   gap: 0;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 .sports-header :focus-visible {
   outline-offset: -2px;

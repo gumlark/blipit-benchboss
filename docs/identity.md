@@ -8,7 +8,12 @@ The Gumlark family wordmark outlines in scripts/brand/wordmark.svg and curled mo
 
 ## Camera still
 
-The title image is a clean high-quality render of real in-game play, with the ordinary scene, rig, crowd and skates. No generated person or external photo is used. With the app running in development, open [/scripts/cover.html?tick=1141&eye=20,3,0&target=-2,2.55,-12&fov=22&seed=winter0](http://localhost:5173/scripts/cover.html?tick=1141&eye=20,3,0&target=-2,2.55,-12&fov=22&seed=winter0) at 1220 × 510 with a scale of 1.6. Capture the rendered canvas as a JPEG at quality 95 after the play settles. The refreshed image in 5f8e92b shows the new player kit and real bench staff from 2baafe0. A change to simulation behavior can move the players in later builds. The page's overlay gradients and responsive framing are in src/app.css.
+Both homepage images show the same real blocker rebound. Run the development server and capture the canvas at JPEG quality 95 after the arena and crowd finish loading. The current replay is winter0, tick 573, with the synchronized skating update in 80b54f6, curved goal in b85351e and rebuilt crowd in aca1cd0. Changes to gameplay may move the save to a different tick.
+
+- [Desktop and tablet](http://localhost:5173/scripts/cover.html?tick=573&eye=68,2.45,11&target=83.65,2.65,-4.1&fov=22&seed=winter0) at 1220 × 510 with device scale 1.6 produces public/rush.jpg.
+- [Portrait phone](http://localhost:5173/scripts/cover.html?tick=573&eye=70,2.4,10&target=83.8,2.48,1.0&fov=24&seed=winter0) at 490 × 390 with device scale 2 produces public/rush-phone.jpg.
+
+The live wordmark, contrast, saturation and gradients are in src/app.css. The picture source in src/main.tsx selects the lens for each layout. No stock or generated player is composited into either frame.
 
 ## Broadcast components
 

@@ -43,7 +43,7 @@ export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
       ? Math.max(0, capacity - 1)
       : items.length;
   const compact =
-    useMediaQuery("(max-width: 1023px)") || width < items.length * 122 + (settings ? 44 : 0);
+    useMediaQuery("(max-width: 1023px)") || width < items.length * 122 + (settings ? 120 : 0);
   const currentPath = path.startsWith("/game/league/") ? "/leagues" : path;
   const active = items.reduce(
     (best, [route]) =>
@@ -82,7 +82,7 @@ export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
       }}
     >
       {settings.icon}
-      {phone && <span>Settings</span>}
+      <span className="sports-nav-label">Settings</span>
     </button>
   );
 
