@@ -9,5 +9,8 @@
       "source": "/((?!assets/|data/|voices/|.*\\.(?:ico|json|txt|xml|mp3|svg)$).*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
