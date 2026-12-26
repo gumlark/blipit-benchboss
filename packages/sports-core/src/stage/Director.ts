@@ -1,5 +1,6 @@
 import { Vector3, type PerspectiveCamera } from "three";
 import { FreeCamera, type FreeView } from "./FreeCamera";
+import { ask, magnified, usesGlasses } from "./closeUp";
 import { LookControls } from "./LookControls";
 import type { Vec3 } from "./coordinates";
 
@@ -86,13 +87,20 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
     else if (mode === "screen" && this.adapter.seatScreen) {
       this.watchingScreen = true;
       this.yaw = this.pitch = 0;
-      this.zoom = 1;
+      this.setLens();
       this.notifySeat("screen");
       this.invalidate();
     }
   };
   private kind?: CameraProgram<ID>["kind"];
+  private closeUp = { asked: 1 };
   private zoom = 1;
+  private setLens(factor?: number) {
+    this.closeUp = factor === undefined ? { asked: 1 } : ask(this.closeUp, factor);
+    this.zoom = magnified(this.closeUp);
+    if (usesGlasses(this.closeUp)) this.canvas.setAttribute("data-binoculars", "true");
+    else this.canvas.removeAttribute("data-binoculars");
+  }
   private yaw = 0;
   private pitch = 0;
   private aimed = new Vector3();
@@ -110,7 +118,7 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
       this.recenter = true;
       this.notifySeat("play");
     }
-    this.zoom = 1;
+    this.setLens();
     this.yaw = 0;
     this.pitch = 0;
     this.invalidate();
@@ -137,7 +145,7 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
             this.invalidate();
           },
           onZoom: (z) => {
-            this.zoom = limit(this.zoom * z, 0.8, 8);
+            this.setLens(z);
             this.invalidate();
           },
         },
@@ -208,6 +216,7 @@ export class CameraDirector<Frame, ID extends Key, Subject> {
     this.free = undefined;
     if (this.seat) {
       this.seat.dispose();
+      this.setLens();
       this.canvas.removeAttribute("data-seat-look");
       this.canvas.removeEventListener("seat-aim", this.seatAim);
       this.canvas.removeEventListener("dblclick", this.reset);

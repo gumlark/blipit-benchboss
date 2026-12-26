@@ -267,7 +267,7 @@ export function hockeyCameras(
     },
     subjects,
     seatLabel:
-      "Stands. Drag or use the arrow keys to turn. Pinch, scroll or press plus or minus to zoom. Press Home to follow the puck.",
+      "Stands. Drag or use the arrow keys to turn. Pinch, scroll or press plus or minus to zoom. Zoom further for binoculars. Press Home to follow the puck.",
     free: {
       name: "Free",
       home: { position: [-10, 36, 64], target: [0, 1, 0], fov: 48, radius: 112, floor: 2 },

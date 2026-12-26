@@ -137,7 +137,10 @@ button svg,
   width: min(1220px, 94%);
   min-height: 75px;
   margin: auto;
-  gap: 1rem;
+  gap: min(1rem, 15px);
+  /* Keep the disclosure on one line as text grows. Leave two touch
+     targets beside it before sizing the wordmark on narrow phones. */
+  --more-width: max(44px, 2.5rem);
 }
 .sports-header button {
   min-height: 44px;
@@ -162,16 +165,27 @@ button svg,
 }
 .sports-header .sports-nav {
   position: relative;
+  container-type: inline-size;
   display: flex;
   flex: 1;
   min-width: 0;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.35rem;
+  gap: min(0.35rem, 5.25px);
 }
 .sports-nav > button {
   min-width: 44px;
-  padding: 0.5rem 0.8rem;
+  gap: min(0.5rem, 7.5px);
+  padding: 0.5rem min(0.8rem, 12px);
+}
+/* At large text sizes give route names priority over decorative icons. */
+@container (width < 31em) {
+  .sports-nav[data-compact="false"] > button {
+    padding-inline: 8px;
+  }
+  .sports-nav[data-compact="false"] > button > svg {
+    display: none;
+  }
 }
 .sports-nav > button[aria-current],
 .sports-nav > button[data-selected="true"],
@@ -190,13 +204,18 @@ button svg,
 }
 .sports-nav[data-compact="true"] > button {
   width: 44px;
-  padding: 0.4rem;
+  padding: min(0.4rem, 6px);
 }
 .sports-nav[data-compact="true"] {
   gap: 0;
 }
 .sports-nav[data-compact="true"] > button .sports-nav-label {
   display: none;
+}
+.sports-nav[data-compact="true"] > .sports-more {
+  min-width: var(--more-width);
+  white-space: nowrap;
+  padding-block: min(0.4rem, max(4px, 12px - 0.25rem));
 }
 .sports-overflow {
   position: absolute;
@@ -224,7 +243,7 @@ button svg,
   }
   .sports-brand > img,
   .sports-brand > svg {
-    width: min(156px, calc(94vw - 137px));
+    width: min(156px, calc(94vw - 93px - var(--more-width)));
   }
 }
 
@@ -239,7 +258,7 @@ button svg,
 @media (max-width: 559px) {
   .sports-nav .sports-overflow:not([hidden]) {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr));
     gap: 0.4rem;
     width: 94vw;
   }
@@ -492,4 +511,15 @@ summary::marker {
 }
 .studio-intro button:focus-visible span {
   outline: 2px solid #23395b;
+}
+
+/* The optical border follows the seat picture alone. Scores, captions
+   and controls stay outside the effect and continue to receive input. */
+canvas[data-binoculars="true"] {
+  mask-image: radial-gradient(
+    circle closest-side,
+    black 91%,
+    rgb(0 0 0 / 45%) 95%,
+    transparent 98%
+  );
 }

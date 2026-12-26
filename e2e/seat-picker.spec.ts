@@ -112,3 +112,76 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+test(
+  "seat binoculars reset by keyboard, leave the picture for TV replay and return to the same seat",
+  { tag: "@accessibility" },
+  async ({ page, hasTouch }) => {
+    const hit = (name: string) =>
+      page.getByRole("button", { name, exact: true }).first().press("Enter");
+    await page.goto("/exhibition/new");
+    await page.getByLabel("Game seed").fill("mirrors");
+    await hit("Drop the puck");
+    // Record a few seconds of real play so the replay can be paused before it ends.
+    await expect(page.locator(".time b")).toHaveText(/^19:5[0-7]$/);
+    await hit("Pause");
+    await hit("3D");
+    const rink = page.locator(".arena canvas");
+    await expect(rink).toHaveAccessibleName("Rink · Director", { timeout: 60000 });
+    await hit("More");
+    await page.getByRole("combobox", { name: "Watch from" }).selectOption("seat");
+    await hit("Upper deck");
+    await page.getByRole("slider", { name: "Seat along the row" }).press("End");
+    await hit("Close seat map");
+    const station = "Seat B · blue line · row 12 · seat 9";
+    await expect(rink).toHaveAttribute("data-shot", station);
+    await rink.press("=");
+    await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await rink.press("=");
+    await expect(rink).toHaveAttribute("data-binoculars", "true");
+    await expect(rink).toHaveCSS("mask-image", /radial-gradient/);
+    await rink.press("Home");
+    await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await expect(rink).toHaveAttribute("data-seat-look", "play");
+
+    await rink.scrollIntoViewIfNeeded();
+    if (hasTouch) {
+      // Chromium's two touch points exercise the real pinch handlers and pointer capture.
+      const cdp = await page.context().newCDPSession(page);
+      const [x, y] = await rink.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x + r.width / 2, r.y + r.height / 2];
+      });
+      const fingers = (radius: number) => [
+        { id: 0, x: x - radius, y },
+        { id: 1, x: x + radius, y },
+      ];
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(21) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(65) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await rink.hover();
+      await page.mouse.wheel(0, -240);
+      await page.mouse.wheel(0, -240);
+    }
+    await expect(rink).toHaveAttribute("data-binoculars", "true");
+    await hit("Replay");
+    await hit("Pause");
+    await expect(page.getByLabel("Replay position")).toBeVisible();
+    await expect(rink).toHaveAccessibleName("Rink · Director");
+    await expect(rink).toHaveAttribute("data-shot", /^(Rinkside|Draw|High slot|Goal line)$/);
+    await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await expect(rink).toHaveCSS("mask-image", "none");
+    await hit("Return to live");
+    await expect(rink).toHaveAttribute("data-shot", station);
+    await expect(rink).toHaveAttribute("data-seat-look", "play");
+    await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+    await rink.press("=");
+    await rink.press("=");
+    await expect(rink).toHaveAttribute("data-binoculars", "true");
+    await hit("Return to Director");
+    await expect(rink).toHaveAccessibleName("Rink · Director");
+    await expect(rink).not.toHaveAttribute("data-binoculars", "true");
+  },
+);
