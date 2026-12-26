@@ -469,9 +469,10 @@ function App({ store }: { store: Storage }) {
     preferences(next);
     if (!writePrefs(next)) warn("Settings will last for this visit only.");
   };
-  const go = (to: string) => {
+  const go = (to: string, replace = false) => {
     if (to !== "/exhibition/new") setRematch(undefined);
-    history.pushState({}, "", to);
+    if (replace) history.replaceState(history.state, "", to);
+    else history.pushState({}, "", to);
     route(to);
     window.scrollTo(0, 0);
   };
@@ -648,6 +649,9 @@ function App({ store }: { store: Storage }) {
   else page = <Home {...{ go, launch }} seasons={data.seasons} slots={data.slots} />;
   return (
     <>
+      <a className="skip-content" href="#ice-main">
+        Skip to main content
+      </a>
       <AppHeader
         brand={<Brand />}
         items={buttons}
@@ -655,7 +659,7 @@ function App({ store }: { store: Storage }) {
         go={go}
         settings={{ icon: <Settings2 size={20} />, open: () => show(true) }}
       />
-      <main className="wrap stack">
+      <main id="ice-main" tabIndex={-1} className="wrap stack">
         {error && (
           <div role="alert" className="danger">
             {error}

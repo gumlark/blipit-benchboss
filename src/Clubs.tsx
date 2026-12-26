@@ -299,11 +299,14 @@ export function Clubs(props: Props) {
               className="card club-tile"
               style={{ "--team": t.primary, "--trim": t.secondary } as React.CSSProperties}
             >
-              <button className="club-identity" onClick={edit} aria-label={"Open " + t.name}>
+              <button
+                className="club-identity"
+                onClick={edit}
+                aria-label={["Open", t.city || t.abbr, t.name].join(" ")}
+              >
                 <Crest name={t.crest} primary={t.primary} secondary={t.secondary} size={68} />
                 <span>
-                  <small>{t.city || t.abbr}</small>
-                  <strong>{t.name}</strong>
+                  <small>{t.city || t.abbr}</small> <strong>{t.name}</strong>
                 </span>
                 <ChevronRight size={18} />
               </button>

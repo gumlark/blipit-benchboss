@@ -10,6 +10,10 @@
 
 <!-- Give commands and results. Include seeds for simulation changes, and browser, viewport and observations for visual changes. -->
 
+## Accessibility
+
+<!-- Name the views checked, desktop and phone axe results, keyboard and focus path, names, contrast, text zoom and reflow, motion and nonvisual alternatives. Identify remaining gaps or explain why there is no UI impact. -->
+
 ## Risks
 
 <!-- Describe compatibility issues, unchecked scenarios or follow-up work. Write "None" if there are no known risks. -->

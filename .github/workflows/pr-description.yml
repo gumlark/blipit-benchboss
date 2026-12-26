@@ -26,7 +26,7 @@ jobs:
           const body = (process.env.PR_BODY || '').replaceAll('\r', '').replace(/<!--[\s\S]*?-->/g, '')
           const headers = [...body.matchAll(/^##[ \t]+(.+)$/gm)]
           const missing = []
-          for (const section of ['Summary', 'Changes', 'Testing', 'Risks']) {
+          for (const section of ['Summary', 'Changes', 'Testing', 'Accessibility', 'Risks']) {
             const k = headers.findIndex(h => h[1].trim().toLowerCase() === section.toLowerCase())
             const content = k < 0 ? '' : body.slice(headers[k].index + headers[k][0].length, headers[k + 1]?.index)
             const hasText = content.split('\n').some(line => {

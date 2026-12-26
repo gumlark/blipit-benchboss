@@ -67,7 +67,10 @@ jobs:
         with:
           name: ice-build
           path: dist
-      - run: node .yarn/releases/yarn-4.19.0.cjs e2e
+      - name: Accessibility on desktop and phone
+        run: node .yarn/releases/yarn-4.19.0.cjs test:a11y
+      - name: Gameplay, leagues and editor
+        run: node .yarn/releases/yarn-4.19.0.cjs e2e --grep-invert '@accessibility'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

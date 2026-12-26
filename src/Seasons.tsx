@@ -345,10 +345,10 @@ export function Seasons(props: SeasonProps) {
   const detail = {
     ...props,
     season,
-    go: (to: string) => {
+    go: (to: string, replace?: boolean) => {
       if (to.startsWith(root(season) + "/games/"))
         origin.current = { box: to, from: path, y: window.scrollY };
-      go(to);
+      go(to, replace);
     },
   };
   if (sub === "schedule")

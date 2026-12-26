@@ -25,6 +25,12 @@ Dress 12 forwards, 6 defensemen, and 2 goalies. The rest of that club’s list a
 
 Skills for agents are in `.agents/skills/`. `CLAUDE.md` is the longer map of the repo.
 
+## Accessibility is part of every code review
+
+Review accessibility on every change, including direct pushes and work by subagents. Record the affected screens, manual checks and automated results, or explain why the change has no user interface impact. For a changed flow add or extend a production Playwright test tagged @accessibility in e2e/. Run yarn build and yarn test:a11y with both desktop and phone projects in the Playwright container. Fix violations at their source. Do not blanket-disable rules or hide working controls from assistive technology.
+
+Check keyboard-only operation, logical focus order and restoration, visible focus, Escape, names and states in the accessibility tree, status announcements, contrast, non-color cues, 200% text and narrow reflow, touch targets, reduced motion, captions and alternatives to audio or canvas where applicable. Automated checks alone cannot confirm conformance. Report any untested manual or screen reader scenarios explicitly. Reviewers must flag missing evidence or regressions before approval.
+
 ## Integration and releases
 
 The owner authorizes the lead agent to commit and push directly to gumlark/blipit-ice main. Use separate, descriptive conventional commits after each coherent unit, aiming for 10–20 minutes of active development when there are meaningful changes. Integrate isolated branches regularly as soon as safe and push completed, checked work frequently. Keep main buildable. Never force-push, discard edits or overwrite unrelated changes. Only the lead pushes. Keep docs/swarm-status.md, docs/legends-parity.md and docs/implementation-status.md current.

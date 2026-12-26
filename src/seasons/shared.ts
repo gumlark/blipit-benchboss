@@ -4,7 +4,7 @@ export interface SeasonProps {
   path: string;
   teams: Team[];
   seasons: Season[];
-  go: (path: string) => void;
+  go: (path: string, replace?: boolean) => void;
   save: (season: Season) => void;
   remove: (id: string) => void;
   addTeams: (teams: Team[]) => void;

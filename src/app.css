@@ -582,3 +582,22 @@ footer button {
     gap: 0.55rem;
   }
 }
+
+.skip-content {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 999;
+  padding: 0.75rem 1.25rem;
+  font-weight: 800;
+  color: var(--bg);
+  background: var(--gold);
+  border-radius: 0.5rem;
+  transform: translateY(-150%);
+}
+.skip-content:focus {
+  transform: none;
+}
+#ice-main {
+  scroll-margin-top: 5.5rem;
+}

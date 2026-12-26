@@ -77,9 +77,9 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await expect(page.getByLabel("Power play 2", { exact: true })).toHaveValue("0");
   await fits(page);
   await click("Save team");
-  await expect(pageButton(page, "Open " + editName)).toBeVisible();
+  await expect(pageButton(page, "Open Riverbank " + editName)).toBeVisible();
   await page.reload();
-  await click("Open " + editName);
+  await click("Open Riverbank " + editName);
   await click("Next");
   await expect(pageButton(page, "Main color Violet #8948ae")).toHaveAttribute(
     "aria-pressed",
@@ -99,7 +99,7 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await page.getByLabel("Player name").fill("Ira North");
   await click("Done");
   await click("Save team");
-  await click("Open " + editName);
+  await click("Open Riverbank " + editName);
   await click("Next");
   await click("Next");
   await expect(lineup(page).nth(1)).toContainText("Ira North");
@@ -120,8 +120,11 @@ test("editor restores drafts, links validation errors, protects cancel and team 
   await page.getByRole("button", { name: /two or three letters/i }).click();
   await expect(page.getByLabel("Short name")).toBeFocused();
   await page.getByLabel("Short name").fill("CRL");
+  const city = await page.getByLabel("City (optional)").inputValue();
+  expect(city).not.toBe("");
+  const identity = "Open " + city + " " + editName;
   await click("Save team");
-  await click("Open " + editName);
+  await click(identity);
   await page.getByLabel("Team name", { exact: true }).fill("Throwaway");
   await click("Cancel");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
@@ -130,7 +133,7 @@ test("editor restores drafts, links validation errors, protects cancel and team 
   await click("Discard changes");
   await click("Delete " + editName);
   await click("Delete team");
-  await expect(pageButton(page, "Open " + editName)).toHaveCount(0);
+  await expect(pageButton(page, identity)).toHaveCount(0);
 });
 
 test("drag a forward into scratches and restore with undo, or use tap in compact view", async ({
@@ -226,7 +229,7 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await expect(page.getByText("Updated looks for 6 players.")).toBeVisible();
   await click("Save team");
   await page.reload();
-  await click("Open Sunbeam Falcons");
+  await page.getByRole("button", { name: /^Open .+ Sunbeam Falcons$/ }).click();
   await click("Next");
   await click("Jersey");
   for (const button of ["Front Number", "Sleeves Shoulders", "Stripes Plain"])

@@ -11,10 +11,15 @@ export function Dialog({
 }: Content & { title: string; onClose: () => void }) {
   const dialogRef = React.useRef<HTMLDialogElement>(null),
     titleId = React.useId();
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
+    const opener = document.activeElement;
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
