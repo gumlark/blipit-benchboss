@@ -4,7 +4,25 @@ The reference is `gumlark/blipit-legends` at `1c3832f0ce59842c7b61b225787442f6e1
 
 ## Verification and consumers
 
-See the [package guide](../packages/sports-core/README.md) for workspace installation, public APIs, examples and integration limits. Verification used Node 24.24.0 and Yarn 4.19.0 in this workspace. The package build, root typecheck and all 15 neutral consumer checks passed after extracting navigation, save naming, audio controls and camera direction.
+See the [package guide](../packages/sports-core/README.md) for workspace installation, public APIs, examples and integration limits. Verification used Node 24.24.0 and Yarn 4.19.0 in this workspace. The December 25 follow-up checked the package and root TypeScript projects and ran 19 neutral consumer tests. The runtime source boundary passed after one host-specific route alias moved out of the shared header.
+
+### Independent boundary check
+
+I scanned the imports of all 45 production TypeScript modules with the TypeScript preprocessor. No source import left the package except React, Three.js and Three.js addons. A second check used esbuild in memory with React and Three.js external. Each of the seven public subpaths bundled for the browser without any game source. The following counts exclude the virtual entry module and include the stylesheet import. Some modules serve multiple exports.
+
+| Subpath     | Package inputs | Ice source files importing it |
+| ----------- | -------------: | ----------------------------: |
+| `/hash`     |              1 |                             3 |
+| `/ui`       |              6 |                            19 |
+| `/stage`    |             19 |                            17 |
+| `/sound`    |             12 |                             3 |
+| `/playback` |              3 |                             8 |
+| `/studio`   |              6 |                             2 |
+| `/style`    |              2 |                             1 |
+
+There were 43 distinct application and workspace consumer files under `src` and `packages`, excluding tests, sports-core itself and build output. Static imports cannot detect embedded routing assumptions. The original `AppHeader` mapped every `/game/league/…` to `/leagues`, overriding a host route with a more specific match. Ice now supplies that alias at the application boundary. The [third fixture](../fixtures/core-consumer.test.ts) checks the dependency boundary, a host that owns both paths and a baseball card with zero at bats, two seasons, a career total and an extra statistic. It uses only the public UI API for rendering.
+
+### Consumer examples
 
 | Public subpath  | Shared responsibility                                                                                                                                          | Evidence in this workspace                                                                                                                                                                          |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,33 +34,43 @@ See the [package guide](../packages/sports-core/README.md) for workspace install
 | `/studio`       | Default Gumlark intro with caller-supplied storage key, home path, sound URL, volume and motion preference                                                     | `src/main.tsx` supplies application preferences and its own key. The relay tests check the browser-only import.                                                                                     |
 
 - [Relay fixture](../fixtures/relay.tsx) and [11 consumer tests](../fixtures/relay.test.ts) use the package's public paths without importing the engine, league, app, broadcast or arena. They include server-rendered forms, immutable capture history, offline captions, missing names, an outfit in a headless Three.js scene and frame resolution recovery.
-- [Four director tests](../fixtures/director.test.ts) exercise station precedence, inserts, seeks, framing, input handoff and disposal. The runner camera test uses a Three.js perspective camera and simulated browser inputs. It does not produce a WebGL image.
+- [Five director tests](../fixtures/director.test.ts) exercise station precedence, inserts, seeks, framing, input handoff and disposal. The runner camera test uses a Three.js perspective camera and simulated browser inputs. It does not produce a WebGL image.
 - A temporary Chromium harness measured the relay header at widths 300, 320, 340, 360, 375, 390, 680, 800, 900, 1024 and 1360px. All fit without horizontal scrolling. Five sections and settings fit directly from 360px in that fixture. Narrower widths exposed the remaining routes in **More sections**. Keyboard dismissal, outside click, save on Enter, whitespace rejection, slider arrows and mute restoration worked. Actual fit depends on brand and item count.
-- The production game preview then passed six setup, audio and manager journey checks across 1360px desktop and 390px touch profiles. Phone captures were inspected with the game wordmark, settings and save controls. These observations are separate from the 15 repeatable Vitest cases.
+- The production game preview then passed six setup, audio and manager journey checks across 1360px desktop and 390px touch profiles. Phone captures were inspected with the game wordmark, settings and save controls. These browser observations came from an earlier run. The follow-up used source checks, in-memory bundles and Vitest.
 
 ## Mapping to Legends
 
 The left column is relative to `packages/sports-core/src`. The right column is relative to the pinned Legends checkout. “Adapted” indicates structural or API changes. “New” indicates a replacement or extension. The same feature name alone does not establish shared code.
 
-| Module                                                | Origin and changes                                                                                                                                                              |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hash.ts`, `media.ts`                                 | `packages/league/src/base/hash.ts`, `src/shared/hooks/useMediaQuery.ts`                                                                                                         |
-| `ink.ts`                                              | `packages/scene3d/src/renderer/ink.ts`, byte-identical foreground selection                                                                                                     |
-| `useIdleControls.ts`, `useOutOfSight.ts`              | `packages/broadcast/src/components/{useIdleControls,useOutOfSight}.ts`, byte-identical browser hooks                                                                            |
-| `studio/*`                                            | `src/shared/components/StudioIntro/*`, adapted integration, visibility, drawing and sound                                                                                       |
-| `mixer.ts`, `variety.ts`, `types.ts`                  | `packages/broadcast/src/audio/{mixer,variety,types}.ts`, including a narrowed channel type and local hash import                                                                |
-| `sound/{bed,dsp}.ts`                                  | `packages/broadcast/src/audio/{crowd/bed,effects/dsp}.ts`                                                                                                                       |
-| `sound/{device,pausable,playback}.ts`                 | `packages/broadcast/src/booth/voice/{deviceEngine,pausable,playback}.ts`, adapted voice selection                                                                               |
-| `sound/{types,library,scheduler}.ts`                  | Adapted booth types, timing estimate in `packages/broadcast/src/booth/writer/words.ts`, recorded clip handling in `booth/recorded` and new scheduling policy                    |
-| `stage/{skeleton,skeletonRest.json,types,solver,vec}` | `packages/scene3d/src/motion`, preserving local skeletal coordinates and two-bone inverse kinematics                                                                            |
-| `stage/{FreeCamera,LookControls,FrameGovernor}.ts`    | `packages/scene3d/src/renderer/{cameras/FreeCamera,seat/LookControls,scene/FrameGovernor}.ts`, adapted camera limits                                                            |
-| `stage/{scenery,unpack,crowd,spectators}.ts`          | `packages/scene3d/src/renderer/ballpark/{variety,crowd/*}`, adapted seating, unpacking and draw paths                                                                           |
-| `stage/{faces,rig}.ts`                                | Adapted `packages/scene3d/src/renderer/characters/{assets,head,rig}.ts` with new outfit batching                                                                                |
-| `ui.tsx`, `controls.tsx`, `style.css`, `crests.ts`    | New controlled UI, navigation, styling and SVG paths. Dialog design draws on `src/shared/components/ModalShell`.                                                                |
-| `stage/Director.ts`                                   | New generic director extracted from the hockey adapter. It reuses the adapted Legends input controls and delegates sport-specific shot selection and targeting to the consumer. |
-| `playback.ts`, `stage/venue.ts`, subpath barrels      | New generic controls, time buffer and scene lifecycle                                                                                                                           |
+| Module                                                | Origin and changes                                                                                                                                                                       |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hash.ts`, `media.ts`                                 | `packages/league/src/base/hash.ts`, `src/shared/hooks/useMediaQuery.ts`                                                                                                                  |
+| `ink.ts`                                              | `packages/scene3d/src/renderer/ink.ts`, foreground selection with formatting changes                                                                                                     |
+| `useIdleControls.ts`, `useOutOfSight.ts`              | `packages/broadcast/src/components/{useIdleControls,useOutOfSight}.ts`, browser hooks with formatting changes                                                                            |
+| `studio/*`                                            | `src/shared/components/StudioIntro/*`, adapted integration, visibility, drawing and sound                                                                                                |
+| `mixer.ts`, `variety.ts`, `types.ts`                  | `packages/broadcast/src/audio/{mixer,variety,types}.ts`, including a narrowed channel type and local hash import                                                                         |
+| `sound/{bed,dsp}.ts`                                  | `packages/broadcast/src/audio/{crowd/bed,effects/dsp}.ts`                                                                                                                                |
+| `sound/{device,pausable,playback}.ts`                 | `packages/broadcast/src/booth/voice/{deviceEngine,pausable,playback}.ts`, adapted voice selection                                                                                        |
+| `sound/{types,library,scheduler}.ts`                  | Adapted booth types, timing estimate in `packages/broadcast/src/booth/writer/words.ts`, recorded clip handling in `booth/recorded` and new scheduling policy                             |
+| `stage/{skeleton,skeletonRest.json,types,solver,vec}` | `packages/scene3d/src/motion`, preserving local skeletal coordinates and two-bone inverse kinematics                                                                                     |
+| `stage/{FreeCamera,LookControls,FrameGovernor}.ts`    | `packages/scene3d/src/renderer/{cameras/FreeCamera,seat/LookControls,scene/FrameGovernor}.ts`, adapted camera limits                                                                     |
+| `stage/{scenery,unpack,crowd,spectators}.ts`          | `packages/scene3d/src/renderer/ballpark/{variety,crowd/*}`, adapted seating, unpacking and draw paths                                                                                    |
+| `stage/{faces,rig}.ts`                                | Adapted `packages/scene3d/src/renderer/characters/{assets,head,rig}.ts` with new outfit batching                                                                                         |
+| `ui.tsx`, `controls.tsx`, `style.css`, `crests.ts`    | New controlled UI, navigation, styling and SVG paths. Dialog design draws on `src/shared/components/ModalShell`.                                                                         |
+| `CareerCard.tsx`, `card.css`                          | Adapted `src/features/careerStats/components/CareerCard/{index.tsx,StatTable.tsx,styles.ts}`. The host supplies its own role text, badge, preformatted row values, chosen key and facts. |
+| `stage/Director.ts`                                   | New generic director extracted from the hockey adapter. It reuses the adapted Legends input controls and delegates sport-specific shot selection and targeting to the consumer.          |
+| `playback.ts`, `stage/venue.ts`, subpath barrels      | New generic controls, time buffer and scene lifecycle                                                                                                                                    |
 
-The code is GPL-3.0-only. Byte comparisons matched all 29 files under `public/people` to files in `packages/scene3d/public/broadcast`, including both Microsoft Rocketbox MIT notices. Preserve [the face notice](../public/people/LICENSE-rocketbox.txt) and [the crowd notice](../public/people/fans/LICENSE.txt) with the assets. The sound in `public/big-chew.mp3` matched the reference studio sound byte for byte. This check covers the reused files named here. Voice generation and distribution are covered separately in [audio](audio.md).
+The rest skeleton JSON matched byte for byte. Twelve additional files matched after removing whitespace and normalizing quotes in the source comparison. This helps identify provenance but cannot prove semantic equivalence. The three Legends career card source files also matched byte for byte between the reference and local checkouts at `2497ab30` and `00d250f2`.
+
+The workspace declares GPL-3.0-only. SHA-256 comparisons matched 95 of the 96 files under `public/people` to files in `packages/scene3d/public/broadcast`, including both Microsoft Rocketbox MIT notices. The 95 matches totaled 5,592,341 bytes. The remaining file, `fans/repaired.bin`, is a derived spectator index produced by the [repair script](../scripts/athletes/repair-fans.mjs). Preserve [the face notice](../public/people/LICENSE-rocketbox.txt) and [the crowd notice](../public/people/fans/LICENSE.txt) with the assets. The sound in `public/big-chew.mp3` matched the reference studio sound byte for byte. This check covers the reused files named here. Voice generation and distribution are covered separately in [audio](audio.md).
+
+## Constraints for another consumer
+
+- **Build and tests**. The private package exports TypeScript and CSS. It inherits the root TypeScript config, including Node and Vitest globals. Its build includes one test module, `stage/spectators.test.ts`, which reads the host's `public/people/fans` directory. A standalone distribution needs its own build config, an explicit exported layout and separate asset tests. The pinned Legends React 19.2 and Three.js 0.188 requirements overlap the package ranges.
+- **Career cards**. The public `CareerCard` expects a numeric shirt number, a valid selected key and one value per column. Legends permits a missing number and supports a custom table caption. Legends also folds more than eight seasons to the last five, with an exception for a selected older row. A host wrapper or an API change must retain those options. On narrow screens the shared card needs a selected row to expose the extra columns. `src/PlayerSheet.tsx` supplies hockey roles, goalie and skater columns, facts and totals.
+- **Stage**. Crowd coloring indexes two palettes, visitors and home, even though the parameter accepts any array. Provide both. The high-detail crowd expects a version 6 archive and face and cloth sheets at the supplied URL. The camera uses Three.js layer 1 for overhead obstructions and the `seat-aim` and `seat-look` canvas events. Host adapters should reserve those names and layer. Seats and free camera limits use host world coordinates.
+- **Presentation**. The stylesheet sets global control styles and a 300px body minimum. The opening animation contains Gumlark artwork. Booth cues support three announcer roles. Other identities or additional announcers need their own adapters.
 
 ## Adoption and remaining boundaries
 

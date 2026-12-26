@@ -23,3 +23,7 @@ The push through 0f89913 passed both check and browser jobs in run 51877477529. 
 ## 2026-12-25, Git identity and verification
 
 [Production](https://blipit-ice.vercel.app) served 7efb9ba20e73b04e9a349fdf746b0d8db22fdaad through dpl_Bm18UUcMDHZgWdiJseqxjoGyZpvV. GitHub resolved the owner account. Vercel recorded Git as the source and did not distinguish a dashboard request from a push in the returned metadata. CI run 51878274120 passed, along with desktop and phone intro, Classic, TV, instant final, replay, offline teams and contact checks against the clean build and production. Try the Hockey Dynasty title and TV controls. This build predates the human rig, editor overhaul and league-led home. The subsequent push through 6d16be0 left that production deployment unchanged.
+
+## 2026-12-25, preflight for the arena update
+
+After the b16c7fd and d023a55 pushes, the Ice project still listed 7efb9ba as its latest ready production deployment. The earlier CI job waited for an obsolete separate Radio button. d023a55 uses Watch from in the test. The clean d023a55 checkout passed its immutable install, formatting, lint, typecheck, 280 tests with coverage and production build. Held publication to fix landscape visibility and show the referee dropping the puck. Disk space temporarily interrupted the typecheck. Cleared only the four local source archives created by the verification jobs and reran the command successfully.
