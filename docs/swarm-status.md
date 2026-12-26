@@ -1,5 +1,18 @@
 # Ice swarm
 
+## Shared UI integration, December 26
+
+Working branch `feat/shared-core`. Four concurrent slots occupied. Legends PR 587 is the design reference and the Core maintainer owns the published packages. The UI build is being checked against upstream source while the new release is prepared. The existing production domains and installations remain unchanged.
+
+| Agent          | Responsibility and ownership                                                              | Completed and verified                                                                                                 | Current work and dependencies                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `/root`        | Integration, dependencies, sports-core UI, game playback, wizard, persistence, Git and CI | Shared config and package pins at a23885d. Workspace, lint, typecheck and 479 tests passed on the initial integration. | Integrate Core game UI, resolve visual regressions and rerun both browser projects against the release. |
+| `/root/parity` | Legends shell and parity, siteChrome, Footer, Home, Guide, navigation tests               | Header, footer and league-first home use Core source. 16 focused cases passed.                                         | Verify Credits target size and shared support page exports.                                             |
+| `/root/arena`  | SeatPicker, PlayerSheet, CareerCard, seat and player browser tests                        | Checked 1,134 seats and six cameras. Four viewport fixtures with axe and text scaling.                                 | Check shared season grouping and review compact layouts against production build.                       |
+| `/root/booth`  | TV menus, update notices, recovery, shared-interface audit and tests                      | Six update tests and 28 server-rendered broadcast cases passed using source.                                           | Cross-review game integration and rerun with published packages.                                        |
+
+Browser evidence is preliminary. The first TV pass exposed a phone header collision and a missing slider name. The first shared-page pass found one undersized Credits link. Corrections require a complete rerun.
+
 December 26, 2026 Eastern. The lead owns integration, main, production and the Legends handoff. Four concurrent slots include the lead. All three specialist turns have completed. They can be recalled if a regression needs a separate reviewer. Identifiers are the live delegation paths.
 
 | Agent        | Responsibility and ownership                                                                                                            | Completed deliverables and verification                                                                                                                                                                                                                                                                                                                  | Status, dependencies and remaining issues                                                                                                                                                                                                                                                       |
