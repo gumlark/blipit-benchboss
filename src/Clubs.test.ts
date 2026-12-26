@@ -61,6 +61,21 @@ it("restores a matching draft but leaves a new revision undisturbed", () => {
   expect(newer).not.toContain("Lanterns");
   expect(newer).toContain("earlier roster");
 });
+it("rejects malformed draft players without discarding editable incomplete teams", () => {
+  const damaged = structuredClone(team);
+  damaged.players[0].face = 30;
+  damaged.name = "Broken";
+  restore(damaged);
+  expect(view(team.id)).not.toContain('value="Broken"');
+  restore({ ...team, name: "Unfinished", players: team.players.slice(0, 4) });
+  expect(view(team.id)).toContain('value="Unfinished"');
+});
+it("offers an explicit preview download when data saving is enabled", () => {
+  vi.stubGlobal("navigator", { connection: { saveData: true } });
+  const page = view(team.id);
+  expect(page).toContain("Load 3D");
+  expect(page).toContain("Drawn uniform");
+});
 it("prevents deleting active clubs and bypasses unsaved roster changes during a season", () => {
   restore({ ...team, name: "Do not apply" }, 2);
   const list = view("", [team], [team.id]);

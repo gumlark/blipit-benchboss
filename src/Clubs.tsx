@@ -42,6 +42,21 @@ import {
   type Position,
 } from "@blipit/league";
 import { Crest, Dialog, Steps } from "@blipit/sports-core/ui";
+import { Drawing, JerseyChoices } from "./editor/Jersey";
+import { BatchLooks, Faces, Gear, PartTools, Swatches } from "./editor/LookTools";
+import {
+  copyPart,
+  differs,
+  hair,
+  palette as colors,
+  parts,
+  remix,
+  skin,
+  token,
+  type Focus,
+  type Part,
+  type Change,
+} from "./editor/appearance";
 import "./clubs.css";
 
 interface Props {
@@ -82,44 +97,6 @@ const unitName: Record<keyof Units, string> = {
 const playerTabs = ["Info", "Face", "Body", "Gear", "Ratings"];
 const lookTabs = ["Colors", "Jersey", "Crest"];
 const stepNames = ["Name", "Look", "Players"];
-const colors = [
-  "#071d3c",
-  "#134a98",
-  "#006a88",
-  "#099788",
-  "#1c6950",
-  "#8948ae",
-  "#8b1642",
-  "#c51b34",
-  "#e95e20",
-  "#f3b933",
-  "#9cf7de",
-  "#9edff9",
-  "#f6f8ff",
-  "#a1b3bd",
-  "#3e5065",
-  "#161b27",
-];
-const skin = [
-  "#f9d9b6",
-  "#edbd98",
-  "#d59771",
-  "#b87951",
-  "#935c43",
-  "#6d4233",
-  "#4e3023",
-  "#34201a",
-];
-const hair = [
-  "#191818",
-  "#523621",
-  "#7b5338",
-  "#c9915b",
-  "#e6c68f",
-  "#9d421d",
-  "#8d9699",
-  "#d9e5e7",
-];
 const slot = (i: number) =>
   i < 12
     ? "Line " + (1 + Math.floor(i / 3))
@@ -142,15 +119,69 @@ const freeNumber = (list: Player[]) =>
     (n) => !list.some((p) => p.number === n),
   ) ?? 0;
 const total = (p: Player) => coreSkills(p).reduce((n, s) => n + p[s], 0);
+// A draft can still have an empty name, an incomplete lineup or over-budget
+// ratings. Check the shape independently of the rules for saving a finished club.
+function editable(t: Team) {
+  const text = (v: unknown) => typeof v === "string";
+  const color = (v: unknown) => typeof v === "string" && /^#[\da-f]{6}$/i.test(v);
+  const inRange = (n: number, min: number, max: number) =>
+    Number.isInteger(n) && n >= min && n <= max;
+  const units = defaultUnits();
+  return (
+    t &&
+    [t.id, t.name, t.city, t.abbr, t.revision].every(text) &&
+    t.id.length > 0 &&
+    [t.home, t.away, t.primary, t.secondary].every(color) &&
+    crests.includes(t.crest) &&
+    ["Double", "Single", "Plain"].includes(t.stripes) &&
+    ["Crest", "City", "Name", "Number"].includes(t.front ?? "Crest") &&
+    ["Bands", "Shoulders", "Plain"].includes(t.sleeves ?? "Bands") &&
+    t.units &&
+    Object.keys(t.units).length === 4 &&
+    (Object.keys(units) as (keyof Units)[]).every((k) => {
+      const list = t.units[k];
+      return (
+        Array.isArray(list) &&
+        list.length === units[k].length &&
+        list.every((i) => inRange(i, 0, 17))
+      );
+    }) &&
+    Array.isArray(t.players) &&
+    t.players.length <= rosterLimit &&
+    t.players.every(
+      (p) =>
+        p &&
+        text(p.id) &&
+        p.id.length > 0 &&
+        text(p.name) &&
+        positions.includes(p.position) &&
+        ["L", "R"].includes(p.hand) &&
+        inRange(p.number, -1, 99) &&
+        inRange(p.height, 65, 82) &&
+        inRange(p.build, 1, 5) &&
+        inRange(p.muscle ?? 3, 1, 5) &&
+        inRange(p.face, 0, 29) &&
+        inRange(p.aggression, 0, 100) &&
+        inRange(p.creativity, 0, 100) &&
+        typeof p.visor === "boolean" &&
+        typeof p.locked === "boolean" &&
+        [p.skin, p.hair, p.tape].every(color) &&
+        [p.helmet, p.gloves, p.stick, p.pads, p.skateLaces].every(
+          (v) => v === undefined || color(v),
+        ) &&
+        skills.every((k) => inRange(p[k], 1, cap)),
+    )
+  );
+}
 function readDraft(id: string): Draft | undefined {
   try {
     const d = JSON.parse(sessionStorage.getItem(draftKey(id)) ?? "null");
     if (
-      d?.club &&
-      Array.isArray(d.club.players) &&
+      editable(d?.club) &&
       Array.isArray(d.customLooks) &&
+      d.customLooks.every((v: unknown) => typeof v === "string") &&
       d.place &&
-      Number.isInteger(d.place.step) &&
+      [0, 1, 2].includes(d.place.step) &&
       (id === "new" || d.club.id === id)
     )
       return d;
@@ -350,74 +381,31 @@ class PreviewBoundary extends React.Component<{
     return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
-function Drawing({ t, p, away }: { t: Team; p: Player; away: boolean }) {
-  const jersey = away ? t.away : t.home;
-  return (
-    <svg
-      className="club-drawing"
-      viewBox="0 0 220 230"
-      role="img"
-      aria-label={"Uniform preview for " + (p.name || t.name)}
-    >
-      <defs>
-        <linearGradient id="fabric">
-          <stop stopColor="#030b26" stopOpacity=".58" />
-          <stop offset=".47" stopColor="white" stopOpacity=".12" />
-          <stop offset="1" stopColor="#030b26" stopOpacity=".45" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M85 33Q110 49 135 33L186 49L212 154L174 164L158 119L161 202Q110 211 59 202L62 119L46 164L8 154L34 49Z"
-        stroke="#aecada"
-        strokeWidth="2"
-        fill={jersey}
-      />
-      <path d="M85 33Q110 84 135 33L145 36Q110 100 75 36Z" fill={t.secondary} />
-      {t.stripes !== "Plain" && (
-        <path
-          d="M60 177H160M16 127L52 137M168 137L204 127"
-          fill="none"
-          strokeWidth="13"
-          stroke={t.secondary}
-        />
-      )}
-      {t.stripes === "Double" && (
-        <path
-          d="M60 163H160M19 114L56 124M164 124L201 114"
-          fill="none"
-          strokeWidth="6"
-          stroke={t.primary}
-        />
-      )}
-      <path
-        d="M85 33Q110 49 135 33L186 49L212 154L174 164L158 119L161 202Q110 211 59 202L62 119L46 164L8 154L34 49Z"
-        fill="url(#fabric)"
-      />
-      <g transform="translate(75 79)">
-        <Crest name={t.crest} primary={t.primary} secondary={t.secondary} size={70} />
-      </g>
-      <text
-        x="46"
-        y="90"
-        fill="white"
-        stroke="black"
-        strokeWidth=".8"
-        fontSize="20"
-        fontWeight="bold"
-        textAnchor="middle"
-      >
-        {p.number}
-      </text>
-    </svg>
-  );
-}
-function Preview({ t, player }: { t: Team; player?: Player }) {
+function Preview({
+  t,
+  player,
+  aim,
+  onAim,
+}: {
+  t: Team;
+  player?: Player;
+  aim?: Focus;
+  onAim?: (target: Focus) => void;
+}) {
   const [away, setAway] = React.useState(false),
-    [zoom, setZoom] = React.useState(false),
+    [view, setView] = React.useState<Focus>("full"),
     [turn, setTurn] = React.useState(0);
+  const [defer, setDefer] = React.useState(
+    () =>
+      typeof navigator !== "undefined" &&
+      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ===
+        true,
+  );
   const [failure, setFailure] = React.useState("");
   const fallback = React.useMemo(() => makePlayer(t.id, 0), [t.id]);
   const p = player ?? t.players[0] ?? fallback;
+  const focus = aim ?? view,
+    zoom = focus !== "full";
   const drawing = <Drawing t={t} p={p} away={away} />;
   return (
     <aside className="club-view">
@@ -429,17 +417,21 @@ function Preview({ t, player }: { t: Team; player?: Player }) {
             </button>
           ))}
         </div>
-        {!failure && (
-          <button
-            aria-label={zoom ? "Show full uniform" : "Zoom in on face"}
-            onClick={() => setZoom(!zoom)}
-          >
-            {zoom ? <ZoomOut size={19} /> : <ZoomIn size={19} />}
-          </button>
+        {defer ? (
+          <button onClick={() => setDefer(false)}>Load 3D</button>
+        ) : (
+          !failure && (
+            <button
+              aria-label={zoom ? "Show full uniform" : "Zoom in on face"}
+              onClick={() => (onAim ?? setView)(zoom ? "full" : "head")}
+            >
+              {zoom ? <ZoomOut size={19} /> : <ZoomIn size={19} />}
+            </button>
+          )
         )}
       </div>
       <div className="club-portrait">
-        {failure ? (
+        {failure || defer ? (
           drawing
         ) : (
           <PreviewBoundary fallback={drawing}>
@@ -448,7 +440,8 @@ function Preview({ t, player }: { t: Team; player?: Player }) {
                 team={t}
                 player={p}
                 away={away}
-                zoom={zoom}
+                zoom={focus === "head"}
+                focus={focus}
                 turn={turn}
                 onError={setFailure}
               />
@@ -456,7 +449,7 @@ function Preview({ t, player }: { t: Team; player?: Player }) {
           </PreviewBoundary>
         )}
       </div>
-      {!failure && (
+      {!failure && !defer && (
         <>
           {[-1, 1].map((d) => (
             <button
@@ -474,7 +467,9 @@ function Preview({ t, player }: { t: Team; player?: Player }) {
         <strong>
           {player ? "#" + p.number + " " + p.name : (t.city + " " + t.name).trim() || "New team"}
         </strong>
-        <span>{failure ? "Drawn uniform" : player ? positionName[p.position] : t.abbr}</span>
+        <span>
+          {failure || defer ? "Drawn uniform" : player ? positionName[p.position] : t.abbr}
+        </span>
       </div>
     </aside>
   );
@@ -484,58 +479,77 @@ function Tabs({
   value,
   onPick,
   label,
+  marked = [],
+  children,
+  trailing,
 }: {
   options: string[];
   value: number;
-  onPick: (i: number) => void;
+  onPick: (n: number) => void;
   label: string;
+  marked?: boolean[];
+  children: React.ReactNode;
+  trailing?: React.ReactNode;
 }) {
-  return (
-    <div className="club-tabs" role="group" aria-label={label}>
+  const id = React.useId(),
+    refs = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const navigate = (event: React.KeyboardEvent) => {
+    const delta = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const i =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? options.length - 1
+          : delta
+            ? (value + delta + options.length) % options.length
+            : -1;
+    if (i < 0) return;
+    event.preventDefault();
+    onPick(i);
+    refs.current[i]?.focus();
+  };
+  const bar = (
+    <div className="club-tabs" role="tablist" aria-label={label} onKeyDown={navigate}>
       {options.map((option, i) => (
-        <button key={option} aria-pressed={value === i} onClick={() => onPick(i)}>
+        <button
+          key={option}
+          type="button"
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          id={id + "-" + i}
+          role="tab"
+          tabIndex={value === i ? 0 : -1}
+          aria-controls={id + "-panel"}
+          aria-selected={value === i}
+          aria-description={marked[i] ? "Changed" : undefined}
+          onClick={() => onPick(i)}
+        >
           {option}
+          {marked[i] && <span aria-hidden="true" className="club-change" />}
         </button>
       ))}
     </div>
   );
-}
-function Swatches({
-  label,
-  value,
-  change,
-  list = colors,
-}: {
-  label: string;
-  value: string;
-  change: (v: string) => void;
-  list?: string[];
-}) {
   return (
-    <div className="club-color">
-      <label>
-        {label}
-        <input
-          aria-label={label}
-          type="color"
-          value={value}
-          onChange={(e) => change(e.target.value)}
-        />
-        <small>{value.toUpperCase()}</small>
-      </label>
-      <div>
-        {list.map((color) => (
-          <button
-            key={color}
-            aria-label={label + " " + color}
-            aria-pressed={color === value}
-            onClick={() => change(color)}
-          >
-            <span style={{ background: color }} />
-          </button>
-        ))}
+    <>
+      {trailing ? (
+        <div className="club-rail">
+          {bar}
+          {trailing}
+        </div>
+      ) : (
+        bar
+      )}
+      <div
+        className="club-tabpanel stack"
+        id={id + "-panel"}
+        role="tabpanel"
+        aria-labelledby={id + "-" + value}
+      >
+        {children}
       </div>
-    </div>
+    </>
   );
 }
 function luminance(hex: string) {
@@ -547,75 +561,94 @@ function luminance(hex: string) {
 type Edit = (patch: Partial<Team>, meta?: Partial<Draft>) => void;
 function Look({ t, edit }: { t: Team; edit: Edit }) {
   const [page, setPage] = React.useState(0);
+  const [opened] = React.useState(t);
   const a = luminance(t.primary),
     b = luminance(t.secondary);
   return (
     <div className="club-fields stack">
-      <Tabs options={lookTabs} value={page} onPick={setPage} label="Team appearance" />
-      {page === 0 && (
-        <>
-          <Swatches
-            label="Main color"
-            value={t.primary}
-            change={(primary) => edit({ primary, home: t.home === t.primary ? primary : t.home })}
-          />
-          <Swatches
-            label="Accent color"
-            value={t.secondary}
-            change={(secondary) => edit({ secondary })}
-          />
-          {(Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 2 && (
-            <p className="club-warn" role="status">
-              These colors are hard to tell apart. Choose a lighter accent for dark jerseys or a
-              darker one for light jerseys.
-            </p>
-          )}
-          <button
-            onClick={() => edit({ primary: colors[1], secondary: colors[9], home: colors[1] })}
-          >
-            Reset colors
-          </button>
-        </>
-      )}
-      {page === 1 && (
-        <>
-          <Swatches label="Home uniform" value={t.home} change={(home) => edit({ home })} />
-          <Swatches label="Road uniform" value={t.away} change={(away) => edit({ away })} />
-          <label>
-            Stripes
-            <select
-              value={t.stripes}
-              onChange={(e) => edit({ stripes: e.target.value as Team["stripes"] })}
+      <Tabs
+        options={lookTabs}
+        value={page}
+        onPick={setPage}
+        label="Team appearance"
+        marked={[
+          t.primary !== opened.primary || t.secondary !== opened.secondary,
+          t.home !== opened.home ||
+            t.away !== opened.away ||
+            t.front !== opened.front ||
+            t.stripes !== opened.stripes ||
+            t.sleeves !== opened.sleeves,
+          t.crest !== opened.crest,
+        ]}
+      >
+        {page === 0 && (
+          <>
+            <Swatches
+              label="Main color"
+              value={t.primary}
+              change={(primary) => edit({ primary, home: t.home === t.primary ? primary : t.home })}
+            />
+            <Swatches
+              label="Accent color"
+              value={t.secondary}
+              change={(secondary) => edit({ secondary })}
+            />
+            {(Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 2 && (
+              <p className="club-warn" role="status">
+                These colors are hard to tell apart. Choose a lighter accent for dark jerseys or a
+                darker one for light jerseys.
+              </p>
+            )}
+            <button
+              onClick={() => edit({ primary: colors[1], secondary: colors[9], home: colors[1] })}
             >
-              {["Double", "Single", "Plain"].map((s) => (
-                <option key={s}>{s}</option>
+              Reset colors
+            </button>
+          </>
+        )}
+        {page === 1 && (
+          <>
+            <small className="muted">
+              Choose the home and road colors, then compare the fronts and trim on your home jersey.
+            </small>
+            <Swatches label="Home uniform" value={t.home} change={(home) => edit({ home })} />
+            <Swatches label="Road uniform" value={t.away} change={(away) => edit({ away })} />
+            <JerseyChoices team={t} edit={edit} />
+            <button
+              onClick={() =>
+                edit({
+                  home: t.primary,
+                  away: "#f4f8fb",
+                  stripes: "Double",
+                  front: "Crest",
+                  sleeves: "Bands",
+                })
+              }
+            >
+              Use automatic jersey
+            </button>
+          </>
+        )}
+        {page === 2 && (
+          <>
+            <div className="crest-picks">
+              {crests.map((name) => (
+                <button
+                  key={name}
+                  aria-pressed={t.crest === name}
+                  onClick={() => edit({ crest: name }, { manualCrest: true })}
+                >
+                  <Crest name={name} primary={t.primary} secondary={t.secondary} size={50} />
+                  {name}
+                </button>
               ))}
-            </select>
-          </label>
-          <button onClick={() => edit({ home: t.primary, away: "#f4f8fb", stripes: "Double" })}>
-            Use automatic jersey
-          </button>
-        </>
-      )}
-      {page === 2 && (
-        <>
-          <div className="crest-picks">
-            {crests.map((name) => (
-              <button
-                key={name}
-                aria-pressed={t.crest === name}
-                onClick={() => edit({ crest: name }, { manualCrest: true })}
-              >
-                <Crest name={name} primary={t.primary} secondary={t.secondary} size={50} />
-                {name}
-              </button>
-            ))}
-          </div>
-          <button onClick={() => edit({ crest: crestFor(t.name) }, { manualCrest: false })}>
-            Use the crest from the name
-          </button>
-        </>
-      )}
+            </div>
+            <button onClick={() => edit({ crest: crestFor(t.name) }, { manualCrest: false })}>
+              Use the crest from the name
+            </button>
+          </>
+        )}
+      </Tabs>
     </div>
   );
 }
@@ -683,26 +716,61 @@ function PlayerForm({
   edit,
   remove,
   ask,
-  look,
+  copy,
   page,
   setPage,
+  aim,
+  protectedParts,
 }: {
   t: Team;
   index: number;
   edit: Edit;
   remove: () => void;
   ask: Ask;
-  look: (pid: string) => void;
+  copy: () => void;
   page: number;
   setPage: (page: number) => void;
+  aim: (focus: Focus) => void;
+  protectedParts: string[];
 }) {
-  const p = t.players[index];
-  const core = coreSkills(p);
-  const spent = total(p);
-  const update = (patch: Partial<Player>, appearance = false) => {
+  const p = t.players[index],
+    core = coreSkills(p),
+    spent = total(p);
+  const [opened] = React.useState(p);
+  const [prior] = React.useState(protectedParts);
+  const replacePlayer = (next: Player, part?: Part) => {
     const players = t.players.slice();
-    players[index] = { ...p, ...patch };
-    edit({ players }, appearance ? { customLooks: [p.id] } : {});
+    players[index] = next;
+    if (!part) {
+      edit({ players });
+      return;
+    }
+    const key = token(p.id, part);
+    const customLooks = protectedParts.filter((value) => value !== key);
+    if (differs(next, opened, part) || prior.includes(key)) customLooks.push(key);
+    edit({ players }, { customLooks });
+  };
+  const update = (patch: Partial<Player>, part?: Part) => replacePlayer({ ...p, ...patch }, part);
+  const changed = parts.map((part) => differs(p, opened, part));
+  const marked = [
+    p.name !== opened.name ||
+      p.number !== opened.number ||
+      p.hand !== opened.hand ||
+      p.position !== opened.position,
+    ...changed,
+    skills.some((k) => p[k] !== opened[k]) ||
+      p.aggression !== opened.aggression ||
+      p.creativity !== opened.creativity,
+  ];
+  const part = parts[page - 1];
+  const restore = () => {
+    const players = t.players.slice();
+    players[index] = parts.reduce((current, k) => copyPart(current, opened, k), p);
+    const mine = (key: string) => key === p.id || key.startsWith(p.id + "|");
+    edit(
+      { players },
+      { customLooks: [...protectedParts.filter((key) => !mine(key)), ...prior.filter(mine)] },
+    );
   };
   const pos = (position: Position) => {
     if (position === p.position) return;
@@ -744,215 +812,257 @@ function PlayerForm({
     (index >= 20 || i >= 20 || (q.position === "D") === (p.position === "D"));
   return (
     <div className="club-fields stack">
-      <Tabs options={playerTabs} value={page} onPick={setPage} label="Player details" />
-      {page === 0 && (
-        <>
-          <div className="club-name-number">
-            <label>
-              Player name
-              <input
-                id="club-player-name"
-                maxLength={42}
-                value={p.name}
-                onChange={(e) => update({ name: e.target.value })}
-              />
-            </label>
-            <label>
-              Number
-              <input
-                id="club-player-number"
-                type="number"
-                min="0"
-                max="99"
-                value={p.number < 0 ? "" : p.number}
-                onChange={(e) =>
-                  update({
-                    number:
-                      e.target.value === ""
-                        ? -1
-                        : Math.max(0, Math.min(99, Math.round(e.target.valueAsNumber))),
-                  })
-                }
-                onBlur={() => p.number < 0 && update({ number: freeNumber(t.players) })}
-              />
-            </label>
-          </div>
-          {t.players.some((q, i) => i !== index && q.number === p.number) && (
-            <p role="alert" className="club-warn">
-              Another player wears #{p.number}.{" "}
-              <button onClick={() => update({ number: freeNumber(t.players) })}>
-                Assign free number
-              </button>
-            </p>
-          )}
-          <div className="club-two">
-            <label>
-              Position
-              <select value={p.position} onChange={(e) => pos(e.target.value as Position)}>
-                {positions.map((r) => (
-                  <option
-                    value={r}
-                    key={r}
-                    disabled={p.locked && (r === "G") !== (p.position === "G")}
-                  >
-                    {positionName[r]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {p.position === "G" ? "Catches" : "Shoots"}
-              <select
-                value={p.hand}
-                onChange={(e) => update({ hand: e.target.value as Player["hand"] })}
-              >
-                <option value="L">Left</option>
-                <option value="R">Right</option>
-              </select>
-            </label>
-          </div>
-          {ready(t) && (
-            <label>
-              Trade lineup places
-              <select
-                value=""
-                onChange={(e) => {
-                  if (e.target.value !== "") edit(swap(t, index, Number(e.target.value)));
-                }}
-              >
-                <option value="">Choose teammate</option>
-                {t.players.map(
-                  (q, i) =>
-                    swapEligible(q, i) && (
-                      <option key={q.id} value={i}>
-                        {slot(i)} · {q.position} · #{q.number} {q.name}
-                      </option>
-                    ),
-                )}
-              </select>
-            </label>
-          )}
-          {p.locked && (
-            <small className="muted">
-              Saved goalies and skaters keep their role and main ratings.
-            </small>
-          )}
-          <button className="danger" onClick={remove}>
-            <Trash2 size={16} /> Remove player
-          </button>
-        </>
-      )}
-      {page === 1 && (
-        <>
-          <div role="group" aria-label="Face" className="club-face-picks">
-            {Array.from({ length: 8 }, (_, face) => (
-              <button
-                key={face}
-                aria-label={"Face " + (face + 1)}
-                aria-pressed={p.face === face}
-                onClick={() => update({ face }, true)}
-              >
-                {face + 1}
-              </button>
-            ))}
-          </div>
-          <Swatches
-            label="Skin tone"
-            list={skin}
-            value={p.skin}
-            change={(skin) => update({ skin }, true)}
+      <Tabs
+        options={playerTabs}
+        value={page}
+        onPick={setPage}
+        label="Player details"
+        marked={marked}
+      >
+        {part && (
+          <PartTools
+            part={part}
+            modified={marked[page]}
+            canCopy={t.players.length > 1}
+            onCopy={copy}
+            onRoll={() =>
+              replacePlayer(remix(t.players, [{ id: p.id, parts: [part] }])[index], part)
+            }
+            onReset={() => replacePlayer(copyPart(p, opened, part), part)}
           />
-          <Swatches
-            label="Hair"
-            list={hair}
-            value={p.hair}
-            change={(hair) => update({ hair }, true)}
-          />
-          <button onClick={() => look(p.id)}>
-            <Dices size={15} /> New look
-          </button>
-        </>
-      )}
-      {page === 2 && (
-        <>
-          <Slider
-            title="Height"
-            min={65}
-            max={82}
-            value={p.height}
-            change={(height) => update({ height }, true)}
-            format={Math.floor(p.height / 12) + "′" + (p.height % 12) + "″"}
-          />
-          <Slider
-            title="Build"
-            min={1}
-            max={5}
-            value={p.build}
-            change={(build) => update({ build }, true)}
-          />
-          <small className="muted">
-            Estimated weight ·{" "}
-            {Math.round((p.height * 0.0254) ** 2 * (21 + 1.55 * p.build) * 2.205)} lb
-          </small>
-        </>
-      )}
-      {page === 3 && (
-        <>
-          <label className="club-toggle">
-            <input
-              type="checkbox"
-              checked={p.visor}
-              onChange={(e) => update({ visor: e.target.checked }, true)}
-            />{" "}
-            Helmet visor
-          </label>
-          <Swatches label="Stick tape" value={p.tape} change={(tape) => update({ tape }, true)} />
-        </>
-      )}
-      {page === 4 && (
-        <>
-          <div aria-live="polite" className={"club-cost" + (spent > budget ? " over" : "")}>
-            <div className="club-rail">
-              <strong>{p.position === "G" ? "Goalie" : "Skater"} ratings</strong>
-              <span>
-                {spent} / {budget} points
-              </span>
+        )}
+
+        {page === 0 && (
+          <>
+            <div className="club-name-number">
+              <label>
+                Player name
+                <input
+                  id="club-player-name"
+                  maxLength={42}
+                  value={p.name}
+                  onChange={(e) => update({ name: e.target.value })}
+                />
+              </label>
+              <label>
+                Number
+                <input
+                  id="club-player-number"
+                  type="number"
+                  min="0"
+                  max="99"
+                  value={p.number < 0 ? "" : p.number}
+                  onChange={(e) =>
+                    update({
+                      number:
+                        e.target.value === ""
+                          ? -1
+                          : Math.max(0, Math.min(99, Math.round(e.target.valueAsNumber))),
+                    })
+                  }
+                  onBlur={() => p.number < 0 && update({ number: freeNumber(t.players) })}
+                />
+              </label>
             </div>
-            <progress value={spent} max={budget} />
-            <small>
-              {spent > budget
-                ? "Reduce the main ratings by " + (spent - budget) + " to save."
-                : p.locked
-                  ? "Main ratings locked after saving."
-                  : "Spend up to " + budget + " points. Maximum " + cap + " per rating."}
-            </small>
-          </div>
-          {core.map((s) => (
-            <Slider
-              key={s}
-              title={s}
-              locked={p.locked}
-              value={p[s]}
-              change={(n) => update({ [s]: n })}
+            {t.players.some((q, i) => i !== index && q.number === p.number) && (
+              <p role="alert" className="club-warn">
+                Another player wears #{p.number}.{" "}
+                <button onClick={() => update({ number: freeNumber(t.players) })}>
+                  Assign free number
+                </button>
+              </p>
+            )}
+            <div className="club-two">
+              <label>
+                Position
+                <select value={p.position} onChange={(e) => pos(e.target.value as Position)}>
+                  {positions.map((r) => (
+                    <option
+                      value={r}
+                      key={r}
+                      disabled={p.locked && (r === "G") !== (p.position === "G")}
+                    >
+                      {positionName[r]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {p.position === "G" ? "Catches" : "Shoots"}
+                <select
+                  value={p.hand}
+                  onChange={(e) => update({ hand: e.target.value as Player["hand"] })}
+                >
+                  <option value="L">Left</option>
+                  <option value="R">Right</option>
+                </select>
+              </label>
+            </div>
+            {ready(t) && (
+              <label>
+                Trade lineup places
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value !== "") edit(swap(t, index, Number(e.target.value)));
+                  }}
+                >
+                  <option value="">Choose teammate</option>
+                  {t.players.map(
+                    (q, i) =>
+                      swapEligible(q, i) && (
+                        <option key={q.id} value={i}>
+                          {slot(i)} · {q.position} · #{q.number} {q.name}
+                        </option>
+                      ),
+                  )}
+                </select>
+              </label>
+            )}
+            {p.locked && (
+              <small className="muted">
+                Saved goalies and skaters keep their role and main ratings.
+              </small>
+            )}
+            <button className="danger" onClick={remove}>
+              <Trash2 size={16} /> Remove player
+            </button>
+          </>
+        )}
+        {page === 1 && (
+          <>
+            <Faces
+              players={t.players}
+              player={p}
+              choose={(face) => {
+                update({ face }, "Face");
+                aim("head");
+              }}
             />
-          ))}
-          <h3>Supporting skills</h3>
-          {skills
-            .filter(
-              (s) =>
-                !core.includes(s) &&
-                (s !== "reflexes" || p.position === "G") &&
-                (s !== "shot" || p.position !== "G"),
-            )
-            .map((s) => (
-              <Slider key={s} title={s} value={p[s]} change={(n) => update({ [s]: n })} />
+            <Swatches
+              label="Skin tone"
+              list={skin}
+              value={p.skin}
+              change={(skin) => update({ skin }, "Face")}
+            />
+            <Swatches
+              label="Hair"
+              list={hair}
+              value={p.hair}
+              change={(hair) => update({ hair }, "Face")}
+            />
+          </>
+        )}
+        {page === 2 && (
+          <>
+            <Slider
+              title="Height"
+              min={65}
+              max={82}
+              value={p.height}
+              change={(height) => update({ height }, "Body")}
+              format={Math.floor(p.height / 12) + "′" + (p.height % 12) + "″"}
+            />
+            <Slider
+              title="Build"
+              min={1}
+              max={5}
+              value={p.build}
+              change={(build) => update({ build }, "Body")}
+            />
+            <Slider
+              title="Muscle"
+              min={1}
+              max={5}
+              value={p.muscle ?? 3}
+              change={(muscle) => update({ muscle }, "Body")}
+            />
+            <small className="muted">
+              Estimated weight ·{" "}
+              {Math.round(
+                (p.height * 0.0254) ** 2 *
+                  (21 + 1.55 * p.build + ((p.muscle ?? 3) - 3) * 0.65) *
+                  2.205,
+              )}{" "}
+              lb
+            </small>
+            <small className="muted">
+              A heavier build slightly reduces skating speed. Face, skin tone and hair have no
+              effect on play.
+            </small>
+          </>
+        )}
+        {page === 3 && <Gear player={p} change={(patch) => update(patch, "Gear")} focus={aim} />}
+        {part && changed.some(Boolean) && (
+          <button type="button" className="subtle" onClick={restore}>
+            Restore opening look
+          </button>
+        )}
+        {page === 4 && (
+          <>
+            <div aria-live="polite" className={"club-cost" + (spent > budget ? " over" : "")}>
+              <div className="club-rail">
+                <strong>{p.position === "G" ? "Goalie" : "Skater"} ratings</strong>
+                <span>
+                  {spent} / {budget} points
+                </span>
+              </div>
+              <progress value={spent} max={budget} />
+              <small>
+                {spent > budget
+                  ? "Reduce the main ratings by " + (spent - budget) + " to save."
+                  : p.locked
+                    ? "Main ratings locked after saving."
+                    : "Spend up to " + budget + " points. Maximum " + cap + " per rating."}
+              </small>
+            </div>
+            <details className="club-skills">
+              <summary>What do ratings do?</summary>
+              <p>
+                Skating affects speed. Passing helps connect with teammates. Awareness helps the
+                player read the developing play.
+              </p>
+              <p>
+                {p.position === "G"
+                  ? "Reflexes help the goalie react to shots."
+                  : "Shot improves finishing. Defense helps win the puck."}{" "}
+                Stamina helps with longer shifts. Disciplined players take fewer risks.
+              </p>
+              <p>
+                Aggression favors contact. Creativity encourages more passing options. These
+                tendencies and supporting skills are outside the main budget.
+              </p>
+              <a href="/help/teams" target="_blank" rel="noreferrer">
+                Team and skill guide (opens a new tab)
+              </a>
+            </details>
+            {core.map((s) => (
+              <Slider
+                key={s}
+                title={s}
+                locked={p.locked}
+                value={p[s]}
+                change={(n) => update({ [s]: n })}
+              />
             ))}
-          <h3>Tendencies</h3>
-          {(["aggression", "creativity"] as const).map((s) => (
-            <Slider key={s} max={100} title={s} value={p[s]} change={(n) => update({ [s]: n })} />
-          ))}
-        </>
-      )}
+            <h3>Supporting skills</h3>
+            {skills
+              .filter(
+                (s) =>
+                  !core.includes(s) &&
+                  (s !== "reflexes" || p.position === "G") &&
+                  (s !== "shot" || p.position !== "G"),
+              )
+              .map((s) => (
+                <Slider key={s} title={s} value={p[s]} change={(n) => update({ [s]: n })} />
+              ))}
+            <h3>Tendencies</h3>
+            {(["aggression", "creativity"] as const).map((s) => (
+              <Slider key={s} max={100} title={s} value={p[s]} change={(n) => update({ [s]: n })} />
+            ))}
+          </>
+        )}
+      </Tabs>
     </div>
   );
 }
@@ -1034,7 +1144,6 @@ function Roster({
   look,
   units,
   setUnits,
-  ask,
 }: {
   t: Team;
   edit: Edit;
@@ -1044,7 +1153,6 @@ function Roster({
   look: () => void;
   units: boolean;
   setUnits: (flag: boolean) => void;
-  ask: Ask;
 }) {
   const [held, hold] = React.useState<number | null>(null);
   const [movingSlot, setMovingSlot] = React.useState<number | null>(null);
@@ -1107,185 +1215,178 @@ function Roster({
   }, {});
   return (
     <div className="stack">
-      <div className="club-rail">
-        <Tabs
-          label="Roster"
-          options={["Lineup", "Special units"]}
-          value={units ? 1 : 0}
-          onPick={(i) => setUnits(i === 1)}
-        />
-        <span>
-          {isReady
-            ? "20 dressed · " + (t.players.length - 20) + " scratched"
-            : t.players.length + " players · " + Math.max(0, target - t.players.length) + " open"}
-        </span>
-      </div>
-      {units ? (
-        <UnitsPanel t={t} edit={edit} />
-      ) : (
-        <>
-          <div className="row">
-            <button onClick={add} disabled={t.players.length >= rosterLimit}>
-              <Plus size={16} /> Add player
-            </button>
-            {!isReady || t.players.length < target ? (
-              <button className="primary" onClick={fillTeam}>
-                <Sparkles size={16} /> Fill them for me
+      <Tabs
+        label="Roster"
+        options={["Lineup", "Special units"]}
+        value={units ? 1 : 0}
+        onPick={(i) => setUnits(i === 1)}
+        trailing={
+          <span>
+            {isReady
+              ? "20 dressed · " + (t.players.length - 20) + " scratched"
+              : t.players.length + " players · " + Math.max(0, target - t.players.length) + " open"}
+          </span>
+        }
+      >
+        {units ? (
+          <UnitsPanel t={t} edit={edit} />
+        ) : (
+          <>
+            <div className="row">
+              <button onClick={add} disabled={t.players.length >= rosterLimit}>
+                <Plus size={16} /> Add player
               </button>
-            ) : null}
-            {t.players.length > 0 && (
-              <>
-                <button
-                  onClick={() => {
-                    hold(null);
-                    const next = arrange(t);
-                    edit(next);
-                    say(
-                      ready(next)
-                        ? "Lines arranged."
-                        : "Open positions remain. Check player positions or fill missing spots.",
+              {!isReady || t.players.length < target ? (
+                <button className="primary" onClick={fillTeam}>
+                  <Sparkles size={16} /> Fill them for me
+                </button>
+              ) : null}
+              {t.players.length > 0 && (
+                <>
+                  <button
+                    onClick={() => {
+                      hold(null);
+                      const next = arrange(t);
+                      edit(next);
+                      say(
+                        ready(next)
+                          ? "Lines arranged."
+                          : "Open positions remain. Check player positions or fill missing spots.",
+                      );
+                    }}
+                  >
+                    Auto-arrange
+                  </button>
+                  <button onClick={look}>New looks</button>
+                </>
+              )}
+            </div>
+            <div className={"club-hint" + (held !== null ? " active" : "")} role="status">
+              {held !== null ? (
+                <>
+                  <ArrowLeftRight size={17} /> Swap {t.players[held]?.name} with another player.{" "}
+                  <button onClick={() => hold(null)}>Cancel swap</button>
+                </>
+              ) : (
+                note ||
+                (isReady
+                  ? "Drag or tap two grips to swap. With a keyboard, press Space, use the arrows, then Space."
+                  : "Add a player to the first open position or fill only the missing spots.")
+              )}
+            </div>
+            <div className="club-lines">
+              {Object.entries(grouped).map(([title, entries]) => (
+                <section key={title} className="club-group">
+                  <h3>{title}</h3>
+                  {entries.map((i) => {
+                    const p = t.players[i];
+                    return (
+                      <div
+                        key={p.id}
+                        className={
+                          "club-person" +
+                          (held === i || movingSlot === i ? " held" : "") +
+                          (over === i ? " over" : "")
+                        }
+                        data-line-slot={i}
+                      >
+                        <button
+                          className="club-grip"
+                          ref={(el) => {
+                            items.current[i] = el;
+                          }}
+                          aria-label={"Swap " + p.name}
+                          aria-pressed={held === i}
+                          disabled={!isReady}
+                          onPointerDown={(e) => {
+                            if (!isReady || !e.isPrimary || e.button !== 0) return;
+                            ignoreClick.current = false;
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            drag.current = {
+                              pointer: e.pointerId,
+                              x: e.clientX,
+                              y: e.clientY,
+                              moving: false,
+                            };
+                          }}
+                          onPointerMove={(e) => {
+                            const start = drag.current;
+                            if (!start || start.pointer !== e.pointerId) return;
+                            if (!start.moving) {
+                              if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+                              start.moving = true;
+                              ignoreClick.current = true;
+                              // Keep the tap instructions at their current height so the drop target stays put.
+                              setMovingSlot(i);
+                            }
+                            if (e.clientY < 80) window.scrollBy(0, -16);
+                            else if (e.clientY > innerHeight - 72) window.scrollBy(0, 16);
+                            setOver(hit(e));
+                          }}
+                          onPointerUp={(e) => {
+                            const start = drag.current;
+                            if (!start || start.pointer !== e.pointerId) return;
+                            drag.current = null;
+                            setMovingSlot(null);
+                            if (!start.moving) return;
+                            const to = hit(e);
+                            if (to >= 0 && to !== i) trade(i, to);
+                            else cancelDrag();
+                          }}
+                          onLostPointerCapture={() => {
+                            if (drag.current) cancelDrag();
+                          }}
+                          onKeyDown={(e) => navigate(e, i)}
+                          onClick={(e) => {
+                            if (!e.detail || !ignoreClick.current) pick(i);
+                            ignoreClick.current = false;
+                          }}
+                        >
+                          <GripVertical size={18} />
+                        </button>
+                        <button
+                          className="club-open"
+                          data-person={p.id}
+                          onClick={() => (held !== null ? pick(i) : open(i))}
+                        >
+                          <b>{p.position}</b>
+                          <span>
+                            <strong>{p.name || "Unnamed player"}</strong>
+                            <small>
+                              {i === t.starter && isReady
+                                ? "Starter · "
+                                : i >= 18 && i < 20 && isReady
+                                  ? "Backup · "
+                                  : ""}
+                              {p.hand} ·{" "}
+                              {p.position === "G"
+                                ? "REF " + p.reflexes
+                                : "SKT " + p.skating + " · SHT " + p.shot}{" "}
+                              · PAS {p.passing}
+                            </small>
+                          </span>
+                          <span className="club-num">#{p.number}</span>
+                          <ChevronRight size={14} />
+                        </button>
+                      </div>
                     );
-                  }}
-                >
-                  Auto-arrange
-                </button>
-                <button
-                  onClick={() =>
-                    ask({
-                      title: "New looks?",
-                      body: "Refresh generated faces, hair and body types. Hand-edited and saved players keep their appearance.",
-                      action: "New looks",
-                      accept: look,
-                    })
-                  }
-                >
-                  New looks
-                </button>
-              </>
-            )}
-          </div>
-          <div className={"club-hint" + (held !== null ? " active" : "")} role="status">
-            {held !== null ? (
-              <>
-                <ArrowLeftRight size={17} /> Swap {t.players[held]?.name} with another player.{" "}
-                <button onClick={() => hold(null)}>Cancel swap</button>
-              </>
-            ) : (
-              note ||
-              (isReady
-                ? "Drag or tap two grips to swap. With a keyboard, press Space, use the arrows, then Space."
-                : "Add a player to the first open position or fill only the missing spots.")
-            )}
-          </div>
-          <div className="club-lines">
-            {Object.entries(grouped).map(([title, entries]) => (
-              <section key={title} className="club-group">
-                <h3>{title}</h3>
-                {entries.map((i) => {
-                  const p = t.players[i];
-                  return (
-                    <div
-                      key={p.id}
-                      className={
-                        "club-person" +
-                        (held === i || movingSlot === i ? " held" : "") +
-                        (over === i ? " over" : "")
-                      }
-                      data-line-slot={i}
-                    >
-                      <button
-                        className="club-grip"
-                        ref={(el) => {
-                          items.current[i] = el;
-                        }}
-                        aria-label={"Swap " + p.name}
-                        aria-pressed={held === i}
-                        disabled={!isReady}
-                        onPointerDown={(e) => {
-                          if (!isReady || !e.isPrimary || e.button !== 0) return;
-                          ignoreClick.current = false;
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                          drag.current = {
-                            pointer: e.pointerId,
-                            x: e.clientX,
-                            y: e.clientY,
-                            moving: false,
-                          };
-                        }}
-                        onPointerMove={(e) => {
-                          const start = drag.current;
-                          if (!start || start.pointer !== e.pointerId) return;
-                          if (!start.moving) {
-                            if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
-                            start.moving = true;
-                            ignoreClick.current = true;
-                            // Keep the tap instructions at their current height so the drop target stays put.
-                            setMovingSlot(i);
-                          }
-                          if (e.clientY < 80) window.scrollBy(0, -16);
-                          else if (e.clientY > innerHeight - 72) window.scrollBy(0, 16);
-                          setOver(hit(e));
-                        }}
-                        onPointerUp={(e) => {
-                          const start = drag.current;
-                          if (!start || start.pointer !== e.pointerId) return;
-                          drag.current = null;
-                          setMovingSlot(null);
-                          if (!start.moving) return;
-                          const to = hit(e);
-                          if (to >= 0 && to !== i) trade(i, to);
-                          else cancelDrag();
-                        }}
-                        onLostPointerCapture={() => {
-                          if (drag.current) cancelDrag();
-                        }}
-                        onKeyDown={(e) => navigate(e, i)}
-                        onClick={(e) => {
-                          if (!e.detail || !ignoreClick.current) pick(i);
-                          ignoreClick.current = false;
-                        }}
-                      >
-                        <GripVertical size={18} />
-                      </button>
-                      <button
-                        className="club-open"
-                        data-person={p.id}
-                        onClick={() => (held !== null ? pick(i) : open(i))}
-                      >
-                        <b>{p.position}</b>
-                        <span>
-                          <strong>{p.name || "Unnamed player"}</strong>
-                          <small>
-                            {i === t.starter && isReady
-                              ? "Starter · "
-                              : i >= 18 && i < 20 && isReady
-                                ? "Backup · "
-                                : ""}
-                            {p.hand} ·{" "}
-                            {p.position === "G"
-                              ? "REF " + p.reflexes
-                              : "SKT " + p.skating + " · SHT " + p.shot}{" "}
-                            · PAS {p.passing}
-                          </small>
-                        </span>
-                        <span className="club-num">#{p.number}</span>
-                        <ChevronRight size={14} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </section>
-            ))}
-          </div>
-        </>
-      )}
+                  })}
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </Tabs>
     </div>
   );
 }
 
 function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Team }) {
   const locked = busy.includes(id);
-  const [cached] = React.useState(() => readDraft(id));
+  const [cached] = React.useState(() => {
+    const draft = readDraft(id);
+    return !previous && teams.some((t) => t.id === draft?.club.id) ? undefined : draft;
+  });
   const [base] = React.useState<Draft>(() => ({
     club: previous ?? blankTeam(teams),
     place: { step: 0 },
@@ -1298,6 +1399,8 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
   );
   const [place, setPlace] = React.useState<Place>(locked ? { step: 1 } : draft.place);
   const [question, setQuestion] = React.useState<Confirm | null>(null);
+  const [batch, setBatch] = React.useState<"all" | Player>();
+  const [aim, setAim] = React.useState<Focus>("full");
   const [notice, setNotice] = React.useState(
     cached && draft === base
       ? "This draft belongs to an earlier roster. Your latest saved team is shown."
@@ -1316,14 +1419,18 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
   const errors = validate(t, teams);
   const issueRef = React.useRef<HTMLDivElement>(null);
   const editorTitle = React.useRef<HTMLHeadingElement>(null);
-  const focus = (selector?: string) =>
-    requestAnimationFrame(() => {
-      const element = selector
-        ? document.querySelector<HTMLElement>(selector)
-        : editorTitle.current;
-      element?.focus();
-      if (!selector) editorTitle.current?.scrollIntoView({ block: "start" });
-    });
+  const pendingFocus = React.useRef<string | null>(null);
+  const focus = (selector = "") => {
+    pendingFocus.current = selector;
+  };
+  React.useLayoutEffect(() => {
+    const selector = pendingFocus.current;
+    if (selector === null) return;
+    pendingFocus.current = null;
+    const element = selector ? document.querySelector<HTMLElement>(selector) : editorTitle.current;
+    element?.focus();
+    if (!selector) editorTitle.current?.scrollIntoView({ block: "start" });
+  }, [place]);
   React.useEffect(() => {
     if (!dirty) {
       if (!cached || draft !== base) clearDraft(id);
@@ -1355,7 +1462,10 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     else history.pushState(state, "");
     setPlace(next);
     setNotice("");
-    if (!next.player) setPlayerTab(0);
+    if (!next.player) {
+      setPlayerTab(0);
+      setAim("full");
+    }
     focus(selector);
   };
   const jump = (step: number) => move({ step }, step < place.step);
@@ -1366,7 +1476,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     setDraft({
       ...draft,
       ...meta,
-      customLooks: [...new Set([...draft.customLooks, ...(meta.customLooks ?? [])])],
+      customLooks: meta.customLooks ?? draft.customLooks,
       club: { ...t, ...patch },
     });
   };
@@ -1446,14 +1556,20 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     }
     edit(full);
   };
-  function refresh(pid?: string) {
-    const seed = requestID();
-    const players = t.players.map((q, i) => {
-      if (pid ? q.id !== pid : q.locked || draft.customLooks.includes(q.id)) return q;
-      const { face, skin, hair, height, build } = makePlayer(seed, i);
-      return { ...q, face, skin, hair, height, build };
-    });
-    edit({ players }, pid ? { customLooks: [pid] } : {});
+  function refresh(changes: Change[]) {
+    const copy = batch === "all" ? undefined : batch;
+    const players = remix(t.players, changes, copy);
+    const customLooks = copy
+      ? [...new Set([...draft.customLooks, ...changes.map((c) => token(c.id, "Gear"))])]
+      : draft.customLooks;
+    edit({ players }, { customLooks });
+    setNotice(
+      (copy ? "Copied gear to " : "Updated looks for ") +
+        changes.length +
+        " " +
+        (changes.length === 1 ? "player." : "players."),
+    );
+    setBatch(undefined);
   }
   const open = (i: number) => {
     if (t.players[i]) move({ step: 2, player: t.players[i].id }, !!p);
@@ -1569,16 +1685,22 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
               </button>
             ))}
           </aside>
-          <Preview t={t} player={p} />
+          <Preview t={t} player={p} aim={aim} onAim={setAim} />
           <PlayerForm
+            key={p.id}
             t={t}
             index={index}
             edit={edit}
             ask={setQuestion}
             remove={remove}
-            look={refresh}
+            copy={() => setBatch(p)}
+            protectedParts={draft.customLooks}
+            aim={setAim}
             page={playerTab}
-            setPage={setPlayerTab}
+            setPage={(page) => {
+              setPlayerTab(page);
+              setAim(page === 1 || page === 3 ? "head" : "full");
+            }}
           />
         </div>
       ) : place.step === 2 ? (
@@ -1588,10 +1710,9 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           open={open}
           add={add}
           fillTeam={fillTeam}
-          look={() => refresh()}
+          look={() => setBatch("all")}
           units={units}
           setUnits={setUnits}
-          ask={setQuestion}
         />
       ) : (
         <div className="club-workspace">
@@ -1706,6 +1827,15 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           </>
         )}
       </div>
+      {batch && (
+        <BatchLooks
+          players={t.players}
+          protectedParts={draft.customLooks}
+          source={batch === "all" ? undefined : batch}
+          apply={refresh}
+          close={() => setBatch(undefined)}
+        />
+      )}
       {promptBox(question, setQuestion)}
     </section>
   );

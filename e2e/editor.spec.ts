@@ -1,6 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
 
-const pageButton = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const pageButton = (page: Page, name: string) =>
+  [
+    "Jersey",
+    "Crest",
+    "Face",
+    "Body",
+    "Gear",
+    "Ratings",
+    "Info",
+    "Lineup",
+    "Special units",
+  ].includes(name)
+    ? page.getByRole("tab", { name, exact: true })
+    : page.getByRole("button", { name, exact: true });
 const fits = async (page: Page) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
@@ -23,9 +36,9 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await page.goBack();
   await expect(page.getByLabel("Team name", { exact: true })).toHaveValue(editName);
   await click("Next");
-  await click("Main color #8948ae");
+  await click("Main color Violet #8948ae");
   await click("Jersey");
-  await page.getByLabel("Stripes").selectOption("Single");
+  await click("Stripes Single");
   await click("Crest");
   await click("Pine");
   await fits(page);
@@ -35,11 +48,11 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await page.getByLabel("Number", { exact: true }).fill("0");
   await page.getByLabel("Shoots").selectOption("L");
   await click("Face");
-  await click("Face 3");
+  await page.getByRole("button", { name: /^Face 3\./ }).click();
   await click("Body");
   await click("Increase Height");
   await click("Gear");
-  await click("Stick tape #9edff9");
+  await click("Stick tape Sky blue #9edff9");
   await click("Ratings");
   const shot = page.getByRole("slider", { name: "shot", exact: true });
   await shot.press("ArrowLeft");
@@ -68,7 +81,10 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await page.reload();
   await click("Open " + editName);
   await click("Next");
-  await expect(pageButton(page, "Main color #8948ae")).toHaveAttribute("aria-pressed", "true");
+  await expect(pageButton(page, "Main color Violet #8948ae")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await click("Next");
   await expect(lineup(page).nth(1)).toContainText("Ira Moon");
   await click("Special units");
@@ -137,4 +153,118 @@ test("drag a forward into scratches and restore with undo, or use tap in compact
   await lineup(page).nth(20).click();
   await expect(lineup(page).nth(20)).toHaveAttribute("data-person", person!);
   await expect(pageButton(page, "Redo")).toBeDisabled();
+});
+
+test("custom kits, keyboard tabs and manual changes survive reload and undo", async ({ page }) => {
+  test.slow();
+  const click = (name: string) => pageButton(page, name).click();
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  await page.goto("/teams/new");
+  await page.getByLabel("Team name", { exact: true }).fill("Sunbeam Falcons");
+  await click("Make the whole team for me");
+  await click("Next");
+  await tab("Colors").click();
+  await tab("Colors").press("End");
+  await expect(tab("Crest")).toBeFocused();
+  await tab("Crest").press("ArrowRight");
+  await expect(tab("Colors")).toHaveAttribute("aria-selected", "true");
+  await tab("Colors").press("ArrowRight");
+  await click("Front Number");
+  await click("Sleeves Shoulders");
+  await click("Stripes Plain");
+  await expect(tab("Jersey")).toHaveAttribute("aria-description", "Changed");
+  await click("Use automatic jersey");
+  await expect(pageButton(page, "Front Crest")).toHaveAttribute("aria-pressed", "true");
+  await click("Undo");
+  await expect(pageButton(page, "Front Number")).toHaveAttribute("aria-pressed", "true");
+  await click("Next");
+  await lineup(page).nth(0).click();
+  await tab("Info").click();
+  await tab("Info").press("ArrowRight");
+  await expect(tab("Face")).toBeFocused();
+  const faces = page.getByRole("group", { name: "Face", exact: true }).getByRole("button");
+  await expect(faces).toHaveCount(30);
+  await expect(page.locator(".club-worn").first()).toBeVisible();
+  const last = faces.last();
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await click("New face");
+  await expect(last).toHaveAttribute("aria-pressed", "false");
+  await click("Undo");
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await click("Body");
+  await page.getByRole("slider", { name: "Muscle", exact: true }).press("End");
+  await click("Gear");
+  await click("Gloves");
+  await click("Gloves color Gold #f3b933");
+  const swatch = pageButton(page, "Gloves color Gold #f3b933").locator("span");
+  expect((await swatch.boundingBox())?.width).toBeGreaterThan(20);
+  await click("Copy gear");
+  const window = page.getByRole("dialog");
+  await window.getByRole("button", { name: "Goalies" }).click();
+  await window.getByRole("button", { name: "Copy to 2 players" }).click();
+  await click("Done");
+  await lineup(page).nth(18).click();
+  await click("Gear");
+  await expect(page.getByLabel("Helmet visor")).toHaveCount(0);
+  await expect(pageButton(page, "Mask")).toBeVisible();
+  await click("Gloves");
+  await expect(pageButton(page, "Gloves color Gold #f3b933")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await click("Pads");
+  await click("Pads color Violet #8948ae");
+  await click("Reset gear");
+  await expect(pageButton(page, "Using team default")).toBeDisabled();
+  await fits(page);
+  await click("Done");
+  await click("New looks");
+  await window.getByRole("button", { name: "Defense" }).click();
+  await window.getByRole("button", { name: "Bodies" }).click();
+  await window.getByRole("button", { name: "Change 6 players" }).click();
+  await expect(page.getByText("Updated looks for 6 players.")).toBeVisible();
+  await click("Save team");
+  await page.reload();
+  await click("Open Sunbeam Falcons");
+  await click("Next");
+  await click("Jersey");
+  for (const button of ["Front Number", "Sleeves Shoulders", "Stripes Plain"])
+    await expect(pageButton(page, button)).toHaveAttribute("aria-pressed", "true");
+  await click("Next");
+  await lineup(page).first().click();
+  await click("Face");
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await click("Body");
+  const muscle = page.getByRole("slider", { name: "Muscle", exact: true });
+  await expect(muscle).toHaveValue("5");
+  await muscle.press("Home");
+  await click("Restore opening look");
+  await expect(muscle).toHaveValue("5");
+  await fits(page);
+});
+
+test("fallback still shows the chosen jersey and number without a renderer", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value: function (this: HTMLCanvasElement, kind: string, ...args: unknown[]) {
+        return kind.startsWith("webgl") ? null : Reflect.apply(original, this, [kind, ...args]);
+      },
+    });
+  });
+  await page.goto("/teams/new");
+  await pageButton(page, "Make the whole team for me").click();
+  await pageButton(page, "Next").click();
+  await pageButton(page, "Jersey").click();
+  await pageButton(page, "Front Number").click();
+  await expect(page.locator(".club-view .club-drawing text")).toHaveCount(2);
+  await pageButton(page, "Road").click();
+  await expect(pageButton(page, "Road")).toHaveAttribute("aria-pressed", "true");
+  await pageButton(page, "Next").click();
+  await lineup(page).nth(18).click();
+  await expect(page.locator(".club-view .club-drawing")).toBeVisible();
+  await pageButton(page, "Gear").click();
+  await expect(pageButton(page, "Pads")).toBeVisible();
+  await fits(page);
 });
