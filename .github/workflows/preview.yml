@@ -1,0 +1,55 @@
+name: Preview
+# Same-repository PRs only. Always run the deployment code from the base
+# repository. Only labeled PRs get a dedicated preview.
+on:
+  pull_request:
+    types: [labeled, unlabeled, synchronize, reopened, closed, edited]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: "Reconcile one PR using its current labels, or leave blank to clean up stale previews"
+        required: false
+        default: ""
+  # A conflict or [skip ci] can suppress pull_request, including on close.
+  schedule:
+    - cron: "27 6 * * *"
+
+permissions: {}
+
+jobs:
+  preview:
+    if: >-
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       ((contains(fromJSON('["labeled","unlabeled"]'), github.event.action) && github.event.label.name == 'preview') ||
+        ((contains(fromJSON('["synchronize","reopened","closed"]'), github.event.action) ||
+         (github.event.action == 'edited' && github.event.changes.base)) &&
+         contains(github.event.pull_request.labels.*.name, 'preview'))))
+    concurrency:
+      group: ice-preview-${{ github.event.pull_request.number || inputs.number || 'cleanup' }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reconcile the current PR state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number || inputs.number }}
+        run: |
+          if [ -n "$NUMBER" ]; then
+            node .github/scripts/deploy.mjs preview "$NUMBER"
+          else
+            node .github/scripts/deploy.mjs cleanup
+          fi
