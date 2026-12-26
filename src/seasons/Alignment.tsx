@@ -10,7 +10,7 @@ type Editor = {
   rename: (names: Partial<Names>) => void;
   reorder: (a: number, b: number) => void;
   redraw: () => void;
-  invalid: boolean;
+  invalid?: string;
 };
 type Props = Names & {
   clubs: Team[];
@@ -46,7 +46,8 @@ function GroupName({
         value={value}
         maxLength={25}
         placeholder={label}
-        aria-invalid={(edit.invalid && !value.trim()) || undefined}
+        aria-invalid={edit.invalid === label || undefined}
+        aria-describedby={edit.invalid === label ? "setup-error" : undefined}
         onChange={(event) => {
           const names = labels.map((v, i) => (i === index ? event.currentTarget.value : v));
           edit.rename(kind === "Conference" ? { conferences: names } : { divisions: names });

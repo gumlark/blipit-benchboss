@@ -195,3 +195,50 @@ test("@accessibility division review uses visual columns and the draw keeps reve
   }
   await fit(page);
 });
+
+test("@accessibility rejects matching group names and rechecks a resumed review before creation", async ({
+  page,
+}) => {
+  await openDraw(page);
+  const west = page.getByLabel("Conference 2", { exact: true });
+  const south = page.getByLabel("Division 4", { exact: true });
+  const alert = page.getByRole("alert");
+  await page.getByLabel("Conference 1", { exact: true }).fill("  Great   Lakes  ");
+  await west.fill("great lakes");
+  await button(page, "Next").press("Enter");
+  await expect(west).toBeFocused();
+  await expect(west).toHaveAccessibleDescription("Give the two conferences different names.");
+  await expect(west).toHaveAttribute("aria-invalid", "true");
+  await west.fill("West");
+  await expect(alert).toHaveCount(0);
+  await button(page, "Next").click();
+  await expect(page.getByText("Great Lakes", { exact: true })).toBeVisible();
+  await button(page, "Divisions").click();
+  await south.fill(" NORTH ");
+  await button(page, "Next").click();
+  await expect(south).toBeFocused();
+  await expect(south).toHaveAccessibleDescription(
+    "Give the two divisions in West different names.",
+  );
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1);
+  await south.fill("South");
+  await button(page, "Next").click();
+  await expect(button(page, "Create League")).toBeEnabled();
+
+  // An older draft could already be at Review with ambiguous division names.
+  await page.evaluate(() => {
+    const key = "blipit-ice-league-setup-v1";
+    const draft = JSON.parse(sessionStorage.getItem(key)!);
+    draft.divisions[3] = " north ";
+    sessionStorage.setItem(key, JSON.stringify(draft));
+  });
+  await page.reload();
+  await button(page, "Create League").click();
+  await expect(south).toBeFocused();
+  await expect(south).toBeInViewport();
+  await expect(alert).toHaveText("Give the two divisions in West different names.");
+  await south.fill("South");
+  await button(page, "Next").click();
+  await button(page, "Create League").click();
+  await expect(page.locator(".season-standings").first()).toBeVisible();
+});

@@ -24,6 +24,7 @@ import {
 import { Pick, Segments, Steps, TeamBadge } from "@blipit/sports-core/ui";
 import { type SeasonProps, activeLock, clubName, identifier, root, errorText } from "./shared";
 import { Alignment } from "./Alignment";
+import { groupNames } from "./groupNames";
 import { scopedKey } from "../librarySelection";
 
 const sources = ["All autogen", "Mixed", "Hand-pick"] as const;
@@ -208,6 +209,16 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
       document.getElementById("master-seed")?.focus();
     });
   };
+  const { names, problem } = groupNames(conferences, divisions);
+  const showGroupError = () => {
+    if (size !== 16 || !problem) return false;
+    move(2);
+    fail(problem.message);
+    requestAnimationFrame(() =>
+      setup.current?.querySelector<HTMLInputElement>('.alignment [aria-invalid="true"]')?.focus(),
+    );
+    return true;
+  };
   const forward = (next: number) => {
     fail("");
     if (next <= step) {
@@ -220,14 +231,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
       fail(errors());
       return;
     }
-    if (next > 2 && size === 16 && [...divisions, ...conferences].some((v) => !v.trim())) {
-      move(2);
-      fail("Name both conferences and all four divisions.");
-      requestAnimationFrame(() =>
-        setup.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus(),
-      );
-      return;
-    }
+    if (next === review && showGroupError()) return;
     move(next);
   };
   const [creating, setCreating] = React.useState(false);
@@ -239,6 +243,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
       fail(issue);
       return;
     }
+    if (showGroupError()) return;
     if (!name.trim()) {
       fail("Name your league.");
       requestAnimationFrame(() => document.getElementById("league-name")?.focus());
@@ -253,8 +258,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
         teams: aligned,
         managed: aligned.findIndex((t) => t.id === managed),
         seed,
-        conferences,
-        divisions,
+        ...names,
         qualifiers: size === 16 ? 8 : four ? 4 : 2,
       });
       const updates = s.teams.filter(
@@ -524,7 +528,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             rename: change,
             reorder: switchClub,
             redraw: () => change({ order: shuffle(order, identifier()) }),
-            invalid: !!error,
+            invalid: error ? problem?.field : undefined,
           }}
         />
       )}
@@ -560,8 +564,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
           {size === 16 ? (
             <Alignment
               clubs={aligned}
-              conferences={conferences}
-              divisions={divisions}
+              {...names}
               managed={managed}
               manage={(id) => change({ managed: id })}
             />
