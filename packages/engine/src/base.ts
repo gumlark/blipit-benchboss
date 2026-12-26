@@ -1,6 +1,7 @@
 import { fnv1a } from "@blipit/sports-core/hash";
 import { validate, type Stats } from "@blipit/league";
 import { draw } from "./draw";
+import { lineUp } from "./brains";
 import type { Game, Team, Side, Kind, XY, Coach, Brain, Frame, Box } from "./types";
 export const sides = [0, 1] as const;
 export const opp = (s: number): Side => (s === 0 ? 1 : 0);
@@ -172,8 +173,27 @@ export function start(
   emit(g, "start", away.name + " at " + home.name);
   return g;
 }
+function framePlayers(g: Game) {
+  // The first simulation tick puts the opening units on the ice. Preview
+  // that same draw on a copy so a paused broadcast already has both lines
+  // and the bench, without recording shifts, events or elapsed time.
+  if (g.tick === 0 && g.phase === "faceoff" && !g.active[0].length && !g.active[1].length) {
+    g = structuredClone(g);
+    g.tick++;
+    lineUp(g);
+  }
+  return g.active.flat().map((j) => {
+    const { x, y, vx, vy, action, i, slot, side } = g.players[j];
+    return { x, y, vx, vy, action, i, slot, side };
+  });
+}
 export const frame = (g: Game): Frame => ({
-  ...(g.saveContact && g.tick - g.saveContact.tick <= 4 && g.tick >= g.saveContact.tick
+  phase: g.phase,
+  wait: g.wait,
+  ...(g.saveContact &&
+  !(g.phase === "faceoff" && g.wait <= 4) &&
+  g.tick - g.saveContact.tick <= 4 &&
+  g.tick >= g.saveContact.tick
     ? { saveContact: { ...g.saveContact } }
     : {}),
   ...(g.approach ? { approach: { ...g.approach } } : {}),
@@ -200,10 +220,7 @@ export const frame = (g: Game): Frame => ({
       : g.stoppage,
   penalized: g.penalties.map((p) => p.i),
   event: g.events.at(-1)?.tick === g.tick ? g.events.at(-1)!.kind : "",
-  players: g.active.flat().map((j) => {
-    const { x, y, vx, vy, action, i, slot, side } = g.players[j];
-    return { x, y, vx, vy, action, i, slot, side };
-  }),
+  players: framePlayers(g),
 });
 export function box(g: Game): Box {
   if (g.phase !== "final") throw Error("Match still in progress");

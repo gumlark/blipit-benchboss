@@ -21,6 +21,8 @@ export type SaveContact = XY & {
   response: "freeze" | "outlet" | "rebound";
 };
 export type Frame = {
+  phase?: Game["phase"];
+  wait?: number;
   approach?: Approach;
   attempts?: number[];
   shootout?: number[];
