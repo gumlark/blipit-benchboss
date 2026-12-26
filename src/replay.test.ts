@@ -2,8 +2,18 @@ import { describe, it, expect } from "vitest";
 import { frame, start, startPenaltyShot, step } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
 import { Tape } from "@blipit/sports-core/playback";
-import { captureReplay, newTape } from "./replay";
+import { captureReplay, newTape, replayCursor } from "./replay";
 
+describe("replay timing", () => {
+  it("keeps time on a slow display and presents the last frame before returning", () => {
+    const frame = replayCursor(0, 44, 1, 1000);
+    expect([1200, 1470, 3900, 9500, 11200, 13000].map(frame)).toEqual([1, 2, 14, 42, 43, 44]);
+  });
+  it.each([0.25, 0.5, 1, 2])("restarts at the scrubbed frame at %s×", (rate) => {
+    const frame = replayCursor(7, 10, rate, 20000);
+    expect([0, 1, 2, 3].map((i) => frame(20000 + (i * 200) / rate))).toEqual([7, 8, 9, 10]);
+  });
+});
 describe("highlight follow-through", () => {
   it("keeps a bounded post-roll without moving the live playback window", () => {
     const tape = new Tape<number>(4, 2);

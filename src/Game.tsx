@@ -31,7 +31,7 @@ import { useOpening } from "./Opening";
 import { eligible } from "./warmup";
 import { scoreContext, eventLabel } from "./scoreContext";
 import { Highlights } from "./Highlights";
-import { captureReplay, newTape, attemptRole } from "./replay";
+import { captureReplay, newTape, attemptRole, replayCursor } from "./replay";
 import { createBooth } from "@blipit/broadcast";
 import { restoreCamera, switchCamera, switchView, replayView } from "./viewing";
 import { cameraChoices, replayAngle } from "@blipit/scene3d/cameras";
@@ -140,6 +140,7 @@ export function Match({
     [count, second] = React.useState(10),
     [stats, showStats] = React.useState<Side>(0),
     [filter, setFilter] = React.useState("Key plays");
+  const [scrub, resetCursor] = React.useReducer((n: number) => n + 1, 0);
   const [pos, seek] = React.useState(0),
     [chapter, setChapter] = React.useState<number | null>(null),
     [clips, showClips] = React.useState<Frame[]>([]),
@@ -193,6 +194,7 @@ export function Match({
   const selectChapter = (i: number) => {
     setChapter(i);
     showClips(tape.highlights[i]);
+    resetCursor();
     seek(0);
   };
   const live = () => {
@@ -428,9 +430,13 @@ export function Match({
   React.useEffect(() => {
     if (blocked || opening.active) return;
     if (replay) {
+      // Restart the time origin after a scrub, pause, chapter or rate change.
+      // Advancing the displayed frame alone must not restart the clock.
+      const cursor = replayCursor(pos, clips.length, parseFloat(rate), performance.now());
       const id = setInterval(
         () => {
-          if (pos + 1 < clips.length) seek(pos + 1);
+          const frame = cursor(performance.now());
+          if (frame < clips.length) seek(frame);
           else if (chapter !== null && chapter + 1 < tape.highlights.length)
             selectChapter(chapter + 1);
           else live();
@@ -485,7 +491,7 @@ export function Match({
     count,
     hidden,
     mode,
-    pos,
+    scrub,
     rate,
     clips,
     p.disabled,
@@ -655,7 +661,10 @@ export function Match({
             min="0"
             max={clips.length - 1}
             value={pos}
-            onChange={(e) => seek(+e.target.value)}
+            onChange={(e) => {
+              seek(+e.target.value);
+              resetCursor();
+            }}
           />
           <Segments
             label="Replay speed"
