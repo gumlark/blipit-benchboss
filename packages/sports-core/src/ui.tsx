@@ -165,9 +165,22 @@ export function Segments<T extends string>({
     </div>
   );
 }
-export function Table({ headers, rows }: { headers: string[]; rows: React.ReactNode[][] }) {
+export function Table({
+  headers,
+  rows,
+  label,
+}: {
+  headers: string[];
+  rows: React.ReactNode[][];
+  label?: string;
+}) {
   return (
-    <div className="scroll">
+    <div
+      className="scroll"
+      tabIndex={label ? 0 : undefined}
+      role={label ? "region" : undefined}
+      aria-label={label}
+    >
       <table>
         <thead>
           <tr>

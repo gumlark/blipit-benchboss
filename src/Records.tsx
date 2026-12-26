@@ -26,6 +26,7 @@ export function Score({
   return (
     <div className="line-score">
       <Table
+        label="Score by period"
         headers={[
           "Club",
           ...Array.from({ length: Math.max(3, box.periods.length) }, (_, i) => period(i + 1)),

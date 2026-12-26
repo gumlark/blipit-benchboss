@@ -132,6 +132,86 @@ test("home, support links, modal focus, remembered levels and missing links", as
   await fits(page);
 });
 
+test(
+  "muted channel levels survive closing Settings and reloading",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    await page.goto("/");
+    await expect(button(page, "New exhibition game")).toBeVisible();
+    const settings = await open(page, "Settings");
+    const dialog = page.getByRole("dialog");
+    const music = dialog.getByRole("slider", { name: "Music volume" });
+    const effects = dialog.getByRole("slider", { name: "Ice sounds and effects volume" });
+    await music.press("End");
+    await music.press("ArrowLeft");
+    await expect(music).toHaveAttribute("aria-valuetext", "99%");
+    await button(dialog, "Mute Music").press("Space");
+    await expect(button(dialog, "Unmute Music")).toBeFocused();
+    await expect(music).toHaveAttribute("aria-valuetext", "0%");
+    await effects.press("Home");
+    await effects.press("ArrowRight");
+    await expect(effects).toHaveAttribute("aria-valuetext", "1%");
+    await effects.press("Home");
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeFocused();
+    await open(page, "Settings");
+    await button(dialog, "Unmute Music").press("Enter");
+    await expect(music).toHaveValue("0.99");
+    await expect(effects).toHaveValue("0");
+    await button(dialog, "Mute Music").click();
+    await page.reload();
+    await expect(button(page, "New exhibition game")).toBeVisible();
+    await open(page, "Settings");
+    await expect(music).toHaveValue("0");
+    await button(dialog, "Unmute Ice sounds").click();
+    await expect(effects).toHaveAttribute("aria-valuetext", "1%");
+    await button(dialog, "Unmute Music").click();
+    await expect(music).toHaveAttribute("aria-valuetext", "99%");
+    await fits(page);
+  },
+);
+
+test("muting still works with unavailable or damaged volume memory", async ({ page }) => {
+  await page.goto("/");
+  await expect(button(page, "New exhibition game")).toBeVisible();
+  await open(page, "Settings");
+  const dialog = page.getByRole("dialog");
+  const music = dialog.getByRole("slider", { name: "Music volume" });
+  await music.press("End");
+  await button(dialog, "Mute Music").click();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => localStorage.setItem("ice:settings:unmute:music", "Infinity"));
+  await open(page, "Settings");
+  await button(dialog, "Unmute Music").click();
+  await expect(music).toHaveValue("0.75");
+  // Block only the channel memory. Ordinary preferences still persist in this context.
+  await page.evaluate(() => {
+    const read = Storage.prototype.getItem,
+      write = Storage.prototype.setItem;
+    const check = (key: string) => {
+      if (key.startsWith("ice:settings:unmute:"))
+        throw new DOMException("Storage unavailable", "SecurityError");
+    };
+    Storage.prototype.getItem = function (key) {
+      check(key);
+      return read.call(this, key);
+    };
+    Storage.prototype.setItem = function (key, value) {
+      check(key);
+      write.call(this, key, value);
+    };
+  });
+  await music.press("ArrowLeft");
+  await button(dialog, "Mute Music").click();
+  await button(dialog, "Unmute Music").click();
+  await expect(music).toHaveValue("0.74");
+  await button(dialog, "Mute Music").click();
+  await page.keyboard.press("Escape");
+  await open(page, "Settings");
+  await button(dialog, "Unmute Music").click();
+  await expect(music).toHaveValue("0.75");
+});
+
 test("fresh seed, exact rematch and an archived club after deletion", async ({ page }) => {
   await page.goto("/exhibition/new");
   const seed = page.getByRole("textbox", { name: /Game seed/ });

@@ -172,10 +172,11 @@ type NameProps = {
   save: (name: string) => void;
   load?: () => void;
   maxLength?: number;
+  busy?: boolean;
 };
 
 /** Controlled form, suitable for a dialog or an inline save panel. */
-export function SaveName({ value, change, save, load, maxLength = 60 }: NameProps) {
+export function SaveName({ value, change, save, load, maxLength = 60, busy = false }: NameProps) {
   const name = value.trim();
   const valid = name.length > 0 && name.length <= maxLength;
   return (
@@ -183,7 +184,7 @@ export function SaveName({ value, change, save, load, maxLength = 60 }: NameProp
       className="stack sports-save"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) save(name);
+        if (valid && !busy) save(name);
       }}
     >
       <label>
@@ -192,12 +193,19 @@ export function SaveName({ value, change, save, load, maxLength = 60 }: NameProp
           required
           autoComplete="off"
           maxLength={maxLength}
+          readOnly={busy}
           value={value}
           onChange={(e) => change(e.currentTarget.value)}
         />
       </label>
-      <button type="submit" className="primary" disabled={!valid}>
-        Save
+      <button
+        type="submit"
+        className="primary"
+        disabled={!valid}
+        aria-disabled={busy || undefined}
+        aria-busy={busy}
+      >
+        {busy ? "Saving…" : "Save"}
       </button>
       {load && (
         <button type="button" onClick={load}>
@@ -211,16 +219,49 @@ export function SaveName({ value, change, save, load, maxLength = 60 }: NameProp
 type VolumeProps = {
   label: string;
   sliderLabel?: string;
+  /** Optional, app-scoped key for restoring a muted channel after remounting. */
+  memoryKey?: string;
   value: number;
   change: (level: number) => void;
 };
-export function VolumeRow({ label, sliderLabel = label + " volume", value, change }: VolumeProps) {
+export function VolumeRow({
+  label,
+  sliderLabel = label + " volume",
+  memoryKey,
+  value,
+  change,
+}: VolumeProps) {
   const level = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
   const muted = level === 0;
-  const previous = React.useRef(level || 0.75);
+  const previous = React.useRef(level);
   React.useEffect(() => {
     if (level > 0) previous.current = level;
   }, [level]);
+  function setLevel(next: number) {
+    if (next === 0 && !muted) {
+      previous.current = level;
+      if (memoryKey) {
+        try {
+          localStorage.setItem(memoryKey, String(level));
+        } catch {
+          // The mounted control still remembers the level in private storage modes.
+        }
+      }
+    }
+    change(next);
+  }
+  function resumeLevel() {
+    if (previous.current > 0) return previous.current;
+    if (memoryKey) {
+      try {
+        const saved = Number(localStorage.getItem(memoryKey));
+        if (saved >= 0.01 && saved <= 1) return saved;
+      } catch {
+        // Storage may be disabled.
+      }
+    }
+    return 0.75;
+  }
   const percent = Math.round(level * 100) + "%";
   const command = (muted ? "Unmute " : "Mute ") + label;
   return (
@@ -230,7 +271,7 @@ export function VolumeRow({ label, sliderLabel = label + " volume", value, chang
         aria-label={command}
         title={command}
         data-muted={muted}
-        onClick={() => change(muted ? previous.current : 0)}
+        onClick={() => setLevel(muted ? resumeLevel() : 0)}
       >
         <svg
           width="17"
@@ -258,7 +299,7 @@ export function VolumeRow({ label, sliderLabel = label + " volume", value, chang
         value={level}
         aria-label={sliderLabel}
         aria-valuetext={percent}
-        onChange={(e) => change(e.currentTarget.valueAsNumber)}
+        onChange={(e) => setLevel(e.currentTarget.valueAsNumber)}
       />
       <span aria-hidden="true">{percent}</span>
     </div>

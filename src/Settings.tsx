@@ -99,6 +99,7 @@ export function Settings({
         <VolumeRow
           key={k}
           label={label}
+          memoryKey={`ice:settings:unmute:${k}`}
           sliderLabel={sliderLabel}
           value={a[k]}
           change={(value) => update({ audio: { ...a, [k]: value } })}
