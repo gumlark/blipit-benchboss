@@ -1,3 +1,4 @@
+import { dynasty } from "./identity";
 import * as React from "react";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
 import "./guide.css";
@@ -444,7 +445,7 @@ const topics: Topic[] = [
     summary: "Game, artwork, voices, music and licenses.",
     sections: [
       [
-        "BlipIt Hockey Dynasty",
+        dynasty.name,
         "By gumlark and contributors. Hockey Dynasty adapts components, audio, camera tools and scheduling from Blipit Legends. Both projects are licensed under GPL-3.0-only. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.",
       ],
       [
@@ -554,7 +555,7 @@ export function Guide({ path, go }: Props) {
   const heading = topic?.title ?? "How to play";
   React.useEffect(() => {
     const old = document.title;
-    document.title = heading + " · BlipIt Hockey Dynasty";
+    document.title = heading + " · " + dynasty.name;
     return () => {
       document.title = old;
     };
@@ -597,7 +598,7 @@ export function Guide({ path, go }: Props) {
           {topic.key === "contact" && (
             <div className="row">
               <a
-                href={`mailto:hello@gumlark.com?subject=${encodeURIComponent("BlipIt Hockey Dynasty")}&body=${encodeURIComponent("What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n")}`}
+                href={`mailto:hello@gumlark.com?subject=${encodeURIComponent(dynasty.name)}&body=${encodeURIComponent("What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n")}`}
               >
                 Email me · hello@gumlark.com
               </a>

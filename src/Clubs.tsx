@@ -1626,7 +1626,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     history.replaceState({ ...history.state, clubRoute: id, clubPlace: place }, "");
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [id, locked]);
+  }, [id, locked, place]);
   const move = (next: Place, replace = false, selector?: string) => {
     if (locked && next.step !== 1) return;
     if (!replace && next.step === place.step && next.player === place.player) return;
