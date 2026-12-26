@@ -1,21 +1,19 @@
+import { iceSurface } from "./ice";
+import { net } from "./cage";
 import {
   BackSide,
   BoxGeometry,
   BufferGeometry,
   Color,
-  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Fog,
-  Group,
   InstancedMesh,
   Object3D,
   Mesh,
   MeshBasicMaterial,
   MeshPhongMaterial,
-  PlaneGeometry,
   RepeatWrapping,
-  Vector3,
   type Scene,
   type Material,
 } from "three";
@@ -184,8 +182,8 @@ export function paintIce(c: CanvasRenderingContext2D, team: Team) {
       angle = pick(seed, i, 2) * TAU;
     c.beginPath();
     c.arc(x, y, 7 + pick(seed, i, 3) * 25, angle, angle + 0.39);
-    c.strokeStyle = i % 2 ? "#ffffff66" : "#6084ac11";
-    c.lineWidth = 0.054;
+    c.strokeStyle = i % 2 ? "#ffffff82" : "#54779718";
+    c.lineWidth = 0.034 + 0.04 * pick(seed, i, 4);
     c.stroke();
   }
 }
@@ -205,7 +203,7 @@ function floor(scene: Scene, team: Team) {
   geometry.setIndex(tri);
   geometry.computeVertexNormals();
   const texture = artwork(3072, 1306, (c) => paintIce(c, team));
-  scene.add(new Mesh(geometry, new MeshBasicMaterial({ map: texture })));
+  scene.add(new Mesh(geometry, iceSurface(texture)));
 }
 function panel(
   scene: Scene,
@@ -218,52 +216,6 @@ function panel(
   scene.add(m);
   return m;
 }
-function net(scene: Scene, end: number) {
-  const group = new Group();
-  group.position.x = end * 89;
-  group.rotation.y = end === 1 ? 0 : Math.PI;
-  const grid = artwork(128, 128, (c) => {
-    c.fillStyle = "white";
-    c.fillRect(0, 0, 10, 128);
-    c.fillRect(0, 0, 128, 10);
-  });
-  grid.wrapS = grid.wrapT = RepeatWrapping;
-  grid.repeat.set(26, 22);
-  const weave = new MeshBasicMaterial({
-    map: grid,
-    transparent: true,
-    side: DoubleSide,
-    opacity: 0.73,
-    depthWrite: false,
-  });
-  const post = new MeshPhongMaterial({ color: 0xe82129 });
-  const bar = (a: Vector3, b: Vector3) => {
-    const m = new Mesh(new CylinderGeometry(0.088, 0.088, a.distanceTo(b), 8), post);
-    m.position.copy(a).lerp(b, 0.5);
-    m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).normalize());
-    group.add(m);
-  };
-  for (const side of [-3, 3]) {
-    bar(new Vector3(0, 0, side), new Vector3(0, 4, side));
-    bar(new Vector3(0, 4, side), new Vector3(3, 4, side));
-    bar(new Vector3(0, 0.1, side), new Vector3(3, 0.1, side));
-    bar(new Vector3(3, 0.1, side), new Vector3(3, 4, side));
-    const wall = new Mesh(new PlaneGeometry(3, 4), weave);
-    wall.position.set(1.5, 2, side);
-    group.add(wall);
-  }
-  bar(new Vector3(0, 4, -3), new Vector3(0, 4, 3));
-  for (const y of [0, 4]) bar(new Vector3(3, y, -3), new Vector3(3, y, 3));
-  const roof = new Mesh(new PlaneGeometry(3, 6), weave);
-  roof.rotation.x = -Math.PI / 2;
-  roof.position.set(1.5, 4, 0);
-  const back = new Mesh(new PlaneGeometry(6, 4), weave);
-  back.rotation.y = Math.PI / 2;
-  back.position.set(3, 2, 0);
-  group.add(back, roof);
-  scene.add(group);
-}
-
 function ribbon(team: Team, top = false) {
   const map = artwork(4096, 128, (c) => {
     c.fillStyle = top ? "#061a30" : "#edf4fb";
@@ -293,7 +245,7 @@ function ribbon(team: Team, top = false) {
 export function rink(scene: Scene, teams: readonly Team[], refresh: () => void) {
   const team = teams[1];
   scene.background = new Color(0x081723);
-  scene.fog = new Fog(0x163047, 126, 320);
+  scene.fog = new Fog(0x163047, 85, 290);
   floor(scene, team);
   for (const side of [-1, 1]) {
     net(scene, side);
