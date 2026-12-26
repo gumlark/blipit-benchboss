@@ -1,6 +1,6 @@
 import * as React from "react";
 import { type Frame, type Team, side } from "@blipit/engine";
-import { Crest } from "@blipit/sports-core/ui";
+import { Crest, inkOn } from "@blipit/sports-core/ui";
 export function Rink({ f, teams }: { f: Frame; teams: Team[] }) {
   return (
     <svg className="rink" viewBox="-103 -47 206 94" aria-label="Live rink" role="img">
@@ -55,8 +55,8 @@ export function Rink({ f, teams }: { f: Frame; teams: Team[] }) {
             y="1.23"
             fontSize="3.3"
             fontWeight="800"
-            fill={a.side ? "white" : "#092136"}
-            stroke={a.side ? "#133051" : "white"}
+            fill={inkOn(a.side ? teams[1].home : teams[0].away)}
+            stroke={inkOn(a.side ? teams[1].home : teams[0].away)}
             strokeWidth=".12"
           >
             {teams[side(a.i)].players[a.slot].number}

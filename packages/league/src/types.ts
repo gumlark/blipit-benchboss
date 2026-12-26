@@ -21,6 +21,12 @@ export type Player = {
   height: number;
   build: number;
   face: number;
+  muscle?: number;
+  helmet?: string;
+  gloves?: string;
+  stick?: string;
+  pads?: string;
+  skateLaces?: string;
   visor: boolean;
   tape: string;
   locked: boolean;
@@ -38,6 +44,8 @@ export type Team = {
   crest: string;
   home: string;
   away: string;
+  front?: "Crest" | "City" | "Name" | "Number";
+  sleeves?: "Bands" | "Shoulders" | "Plain";
   stripes: "Double" | "Single" | "Plain";
   players: Player[];
   units: Units;

@@ -57,6 +57,7 @@ const buttons = [
   ["/help", "Help", BookOpen],
 ] as const;
 const Brand = () => <img alt="BlipIt Hockey Dynasty" width={158} height={45} src="/logo.svg" />;
+import { matchUniforms } from "@blipit/league";
 function Home({
   go,
   slots,
@@ -158,6 +159,7 @@ function Setup({
       </div>
     );
   const same = pair[0].id === pair[1].id;
+  const kits = matchUniforms(pair);
   return (
     <section className="stack">
       <div className="row between">
@@ -170,7 +172,21 @@ function Setup({
       <div className="matchup">
         {pair.map((t, s) => (
           <div className="stack card" key={s} style={{ borderTop: "4px solid " + t.primary }}>
-            <small>{s ? "Home" : "Away"}</small>
+            <small className="row">
+              <span
+                style={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: 5,
+                  background: s ? kits[1].home : kits[0].away,
+                  border: "1px solid #ffffff70",
+                }}
+              />
+              {s ? "Home" : "Away"}
+              {!s && !same && kits[0].away !== t.away
+                ? " · Alternate jersey to avoid a color clash"
+                : ""}
+            </small>
             <TeamBadge team={t} size={72} />
             <label>
               {s ? "Home" : "Away"} club

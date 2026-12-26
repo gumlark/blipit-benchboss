@@ -1,4 +1,5 @@
 import * as React from "react";
+import { matchUniforms } from "@blipit/league";
 import { Attempt, Telecast } from "./Telecast";
 import {
   Pause,
@@ -108,6 +109,7 @@ export function Match({
     [logCount, more] = React.useState(60);
   const [tape] = React.useState(() => new Tape<Frame>(44)),
     [booth] = React.useState(() => createBooth(say));
+  const uniforms = React.useMemo(() => matchUniforms(g.teams), [g.teams]);
   const cameras = React.useMemo(() => cameraChoices(g.teams), [g.teams]);
   const [hidden, hide] = React.useState(document.hidden);
   const screen = React.useRef<HTMLDivElement>(null),
@@ -603,7 +605,7 @@ export function Match({
               <React.Suspense fallback={<div>Lighting the arena…</div>}>
                 <Arena
                   frame={f}
-                  teams={g.teams}
+                  teams={uniforms}
                   camera={camera}
                   quality={p.quality}
                   reduced={reduced}
@@ -617,7 +619,7 @@ export function Match({
                 <p>Jules & Mara · Live from {g.teams[1].city || g.teams[1].name}</p>
               </div>
             ) : (
-              <Rink f={f} teams={g.teams} />
+              <Rink f={f} teams={uniforms} />
             )}
             {tv && (
               <Telecast

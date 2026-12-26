@@ -140,6 +140,8 @@ const validTeam = (t: Team) => {
     !text(t.revision) ||
     !crests.includes(t.crest) ||
     !["Double", "Single", "Plain"].includes(t.stripes) ||
+    (t.front !== undefined && !["Crest", "City", "Name", "Number"].includes(t.front)) ||
+    (t.sleeves !== undefined && !["Bands", "Shoulders", "Plain"].includes(t.sleeves)) ||
     ![t.primary, t.secondary, t.home, t.away].every(hex) ||
     !Array.isArray(t.players) ||
     !object(t.units) ||
@@ -158,7 +160,11 @@ const validTeam = (t: Team) => {
         [p.skin, p.hair, p.tape].every(hex) &&
         typeof p.visor === "boolean" &&
         typeof p.locked === "boolean" &&
-        index(p.face, 7) &&
+        index(p.face, 29) &&
+        (p.muscle === undefined || (index(p.muscle, 5) && p.muscle >= 1)) &&
+        [p.helmet, p.gloves, p.stick, p.pads, p.skateLaces].every(
+          (v) => v === undefined || hex(v),
+        ) &&
         within(p.height, 82, 65) &&
         within(p.build, 5, 1) &&
         within(p.aggression, 100) &&
@@ -301,7 +307,7 @@ const positive = (n: number) => Number.isFinite(n) && n > 0;
 function playable(g: Game) {
   if (
     !object(g) ||
-    g.version !== 1 ||
+    (g.version !== 1 && g.version !== 2) ||
     g.seedVersion !== 1 ||
     g.rules?.version !== 1 ||
     typeof g.rules.playoff !== "boolean" ||

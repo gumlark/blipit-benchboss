@@ -1,3 +1,4 @@
+import { faceOptions } from "./faces";
 import { fnv1a } from "@blipit/sports-core/hash";
 import { skills, type Skill, type Position, type Player, type Team, type Units } from "./types";
 export const positions: Position[] = ["C", "LW", "RW", "D", "G"];
@@ -67,7 +68,8 @@ export function makePlayer(seed: string, slot: number, bonus = 0): Player {
     hair: ["#402c23", "#1d1815", "#714431", "#c89858"][roll("hair", 4)],
     height: 68 + roll("height", 11),
     build: 1 + roll("build", 5),
-    face: roll("face", 8),
+    muscle: 1 + roll("muscle", 5),
+    face: roll("face", faceOptions.length),
     visor: true,
     tape: roll("tape", 2) ? "#151a25" : "#f5f5ef",
     locked: false,
@@ -84,6 +86,17 @@ export function makePlayer(seed: string, slot: number, bonus = 0): Player {
   };
   const attrs = coreSkills(p);
   while (attrs.reduce((n, k) => n + p[k], 0) > budget) for (const k of attrs) p[k]--;
+  return p;
+}
+// Select from the least represented faces. Only a newly generated player can be changed.
+function variety(p: Player, roster: Player[]) {
+  const count: number[] = faceOptions.map(() => 0);
+  for (const q of roster) count[q.face]++;
+  const minimum = Math.min(...count);
+  if (count[p.face] > minimum) {
+    const choices = count.flatMap((v, i) => (v === minimum ? [i] : []));
+    p.face = choices[Math.floor(draw(p.id, "portrait") * choices.length)];
+  }
   return p;
 }
 export const signature = (p: Player) =>
@@ -106,6 +119,7 @@ export function makeTeam(seed: string, index = 0, theme = "Classic", parity = 80
   const players = Array.from({ length: 23 }, (_, n) =>
     makePlayer(id, n, bonus + (n < 3 || n === 12 || n === 18 ? 5 : 0)),
   );
+  players.forEach((p, i) => variety(p, players.slice(0, i)));
   return {
     id,
     city,
@@ -139,7 +153,7 @@ function order(t: Team, fillMissing: boolean) {
       }
       while ([...players, ...pool].some((q) => q.number === p.number))
         p.number = (p.number % 98) + 1;
-      players.push(p);
+      players.push(variety(p, [...players, ...pool]));
     }
   }
   return { ...t, players: [...players, ...pool] };
