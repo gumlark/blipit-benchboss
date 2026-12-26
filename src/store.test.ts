@@ -94,6 +94,43 @@ function slot(): Slot {
 }
 const row = (id: string, data: unknown) => ({ id, v: 1, value: JSON.stringify(data) });
 
+it("keeps earlier snapshots without a save contact and validates a later impact", () => {
+  const current = slot();
+  const load = (contact?: unknown) =>
+    decode(
+      row("slot:demo", {
+        ...current,
+        game: { ...current.game, saveContact: contact },
+      }),
+    );
+  expect(load()).toEqual(current);
+  const game = current.game;
+  while (game.tick < 1500 && game.phase !== "final" && !game.saveContact) step(game);
+  expect(game.saveContact).toBeDefined();
+  const contact = game.saveContact!;
+  expect(load(contact)).toEqual(current);
+  for (const goalie of [18, 19, 38, 39])
+    for (const response of ["freeze", "outlet", "rebound"])
+      expect(() => load({ ...contact, goalie, response })).not.toThrow();
+  for (const patch of [
+    { x: null },
+    { y: "2" },
+    { z: -0.01 },
+    { z: 5 },
+    { tick: -1 },
+    { tick: 1.5 },
+    { tick: game.tick + 1 },
+    { goalie: 17 },
+    { goalie: 37 },
+    { goalie: 58 },
+    { goalie: 18.5 },
+    { response: "shot" },
+    { response: undefined },
+  ])
+    expect(() => load({ ...contact, ...patch })).toThrow();
+  for (const malformed of [null, false, "save", []]) expect(() => load(malformed)).toThrow();
+});
+
 it("keeps valid records available and unreadable records untouched, including after failed writes", async () => {
   const good = slot();
   const first = await openStore("iceprotected");

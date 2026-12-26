@@ -340,6 +340,13 @@ function playable(g: Game) {
     !possiblePlayer(g.puck.owner) ||
     ![g.puck.z, g.puck.vz].every(Number.isFinite) ||
     (g.releasePoint !== undefined && !point(g.releasePoint)) ||
+    (g.saveContact !== undefined &&
+      (!point(g.saveContact) ||
+        !within(g.saveContact.z, 4.5) ||
+        !index(g.saveContact.tick, g.tick) ||
+        !person(g.saveContact.goalie) ||
+        g.saveContact.goalie % 20 < 18 ||
+        !["freeze", "outlet", "rebound"].includes(g.saveContact.response))) ||
     ![g.chances, g.changed, g.line, g.pair, g.strength, g.attempts, g.hold].every(pair) ||
     !g.line.every((i) => index(i, 3)) ||
     !g.pair.every((i) => index(i, 2))
