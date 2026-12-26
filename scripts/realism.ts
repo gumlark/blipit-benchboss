@@ -122,6 +122,12 @@ function observe(g: Game, pair: number, flip: number): Row {
     recoverInside: 0,
     dekes: 0,
     quickShots: 0,
+    awayRush: 0,
+    homeRush: 0,
+    awayRushGoals: 0,
+    homeRushGoals: 0,
+    awayTips: 0,
+    homeTips: 0,
     rushGoals: 0,
     rushShots: 0,
   };
@@ -366,15 +372,20 @@ function observe(g: Game, pair: number, flip: number): Row {
     if (e.kind === "shot") {
       onRush = /dekes and shoots|shoots on a breakaway/.test(e.text);
       if (onRush) {
+        audit[e.side === 0 ? "awayRush" : "homeRush"]++;
         if (e.text.includes("dekes")) audit.dekes++;
         else audit.quickShots++;
       }
       shotRanges++;
       shotDistance += Math.sqrt((89 - Math.abs(e.x)) ** 2 + e.y * e.y);
     }
+    if (e.kind === "tip") audit[e.side === 0 ? "awayTips" : "homeTips"]++;
     if (onRush && (e.kind === "save" || e.kind === "goal")) {
       audit.rushShots++;
-      if (e.kind === "goal") audit.rushGoals++;
+      if (e.kind === "goal") {
+        audit.rushGoals++;
+        audit[e.side === 0 ? "awayRushGoals" : "homeRushGoals"]++;
+      }
     }
     if (onRush && !["shot", "tip", "change"].includes(e.kind)) onRush = false;
     if (e.kind === "takeaway") {
@@ -632,7 +643,14 @@ const jobs = 3;
 async function main() {
   const count = Number(process.argv[2] ?? 1000),
     pairs = Number(process.argv[3] ?? 60),
-    output = process.argv[4];
+    output = process.argv[4],
+    offset = Number(process.argv[5] ?? 0);
+  if (
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    !Number.isSafeInteger(offset + Math.max(count, pairs) + 100000)
+  )
+    throw RangeError("Use a nonnegative offset within the safe integer range");
   if (!Number.isSafeInteger(count) || count < 1 || !Number.isSafeInteger(pairs) || pairs < 0)
     throw RangeError("Use a positive pair count and a nonnegative matched-seed count");
   const at = performance.now();
@@ -640,7 +658,8 @@ async function main() {
     const version = fingerprint();
     const rows: Row[] = [],
       experiments: Row[] = [];
-    for (let i = Number(process.argv[5]); i < count; i += jobs) {
+    const first = offset + Number(process.argv[6]);
+    for (let i = first; i < offset + count; i += jobs) {
       for (const flip of [0, 1]) rows.push(observe(make(i, flip), i, flip));
       if (i % 100 === 0)
         console.error(
@@ -653,7 +672,7 @@ async function main() {
           errors.slice(0, 3),
         );
     }
-    for (let i = Number(process.argv[5]); i < pairs; i += jobs)
+    for (let i = first; i < offset + pairs; i += jobs)
       for (const v of variants)
         for (const high of [true, false]) experiments.push(compare(i, v, high));
     process.send({ rows, experiments, errors, version });
@@ -666,7 +685,7 @@ async function main() {
         new Promise<Results>((resolve, reject) => {
           const child = fork(
             fileURLToPath(import.meta.url),
-            [String(count), String(pairs), output ?? "", String(i)],
+            [String(count), String(pairs), output ?? "", String(offset), String(i)],
             { execArgv: ["--import", "tsx"] },
           );
           child.on("message", (data: Results) => resolve(data));
@@ -715,6 +734,7 @@ async function main() {
   );
   const ms = Math.round(performance.now() - at);
   const report = {
+    offset,
     versions,
     ms,
     count: rows.length,

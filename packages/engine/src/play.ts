@@ -560,6 +560,9 @@ export function play(g: Game) {
   const p = g.puck,
     all = g.active.flat().map((i) => g.players[i]);
   if (p.owner < 0) {
+    // Resolve simultaneous sticks in flight order, including intervening
+    // defenders, so the team listed first has no priority on deflections.
+    if (g.flight === "shot") all.sort((a, b) => (a.x - b.x) * p.vx + (a.y - b.y) * p.vy);
     flight(g, all);
     return;
   }

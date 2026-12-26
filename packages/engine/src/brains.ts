@@ -533,7 +533,7 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
       p.vx * d > (committed ? 5 : 16) &&
       Math.abs(y) < 20 &&
       foes.some((q) => q.slot >= 18) &&
-      !foes.some((q) => q.slot < 18 && Math.abs(q.y) < 25 && q.x * d > u - (committed ? 1 : 6));
+      !foes.some((q) => q.slot < 18 && Math.abs(q.y) < 25 && q.x * d > u - (committed ? 1 : 8));
     if (clean) {
       const deke = committed
         ? p.intent === "deke"
@@ -743,9 +743,11 @@ export function skate(g: Game) {
         (p.i !== chaser && p.intent === "pressure")
       )
         decide(g, p, mates, foes, chaser);
-      glide(g, p);
     }
   }
+  // Both clubs read the same positions. Advancing one team before the other
+  // gave the first team's pursuers a full skating step on every breakaway.
+  for (const s of sides) for (const i of g.active[s]) glide(g, g.players[i]);
   for (const p of g.players)
     if (!g.active[p.side].includes(p.i)) {
       p.energy = Math.min(1, p.energy + 0.0013);

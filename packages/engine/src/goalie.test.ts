@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { makeLeague } from "@blipit/league";
-import { box, dir, eventHash, info, side, simulate, start, step } from "./index";
+import { box, dir, eventHash, info, roll, side, simulate, start, step } from "./index";
 import { lane, skate, units } from "./brains";
 import { keeperCanTrap, outlet, playableByKeeper, retrieval, saveResponse } from "./goalie";
 import { play } from "./play";
@@ -28,6 +28,61 @@ it("uses the puck position at each painted trapezoid and never plays past center
     expect(playableByKeeper({ x: -90 * d, y: 12 }, d)).toBe(false);
     expect(playableByKeeper({ x: 1 * d, y: 0 }, d)).toBe(false);
   }
+});
+
+it("counts an on-target shot beyond the far pad as a goal", () => {
+  const { g, keeper } = crease();
+  keeper.y = 3;
+  g.flight = "shot";
+  g.shotBy = 20;
+  g.releasePoint = { x: -80, y: -2.35 };
+  Object.assign(g.puck, { ...g.releasePoint, z: 0.72, vx: -78 });
+  play(g);
+  expect(g.saveContact).toBeUndefined();
+  expect(g.stats[18].saves).toBe(0);
+  expect(g.stats[18].against).toBe(1);
+  expect(g.stats[20].shots).toBe(1);
+  expect(g.stats[20].goals).toBe(1);
+  expect(g.events.find((e) => e.kind === "goal")?.x).toBe(-89.125);
+});
+
+it("uses the incoming contact for catches even if projected goal-line y crosses the body", () => {
+  const { g, keeper, player } = crease();
+  player.hand = "R";
+  const rebounds = (y: number) => {
+    let count = 0;
+    for (g.tick = 1; g.tick <= 200; g.tick++) {
+      Object.assign(g.puck, { x: -89.125, y: -y, z: 0.35 });
+      const touch = { x: -85.5, y, z: 2.1 };
+      if (saveResponse(g, keeper, false, touch) === "rebound") {
+        count++;
+        expect(g.puck).toMatchObject(touch);
+        expect(g.puck.vy * y).toBeGreaterThan(0);
+      }
+      expect(keeper.trace).toContain(y > 0 ? "glove" : "blocker");
+    }
+    return count;
+  };
+  expect(rebounds(1.6)).toBeLessThan(rebounds(-1.6));
+});
+
+it("allows one deflection when two forwards are in reach during several flight substeps", () => {
+  const { g } = crease();
+  g.flight = "shot";
+  g.shotBy = 20;
+  g.shotQuality = 0.05;
+  g.touches = [20];
+  g.releasePoint = { x: -64, y: 0 };
+  Object.assign(g.puck, { ...g.releasePoint, z: 0.4, vx: -72 });
+  Object.assign(g.players[21], { x: -66, y: 0 });
+  Object.assign(g.players[22], { x: -68, y: 0 });
+  while (g.tick < 1000 && (roll(g, 90, 21) > 0.37 || roll(g, 90, 22) > 0.37)) g.tick++;
+  expect(g.tick).toBeLessThan(1000);
+  play(g);
+  expect(g.events.filter((e) => e.kind === "tip")).toHaveLength(1);
+  expect(g.shotBy).toBe(21);
+  expect(g.shotQuality).toBeCloseTo(0.15);
+  expect(Math.abs(g.puck.vx)).toBeLessThan(70);
 });
 
 it("skates around the post to trap a playable puck and returns to the crease after a legal release", () => {
@@ -118,6 +173,27 @@ it("reads traffic and glove side, controlling more rebounds with better defense"
   expect(run(90, "L", false, false).rebound).toBeGreaterThan(high.rebound);
 });
 
+it.each([0, 1] as const)("resolves the earlier block before a tip on either side (%i)", (s) => {
+  const { g } = crease();
+  const d = dir(g, s);
+  const shooter = 20 * s,
+    tip = shooter + 1,
+    block = 20 * (1 - s) + 1;
+  g.flight = "shot";
+  g.shotBy = g.last = shooter;
+  g.touches = [shooter];
+  g.releasePoint = { x: 64 * d, y: 0 };
+  Object.assign(g.puck, { ...g.releasePoint, z: 0.4, vx: 72 * d });
+  Object.assign(g.players[tip], { x: 67.2 * d, y: 0 });
+  Object.assign(g.players[block], { x: 64.45 * d, y: 0 });
+  while (g.tick < 1000 && (roll(g, 90, tip) > 0.37 || roll(g, 90, block) > 0.37)) g.tick++;
+  expect(g.tick).toBeLessThan(1000);
+  play(g);
+  expect(g.events.filter((e) => e.kind === "tip")).toHaveLength(0);
+  expect(g.stats[block].blocks).toBe(1);
+  expect(g.flight).toBe("loose");
+});
+
 it.each([false, true])("flags a rim for potential icing unless shorthanded (%s)", (short) => {
   const { g } = crease();
   if (short) g.strength[0] = 4;
@@ -176,31 +252,35 @@ it("keeps the goalie on the ice until an outlet has been released and honors a d
 
 // Retain the original regulation clocks and seeds from the overtime and
 // shootout regressions even as different saves change their endings. Pair
-// 54 uses swapped venues. Pair 114 exercises a goalie clearance on target.
-it.each(["rush-44", "rush-15", "rush-94", "realism-959", "realism-54", "realism-114"])(
-  "resumes %s from live goalie control behind the net through the full-length final",
-  (seed) => {
-    const [a, b] = seed.startsWith("rush-")
-      ? makeLeague()
-      : makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80);
-    const g = seed === "realism-54" ? start(b, a, seed) : start(a, b, seed);
-    const behind = () => g.puck.owner % 20 >= 18 && g.puck.x * dir(g, side(g.puck.owner)) < -89;
-    while (g.phase !== "final" && g.tick < 22000 && !behind()) step(g);
-    expect(behind()).toBe(true);
-    const resumed = simulate(JSON.parse(JSON.stringify(g)));
-    simulate(g);
-    expect(g.phase).toBe("final");
-    expect(eventHash(resumed)).toBe(eventHash(g));
-    expect(box(resumed)).toEqual(box(g));
-    if (seed === "realism-114")
-      expect(g.stats.some((s, i) => i % 20 >= 18 && s.shots > 0)).toBe(true);
-    expect(g.stats.reduce((n, s) => n + s.shots, 0)).toBe(g.shots[0] + g.shots[1]);
-  },
-);
+// 54 uses swapped venues. Pair 19 exercises a goalie clearance on target.
+it.each([
+  "rush-44",
+  "rush-15",
+  "rush-94",
+  "realism-959",
+  "realism-54",
+  "realism-114",
+  "realism-19",
+])("resumes %s from live goalie control behind the net through the full-length final", (seed) => {
+  const [a, b] = seed.startsWith("rush-")
+    ? makeLeague()
+    : makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80);
+  const g = seed === "realism-54" ? start(b, a, seed) : start(a, b, seed);
+  const behind = () => g.puck.owner % 20 >= 18 && g.puck.x * dir(g, side(g.puck.owner)) < -89;
+  while (g.phase !== "final" && g.tick < 22000 && !behind()) step(g);
+  expect(behind()).toBe(true);
+  const resumed = simulate(JSON.parse(JSON.stringify(g)));
+  simulate(g);
+  expect(g.phase).toBe("final");
+  expect(eventHash(resumed)).toBe(eventHash(g));
+  expect(box(resumed)).toEqual(box(g));
+  if (seed === "realism-19") expect(g.stats.some((s, i) => i % 20 >= 18 && s.shots > 0)).toBe(true);
+  expect(g.stats.reduce((n, s) => n + s.shots, 0)).toBe(g.shots[0] + g.shots[1]);
+});
 
 // The earlier penalty shot, shootout and goal-line clearance seeds no
 // longer produce a behind-goal release after improving gap control.
-it.each(["rush-31", "rush-3", "realism-16"])(
+it.each(["rush-31", "rush-3", "rush-361", "realism-16"])(
   "resumes the historical %s full game on a live save",
   (seed) => {
     const [a, b] = seed === "realism-16" ? makeLeague("clubs-16", 2, "Mix", 80) : makeLeague();

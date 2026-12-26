@@ -19,6 +19,29 @@ function situation() {
 }
 
 describe("individual decisions", () => {
+  it.each([0, 1] as const)(
+    "reads the same gap before either club glides on a mirrored rush (%i)",
+    (s) => {
+      const { g } = situation();
+      const d = s === 0 ? 1 : -1;
+      const carrier = g.players[s * 20];
+      Object.assign(carrier, { x: 41 * d, y: 2, vx: 20 * d, next: g.tick });
+      Object.assign(g.puck, { x: 41 * d, y: 2, vx: 20 * d, owner: carrier.i });
+      g.held = 4;
+      for (const i of g.active[1 - s])
+        if (i % 20 < 18)
+          Object.assign(g.players[i], {
+            x: 32 * d,
+            y: 4,
+            vx: 20 * d,
+            target: { x: 64 * d, y: 4 },
+            next: g.tick + 3,
+          });
+      skate(g);
+      expect(["deke", "breakaway"]).toContain(carrier.intent);
+      expect(g.players[(1 - s) * 20].x * d).toBeGreaterThan(33);
+    },
+  );
   it("retreats early on a rush, then recovers inside when beaten", () => {
     const { g, read } = situation();
     const back = g.players[12];

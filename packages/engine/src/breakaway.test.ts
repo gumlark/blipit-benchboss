@@ -138,7 +138,7 @@ it("holds the period horn through a penalty shot on the last playing tick", () =
 });
 
 it("steps a real six-round shootout, with first-period ends and only completed results in each frame", () => {
-  const g = quick("rush-17");
+  const g = quick("rush-36");
   advance(g, (g) => g.phase === "shootout");
   const frozen = (state: Game) =>
     state.stats.map((p) => [p.goals, p.shots, p.saves, p.against, p.toi]);
@@ -198,7 +198,7 @@ it("clinches as soon as an unanswered score is insurmountable, but allows a sudd
   expect(clinch.attempts).toEqual([2, 2]);
   expect(clinch.shootout).toEqual([2, 0]);
   expect(clinch.score).toEqual([1, 0]);
-  const death = quick("rush-10");
+  const death = quick("rush-0");
   advance(death, (g) => g.attempts[0] === 4);
   expect(death.attempts).toEqual([4, 3]);
   expect(death.shootout[0]).toBeGreaterThan(death.shootout[1]);
@@ -252,13 +252,13 @@ it("rejects malformed persisted shooters, goals from the future and foreign prio
   expect(validApproach({ ...g, wait: 200 })).toBe(false);
 });
 
-it.each(["rush-2577", "rush-3", "rush-361"])(
+it.each(["rush-2577", "rush-3", "rush-8"])(
   "replays %s from real setup, release and goal checkpoints with identical clocks, workload and events",
   (seed) => {
     const [a, b] = makeLeague();
     // Different save choices changed the ending of full-length rush-3.
     // This clock still reaches the same five-round result on that seed.
-    // Full-length rush-361 supplies a four-round shootout. The initial
+    // Full-length rush-8 supplies a four-round shootout. The initial
     // rush-94, -3, -31 and -44 games still exercise full replays in goalie.test.ts.
     const g = start(a, b, seed, seed === "rush-3" ? { periodSeconds: 49, otSeconds: 6 } : {}),
       shootout = seed !== "rush-2577";
