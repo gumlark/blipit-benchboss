@@ -6,6 +6,7 @@ import {
   FieldLabel,
   FieldHint,
   FooterActions,
+  ConfirmWindow,
 } from "@gumlark/blipit-components/game";
 import * as React from "react";
 import { LockKeyhole, Check } from "lucide-react";
@@ -119,7 +120,11 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     const wizard = setup.current;
     const entering = lastStep.current === null;
     lastStep.current = step;
-    if (!wizard || (entering && step === 0)) return;
+    if (!wizard) return;
+    if (entering && step === 0) {
+      wizard.querySelector("h1")?.focus({ preventScroll: true });
+      return;
+    }
     progress.current?.focus({ preventScroll: true });
     wizard.scrollIntoView({ block: "start", behavior: "instant" });
   }, [step]);
@@ -235,6 +240,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     move(next);
   };
   const [creating, setCreating] = React.useState(false);
+  const [discard, askDiscard] = React.useState(false);
   const finish = async () => {
     if (creating) return;
     const issue = errors();
@@ -293,15 +299,14 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
       className={"stack season-setup" + (size === 16 && step >= 2 ? " alignment-step" : "")}
     >
       <div className="row between">
-        <h1>Start a league</h1>
+        <h1 tabIndex={-1}>Start a league</h1>
         <button
+          type="button"
           className="subtle"
-          onClick={() => {
-            clear();
-            go("/leagues");
-          }}
+          disabled={creating}
+          onClick={() => askDiscard(true)}
         >
-          Cancel
+          Discard draft
         </button>
       </div>
       <Steps ref={progress} position={step} steps={steps} onBack={forward} disabled={creating} />
@@ -342,7 +347,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
               </p>
             </>
           )}
-          <div className="season-summary">
+          <div className="season-summary" role="status" aria-atomic="true">
             <strong>{(days * size) / 2} regular-season games</strong>
             <span>
               {size === 16
@@ -592,7 +597,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
           {error}
         </p>
       )}
-      <FooterActions className="row">
+      <FooterActions className="row season-actions">
         <SecondaryButton
           disabled={creating}
           onClick={() => (step ? forward(step - 1) : go("/leagues"))}
@@ -607,6 +612,20 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
           </PrimaryButton>
         )}
       </FooterActions>
+      {discard && (
+        <ConfirmWindow
+          title="Discard this league setup?"
+          goAhead="Discard setup"
+          onClose={() => askDiscard(false)}
+          onGoAhead={() => {
+            clear();
+            go("/leagues");
+          }}
+        >
+          This removes the draft for this tab. Your saved clubs and existing leagues will stay on
+          this device.
+        </ConfirmWindow>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 .season-setup {
+  width: 100%;
   max-width: 980px;
   margin: auto;
 }
@@ -586,4 +587,33 @@ dialog progress {
 }
 .season-options[open] > summary {
   margin-bottom: 0.5rem;
+}
+
+.season-setup .season-actions {
+  align-self: stretch;
+  width: 100%;
+  flex-wrap: wrap;
+  padding-block: 0.48rem max(0.48rem, env(safe-area-inset-bottom));
+  background: var(--bg);
+  z-index: 2;
+}
+.season-setup .season-actions button {
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.season-setup .season-actions button:last-child {
+  margin-inline-start: auto;
+}
+@media (min-height: 560px) and (min-width: 360px) {
+  .season-setup .season-actions {
+    position: sticky;
+    bottom: 0;
+  }
+  .season-setup :is(button, input, select, summary):not(.season-actions *) {
+    scroll-margin-bottom: max(5rem, calc(64px + env(safe-area-inset-bottom)));
+  }
+  .season-setup:has(.season-actions button:focus-visible) .season-actions {
+    z-index: 3;
+  }
 }
