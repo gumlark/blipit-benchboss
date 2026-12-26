@@ -276,7 +276,7 @@ export function Match({
       mode: radio && p.audio.mode !== "Off" ? "Radio" : p.audio.mode,
       fast: mode === "Fast",
     });
-    booth.pause(blocked || instant || replay);
+    booth.pause(blocked || instant || (replay && !automatic.current));
   }, [p, booth, radio, mode, blocked, instant, replay]);
   React.useEffect(() => {
     if (!g.prompt) return;
@@ -612,7 +612,7 @@ export function Match({
                   onError={onFail}
                 />
               </React.Suspense>
-            ) : radio ? (
+            ) : radio && !replay ? (
               <div className="radio">
                 <Volume2 size={48} />
                 <h2>Ice Radio</h2>
@@ -673,7 +673,7 @@ export function Match({
                 {q.waiting ? "Awaiting release" : q.queued ? "Queued" : clock(q.remaining)}
               </div>
             ))}
-          {over && (
+          {over && !replay && (
             <div className="stack card">
               <h2>Final recap</h2>
               <Scoring teams={g.teams} box={g} />
@@ -691,19 +691,36 @@ export function Match({
               </div>
             </div>
           )}
-          <Score teams={g.teams} box={g} />
+          {!replay && <Score teams={g.teams} box={g} />}
           <div className="grid">
-            {g.active.map((unit, s) => (
+            {(replay
+              ? sides.map((side) => f.players.filter((a) => a.side === side).map((a) => a.i))
+              : g.active
+            ).map((unit, s) => (
               <div className="card" key={s}>
                 <h3>
-                  {g.teams[s].abbr} · Line {g.line[s] + 1} / Pair {g.pair[s] + 1}
+                  {g.teams[s].abbr} ·{" "}
+                  {replay ? (
+                    "On ice"
+                  ) : (
+                    <>
+                      Line {g.line[s] + 1} / Pair {g.pair[s] + 1}
+                    </>
+                  )}
                 </h3>
                 {unit.map((i) => (
-                  <button key={i} className="link player" onClick={() => open("player:" + i)}>
+                  <button
+                    key={i}
+                    disabled={replay}
+                    className="link player"
+                    onClick={() => open("player:" + i)}
+                  >
                     <span>
                       #{info(g, i).number} {info(g, i).name}
                     </span>
-                    <small>{g.players[i].intent}</small>
+                    <small>
+                      {replay ? f.players.find((a) => a.i === i)?.action : g.players[i].intent}
+                    </small>
                   </button>
                 ))}
               </div>
@@ -734,30 +751,37 @@ export function Match({
           </div>
         </section>
       </div>
-      <details open>
-        <summary>Player stats</summary>
-        <div className="row between">
-          <Segments
-            label="Team stats"
-            values={g.teams.map((t) => t.name)}
-            value={team.name}
-            change={(name) => showStats(g.teams.findIndex((t) => t.name === name))}
+      {!replay && (
+        <details open>
+          <summary>Player stats</summary>
+          <div className="row between">
+            <Segments
+              label="Team stats"
+              values={g.teams.map((t) => t.name)}
+              value={team.name}
+              change={(name) => showStats(g.teams.findIndex((t) => t.name === name))}
+            />
+            <Segments
+              label="Player totals"
+              values={["Live", "Career"]}
+              value={tab}
+              change={select}
+            />
+          </div>
+          <Totals
+            rows={
+              tab === "Live"
+                ? team.players.slice(0, 20).map((p, i) => ({ p, v: g.stats[stats * 20 + i] }))
+                : history.filter((x) => x.club === team.id)
+            }
+            select={(pl) => {
+              const i = team.players.slice(0, 20).findIndex((p) => p.id === pl.id);
+              if (i >= 0) open("player:" + (stats * 20 + i));
+              else go("/stats/players/" + pl.id);
+            }}
           />
-          <Segments label="Player totals" values={["Live", "Career"]} value={tab} change={select} />
-        </div>
-        <Totals
-          rows={
-            tab === "Live"
-              ? team.players.slice(0, 20).map((p, i) => ({ p, v: g.stats[stats * 20 + i] }))
-              : history.filter((x) => x.club === team.id)
-          }
-          select={(pl) => {
-            const i = team.players.slice(0, 20).findIndex((p) => p.id === pl.id);
-            if (i >= 0) open("player:" + (stats * 20 + i));
-            else go("/stats/players/" + pl.id);
-          }}
-        />
-      </details>
+        </details>
+      )}
       {popup && (
         <Dialog title={selected >= 0 ? info(g, selected).name : popup} onClose={() => open("")}>
           {selected >= 0 ? (
