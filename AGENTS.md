@@ -35,6 +35,8 @@ Check keyboard-only operation, logical focus order and restoration, visible focu
 
 Use short-lived branches and pull requests into main. Only the lead pushes and merges. Make separate conventional commits for meaningful units, aiming for 10–20 minutes of active development when changes are ready. Integrate regularly through the protected branch. Never force-push, discard work, bypass checks or use administrator overrides for routine merges. Keep docs/swarm-status.md, docs/legends-parity.md and docs/implementation-status.md current.
 
+Open a draft pull request as soon as the first coherent branch commit is pushed. Keep the same draft current with each meaningful push, including the latest tested commit, checks, pending work, material risks and preview status. Keep it in draft while implementation and verification continue.
+
 Use the owner's authenticated GitHub identity (maniator) and GitHub-provided private commit email for Ice commits. Public credits use gumlark, and feedback links use hello@gumlark.com. Keep the public mailbox out of Git author fields because Vercel requires a recognized account. Do not change global Git settings or rewrite history.
 
 Follow [the release guide](docs/ci.md) and [.changes](.changes/README.md). Only main builds directly from Git, for staging.dynasty.blipit.net. Use the preview label on an open same-repository PR for a separate preview. Never push by hand to preview/pr-* or production. Never publish Ice from a Legends project or alter its game. The shared domain migration is [backlogged](docs/backlog.md).
