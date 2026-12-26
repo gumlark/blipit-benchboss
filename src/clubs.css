@@ -226,6 +226,7 @@ article.club-tile {
   overflow: hidden;
   border: 1px solid var(--line);
   height: clamp(290px, 57dvh, 540px);
+  min-height: 228px;
 }
 .club-view:after {
   position: absolute;
@@ -244,7 +245,11 @@ article.club-tile {
   pointer-events: none;
 }
 .club-view-top {
-  top: 12px;
+  top: 8px;
+}
+.club-view-top .club-chips:only-child {
+  width: 100%;
+  justify-content: space-between;
 }
 .club-view-bottom {
   bottom: 12px;
@@ -272,9 +277,6 @@ article.club-tile {
   outline: 3px solid var(--gold);
   outline-offset: -4px;
 }
-.club-view button {
-  min-width: 44px;
-}
 .club-portrait {
   position: relative;
   overflow: hidden;
@@ -284,7 +286,8 @@ article.club-tile {
   color: white;
   pointer-events: auto;
   border: 1px solid #aecfe45c;
-  min-width: 42px;
+  min-width: 44px;
+  min-height: 44px;
 }
 .club-chips,
 .club-face-picks {
@@ -292,18 +295,24 @@ article.club-tile {
   gap: 0.25rem;
   flex-wrap: wrap;
 }
-.club-view [class^="turn-"] {
+/* Keep the middle free for the player. Each row is a related pair in tab order. */
+.club-view .club-look-controls {
   position: absolute;
-  top: calc(50% - 21px);
-  padding: 0;
-  border-radius: 50%;
+  inset: 56px 12px 32px;
+  display: grid;
+  grid-template-columns: 44px 44px;
+  justify-content: space-between;
+  align-content: space-evenly;
+  gap: 4px;
   z-index: 2;
+  pointer-events: none;
 }
-.club-view .turn-left {
-  left: 12px;
+.club-view .club-look-controls button {
+  padding: 0;
 }
-.club-view .turn-right {
-  right: 12px;
+.club-view .club-look-controls button[aria-disabled="true"] {
+  background: var(--panel);
+  color: var(--muted);
 }
 .club-chips [aria-pressed="true"],
 .club-face-picks [aria-pressed="true"],
@@ -702,20 +711,12 @@ article.club-tile {
     top: 8px;
     right: 8px;
   }
-  .club-view-top .club-chips {
-    display: grid;
-    gap: 0.25rem;
-  }
   .club-chips button {
     font-size: 0.78rem;
     padding-inline: 0.55rem;
   }
-  .club-view .turn-left {
-    left: 8px;
-    top: max(99px, calc(50% - 21px));
-  }
-  .club-view .turn-right {
-    right: 8px;
+  .club-view .club-look-controls {
+    inset-inline: 8px;
   }
   .club-page input,
   .club-page select {
@@ -912,19 +913,22 @@ article.club-tile {
   align-items: center;
 }
 @media (max-width: 740px) and (min-height: 620px) {
+  .club-workspace {
+    --club-preview-height: clamp(228px, 28dvh, 260px);
+  }
   :where(.club-page:not([data-short-view])) .club-workspace .club-view {
     position: sticky;
     top: var(--club-top);
-    height: clamp(175px, 28dvh, 260px);
+    height: var(--club-preview-height);
     z-index: 3;
     box-shadow: 0 0.5rem 0.7rem #07111fcc;
   }
   :where(.club-page:not([data-short-view])) .club-workspace :is(input, select, button, summary) {
-    scroll-margin-top: calc(3.8rem + clamp(175px, 28dvh, 260px));
+    scroll-margin-top: calc(3.8rem + var(--club-preview-height));
   }
   :where(.club-page:not([data-short-view])) .club-workspace .club-tabs {
     position: sticky;
-    top: calc(var(--club-top) + clamp(175px, 28dvh, 260px));
+    top: calc(var(--club-top) + var(--club-preview-height));
     z-index: 2;
     background: var(--bg);
   }
@@ -1010,18 +1014,21 @@ article.club-tile {
   }
   .club-view-top,
   .club-view-bottom,
-  .club-view [class^="turn-"] {
+  .club-view .club-look-controls {
     position: static;
     width: auto;
     flex-wrap: wrap;
   }
   .club-view-top,
   .club-view-bottom,
+  .club-look-controls,
   .club-portrait {
     grid-column: 1 / -1;
   }
-  .club-view-top .club-chips {
+  .club-view .club-look-controls {
     display: flex;
+    justify-content: center;
+    column-gap: 2px;
   }
   .club-view-bottom :is(strong, span) {
     white-space: normal;

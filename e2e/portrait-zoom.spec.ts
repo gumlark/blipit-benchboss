@@ -28,11 +28,25 @@ async function pixels(canvas: Locator) {
 }
 
 async function exercise(page: Page, hasTouch: boolean) {
-  const canvas = page.getByRole("img", { name: /^Uniform preview/ });
+  const canvas = page.getByRole("img", { name: "Uniform preview", exact: true });
   const close = button(page, "Zoom in on face");
   const full = button(page, "Show full uniform");
+  const controls = page.getByRole("group", { name: "Preview controls" });
+  const reset = button(page, "Reset view");
+  const tap = async (target: Locator) => (hasTouch ? target.tap() : target.click());
+  await expect(controls.getByRole("button")).toHaveCount(6);
+  expect(
+    await controls.getByRole("button").evaluateAll((buttons) =>
+      buttons.every((button) => {
+        const r = button.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44;
+      }),
+    ),
+  ).toBe(true);
   await expect(canvas).toBeInViewport({ ratio: 1 });
-  await expect(canvas).toHaveAccessibleName(/arrows to turn.*\+ and − to zoom.*Home to reset/);
+  await expect(canvas).toHaveAccessibleDescription(
+    /left and right to turn.*plus and minus to zoom.*Home resets/,
+  );
   await expect(canvas).toHaveAttribute("tabindex", "0");
   const difference = (before: number[]) =>
     expect.poll(async () => {
@@ -55,6 +69,8 @@ async function exercise(page: Page, hasTouch: boolean) {
   await expect(full).toBeFocused();
   await difference(turned).toBeGreaterThan(6);
   await page.keyboard.press("Tab");
+  await expect(reset).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(canvas).toBeFocused();
   await expect(canvas).toHaveCSS("outline-style", "solid");
   // The portrait clips its contents, including an outside outline.
@@ -75,14 +91,20 @@ async function exercise(page: Page, hasTouch: boolean) {
   await difference(neutral).toBeLessThan(1.5);
 
   // Switching back via the button must also clear a manually zoomed lens.
-  if (hasTouch) await close.tap();
-  else await close.click();
+  await tap(close);
   await difference(neutral).toBeGreaterThan(6);
   const front = await pixels(canvas);
-  await canvas.press("Shift+=");
+  await tap(button(page, "Zoom in"));
   await difference(front).toBeGreaterThan(2);
-  if (hasTouch) await full.tap();
-  else await full.click();
+  await tap(button(page, "Zoom out"));
+  await difference(front).toBeLessThan(1.5);
+  await tap(button(page, "Zoom in"));
+  await difference(front).toBeGreaterThan(2);
+  await tap(full);
+  await difference(neutral).toBeLessThan(1.5);
+  await tap(button(page, "Turn left"));
+  await difference(neutral).toBeGreaterThan(2);
+  await tap(reset);
   await difference(neutral).toBeLessThan(1.5);
   const { violations } = await new AxeBuilder({ page })
     .include(".club-view")

@@ -11,14 +11,10 @@ import {
   Pencil,
   Plus,
   Redo2,
-  RotateCcw,
-  RotateCw,
   Shield,
   Sparkles,
   Trash2,
   Undo2,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import {
   arrange,
@@ -44,12 +40,15 @@ import {
 import {
   ConfirmWindow,
   Icon,
+  LookControls,
+  useLookControls,
   TeamEditorStyles as Form,
   TeamsStyles as Teams,
   WizardStyles as Wizard,
 } from "@gumlark/blipit-components/game";
 import { Crest } from "@blipit/sports-core/ui";
 import { LibraryConflict } from "./synchronizedLibrary";
+import { scopedKey } from "./librarySelection";
 import { Drawing, JerseyChoices } from "./editor/Jersey";
 import { BatchLooks, Faces, Gear, PartTools, Swatches } from "./editor/LookTools";
 import {
@@ -87,7 +86,7 @@ type Draft = {
 // edit. Only Draft goes into session storage, never the undo stack.
 type HistoryEntry = { draft: Draft; what: string; player?: string };
 type Confirm = { title: string; body: string; action: string; accept: () => void };
-const draftKey = (id: string) => "blipit-ice:draft:v1:" + id;
+const draftKey = (id: string) => scopedKey("blipit-ice:draft:v1:" + id);
 const rosterLimit = 30;
 const starters = 20;
 const target = 23;
@@ -617,9 +616,7 @@ function Preview({
   aim?: Focus;
   onAim?: (target: Focus) => void;
 }) {
-  const [away, setAway] = React.useState(false),
-    [view, setView] = React.useState<Focus>("full"),
-    [turn, setTurn] = React.useState(0);
+  const [away, setAway] = React.useState(false);
   const [defer, setDefer] = React.useState(
     () =>
       typeof navigator !== "undefined" &&
@@ -629,9 +626,23 @@ function Preview({
   const [failure, setFailure] = React.useState("");
   const fallback = React.useMemo(() => makePlayer(t.id, 0), [t.id]);
   const p = player ?? t.players[0] ?? fallback;
-  const focus = aim ?? view,
-    zoom = focus !== "full";
-  const drawing = <Drawing t={t} p={p} away={away} />;
+  const look = useLookControls<Focus>({
+    focus: aim,
+    onFocusChange: onAim,
+    minZoom: 0.75,
+    maxZoom: 1.85,
+    disabled: defer || !!failure,
+  });
+  const { setFocus } = look;
+  // Gear and tab changes also select presets from outside the shared toolbar.
+  React.useLayoutEffect(() => {
+    if (aim) setFocus(aim);
+  }, [aim, setFocus]);
+  const drawing = (
+    <div className="club-portrait">
+      <Drawing t={t} p={p} away={away} />
+    </div>
+  );
   return (
     <aside className="club-view">
       <div className="club-view-top">
@@ -642,55 +653,28 @@ function Preview({
             </button>
           ))}
         </div>
-        {defer ? (
-          <button onClick={() => setDefer(false)}>Load 3D</button>
-        ) : (
-          !failure && (
-            <button
-              aria-label={zoom ? "Show full uniform" : "Zoom in on face"}
-              onClick={() => (onAim ?? setView)(zoom ? "full" : "head")}
-            >
-              {zoom ? <ZoomOut size={19} /> : <ZoomIn size={19} />}
-            </button>
-          )
-        )}
+        {defer && <button onClick={() => setDefer(false)}>Load 3D</button>}
       </div>
-      <div className="club-portrait">
-        {failure || defer ? (
-          drawing
-        ) : (
-          <PreviewBoundary fallback={drawing}>
-            <React.Suspense fallback={drawing}>
+      {failure || defer ? (
+        drawing
+      ) : (
+        <PreviewBoundary fallback={drawing}>
+          <React.Suspense fallback={drawing}>
+            <LookControls controls={look} className="club-look-controls" />
+            <div className="club-portrait">
               <Portrait
                 team={t}
                 player={p}
                 away={away}
-                zoom={focus === "head"}
-                focus={focus}
-                turn={turn}
-                onReset={() => {
-                  setTurn(0);
-                  (onAim ?? setView)("full");
-                }}
+                surface={look.surfaceProps}
+                focus={look.focus}
+                turn={look.turn}
+                scale={look.zoom}
                 onError={setFailure}
               />
-            </React.Suspense>
-          </PreviewBoundary>
-        )}
-      </div>
-      {!failure && !defer && (
-        <>
-          {[-1, 1].map((d) => (
-            <button
-              className={"turn-" + (d === 1 ? "right" : "left")}
-              aria-label={"Turn " + (d === 1 ? "right" : "left")}
-              key={d}
-              onClick={() => setTurn((v) => v + (d * Math.PI) / 4)}
-            >
-              {d === 1 ? <RotateCw size={17} /> : <RotateCcw size={17} />}
-            </button>
-          ))}
-        </>
+            </div>
+          </React.Suspense>
+        </PreviewBoundary>
       )}
       <div className="club-view-bottom">
         <strong>

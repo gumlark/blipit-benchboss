@@ -8,8 +8,6 @@ const TAP = 8;
 const clamp = (v: number, low: number, high: number): number => Math.min(high, Math.max(low, v));
 
 interface Handlers {
-  /** Rotate the subject in place instead of steering a spectator camera. */
-  turnSubject?: boolean;
   /** Radians to the left and up. */
   onTurn: (yaw: number, pitch: number) => void;
   onZoom: (factor: number) => void;
@@ -110,12 +108,9 @@ export class LookControls {
     if (!this.active || event.ctrlKey || event.metaKey || event.altKey) return;
     const { onTurn, onZoom, onHome, lens } = this.handlers;
     const step = TURN / lens().zoom;
-    const subject = this.handlers.turnSubject;
-    if (subject && (event.key === "ArrowUp" || event.key === "ArrowDown")) return;
-    const yaw = subject ? -step : step;
     const actions: Record<string, () => void> = {
-      ArrowLeft: () => onTurn(yaw, 0),
-      ArrowRight: () => onTurn(-yaw, 0),
+      ArrowLeft: () => onTurn(step, 0),
+      ArrowRight: () => onTurn(-step, 0),
       ArrowUp: () => onTurn(0, step),
       ArrowDown: () => onTurn(0, -step),
       "+": () => onZoom(STEP),
