@@ -1,4 +1,4 @@
-import type { Game, Side, Penalty, Coach, XY } from "./types";
+import type { Game, Side, Penalty, Coach, XY, Command } from "./types";
 import { opp, side, dir, name, emit, info, sides, roll, newPuck, clamp } from "./base";
 export const overtime = (g: Game) => g.period > 3 && !g.rules.playoff;
 export const count = (g: Game, s: number) =>
@@ -16,6 +16,21 @@ export function assess(g: Game, i: number, kind: Penalty["kind"], reason: string
     minutes = { Minor: 2, Double: 4, Major: 5, Misconduct: 10 }[kind];
   g.stats[i].pim += minutes;
   const exempt = offset || kind === "Misconduct";
+  let queued = !exempt && count(g, s) >= 2;
+  // With one clock already running, the minor takes the available clock if
+  // a different skater's major was signalled at the same stoppage (26.3).
+  if (queued && kind === "Minor") {
+    const live = g.penalties.filter(
+      (q) => q.side === s && !q.offset && !q.queued && q.remaining > 0,
+    );
+    const simultaneous = live.find(
+      (q) => q.kind === "Major" && q.i !== i && q.assessedAt === g.tick,
+    );
+    if (simultaneous && live.some((q) => q.assessedAt !== g.tick)) {
+      simultaneous.queued = true;
+      queued = false;
+    }
+  }
   g.penalties.push({
     i,
     side: s,
@@ -23,10 +38,25 @@ export function assess(g: Game, i: number, kind: Penalty["kind"], reason: string
     reason,
     remaining: minutes * 60,
     offset: exempt,
-    queued: !exempt && count(g, s) >= 2,
+    queued,
+    assessedAt: g.tick,
   });
   emit(g, "penalty", name(g, i) + " · " + reason + " · " + minutes + " min", i);
   manpower(g, true);
+}
+function nextClock(g: Game, s: Side) {
+  const oldest = g.penalties.find((p) => p.side === s && p.queued);
+  if (oldest?.kind !== "Major" || oldest.assessedAt === undefined) return oldest;
+  return (
+    g.penalties.find(
+      (p) =>
+        p.queued &&
+        p.side === s &&
+        p.i !== oldest.i &&
+        p.kind === "Minor" &&
+        p.assessedAt === oldest.assessedAt,
+    ) ?? oldest
+  );
 }
 function finishPenalty(g: Game, p: Penalty, goal = false) {
   if (goal && p.kind === "Double" && p.remaining > 120) {
@@ -35,7 +65,7 @@ function finishPenalty(g: Game, p: Penalty, goal = false) {
     return;
   }
   g.penalties.splice(g.penalties.indexOf(p), 1);
-  const next = g.penalties.find((q) => q.side === p.side && q.queued);
+  const next = nextClock(g, p.side);
   if (next && !p.offset) {
     next.queued = false;
     emit(g, "penalty", "Queued penalty starts for " + name(g, next.i), next.i);
@@ -43,12 +73,43 @@ function finishPenalty(g: Game, p: Penalty, goal = false) {
     g.hold = [...g.strength];
     g.hold[p.side]++;
   }
-  emit(g, "release", name(g, p.i) + " leaves the box", p.i);
   manpower(g, goal);
+  const eligible = !g.ejected.includes(p.i) && !g.penalties.some((q) => q.i === p.i);
+  // The penalty clock and the gate are separate. A queued player replaces
+  // the expiring clock, leaving no opening. Append to preserve expiry order,
+  // including through serialization. Matching majors and misconducts already
+  // have their own wait-for-whistle rule and never enter this FIFO.
+  if (goal) {
+    if (eligible) emit(g, "release", name(g, p.i) + " leaves the box", p.i);
+    return;
+  }
+  if (eligible)
+    g.penalties.push({ ...p, remaining: 0, queued: false, offset: true, waiting: true });
+  if (next) return;
+  const index = g.penalties.findIndex((q) => q.waiting && q.side === p.side);
+  if (index < 0) return;
+  const [out] = g.penalties.splice(index, 1);
+  emit(g, "release", name(g, out.i) + " leaves the box", out.i);
+}
+function releaseAtStoppage(g: Game) {
+  for (const p of g.penalties) {
+    if (p.waiting) emit(g, "release", name(g, p.i) + " cleared at the stoppage", p.i);
+  }
+  g.penalties = g.penalties.filter((p) => p.remaining > 0);
+}
+function running(g: Game, p: Penalty) {
+  if (p.queued || p.remaining <= 0) return false;
+  if (p.kind === "Misconduct")
+    return !g.penalties.some((q) => q.i === p.i && q.remaining > 0 && q.kind !== "Misconduct");
+  if (p.offset && p.kind === "Major")
+    return !g.penalties.some(
+      (q) => q.i === p.i && q.remaining > 0 && !q.offset && q.kind === "Minor",
+    );
+  return true;
 }
 export function runPenalties(g: Game) {
-  for (const p of g.penalties.filter((p) => !p.queued && !g.penalties.some(other=> other.i===p.i && other!==p && other.remaining>0 && (p.kind==="Misconduct"&&other.kind!=="Misconduct"||p.offset&&p.kind==="Major"&&!other.offset&&other.kind==="Minor")))) {
-    if (p.queued || p.remaining === 0) continue;
+  // Snapshot before touching the first clock. A newly opened timer starts next tick.
+  for (const p of g.penalties.filter((p) => running(g, p))) {
     p.remaining = Math.max(0, (Math.round(p.remaining * 5) - 1) / 5);
     if (p.remaining === 0 && !p.offset) finishPenalty(g, p);
   }
@@ -126,15 +187,48 @@ export function coach(g: Game, s: Side, patch: Partial<Coach>, source: "human" |
   );
   return true;
 }
+export function setManager(g: Game, managed: number) {
+  if (g.phase === "final" || ![-1, 0, 1].includes(managed) || g.managed === managed) return false;
+  const side: Side = (managed === -1 ? g.managed : managed) as Side;
+  g.managed = managed;
+  g.prompt = "";
+  g.asked = -500;
+  g.commands.push({ tick: g.tick, managed, side, patch: {}, source: "human" });
+  emit(
+    g,
+    "coach",
+    managed === -1 ? "Both benches on auto" : "Managing " + g.teams[side].name,
+    -1,
+    -1,
+    side,
+  );
+  return true;
+}
+export function applyInput(g: Game, input: Command) {
+  if (input.tick !== g.tick || input.source !== "human" || ![0, 1].includes(input.side))
+    return false;
+  return input.managed !== undefined
+    ? setManager(g, input.managed)
+    : coach(g, input.side, input.patch);
+}
 export function bench(g: Game) {
   for (const s of sides) {
     const c = g.coaches[s],
-      behind = g.score[s] < g.score[opp(s)],
-      urgent = g.period === 3 && g.clock < 65 + c.risk && behind;
+      deficit = g.score[opp(s)] - g.score[s],
+      behind = deficit > 0,
+      urgent = g.period === 3 && g.clock < 65 + c.risk && behind && deficit <= 2;
     if (g.managed !== s) {
-      if (urgent && !c.pull && g.puck.x * dir(g, s) > 0)
+      if (
+        urgent &&
+        g.phase === "play" &&
+        !c.pull &&
+        g.puck.owner >= 0 &&
+        side(g.puck.owner) === s &&
+        g.puck.x * dir(g, s) > 0
+      )
         coach(g, s, { pull: true, strategy: "Attack" }, "auto");
-      else if (!behind && c.pull) coach(g, s, { pull: false }, "auto");
+      else if ((!urgent || g.phase !== "play") && c.pull && !overtime(g))
+        coach(g, s, { pull: false }, "auto");
       if (g.period === 3 && g.clock < 300 && c.strategy === "Balanced" && g.score[0] !== g.score[1])
         coach(g, s, { strategy: behind ? "Attack" : "Protect" }, "auto");
       if (
@@ -170,11 +264,19 @@ export function whistle(g: Game, reason: string, spot: XY, scored = false, washe
     g.delayed = null;
     if (!washed || p.kind === "Major" || p.kind === "Misconduct" || p.kind === "Double")
       assess(g, p.i, washed && p.kind === "Double" ? "Minor" : p.kind, p.reason);
-    if(!scored&&!reason.includes(p.reason))reason+=" · "+p.reason;
+    if (!scored && !reason.includes(p.reason)) reason += " · " + p.reason;
     if (!scored) spot = { x: -69 * dir(g, p.side), y: g.puck.y > 0 ? 22 : -22 };
   }
-  for(const p of g.pendingDiscipline??[])if(p.eject){if(!g.ejected.includes(p.i)){g.ejected.push(p.i);g.stats[p.i].pim+=10;emit(g,"penalty",name(g,p.i)+" · "+p.reason+" · 10 min",p.i)}}else assess(g,p.i,p.kind,p.reason,p.offset);g.pendingDiscipline=undefined;
-  g.penalties = g.penalties.filter((p) => p.remaining > 0);
+  for (const p of g.pendingDiscipline ?? [])
+    if (p.eject) {
+      if (!g.ejected.includes(p.i)) {
+        g.ejected.push(p.i);
+        g.stats[p.i].pim += 10;
+        emit(g, "penalty", name(g, p.i) + " · " + p.reason + " · 10 min", p.i);
+      }
+    } else assess(g, p.i, p.kind, p.reason, p.offset);
+  g.pendingDiscipline = undefined;
+  releaseAtStoppage(g);
   manpower(g, true);
   g.phase = "faceoff";
   g.wait = scored ? 20 : 8;
@@ -208,7 +310,7 @@ export function score(g: Game, i: number, penaltyShot = false) {
   const helpers = penaltyShot
     ? []
     : [...new Set(g.touches.filter((j) => j !== i && side(j) === s))].slice(0, 2);
-  const goalie = penaltyShot ? d*20+g.coaches[d].goalie : g.active[d].find((j) => j % 20 >= 18);
+  const goalie = penaltyShot ? d * 20 + g.coaches[d].goalie : g.active[d].find((j) => j % 20 >= 18);
   const type = penaltyShot ? "PS" : goalie === undefined ? "EN" : pp ? "PP" : sh ? "SH" : "EV";
   g.score[s]++;
   g.periods[g.period - 1][s]++;
@@ -234,7 +336,7 @@ export function score(g: Game, i: number, penaltyShot = false) {
   );
   g.players[i].confidence = Math.min(1, g.players[i].confidence + 0.14);
   const released = !penaltyShot && powerGoal(g, s);
-  if (overtime(g) && g.coaches[d].pull && g.delayed?.side !== s) g.forfeit = d;
+  if (overtime(g) && goalie === undefined && g.delayed?.side !== s) g.forfeit = d;
   whistle(g, "Goal · center ice", { x: 0, y: 0 }, true, !released && g.delayed?.side === d);
   if (g.period >= 4) finish(g);
 }
@@ -268,7 +370,11 @@ export function shootout(g: Game) {
   const s: Side = g.attempts[0] === g.attempts[1] ? 0 : 1,
     order = [...new Set([...g.coaches[s].order, ...Array.from({ length: 18 }, (_, i) => i)])]
       .map((i) => i + s * 20)
-      .filter((i) => !g.ejected.includes(i) && !g.penalties.some((p) => p.i === i));
+      .filter(
+        (i) =>
+          !g.ejected.includes(i) &&
+          !g.penalties.some((p) => p.i === i && p.kind === "Misconduct" && p.remaining > 0),
+      );
   penaltyShot(g, order[g.attempts[s] % order.length], true);
   g.wait = 15;
   for (const t of sides)
@@ -284,6 +390,7 @@ export function shootout(g: Game) {
 export function horn(g: Game) {
   if (g.phase === "final") return;
   if (g.delayed) whistle(g, "Penalty at the horn", { x: 0, y: 0 });
+  else releaseAtStoppage(g);
   if (g.period >= 3 && g.score[0] !== g.score[1]) {
     finish(g);
     return;

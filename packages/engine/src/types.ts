@@ -5,7 +5,13 @@ export type XY = { x: number; y: number };
 export type Body = XY & { vx: number; vy: number };
 export type Actor = Body & { i: number; side: Side; slot: number; action: string };
 export type Puck = Body & { z: number; vz: number; owner: number };
-export type Frame = { fight?:Game['fight'];ejected?:number[];signal?:string;penalized?:number[];
+export type Frame = {
+  shots?: number[];
+  strength?: number[];
+  fight?: Game["fight"];
+  ejected?: number[];
+  signal?: string;
+  penalized?: number[];
   tick: number;
   period: number;
   clock: number;
@@ -59,6 +65,10 @@ export type Penalty = {
   kind: "Minor" | "Double" | "Major" | "Misconduct";
   remaining: number;
   queued: boolean;
+  /** Clock has run out, but another skater's clock took this spot. Rule 26.2. */
+  waiting?: boolean;
+  /** Used only to order simultaneous assessments under Rule 26.3. */
+  assessedAt?: number;
   offset: boolean;
   reason: string;
 };
@@ -77,7 +87,13 @@ export type Coach = {
   order: number[];
   risk: number;
 };
-export type Command = { tick: number; side: Side; patch: Partial<Coach>; source: "human" | "auto" };
+export type Command = {
+  tick: number;
+  managed?: number;
+  side: Side;
+  patch: Partial<Coach>;
+  source: "human" | "auto";
+};
 export type Brain = Actor & {
   replacement?: number;
   sight?: { vx: number; vy: number; side: number };
@@ -94,7 +110,15 @@ export type Brain = Actor & {
   since: number;
 };
 export type Game = Omit<Box, "teams"> & {
-  pendingDiscipline?:{eject?:boolean;i:number;kind:Penalty['kind'];reason:string;offset:boolean}[];ejected:number[]; fight?:{a:number;b:number;until:number};
+  pendingDiscipline?: {
+    eject?: boolean;
+    i: number;
+    kind: Penalty["kind"];
+    reason: string;
+    offset: boolean;
+  }[];
+  ejected: number[];
+  fight?: { a: number; b: number; until: number };
   alternate?: boolean[];
   key: number;
   version: 1;
@@ -138,5 +162,6 @@ export type Game = Omit<Box, "teams"> & {
   lastPass: number;
   chances: number[];
   releaseAt: number;
+  releasePoint?: XY;
   autoRisk: number;
 };

@@ -33,9 +33,16 @@ function targetUnit(g: Game, s: Side, n: number) {
   const relief =
     delta < 0 ? [f, f + 1, b, b + 1, f + 2] : overtime(g) ? [f, f + 1, b, f + 2, b + 1] : even;
   for (const j of relief) if (!special || !g.alternate?.[s] || !special.includes(j)) offer(j);
-  for (let j = 0; j < 18 && desired.length < n; j++)
-    if (!special || !g.alternate?.[s] || !special.includes(j)) offer(j);
-  for (let j = 0; j < 18 && desired.length < n; j++) offer(j);
+  // Rotate emergency replacements with the line. Starting at slot zero
+  // every time would keep the same forward out across successive shifts.
+  if(desired.length<n) {
+    const start=(g.line[s]*3+g.pair[s]*5+(g.alternate?.[s]?9:0))%18;
+    for(let k=0;k<18 && desired.length<n;k++){
+      const j=(start+k)%18;
+      if(!special || !g.alternate?.[s] || !special.includes(j))offer(j)
+    }
+    for(let k=0;k<18 && desired.length<n;k++)offer((start+k)%18)
+  }
   return desired.slice(0, n);
 }
 function enter(g: Game, i: number, box = false) {
@@ -74,6 +81,7 @@ export function units(g: Game, s: Side, draw = false) {
   const carrier = g.puck.owner,
     owned = carrier >= 0 && side(carrier) === s;
   const offensive = owned && g.puck.x * d > 5 && g.offside < 0;
+  const reliefWindow = g.offside < 0 && (owned && g.puck.x*d > -22 || g.puck.x*d > 33) && old.some(i=>isSkater(i)&&g.players[i].shift>360);
   const chip =
     g.flight === "dump" && g.last >= 0 && side(g.last) === s && g.puck.x * d > 40 && g.icing < 0;
   const protectedDraw = draw && g.icing === s && old.length > 0;
@@ -94,7 +102,7 @@ export function units(g: Game, s: Side, draw = false) {
   const rotate =
     !protectedDraw &&
     !newSituation &&
-    (draw || offensive || chip) &&
+    (draw || offensive || chip || reliefWindow) &&
     (age >= (draw ? 30 : 43) || (exhausted && age >= 27) || requested);
   if (rotate) {
     // An aborted change can leave a member of the next unit in a long
@@ -259,11 +267,12 @@ export function units(g: Game, s: Side, draw = false) {
   }
   // Stage changes in waves. Do not release the puck carrier or the intended
   // receiver. Keep at least one defender back when changing a pair in play.
-  if (offensive || chip) {
+  if (offensive || chip || reliefWindow) {
     const gatePoint = gate(s);
     const candidates = outgoing.filter(
       (i) =>
         next.includes(i) &&
+        (offensive || chip || g.players[i].shift>360) &&
         g.players[i].replacement === undefined &&
         i !== carrier &&
         i !== g.intended,
@@ -272,7 +281,7 @@ export function units(g: Game, s: Side, draw = false) {
     candidates.sort((a, b) => changeCost(g.players[a]) - changeCost(g.players[b]));
     let leaving = next.filter((i) => g.players[i].replacement !== undefined);
     for (const i of candidates) {
-      if (leaving.length >= 2) break;
+      if (leaving.length >= (offensive || chip ? 2 : 1)) break;
       if (i % 20 >= 12 && leaving.some((j) => j % 20 >= 12)) continue;
       const available = missing.filter((j) => !next.includes(j) && !inTransit.has(j));
       const j =
@@ -340,6 +349,15 @@ export function lane(a: XY, b: XY, foes: Brain[]) {
   return clearance;
 }
 
+// A body beyond the puck (or behind the netminder) cannot block the view.
+export function isScreen(keeper:XY,target:XY,body:XY) {
+ const dx=target.x-keeper.x,dy=target.y-keeper.y,rx=body.x-keeper.x,ry=body.y-keeper.y;
+ const length=Math.hypot(dx,dy);
+ if(length<4) return false;
+ const depth=(rx*dx+ry*dy)/length;
+ return depth>1 && depth<Math.min(24,length-1.5) && Math.abs(rx*dy-ry*dx) < length*1.55;
+}
+
 // One observation per player's reaction interval. Screening and a puck behind
 // the skater make misses more likely. A missed read cannot reveal new velocity,
 // possession or the direction of the next pass.
@@ -354,13 +372,7 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
     puck = g.puck,
     carrier = p.i === puck.owner;
   const separation = dist(p, puck);
-  const traffic =
-    goal &&
-    lane(
-      p,
-      puck,
-      [...mates, ...foes].filter((q) => q !== p && q.i !== puck.owner),
-    ) < 2.6;
+  const traffic = goal && [...mates,...foes].some(q=>q.i!==p.i&&q.i!==puck.owner&&q.i!==g.shotBy&&isScreen(p,puck,q));
   const behind = !goal && p.vx * (puck.x - p.x) + p.vy * (puck.y - p.y) < -7 * separation;
   const vision = clamp(
     0.72 +

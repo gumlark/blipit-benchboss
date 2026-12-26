@@ -172,6 +172,7 @@ export function start(
   return g;
 }
 export const frame = (g: Game): Frame => ({
+  strength:g.strength.slice(),shots:g.shots.slice(),
   tick: g.tick,
   period: g.period,
   clock: g.clock,

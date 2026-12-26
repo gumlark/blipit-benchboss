@@ -1,6 +1,6 @@
 import {altercation,infraction,awayFromPuck,creaseInterference} from "./discipline";import type { Game, Brain, Side } from "./types";
 import { sides, side, opp, roll, info, name, dir, dist, emit, clamp } from "./base";
-import { restrict, lane } from "./brains";
+import { restrict, lane, isScreen } from "./brains";
 import { whistle, assess, score } from "./rules";
 export function zone(g: Game, s: Side, offense = false) {
   return { x: dir(g, s) * (offense ? 69 : -69), y: g.puck.y >= 0 ? 22 : -22 };
@@ -59,6 +59,7 @@ function launch(g: Game, b: Brain, x: number, y: number, speed: number, kind: st
   p.x = b.x;
   p.y = b.y;
   g.releaseAt = g.tick;
+  g.releasePoint={x:b.x,y:b.y};
   b.action = kind === "shot" ? "shoot" : "pass";
   b.trace = kind + " · " + b.trace;
 }
@@ -120,7 +121,7 @@ function choose(g: Game, b: Brain) {
   }
   if (
     g.held < 3 ||
-    (g.held < 24 && roll(g, 33, b.i) > (pressed ? 0.092 : 0.018) + a.creativity * 0.00043)
+    (g.held < 24 && roll(g, 33, b.i) > (pressed ? 0.082 : 0.003) + a.creativity * 0.0007)
   )
     return;
   let target: Brain | undefined,
@@ -142,7 +143,7 @@ function choose(g: Game, b: Brain) {
     const v =
       space * 0.85 +
       ahead * (c.breakout === "Stretch" ? 0.55 : 0.23) +
-      roll(g, 34, i) * 10 -
+      roll(g, 34, i) * (6+a.creativity*.065) -
       r * 0.1 +
       (u > 38 && q.intent === "screen" ? 8 : 0) -
       (g.touches[1] === i ? 7 : 0);
@@ -308,7 +309,7 @@ function atNet(g: Game, sign: number, all: Brain[]) {
   if (goalie) {
     const keeper = info(g, goalie.i);
     g.stats[goalie.i].against++;
-    const screen = goalie.intent === "track screen";
+    const screen = all.some(b=>b.i!==shooter && b.i!==goalie.i && b.slot<18 && isScreen(goalie,g.releasePoint??g.players[shooter],b));
     const quality =
       g.flight === "dump"
         ? 0.007
@@ -317,7 +318,7 @@ function atNet(g: Game, sign: number, all: Brain[]) {
           0.007 * Math.abs(goalie.y - p.y) +
           (70 - keeper.reflexes) * 0.0019 +
           (1 - goalie.energy) * 0.045;
-    if (roll(g, 55, shooter) > clamp(quality * 0.66+Math.max(0,dist(goalie,p)-8)*.095, 0.005, 1)) {
+    if (roll(g, 55, shooter) > clamp(quality * 0.84+Math.max(0,dist(goalie,p)-8)*.095, 0.005, 1)) {
       g.stats[goalie.i].saves++;
       goalie.action = "save";
       goalie.confidence = clamp(goalie.confidence + 0.01, 0, 1);
@@ -379,7 +380,7 @@ function flight(g: Game, all: Brain[]) {
     restrict(p, 0.13);
     if (x !== p.x || y !== p.y) {
       if (p.z > 9) {
-        if (g.last >= 0 && x * dir(g, side(g.last)) < -25 && g.flight === "dump")
+        if (g.last >= 0 && g.releasePoint && g.releasePoint.x * dir(g, side(g.last)) < -25 && (g.flight === "dump" || g.flight==="pass"))
           assess(g, g.last, "Minor", "Delay of game");
         whistle(g, "Puck over the glass", zone(g, side(g.last), x * dir(g, side(g.last)) > 25));
         return;
@@ -393,6 +394,7 @@ function flight(g: Game, all: Brain[]) {
         g.shotBy = -1;
         g.flight = "loose";
       }
+      g.releasePoint=undefined;
       emit(g, "boards", "Around the boards", g.last);
     }
     let candidate = -1,
@@ -445,8 +447,8 @@ function flight(g: Game, all: Brain[]) {
   p.vy *= 0.984;
   if (g.loose > 90)
     whistle(g, "Puck tied up along the boards", {
-      x: Math.sign(p.x) * (Math.abs(p.x) > 25 ? 69 : 20),
-      y: Math.sign(p.y) * 22,
+      x: Math.sign(p.x||1) * (Math.abs(p.x) > 25 ? 69 : 20),
+      y: Math.sign(p.y||1) * 22,
     });
 }
 export function play(g: Game) {

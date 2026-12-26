@@ -1,5 +1,5 @@
 import * as React from 'react'
-import {coach,info,type Game,type Coach,type Side} from '@blipit/engine'
+import {coach,setManager,info,type Game,type Coach,type Side} from '@blipit/engine'
 import {Pick,Order,Toggle,Segments} from '@blipit/sports-core/ui'
 import type {Prefs} from './store'
 export const choices:Record<string,{label:string;patch:Partial<Coach>;detail:string}>={
@@ -18,7 +18,7 @@ const change=(patch:Partial<Coach>)=>{if(coach(g,s,patch)){set('');changed()}els
 const player=(slot:number)=>t.players[slot].name
 const unit=(key:'line'|'pair',n:number)=><label>{key==='line'?'Forward line':'Defense pair'}<select value={c[key]} onChange={e=>change({[key]:+e.target.value})}><option value={-1}>Rotate automatically</option>{Array.from({length:n},(_,i)=><option key={i} value={i}>{i+1} · {key==='line'?[0,1,2].map(j=>player(i*3+j)).join(', '):[12,13].map(j=>player(i*2+j)).join(', ')}</option>)}</select></label>
 return <>
-{!season&&<label>Manager Mode<select value={s} onChange={e=>{g.managed=+e.target.value;g.prompt='';g.asked=-500;changed()}}><option value={-1}>Watch both teams</option>{g.teams.map((t,i)=><option key={i} value={i}>Coach {t.name}</option>)}</select></label>}
+{!season&&<label>Manager Mode<select value={s} onChange={e=>{if(setManager(g,+e.target.value))changed()}}><option value={-1}>Watch both teams</option>{g.teams.map((t,i)=><option key={i} value={i}>Coach {t.name}</option>)}</select></label>}
 {c?<><h3>{t.name} bench</h3><Segments label="Strategy" values={['Protect','Balanced','Attack'] as const} value={c.strategy} change={strategy=>change({strategy})}/><p className="muted">{c.strategy==='Attack'?'Defenders pinch more often to extend zone time.':c.strategy==='Protect'?'Hold the blue line and reduce odd-man rushes.':'Balance pressure with defensive cover.'}</p>
 <div className="grid"><label>Forecheck<select value={c.forecheck} onChange={e=>change({forecheck:+e.target.value as 1|2|3})}><option value={1}>1–2–2 · contain</option><option value={2}>2–1–2 · balanced</option><option value={3}>3–2 · aggressive</option></select></label>
 <Pick label="Breakout" value={c.breakout} values={['Carry','Stretch','Chip'] as const} change={breakout=>change({breakout})}/>

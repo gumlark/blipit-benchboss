@@ -203,7 +203,7 @@ it("keeps penalty shots separate from power plays and allows no duplicate shooto
   expect(g.stats[0].pp).toBe(0);
   const tied = match("extra");
   tied.period = 4;
-  assess(tied, 0, "Minor", "Hold");
+  assess(tied, 0, "Misconduct", "Unsportsmanlike conduct");
   horn(tied);
   const seen = [new Set<number>(), new Set<number>()];
   for (let n = 0; n < 80 && tied.phase === "shootout"; n++) {
@@ -218,4 +218,98 @@ it("keeps penalty shots separate from power plays and allows no duplicate shooto
   expect(tied.score[0] + tied.score[1]).toBe(1);
   expect(tied.goals).toEqual([]);
   expect(tied.shots).toEqual([0, 0]);
+});
+
+it("allows a time penalty in the shootout and excludes only serving misconducts and ejections", () => {
+  const g = match();
+  g.period = 4;
+  g.coaches[0].order = [0, 1, 2, 3, 4];
+  g.ejected.push(0);
+  assess(g, 1, "Misconduct", "Unsportsmanlike conduct");
+  assess(g, 2, "Minor", "Holding");
+  horn(g);
+  shootout(g);
+  expect(g.events.filter((e) => e.kind === "shootout" && e.player >= 0).at(-1)?.player).toBe(2);
+});
+it("carries a double-minor and a major into regular overtime and resets to three after a whistle", () => {
+  const g = match();
+  g.period = 3;
+  g.clock = 0;
+  assess(g, 0, "Double", "High sticking");
+  assess(g, 1, "Major", "Boarding");
+  horn(g);
+  while (g.phase === "intermission") step(g);
+  expect(g.period).toBe(4);
+  expect(g.strength).toEqual([3, 5]);
+  g.penalties[0].remaining = 0.2;
+  runPenalties(g);
+  expect(g.strength).toEqual([4, 5]);
+  whistle(g, "Covered", { x: 69, y: 22 });
+  expect(g.strength).toEqual([3, 4]);
+  g.penalties[0].remaining = 0.2;
+  runPenalties(g);
+  expect(g.strength).toEqual([4, 4]);
+  whistle(g, "Covered", { x: 69, y: 22 });
+  expect(g.strength).toEqual([3, 3]);
+});
+it("keeps the playoff skater count and repeats tied overtime periods with no shootout", () => {
+  const g = match();
+  g.rules.playoff = true;
+  g.period = 3;
+  for (const n of [4, 5, 6]) {
+    horn(g);
+    while (g.phase === "intermission") step(g);
+    expect(g.period).toEqual(n);
+    expect(g.strength).toEqual([5, 5]);
+    expect(g.clock).toEqual(g.rules.periodSeconds);
+  }
+  expect(g.attempts).toEqual([0, 0]);
+});
+
+it("uses the release point for a defensive-zone puck over the glass even beyond center", () => {
+  for (const x of [-31, -10]) {
+    const g = match();
+    release(g);
+    g.flight = "dump";
+    g.shotBy = -1;
+    g.releasePoint = { x, y: 0 };
+    g.icing = -1;
+    Object.assign(g.puck, { x: 10, y: 42, z: 11, vx: 0, vy: 12, vz: 0 });
+    play(g);
+    expect(g.stoppage).toContain("Puck over the glass");
+    expect(g.penalties).toHaveLength(x === -31 ? 1 : 0);
+  }
+});
+it("withholds a regular-overtime point only after actual goalie removal with no delayed exception", () => {
+  for (const mode of ["on the way", "removed", "delayed"]) {
+    const g = match();
+    g.period = 4;
+    while (g.periods.length < 4) g.periods.push([0, 0]);
+    g.coaches[1].pull = true;
+    if (mode !== "on the way") g.active[1] = g.active[1].filter((i) => i % 20 < 18);
+    if (mode === "delayed")
+      g.delayed = {
+        i: 0,
+        side: 0,
+        reason: "Hooking",
+        kind: "Minor",
+        remaining: 0,
+        queued: false,
+        offset: false,
+      };
+    score(g, 0);
+    expect(g.forfeit).toBe(mode === "removed" ? 1 : -1);
+    expect(g.phase).toBe("final");
+  }
+});
+it("keeps unplayed shootout rounds outside goaltender and player totals after a regulation tie", () => {
+  const g = match("exact");
+  g.period = 4;
+  g.clock = 0;
+  horn(g);
+  const before = structuredClone(g.stats);
+  while (g.phase === "shootout") step(g);
+  expect(g.stats).toEqual(before);
+  expect(g.goals).toHaveLength(0);
+  expect(Math.abs(g.attempts[0] - g.attempts[1])).toBeLessThanOrEqual(1);
 });

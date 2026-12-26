@@ -9,7 +9,11 @@ const reverse = process.argv[4] === "reverse";
 const wins = [0, 0],
   goals = [0, 0],
   shots = [0, 0];
-let fights = 0,
+const whistles: Record<string, number> = {};
+let longestLoose = 0,
+  pim = 0,
+  stops = 0,
+  fights = 0,
   ejections = 0,
   hits = 0,
   penalties = 0,
@@ -31,8 +35,38 @@ for (let i = 0; i < games; i++) {
   let maxIdle = 0,
     activeSeconds = 0;
   while (g.phase !== "final" && g.tick < 100000) {
-    if (g.phase === "play") activeSeconds++;
+    const running = g.phase === "play",
+      old = g.clock,
+      period = g.period;
+    if (running) activeSeconds++;
     step(g);
+    if (period === g.period)
+      check(Math.abs(g.clock - (old - (running ? 0.2 : 0))) < 1e-7, "clock advance", {
+        old,
+        clock: g.clock,
+        running,
+      });
+    if (g.phase === "faceoff") {
+      check(
+        (g.spot.x === 0 && g.spot.y === 0) ||
+          ([20, 69].includes(Math.abs(g.spot.x)) && Math.abs(g.spot.y) === 22),
+        "faceoff location",
+        g.spot,
+      );
+      check(g.stoppage.length > 0, "unexplained whistle");
+    }
+    if (g.fight) check(g.phase !== "play" && g.fight.until > g.tick, "fight during play");
+    check(
+      g.penalties.every(
+        (v) =>
+          Number.isFinite(v.remaining) &&
+          v.remaining >= 0 &&
+          v.remaining <= 600 &&
+          side(v.i) === v.side,
+      ),
+      "invalid penalty",
+      g.penalties,
+    );
     check(
       Number.isFinite(g.puck.x + g.puck.y + g.puck.z + g.puck.vx + g.puck.vy) &&
         Math.hypot(Math.max(0, Math.abs(g.puck.x) - 72), Math.max(0, Math.abs(g.puck.y) - 14.5)) <=
@@ -101,6 +135,20 @@ for (let i = 0; i < games; i++) {
     goals[s] += scored;
     shots[s] += g.shots[s];
   }
+  const charged = g.events
+    .filter((e) => e.kind === "penalty")
+    .reduce((n, e) => n + Number(e.text.match(/(\d+) min$/)?.[1] ?? 0), 0);
+  const personal = g.stats.reduce((n, q) => n + q.pim, 0);
+  check(charged === personal, "penalty minutes", { charged, personal });
+  pim += personal;
+  for (const e of g.events) {
+    if (e.kind === "whistle") {
+      const reason = e.text.split(" · ")[0].replace(/Covered by .*/, "Covered");
+      whistles[reason] = (whistles[reason] ?? 0) + 1;
+      stops++;
+    }
+  }
+  longestLoose = Math.max(longestLoose, maxIdle);
   hits += g.events.filter((e) => e.kind === "hit").length;
   fights +=
     g.events.filter((e) => e.kind === "penalty" && e.text.includes(" · Fighting · ")).length / 2;
@@ -133,6 +181,10 @@ console.log(
       penalties,
       bench,
       ejections,
+      pim,
+      stops,
+      longestLoose,
+      whistles,
       reports,
     },
     null,
