@@ -1,0 +1,31 @@
+name: Release notes
+
+# Advisory. Keep this separate from the required tests and PR description.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-notes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  note:
+    name: note for the next release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check changes against the first parent of the PR merge
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/release.ts check HEAD^1 "$BRANCH"

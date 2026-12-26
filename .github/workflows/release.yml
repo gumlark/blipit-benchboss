@@ -1,0 +1,198 @@
+name: Release
+
+# Main publishes a version increase. For an urgent fix, first run CI manually
+# on release/<name>, then dispatch this workflow on that same branch.
+# To roll back, dispatch on main with the exact tag of a published release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Rollback only, from main. Enter a published tag such as v1.2.0."
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+jobs:
+  candidate:
+    if: github.repository == 'gumlark/blipit-ice' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      release: ${{ steps.select.outputs.release }}
+      version: ${{ steps.select.outputs.version }}
+      source: ${{ steps.select.outputs.source }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Select the exact release commit
+        id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TAG" ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/main || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Roll back from main with an exact published vX.Y.Z tag."
+              exit 1
+            fi
+            source="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+            echo "source=$source" >> "$GITHUB_OUTPUT"
+            echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Run main's release rules against the event commit, even if main
+          # has moved. Never run scripts from a historical rollback tag.
+          script="$GITHUB_WORKSPACE/scripts/release.ts"
+          git worktree add --detach "$RUNNER_TEMP/source" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/source"
+          echo "source=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            node "$script" decide "$BEFORE" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/heads/release/?* ]]; then
+            node "$script" decide >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Select a release/ branch to publish a hotfix, or supply a rollback tag on main."
+            exit 1
+          fi
+
+      - name: Require successful CI on this exact revision
+        if: steps.select.outputs.release == 'true' && !inputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Ignore PR merge checks, other workflows and runs on different refs.
+          # A hotfix must already have passed a manual CI run when requested.
+          for _ in {1..260}; do
+            result="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f head_sha="$GITHUB_SHA" -f branch="$GITHUB_REF_NAME" -f event="$GITHUB_EVENT_NAME" \
+              -F per_page=1 | jq -r '.workflow_runs[0] | select(
+                .head_sha == env.GITHUB_SHA and .head_branch == env.GITHUB_REF_NAME and
+                .event == env.GITHUB_EVENT_NAME and .head_repository.full_name == env.GITHUB_REPOSITORY
+              ) | .conclusion // .status')"
+            case "$result" in
+              success) exit 0 ;;
+              ""|queued|requested|waiting|pending|in_progress)
+                if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+                  sleep 15
+                  continue
+                fi ;;
+            esac
+            echo "::error::CI must pass on this exact branch and commit. Run CI first for a hotfix."
+            exit 1
+          done
+          echo "::error::Timed out waiting for push CI."
+          exit 1
+
+  publish:
+    needs: candidate
+    if: needs.candidate.outputs.release == 'true'
+    # An ordinary push must never displace a waiting release.
+    concurrency:
+      group: ice-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    env:
+      SOURCE: ${{ needs.candidate.outputs.source }}
+      VERSION: ${{ needs.candidate.outputs.version }}
+      TAG: v${{ needs.candidate.outputs.version }}
+      ROLLBACK: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate freshness, tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE" =~ ^[a-f0-9]{40}$ && "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(git show "$SOURCE:package.json" | jq -er .version)" = "$VERSION"
+
+          # Check remote state after the CI wait and again after publication.
+          # This also covers an external tag created while this job is running.
+          current_release() {
+            local latest tags tip ref
+            tags="$(gh api --paginate "$repo/git/matching-refs/tags/v" --jq '.[].ref')"
+            latest="$(printf 'refs/tags/%s\n%s\n' "$TAG" "$tags" | \
+              grep -E '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+            if [[ "$latest" != "refs/tags/$TAG" ]]; then
+              echo "::error::A newer release exists. To deploy an older version, request a rollback."
+              exit 1
+            fi
+            ref="$(jq -nr --arg branch "$GITHUB_REF_NAME" '$branch | split("/") | map(@uri) | join("/")')"
+            tip="$(gh api "$repo/git/ref/heads/$ref" --jq .object.sha)"
+            [[ "$tip" =~ ^[a-f0-9]{40}$ ]]
+            if [[ "$GITHUB_EVENT_NAME" == push && "$tip" != "$SOURCE" ]]; then
+              # Routine changes may follow a release commit without changing its version.
+              test "$(gh api "$repo/compare/$SOURCE...$tip" --jq .status)" = ahead
+              test "$(gh api "$repo/contents/package.json?ref=$tip" --jq .content | base64 -d | jq -er .version)" = "$VERSION"
+            else
+              test "$tip" = "$SOURCE"
+            fi
+          }
+
+          # A rollback must point to a published release, even on a rerun.
+          # Read the tag's files as data and keep the executable code on main.
+          if [[ -n "$ROLLBACK" ]]; then
+            test "$TAG" = "$ROLLBACK"
+            test "$(git rev-parse --verify "refs/tags/$TAG^{commit}")" = "$SOURCE"
+          else
+            test "$SOURCE" = "$GITHUB_SHA"
+            [[ "$GITHUB_EVENT_NAME" == push || "$GITHUB_REF" == refs/heads/release/?* ]]
+            current_release
+            # Read notes from the tested source, not the possibly newer main.
+            git show "$SOURCE:CHANGELOG.md" > "$RUNNER_TEMP/CHANGELOG.md"
+            (cd "$RUNNER_TEMP" && node "$GITHUB_WORKSPACE/scripts/release.ts" notes "$VERSION") > "$RUNNER_TEMP/notes.md"
+            test -s "$RUNNER_TEMP/notes.md"
+            if git show-ref --verify --quiet "refs/tags/$TAG"; then
+              test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$SOURCE"
+            else
+              gh api "$repo/git/refs" -f ref="refs/tags/$TAG" -f sha="$SOURCE" > /dev/null
+            fi
+            existing="$(gh api --paginate "$repo/releases?per_page=100" | jq -r '.[] | select(.tag_name == env.TAG) | .id')"
+            if [[ -z "$existing" ]]; then
+              gh api "$repo/releases" -f tag_name="$TAG" -f target_commitish="$SOURCE" \
+                -f name="$VERSION" -F body=@"$RUNNER_TEMP/notes.md" > /dev/null
+            fi
+          fi
+
+          # Check the live ref too, including an annotated tag's object SHA.
+          object="$SOURCE"
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            object="$(git rev-parse "refs/tags/$TAG")"
+          fi
+          test "$(gh api "$repo/git/ref/tags/$TAG" --jq .object.sha)" = "$object"
+          gh api "$repo/releases/tags/$TAG" | jq -e \
+            '.tag_name == env.TAG and .draft == false and .prerelease == false and .published_at != null' > /dev/null
+          if [[ -z "$ROLLBACK" ]]; then current_release; fi
+
+      - name: Deploy the original commit and verify production
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/deploy.mjs production "$SOURCE"
