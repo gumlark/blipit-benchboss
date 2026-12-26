@@ -1,16 +1,13 @@
 {
   "name": "@blipit/league",
-  "version": "0.1.0",
   "private": true,
-  "description": "Rosters, the dressed NHL lineup, and standings. No database and no page.",
+  "version": "1.0.0",
   "license": "GPL-3.0-only",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+  "dependencies": {
+    "@blipit/sports-core": "workspace:*"
   }
 }

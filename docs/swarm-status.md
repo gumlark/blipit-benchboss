@@ -11,3 +11,10 @@ All code paths relative to Ice. Four simultaneous seats including the integratio
 | Next wave | UI and team editor engineer, league and management engineer, QA and simulation analyst, independent critic | ownership announced before handover | Waiting for available seats. Integration review required for every handover. |
 
 
+
+## Second wave
+
+- parity finished editor initial UI, now active as player intelligence engineer, owning engine/src/brains.ts and its tests. Reduce offside and shift churn. Browser acceptance remains.
+- booth delivered audio, 7 Vitest checks and local Chromium smoke. Active as league and management engineer owning league/src/season*, stats, src/Seasons and worker. Integrates with lead storage.
+- arena delivered initial scene and portrait. Active fixing camera occlusion in Docker. Lead integration pending.
+- Lead verified 14 tests and TS, reviewing deliveries and building application shell, records, Classic and coaching.

@@ -1,0 +1,22 @@
+{
+  "name": "@blipit/sports-core",
+  "private": true,
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "exports": {
+    "./hash": "./src/hash.ts",
+    "./ui": "./src/ui.tsx",
+    "./sound": "./src/sound.ts",
+    "./stage": "./src/stage.ts",
+    "./playback": "./src/playback.ts",
+    "./style": "./src/style.css"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "three": "^0.188.0"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@blipit/scene3d",
+  "private": true,
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./cameras": "./src/cameras.ts"
+  },
+  "dependencies": {
+    "@blipit/engine": "workspace:*",
+    "@blipit/league": "workspace:*",
+    "@blipit/sports-core": "workspace:*",
+    "react": "^19.2.0",
+    "three": "^0.188.0"
+  }
+}

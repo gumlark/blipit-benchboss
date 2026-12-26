@@ -1,15 +1,1 @@
-{
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "jsx": "react-jsx",
-    "baseUrl": ".",
-    "paths": {
-      "@blipit/engine": ["packages/engine/src/index.ts"],
-      "@blipit/league": ["packages/league/src/index.ts"],
-      "@blipit/broadcast": ["packages/broadcast/src/index.ts"],
-      "@blipit/design": ["packages/design/src/index.ts"]
-    }
-  },
-  "include": ["src", "packages/*/src"],
-  "exclude": ["src/sw.ts"]
-}
+{"extends":"./tsconfig.base.json","compilerOptions":{"jsx":"react-jsx","types":["node","vitest/globals","vite/client"]},"include":["src","packages/*/src","scripts/*.ts","e2e","playwright.config.ts","fixtures"]}

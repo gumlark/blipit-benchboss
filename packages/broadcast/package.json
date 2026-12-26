@@ -1,16 +1,15 @@
 {
   "name": "@blipit/broadcast",
-  "version": "0.1.0",
   "private": true,
-  "description": "Play-by-play lines and the clip ids Leo and Sal record.",
+  "version": "1.0.0",
   "license": "GPL-3.0-only",
   "type": "module",
-  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
-  "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+  "dependencies": {
+    "@blipit/engine": "workspace:*",
+    "@blipit/league": "workspace:*",
+    "@blipit/sports-core": "workspace:*"
   }
 }

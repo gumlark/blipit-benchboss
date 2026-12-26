@@ -1,88 +1,141 @@
-export type Side = "home" | "away";
-
-export type Strategy = "balanced" | "aggressive" | "defensive" | "trap";
-
-/** Per-game rates, the same units MoneyPuck and the NHL table use. */
-export type Rates = {
-  gf: number;
-  ga: number;
-  sf: number;
-  sa: number;
-  miss: number;
-  blocked: number;
-  hits: number;
-  pen: number;
-  pim: number;
-  fo: number;
-  ppg: number;
-  shg: number;
+import type { Box, Player, Team } from "@blipit/league";
+export type { Team, Player, Box };
+export type Side = 0 | 1;
+export type XY = { x: number; y: number };
+export type Body = XY & { vx: number; vy: number };
+export type Actor = Body & { i: number; side: Side; slot: number; action: string };
+export type Puck = Body & { z: number; vz: number; owner: number };
+export type Frame = {
+  tick: number;
+  period: number;
+  clock: number;
+  score: number[];
+  puck: Puck;
+  players: Actor[];
+  event: string;
 };
-
-export type LeagueRates = {
-  gf: number;
-  sf: number;
-  pen: number;
-  hits: number;
-  miss: number;
-  blocked: number;
-  ppg: number;
-  shg: number;
-  faceoffs: number;
-  /** Half the gap between home and road goals per game. Added to the home side. */
-  homeEdge: number;
-  /** Of games that leave regulation tied, the share decided by a 3-on-3 goal. */
-  otOfExtra: number;
-  /** Share of all games that end with a 3-on-3 goal. Those goals are already inside gf. */
-  otShare: number;
+export type Kind =
+  | "start"
+  | "faceoff"
+  | "pass"
+  | "carry"
+  | "dump"
+  | "takeaway"
+  | "hit"
+  | "shot"
+  | "block"
+  | "save"
+  | "goal"
+  | "post"
+  | "tip"
+  | "boards"
+  | "whistle"
+  | "penalty"
+  | "delayed"
+  | "release"
+  | "change"
+  | "coach"
+  | "intermission"
+  | "overtime"
+  | "shootout"
+  | "penaltyShot"
+  | "final";
+export type GameEvent = {
+  tick: number;
+  period: number;
+  clock: number;
+  kind: Kind;
+  side: number;
+  player: number;
+  other: number;
+  text: string;
+  x: number;
+  y: number;
+  score: number[];
 };
-
-export type SkaterCard = {
-  id: number;
-  last: string;
-  pos: string;
-  g: number;
-  a: number;
-  sog: number;
-  pim: number;
-  fo: number;
+export type Penalty = {
+  i: number;
+  side: Side;
+  kind: "Minor" | "Double" | "Major" | "Misconduct";
+  remaining: number;
+  queued: boolean;
+  offset: boolean;
+  reason: string;
 };
-
-export type Counts = {
-  goals: Record<Side, number>;
-  shots: Record<Side, number>;
-  miss: Record<Side, number>;
-  blocked: Record<Side, number>;
-  hits: Record<Side, number>;
-  pens: Record<Side, number>;
-  ppg: Record<Side, number>;
-  shg: Record<Side, number>;
-  faceoffs: number;
-  faceoffWins: Record<Side, number>;
-  outcome: "REG" | "OT" | "SO";
-  extraWinner: Side | null;
-  /** Scoreboard goals. A shootout win adds one, which the NHL does not count in team totals. */
-  scoreboard: Record<Side, number>;
+export type Coach = {
+  strategy: "Balanced" | "Attack" | "Protect";
+  forecheck: 1 | 2 | 3;
+  pressure: number;
+  breakout: "Carry" | "Stretch" | "Chip";
+  special: "Umbrella" | "Crash";
+  line: number;
+  pair: number;
+  match: boolean;
+  goalie: number;
+  pull: boolean;
+  timeout: boolean;
+  order: number[];
+  risk: number;
 };
-
-/** One broadcast event. Real NHL tapes and projected games share this shape. */
-export type TapeEvent = {
-  p: number;
-  pt: "REG" | "OT" | "SO";
-  tr: string;
-  k: string;
-  side?: Side;
-  pid?: number;
-  a1?: number;
-  a2?: number;
-  shot?: string;
-  pen?: string;
-  dur?: number;
-  sit?: string;
-  as?: number;
-  hs?: number;
-  x?: number;
-  y?: number;
-  z?: string;
-  goalie?: number;
-  en?: boolean;
+export type Command = { tick: number; side: Side; patch: Partial<Coach>; source: "human" | "auto" };
+export type Brain = Actor & {
+  replacement?: number;
+  sight?: { vx: number; vy: number; side: number };
+  target: XY;
+  lastSeen: XY;
+  energy: number;
+  confidence: number;
+  reaction: number;
+  next: number;
+  shift: number;
+  memory: string;
+  intent: string;
+  trace: string;
+  since: number;
+};
+export type Game = Omit<Box, "teams"> & {
+  alternate?: boolean[];
+  key: number;
+  version: 1;
+  seedVersion: 1;
+  rules: { version: 1; periodSeconds: number; otSeconds: number; playoff: boolean };
+  teams: [Team, Team];
+  tick: number;
+  clock: number;
+  players: Brain[];
+  puck: Puck;
+  active: [number[], number[]];
+  events: GameEvent[];
+  coaches: [Coach, Coach];
+  commands: Command[];
+  penalties: Penalty[];
+  delayed: Penalty | null;
+  phase: "faceoff" | "play" | "intermission" | "shootout" | "final";
+  wait: number;
+  spot: XY;
+  line: number[];
+  pair: number[];
+  changed: number[];
+  strength: number[];
+  offside: number;
+  last: number;
+  touches: number[];
+  held: number;
+  flight: string;
+  intended: number;
+  icing: number;
+  loose: number;
+  shotBy: number;
+  shotQuality: number;
+  attempts: number[];
+  managed: number;
+  prompt: string;
+  asked: number;
+  stoppage: string;
+  hold: number[];
+  penaltyFrom: number;
+  lastPass: number;
+  chances: number[];
+  releaseAt: number;
+  autoRisk: number;
 };

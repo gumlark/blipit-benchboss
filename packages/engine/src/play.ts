@@ -1,0 +1,500 @@
+import type { Game, Brain, Side, XY, Penalty } from "./types";
+import { sides, side, opp, roll, info, name, dir, dist, emit, clamp } from "./base";
+import { restrict, lane } from "./brains";
+import { whistle, assess, penaltyShot, score } from "./rules";
+export function zone(g: Game, s: Side, offense = false) {
+  return { x: dir(g, s) * (offense ? 69 : -69), y: g.puck.y >= 0 ? 22 : -22 };
+}
+function gain(g: Game, i: number) {
+  const p = g.puck,
+    s = side(i);
+  if (g.offside === s) {
+    whistle(g, "Offside · touched before tagging up", { x: dir(g, s) * 20, y: p.y > 0 ? 22 : -22 });
+    return;
+  }
+  if (g.delayed?.side === s) {
+    whistle(g, "Delayed call · possession changed", zone(g, s));
+    return;
+  }
+  if (g.last >= 0 && side(g.last) !== s) {
+    g.touches = [];
+    g.stats[i].takeaways++;
+    emit(
+      g,
+      "takeaway",
+      name(g, i) + (g.flight === "pass" ? " intercepts" : " takes possession"),
+      i,
+      g.last,
+    );
+  } else if (g.flight === "pass" && g.last !== i) {
+    if (p.z > 4) {
+      whistle(g, "High stick · played above the shoulder", zone(g, s));
+      return;
+    }
+    if (p.z > 2.7 && p.x * dir(g, s) > -25 && roll(g, 405) < 0.25) {
+      whistle(g, "Hand pass outside the defending zone", zone(g, s));
+      return;
+    }
+    emit(g, "carry", name(g, i) + " settles the pass", i, g.last);
+  }
+  p.owner = g.last = i;
+  g.touches.unshift(i);
+  g.touches.length = Math.min(5, g.touches.length);
+  p.z = p.vz = 0;
+  g.held = 0;
+  g.loose = 0;
+  g.flight = "";
+  g.icing = g.intended = g.shotBy = -1;
+}
+function launch(g: Game, b: Brain, x: number, y: number, speed: number, kind: string, lift = 0) {
+  const p = g.puck,
+    length = Math.max(0.01, dist(b, { x, y }));
+  p.owner = -1;
+  g.loose = 0;
+  g.flight = kind;
+  p.vx = (speed * (x - b.x)) / length;
+  p.vy = (speed * (y - b.y)) / length;
+  p.vz = lift;
+  g.last = b.i;
+  p.x = b.x;
+  p.y = b.y;
+  g.releaseAt = g.tick;
+  b.action = kind === "shot" ? "shoot" : "pass";
+  b.trace = kind + " · " + b.trace;
+}
+function choose(g: Game, b: Brain) {
+  const s = b.side,
+    d = dir(g, s),
+    u = b.x * d,
+    other = opp(s),
+    c = g.coaches[s],
+    a = info(g, b.i);
+  const foes = g.active[other].filter((i) => i % 20 < 18).map((j) => g.players[j]),
+    nearest = Math.min(...foes.map((q) => dist(q, b)));
+  const pressed = nearest < 9,
+    net = { x: 89 * d, y: 0 },
+    range = dist(net, b),
+    opening = lane(b, net, foes);
+  const urge =
+    (c.strategy === "Attack" ? 0.2 : 0) +
+    (g.period >= 3 && g.clock < 180 && g.score[s] < g.score[other] ? 0.3 : 0);
+  const shot = u > 27 && u < 87 && Math.abs(b.y) < 34 && g.held > 2;
+  const value =
+    0.016 +
+    0.14 * Number(range < 36) +
+    0.08 * Number(opening > 5) +
+    0.17 * Number(range < 17) +
+    (a.shot - 60) * 0.001 +
+    urge * 0.25;
+  if (shot && roll(g, 31, b.i) < value * 0.066 * (pressed ? 1.15 : 1)) {
+    const error =
+      (roll(g, 32, b.i) - 0.5) *
+      (5.3 + (96 - a.shot) * 0.05 + range * 0.023 + Number(pressed) * 1.1);
+    const speed = 78 + a.shot * 0.42;
+    launch(
+      g,
+      b,
+      net.x,
+      error,
+      speed,
+      "shot",
+      Math.min(15, 2 + (16 * range) / speed + roll(g, 72) * 5),
+    );
+    g.shotBy = b.i;
+    g.shotQuality = clamp(
+      0.019 +
+        0.084 * (1 - range / 65) +
+        (a.shot - 70) * 0.0014 +
+        (b.confidence - 0.5) * 0.06 +
+        (g.tick - g.lastPass < 10 ? 0.031 : 0),
+      0.022,
+      0.41,
+    );
+    emit(
+      g,
+      "shot",
+      name(g, b.i) + (range < 28 ? " snaps it from the slot" : " fires from distance"),
+      b.i,
+    );
+    return;
+  }
+  if (
+    g.held < 3 ||
+    (g.held < 24 && roll(g, 33, b.i) > (pressed ? 0.18 : 0.036) + a.creativity * 0.0007)
+  )
+    return;
+  let target: Brain | undefined,
+    best = -Infinity;
+  for (const i of g.active[s]) {
+    const q = g.players[i],
+      r = dist(q, b);
+    if (
+      q.replacement !== undefined ||
+      i === b.i ||
+      q.slot >= 18 ||
+      r < 9 ||
+      r > 92 ||
+      (u <= 25 && q.x * d > 25)
+    )
+      continue;
+    const ahead = (q.x - b.x) * d;
+    const space = lane(b, q, foes);
+    const v =
+      space * 0.85 +
+      ahead * (c.breakout === "Stretch" ? 0.55 : 0.23) +
+      roll(g, 34, i) * 10 -
+      r * 0.1 +
+      (u > 38 && q.intent === "screen" ? 8 : 0) -
+      (g.touches[1] === i ? 7 : 0);
+    if (v > best) {
+      target = q;
+      best = v;
+    }
+  }
+  if (
+    u < 30 &&
+    (c.breakout === "Chip" ||
+      (pressed && best < 4) ||
+      (g.strength[s] < g.strength[other] && u < -25)) &&
+    roll(g, 64) < 0.52
+  ) {
+    launch(g, b, d * 98, (b.y >= 0 ? 1 : -1) * 27, 82, "dump", roll(g, 39) < 0.035 ? 34 : 12);
+    if (u < 0 && g.strength[s] >= g.strength[other]) g.icing = s;
+    emit(g, "dump", name(g, b.i) + " chips it deep", b.i);
+    return;
+  }
+  if (target && (best > 4 || g.held > 15 || u > 83)) {
+    const delay = dist(target, b) / 76,
+      scatter = (100 - a.passing) * 0.12;
+    launch(
+      g,
+      b,
+      target.x + target.vx * delay,
+      target.y + target.vy * delay + (roll(g, 35) - 0.5) * scatter,
+      70 + a.passing * 0.12,
+      "pass",
+      roll(g, 68) < 0.012 ? 19 : 2,
+    );
+    g.intended = target.i;
+    g.lastPass = g.tick;
+    emit(
+      g,
+      "pass",
+      name(g, b.i) + (u > 34 ? " cycles to " : " looks for ") + name(g, target.i),
+      b.i,
+      target.i,
+    );
+  }
+}
+function contact(g: Game, all: Brain[]) {
+  for (let k = 0; k < all.length; k++) {
+    const a = all[k];
+    if (a.slot >= 18) continue;
+    for (let j = k + 1; j < all.length; j++) {
+      const b = all[j];
+      if (b.slot >= 18) continue;
+      const gap = dist(a, b);
+      if (gap < 3.2 && gap > 0.01) {
+        const n = ((3.2 - gap) / gap) * 0.5,
+          dx = (a.x - b.x) * n,
+          dy = (a.y - b.y) * n;
+        a.x += dx;
+        b.x -= dx;
+        a.y += dy;
+        b.y -= dy;
+        a.vx *= 0.82;
+        b.vx *= 0.82;
+        a.vy *= 0.82;
+        b.vy *= 0.82;
+      }
+      if (a.side === b.side || gap > 5.4) continue;
+      const carrier = g.puck.owner === a.i ? a : g.puck.owner === b.i ? b : null;
+      if (!carrier) continue;
+      const q = carrier === a ? b : a,
+        v = info(g, q.i);
+      if (g.held < 2 || roll(g, 45, q.i) > 0.071 + v.defense * 0.00075 + v.aggression * 0.0005)
+        continue;
+      if (!g.delayed && roll(g, 46, q.i) < 0.008 + (96 - v.discipline) * 0.00032) {
+        const r = roll(g, 48, q.i),
+          reason =
+            r < 0.24
+              ? "Hooking"
+              : r < 0.42
+                ? "Interference"
+                : r < 0.8
+                  ? "Tripping"
+                  : "High sticking";
+        if (
+          carrier.x * dir(g, carrier.side) > 58 &&
+          Math.abs(carrier.y) < 9 &&
+          q.x * dir(g, q.side) > carrier.x * dir(g, q.side)
+        ) {
+          penaltyShot(g, carrier.i);
+          return;
+        }
+        if (r > 0.96) {
+          const offset = g.penalties.length > 0 || g.period >= 4;
+          assess(g, q.i, "Minor", "Roughing", offset);
+          assess(g, carrier.i, "Minor", "Roughing", offset);
+          whistle(g, "Coincidental minors", zone(g, q.side));
+          return;
+        }
+        const kind: Penalty["kind"] =
+          r > 0.94 ? "Misconduct" : r > 0.92 ? "Major" : r > 0.85 ? "Double" : "Minor";
+        g.delayed = {
+          i: q.i,
+          side: q.side,
+          reason,
+          kind,
+          remaining: 0,
+          queued: false,
+          offset: false,
+        };
+        emit(g, "delayed", "Arm up · " + reason + " against " + name(g, q.i), q.i);
+        continue;
+      }
+      if (g.delayed?.side === q.side) {
+        gain(g, q.i);
+        return;
+      }
+      if (gap < 3.3 && roll(g, 47, q.i) < 0.14 + v.aggression * 0.001) {
+        g.stats[q.i].hits++;
+        q.action = "check";
+        emit(g, "hit", name(g, q.i) + " finishes the check", q.i, carrier.i);
+        launch(g, carrier, carrier.x + carrier.vx, carrier.y + carrier.vy, 17, "loose");
+        return;
+      }
+      gain(g, q.i);
+      return;
+    }
+  }
+}
+export function checkBlue(g: Game, oldX: number) {
+  for (const s of sides) {
+    const d = dir(g, s);
+    if (d * g.puck.x <= 25) {
+      if (g.offside === s) g.offside = -1;
+      continue;
+    }
+    if (oldX * d <= 25 || g.offside === s) {
+      const early = g.active[s].some(
+        (i) => i % 20 < 18 && i !== g.puck.owner && g.players[i].x * d > 26,
+      );
+      if (!early) {
+        if (g.offside === s) g.offside = -1;
+        continue;
+      }
+      if (oldX * d <= 25 && g.last >= 0 && side(g.last) === s) {
+        g.offside = s;
+        if (g.puck.owner >= 0) {
+          whistle(g, "Offside · entered ahead of the puck", {
+            x: d * 20,
+            y: g.puck.y >= 0 ? 22 : -22,
+          });
+          return;
+        }
+        emit(g, "delayed", "Delayed offside · clear the zone", -1, -1, s);
+      }
+    }
+  }
+}
+function atNet(g: Game, sign: number, all: Brain[]) {
+  const p = g.puck,
+    s: Side = dir(g, 0) === sign ? 0 : 1,
+    d = opp(s);
+  if (g.icing === s && Math.abs(p.y) > 3 && g.strength[s] >= g.strength[d]) {
+    const race = (t: Side) =>
+      Math.min(...g.active[t].filter((i) => i % 20 < 18).map((i) => dist(g.players[i], p)));
+    if (race(d) <= race(s) + 3) {
+      whistle(g, "Icing · defending team cannot change", zone(g, s));
+      g.icing = s;
+      return;
+    }
+    g.icing = -1;
+  }
+  if (Math.abs(p.y) > 3.2 || p.z > 4.2) return;
+  if (Math.abs(p.y) > 2.88 || p.z > 3.88) {
+    p.vx *= -0.66;
+    p.vy += 18;
+    g.flight = "loose";
+    emit(g, "post", "Off the iron!", g.last);
+    return;
+  }
+  const shooter = g.shotBy >= 0 ? g.shotBy : g.last;
+  if (shooter < 0 || side(shooter) !== s || (g.flight !== "shot" && g.flight !== "dump")) {
+    p.vx *= -0.58;
+    return;
+  }
+  if (g.offside === s) {
+    whistle(g, "No goal · delayed offside", { x: 20 * sign, y: 22 });
+    return;
+  }
+  const j = g.active[d].find((i) => i % 20 >= 18);
+  const goalie = j === undefined ? undefined : g.players[j];
+  const obstructed =
+    goalie && all.some((b) => b.side === s && dist(b, goalie) < 2.6 && b.i !== shooter);
+  if (obstructed) {
+    whistle(g, "No goal · goaltender interference", { x: 20 * sign, y: -22 });
+    return;
+  }
+  g.shots[s]++;
+  g.stats[shooter].shots++;
+  if (goalie) {
+    const keeper = info(g, goalie.i);
+    g.stats[goalie.i].against++;
+    const screen = goalie.intent === "track screen";
+    const quality =
+      g.flight === "dump"
+        ? 0.007
+        : g.shotQuality +
+          (screen ? 0.032 : 0) +
+          0.007 * Math.abs(goalie.y - p.y) +
+          (70 - keeper.reflexes) * 0.0019 +
+          (1 - goalie.energy) * 0.045;
+    if (roll(g, 55, shooter) > clamp(quality * 0.66, 0.005, 0.85)) {
+      g.stats[goalie.i].saves++;
+      goalie.action = "save";
+      goalie.confidence = clamp(goalie.confidence + 0.01, 0, 1);
+      p.x = sign * 85;
+      p.z = 0.3;
+      p.vz = 4;
+      p.vx = -sign * (15 + roll(g, 56) * 18);
+      p.vy = (roll(g, 57) - 0.5) * 40;
+      emit(
+        g,
+        "save",
+        name(g, goalie.i) + (screen ? " finds it through traffic" : " turns it aside"),
+        goalie.i,
+        shooter,
+      );
+      g.shotBy = -1;
+      g.flight = "rebound";
+      g.loose = 0;
+      if (roll(g, 58) < 0.37) whistle(g, "Covered by " + name(g, goalie.i), zone(g, d));
+      return;
+    }
+    goalie.confidence *= 0.78;
+  }
+  score(g, shooter);
+}
+function flight(g: Game, all: Brain[]) {
+  const p = g.puck;
+  g.loose++;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 9)),
+    dt = 0.2 / steps;
+  for (let k = 0; k < steps; k++) {
+    const old = p.x;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.z += p.vz * dt;
+    p.vz -= 32 * dt;
+    if (p.z <= 0) {
+      p.z = 0;
+      p.vz = Math.abs(p.vz) * 0.23;
+    }
+    checkBlue(g, old);
+    if (g.phase !== "play") return;
+    if (Math.abs(old) < 89.125 && Math.abs(p.x) >= 89.125) {
+      atNet(g, Math.sign(p.x), all);
+      if (g.phase !== "play" || g.flight === "rebound") return;
+    }
+    if (
+      Math.abs(p.x) > 89 &&
+      Math.abs(p.x) < 94 &&
+      Math.abs(p.y) < 3.2 &&
+      p.z < 4 &&
+      Math.abs(old) >= 89.125
+    ) {
+      p.y = Math.sign(p.y || 1) * 3.3;
+      p.vy *= -0.45;
+    }
+    const x = p.x,
+      y = p.y;
+    restrict(p, 0.13);
+    if (x !== p.x || y !== p.y) {
+      if (p.z > 9) {
+        if (g.last >= 0 && x * dir(g, side(g.last)) < -25 && g.flight === "dump")
+          assess(g, g.last, "Minor", "Delay of game");
+        whistle(g, "Puck over the glass", zone(g, side(g.last), x * dir(g, side(g.last)) > 25));
+        return;
+      }
+      const dx = x - p.x,
+        dy = y - p.y,
+        kick = (1.77 * (p.vx * dx + p.vy * dy)) / (dx * dx + dy * dy);
+      p.vx -= dx * kick;
+      p.vy -= dy * kick;
+      if (g.flight === "shot") {
+        g.shotBy = -1;
+        g.flight = "loose";
+      }
+      emit(g, "boards", "Around the boards", g.last);
+    }
+    let candidate = -1,
+      top = -1;
+    for (const q of all) {
+      if (q.slot >= 18 || (q.i === g.last && g.loose < 3) || p.z > 5.7) continue;
+      const gap = dist(p, q);
+      if (g.flight === "shot") {
+        if (gap > 2.2 || g.loose > 5 || p.z > 4 || roll(g, 90 + k, q.i) > 0.12) continue;
+        if (side(g.shotBy) !== q.side) {
+          g.stats[q.i].blocks++;
+          emit(g, "block", name(g, q.i) + " blocks the shot", q.i, g.shotBy);
+          g.flight = "loose";
+          g.shotBy = -1;
+          p.vx *= -0.18;
+          p.vy *= 0.5;
+          p.vz = 1;
+          return;
+        }
+        if (Math.abs(q.x) > 62 && q.i !== g.shotBy) {
+          emit(g, "tip", name(g, q.i) + " gets a touch", q.i, g.shotBy);
+          g.shotBy = g.last = q.i;
+          p.vy += roll(g, 92) * 9 - 4;
+          g.shotQuality += 0.09;
+        }
+        continue;
+      }
+      if (gap > 4.4) continue;
+      const v =
+        (g.intended === q.i ? 1 : 0) +
+        roll(g, 110 + k, q.i) +
+        info(g, q.i).awareness * 0.01 -
+        gap * 0.17;
+      if (v > top) {
+        candidate = q.i;
+        top = v;
+      }
+    }
+    if (candidate >= 0) {
+      gain(g, candidate);
+      return;
+    }
+  }
+  p.vx *= 0.984;
+  p.vy *= 0.984;
+  if (g.loose > 90)
+    whistle(g, "Puck tied up along the boards", {
+      x: Math.sign(p.x) * (Math.abs(p.x) > 25 ? 69 : 20),
+      y: Math.sign(p.y) * 22,
+    });
+}
+export function play(g: Game) {
+  const p = g.puck,
+    all = g.active.flat().map((i) => g.players[i]);
+  if (p.owner < 0) {
+    flight(g, all);
+    return;
+  }
+  const b = g.players[p.owner],
+    old = p.x;
+  g.held++;
+  p.x = b.x + dir(g, b.side) * 1.35;
+  p.y = b.y + (info(g, b.i).hand === "L" ? -1 : 1) * 1.4 * dir(g, b.side);
+  restrict(p, 0.2);
+  p.vx = b.vx;
+  p.vy = b.vy;
+  checkBlue(g, old);
+  if (g.phase !== "play") return;
+  contact(g, all);
+  if (g.phase === "play" && p.owner === b.i) choose(g, b);
+}
