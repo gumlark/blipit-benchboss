@@ -324,6 +324,7 @@ function playable(g: Game) {
     g.seedVersion !== 1 ||
     g.rules?.version !== 1 ||
     typeof g.rules.playoff !== "boolean" ||
+    (g.rules.reliefTiebreak !== undefined && typeof g.rules.reliefTiebreak !== "boolean") ||
     !positive(g.rules.periodSeconds) ||
     !positive(g.rules.otSeconds) ||
     !teamsOK(g.teams, 2) ||

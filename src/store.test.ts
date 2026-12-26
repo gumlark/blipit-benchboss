@@ -203,6 +203,7 @@ it("keeps valid records available and unreadable records untouched, including af
 
 const damaged: [string, (g: Game) => void][] = [
   ["future rules", (g) => Object.assign(g.rules, { version: 2 })],
+  ["unknown relief behavior", (g) => Object.assign(g.rules, { reliefTiebreak: "true" })],
   ["unknown phase", (g) => Object.assign(g, { phase: "office" })],
   [
     "invalid prompt",
