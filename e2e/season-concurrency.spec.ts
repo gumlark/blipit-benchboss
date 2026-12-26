@@ -5,6 +5,55 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name, 
 const fixture = (page: Page, i: number) => page.locator(".season-fixture").nth(i);
 const initial = "December Cup";
 
+test("two new leagues cannot enroll the same active clubs from stale setup screens @accessibility", async ({
+  page,
+}) => {
+  // Generate a full field through setup. Abandoning releases its clubs but
+  // keeps them in the library so both forms can hand-pick the same rosters.
+  await page.goto("/leagues/new");
+  await button(page, "Next").click();
+  await page.getByLabel("Master seed", { exact: true }).fill("eligible");
+  await button(page, "Next").click();
+  await page.getByLabel("League name").fill("Practice Cup");
+  await button(page, "Create League").click();
+  await expect(heading(page, "Practice Cup")).toBeVisible();
+  await page.goto("/leagues");
+  await button(page, "Abandon season").click();
+  await button(page, "Abandon permanently").press("Enter");
+  await expect(heading(page, "Who takes the Cup?")).toBeVisible();
+
+  const tabs = [page, await page.context().newPage()];
+  const names = ["Northern Cup", "Southern Cup"];
+  await Promise.all(
+    tabs.map(async (tab, i) => {
+      await tab.goto("/leagues/new");
+      await button(tab, "Next").click();
+      await button(tab, "Hand-pick").click();
+      const choices = tab.locator(".season-club");
+      for (let j = 0; j < 8; j++) await choices.nth(j).click();
+      await button(tab, "Next").click();
+      await tab.getByLabel("League name").fill(names[i]);
+    }),
+  );
+  await Promise.all(tabs.map((tab) => button(tab, "Create League").press("Enter")));
+  await Promise.all(
+    tabs.map((tab, i) => expect(heading(tab, names[i]).or(tab.getByRole("alert"))).toBeVisible()),
+  );
+  const win = (await heading(page, names[0]).isVisible()) ? 0 : 1;
+  const blocked = tabs[1 - win];
+  await expect(blocked.getByRole("alert")).toContainText(
+    "already plays in " + names[win] + ". Reload to see the saved season.",
+  );
+  await expect(blocked.getByLabel("League name")).toHaveValue(names[1 - win]);
+  await expect(button(blocked, "Create League")).toBeEnabled();
+  for (const tab of tabs) {
+    await tab.goto("/leagues");
+    await expect(heading(tab, names[win])).toBeVisible();
+    await expect(heading(tab, names[1 - win])).toHaveCount(0);
+    await expect(button(tab, "Abandon season")).toHaveCount(1);
+  }
+});
+
 async function openInTwoTabs(page: Page) {
   await page.goto("/leagues/new");
   await button(page, "Next").click();
