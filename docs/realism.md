@@ -8,13 +8,13 @@ Use Node 24 from the repository root after the immutable workspace install. Choo
 node --import tsx scripts/realism.ts 1000 60 ../ice-realism.json
 ```
 
-The first number counts club pairs and the second counts matched seeds per experiment. Three child processes split the work by seed. Each independently generates two clubs with `makeLeague("clubs-" + pair, 2, "Mix", 80)`. Pair numbers run from 0 through 999. The first game uses club 0 away, club 1 home. The second swaps venues. Both use game seed `"realism-" + pair`. In raw output, flip 1 means swapped. Every game runs the public step loop from opening draw through final. No forced scores, league fixtures, injected incidents or overrides occur in the distribution sample.
+The first number counts club pairs and the second counts matched seeds per experiment. Three child processes split the work by seed. Each independently generates two clubs with `makeLeague("clubs-" + pair, 2, "Mix", 80)`. Pair numbers run from 0 through 999 in the first command. The first game uses club 0 away, club 1 home. The second swaps venues. Both use game seed `"realism-" + pair`. In raw output, flip 1 means swapped. Every game runs the public step loop from opening draw through final. No forced scores, league fixtures, injected incidents or overrides occur in the distribution sample.
 
-The audit checks for a stall, invalid puck coordinates or bench possession on active ticks. Every fifth tick it checks manpower, side, eligibility, duplicate players and finite skater state. At the final it reconciles player shots, shots faced, saves, goals, empty nets and the single shootout point. It checks for goalie control outside the trapezoid behind the goal line, across center, or lasting more than four ticks. It requires one final and a winner. It exits unsuccessfully on a failed invariant or a mismatch among worker source fingerprints. These fingerprints identify the source used at worker startup. They include league files, so formatting or unrelated league edits can change them. Elapsed time is diagnostic and varies by machine.
+The audit checks for a stall, invalid puck coordinates or bench possession on active ticks. Every fifth tick it checks manpower, side, eligibility, duplicate players and finite skater state. At the final it reconciles player shots, shots faced, saves, goals, empty nets and the single shootout point. It checks for goalie control outside the trapezoid behind the goal line, across center, or lasting more than four ticks. At each save contact it verifies reach, reported equipment and the catching side. Loose rebounds must begin at impact and travel away from goal. It requires one final and a winner. It exits unsuccessfully on a failed invariant or a mismatch among worker source fingerprints. These fingerprints identify the source used at worker startup. They include league files, so formatting or unrelated league edits can change them. Elapsed time is diagnostic and varies by machine.
 
 ## What changed during development
 
-Eight sweeps used the same 1,000 regular season pairs. The first added 288 matched experiments and each subsequent sweep added 720. These are 21,328 full simulations across eight engine revisions, with 2,000 games per distribution. The reused seeds are deliberate and the revisions should not be pooled as independent observations.
+Ten sweeps used the same 1,000 regular season pairs. The first added 288 matched experiments and each subsequent sweep added 720. These are 26,768 full simulations across ten engine revisions, with 2,000 games per distribution. The reused seeds are deliberate and the revisions should not be pooled as independent observations.
 
 | Per game                                  | Original sweep 470cd20e | Puck revision 2a8585c8 | Third sweep 8ca7e411 | Fourth sweep 299d2df2 | Fifth sweep d8d82abc |
 | ----------------------------------------- | ----------------------: | ---------------------: | -------------------: | --------------------: | -------------------: |
@@ -51,61 +51,117 @@ Three games in sweep seven had shifts over four minutes. In pair 881, flip 1, sk
 
 Between the seventh and eighth sweeps, the average longest shift fell from 127.35 to 123.49 seconds. Games with a shift over 150 seconds fell from 228 to 132. Games over 180 seconds fell from 43 to 23 and games over 240 seconds fell from three to zero. Total shift starts increased by 1.28 per game.
 
-## Sweep 8 (154b66d1)
+Sweep eight (`154b66d1`) had 5.72 goals and 58.49 shots per game with a .9057 pooled save fraction. The three shifts above 210 seconds occurred during overlapping penalties (pairs 744 and 505, flip 0) and successive protected icing draws after turnovers (pair 907, flip 0).
 
-The 2,000 games and 720 matched experiments finished in 344.8 seconds in three workers on the development machine. There were 0 invariant failures. Quantiles use the observation at the lower integer index of the sorted values.
+### Shot trajectory and goalie reach
 
-| Metric per game                  |   Mean | Minimum |    5th | Median |   95th | Maximum |
-| -------------------------------- | -----: | ------: | -----: | -----: | -----: | ------: |
-| On-ice goals                     |   5.72 |       0 |      2 |      5 |     10 |      15 |
-| Shots on goal                    |  58.49 |      30 |     46 |     58 |     72 |      83 |
-| Shot releases                    |  112.5 |      74 |     96 |    112 |    129 |     150 |
-| Mean shot distance in feet       |  17.79 |   14.33 |  15.93 |  17.72 |  19.92 |   21.75 |
-| Blocks                           |  28.38 |      12 |     20 |     28 |     38 |      52 |
-| Passes                           | 977.11 |     862 |    917 |    975 |   1050 |    1119 |
-| Cross-team pickups               | 360.24 |     278 |    318 |    358 |    411 |     472 |
-| Rapid pickups                    |   8.16 |       0 |      3 |      8 |     14 |      21 |
-| Hits                             |  43.87 |      21 |     32 |     44 |     56 |      74 |
-| Penalty events                   |  10.45 |       0 |      5 |     10 |     17 |      24 |
-| Fight stoppages                  |   0.29 |       0 |      0 |      0 |      1 |       4 |
-| Offside whistles                 |  10.22 |       1 |      5 |     10 |     16 |      25 |
-| Icing whistles                   |   9.09 |       0 |      4 |      9 |     15 |      21 |
-| Faceoffs                         |  63.98 |      39 |     51 |     64 |     77 |      97 |
-| Skater shift starts              | 805.95 |     735 |    772 |    804 |    847 |     901 |
-| Average shift in seconds         |  43.69 |   39.57 |  41.76 |  43.71 |  45.57 |   47.51 |
-| Longest shift in seconds         | 123.49 |      91 |  102.2 |  120.6 |  154.2 |   231.8 |
-| Longest loose puck in seconds    |  13.47 |     7.6 |     10 |     13 |     18 |      18 |
-| Peak puck speed in ft/s          | 115.59 |  111.46 | 113.57 | 115.41 | 118.07 |  131.26 |
-| Goalie controls                  |  24.01 |       8 |     16 |     24 |     33 |      42 |
-| Goalie controls behind the net   |   4.32 |       0 |      1 |      4 |      8 |      14 |
-| Goalie passes                    |  19.06 |       4 |     12 |     19 |     27 |      34 |
-| Goalie passes to intended skater |  13.69 |       3 |      8 |     13 |     20 |      28 |
-| Goalie rims                      |   4.95 |       0 |      1 |      5 |      9 |      14 |
-| Rebounds                         |  24.24 |      10 |     16 |     24 |     33 |      44 |
-| Covered puck whistles            |  22.35 |       7 |     14 |     22 |     31 |      44 |
+An 80-game control (pairs 0–39, both venues) before revision nine yielded 4,158 regular save contacts. Median impact height was 0.44 feet. Of those saves, 55.7% were within six inches of the ice and 85.6% were below 18 inches. The 5th and 95th percentiles of release speed were 69.4 and 78.2 mph. Save logic read lateral direction at the line, even when the incoming puck crossed the goalie's body between contact and the line. The recorded side was wrong on 1,598 saves. Pair 32, flip 0, tick 17516 showed a supposed catch 7.31 feet to the side. Forwards also tipped the same shot repeatedly across consecutive substeps. Six hundred redirected shots generated 1,264 tips.
 
-- Home teams won 49.85% of games, with a two-standard-error band of ±2.0 percentage points computed across the 1,000 pair averages. Mean shots were 29.06 away and 29.43 at home. A small venue effect could fit this sample.
-- 16.20% went to overtime and 10.00% reached a shootout. 6 games were goalless through overtime and 717 finished one goal apart. The pooled goalie save fraction was 0.9057, excluding empty nets. Mean power play goals were 1.01 and shorthanded goals 0.36.
-- Of 360.24 possession changes, 211.93 were credited takeaways including 169.91 interceptions. The balance were uncredited recoveries. 71.1% of passes reached the intended skater. The puck was free in 16.9% of in-play ticks on average, including time in flight.
-- Goalies reached their intended receiver on 71.9% of their passes, and were credited with 45 shots and 0 goals across all 2,000 games. A control starts when the goalie takes possession. It counts a save set down for a pass and excludes a freeze or a loose rebound.
+A controlled rerun of the same pairs changed flight and goalie response first. Shooters chose low, middle and high targets with a flight-time dependent release. Longer attempts carried extra speed. A deflection changed the lateral and vertical velocities once. The shot was evaluated at the crossing plane and the goalie tested against the incoming segment. Reach used actual height, reflexes, trajectory and distance. A beaten goalie could no longer receive credit for a catch outside that reach. Body, stick, pads, catching glove and blocker used the same cutoffs and handedness as the 3D pose.
+
+- The 4,609 save contacts in this rerun had median height 1.04 feet. 28.0% were at most six inches high and 64.9% at most 18 inches high. Maximum lateral offset was 3.40 feet. The 5th and 95th release speed percentiles were 49.5 and 76.3 mph. All 607 tipped shots had one tip.
+- The trace agreed with the incoming catching side on every glove and blocker contact. Of 947 glove saves 212 rebounded (22.4%). Of 1,043 blocker saves 643 rebounded (61.6%). Rebound lift ranged from −6.96 to +6.00 ft/s, following a previous fixed 4 ft/s.
+- Goals per game in this small trial changed from 5.58 to 5.39 and shots from 57.66 to 63.15. The full sweep below includes a second set of changes to defending and shooter decisions.
+
+### Rushes and defensive recovery
+
+The transition check looked for a carrier skating forward at over 16 ft/s, between 32 and 62 feet beyond center, within 20 feet of the middle. It required an opposing goalie and no opposing skater within 25 feet of the middle who was ahead of or less than five feet behind the carrier. An episode ended on loss of possession or the next shot, pass, whistle, hit, takeaway or dump. This flags opportunities including odd-man rushes. The definition does not require an isolated shooter.
+
+In the 80 games after the goalie revision this yielded 4,350 episodes (54.4 per game). The carrier passed on 3,592 and shot on 681. A weak-side defender stays deeper while a partner supports the puck. Defenders pivot earlier on an advancing rush and recover inside when beaten. In this trial, a carrier with at least six feet of separation chose between a wrist shot and a forehand fake followed by a cut, with skating, creativity, risk and energy influencing the decision. A recovering defender can cancel the move.
+
+A 40-game check (pairs 0–19 with both venues) then found 196 episodes, averaging 4.9 per game. Of those, 135 ended with shots and 56 with passes. There were 67 dedicated breakaway releases and 62 deke releases, including 14 goals of each kind. The different observation and decision cutoffs mean these totals need not coincide. Both changes were applied together, so the test does not isolate the contribution of each.
+
+### Decision order and venue bias
+
+The ninth sweep (`212f4e10`) reached 6.25 goals and 61.70 shots per game. Its 110,718 contacts yielded 25.7% rebounds from the glove and 62.7% from the blocker. The invariants passed, but home clubs won only 46.55% of games, below 50% by more than two standard errors of the paired venue averages. Across the 1,000 pairs the away club averaged 31.29 shots and 3.32 scoreboard goals versus 30.41 and 2.99 at home.
+
+- In the 15–3 outlier (pair 99, flip 0) the away club led 51–24 in shots on goal and 12–2 in breakaway releases. Four goals followed these rushes. Two goalie goals in the sweep came on short-handed clearances, pairs 679 and 989, flip 1.
+- Nineteen games had a shift over 180 seconds. No shift exceeded 240 seconds. The four shifts over 210 seconds all involved killing penalties. In pair 398, flip 0, skater 3 reached 220.8 seconds after the penalty expired. In pair 978, flip 0, skater 23 had a change recalled after the penalty and then had a protected icing draw. Pair 68, flip 0, skater 35 spent most of a long shift killing a penalty. Pair 11, flip 1, skater 15 covered overlapping penalties and made multiple attempts to leave.
+- In the 60 paired interventions, increased shooting skill raised shots on target. Greater reflexes raised save fraction. Fresh skaters covered more ice and spent more time with the puck. Attacking tactics raised pinches and team shots. Changes in individual goals, hits, penalty minutes, pass attempts and team goals fell below two paired standard errors.
+
+The initial order test used pairs 0–129 with both venues. The control reproduced the original score in all 260 games. Each variant kept player parameters and world seed fixed. Reversing iteration in the skating loop reversed the excess of breakaways. The first team's pursuers had moved before the second team's carriers read the gap. Each team now decides from the same positions before movement. The sensitivity test used a six-foot cutoff throughout.
+
+| Read order               | Away breakaway releases | Home breakaway releases | Away rush goals | Home rush goals | Away tips | Home tips |
+| ------------------------ | ----------------------: | ----------------------: | --------------: | --------------: | --------: | --------: |
+| Away skates first        |                     512 |                     265 |             118 |              64 |     1,113 |       823 |
+| Home skates first        |                     250 |                     543 |              58 |             113 |     1,069 |       843 |
+| Decide first, then skate |                     591 |                     570 |             107 |             113 |     1,120 |       855 |
+
+A second effect remained on deflections because all away sticks used to be checked before any home sticks. The simulation now tests bodies in the direction of flight. To retain about three projected breakaway releases per game after synchronizing the read, a second trial compared seven, eight and nine feet of separation over pairs 0–59 with both venues. Their rates were 3.36, 2.84 and 2.28 releases per game. The selected eight-foot threshold gave 176 away and 165 home breakaway releases, with 417 away and 446 home tips. The frequency target preserves the previous overall pacing. No published pro tracking threshold was fitted.
+
+## Sweep 10 (f38f053d)
+
+The 2,000 games and 720 matched experiments finished in 479.6 seconds in three workers on the development machine. There were 0 invariant failures. Quantiles use the observation at the lower integer index of the sorted values.
+
+| Metric per game                  |   Mean | Minimum |   5th | Median |   95th | Maximum |
+| -------------------------------- | -----: | ------: | ----: | -----: | -----: | ------: |
+| On-ice goals                     |   6.09 |       0 |     3 |      6 |     11 |      18 |
+| Shots on goal                    |  62.07 |      38 |    50 |     62 |     76 |      88 |
+| Shot releases                    | 112.75 |      82 |    96 |    112 |    130 |     146 |
+| Mean shot distance in feet       |  16.94 |   13.89 | 15.26 |  16.93 |  18.73 |   20.68 |
+| Blocks                           |  29.12 |      12 |    21 |     29 |     38 |      51 |
+| Passes                           | 979.95 |     873 |   925 |    977 |   1042 |    1138 |
+| Cross-team pickups               | 347.79 |     279 |   307 |    346 |    395 |     455 |
+| Rapid pickups                    |   7.47 |       0 |     3 |      7 |     13 |      25 |
+| Hits                             |  46.09 |      23 |    34 |     46 |     59 |      72 |
+| Penalty events                   |   10.6 |       0 |     5 |     10 |     17 |      24 |
+| Fight stoppages                  |   0.33 |       0 |     0 |      0 |      1 |       4 |
+| Offside whistles                 |  12.95 |       2 |     7 |     13 |     20 |      27 |
+| Icing whistles                   |   3.81 |       0 |     1 |      4 |      7 |      11 |
+| Faceoffs                         |  64.66 |      41 |    51 |     64 |     79 |      91 |
+| Skater shift starts              | 811.57 |     737 |   777 |    810 |    855 |     899 |
+| Average shift in seconds         |  43.33 |   38.86 | 41.31 |  43.36 |  45.27 |   47.68 |
+| Longest shift in seconds         | 120.95 |    86.2 |  99.6 |  118.4 |  150.4 |   210.6 |
+| Longest loose puck in seconds    |  12.85 |       7 |   9.2 |   12.8 |     18 |      18 |
+| Peak puck speed in ft/s          | 122.58 |  102.37 | 115.4 | 122.74 | 129.15 |  134.85 |
+| Goalie controls                  |  19.29 |       7 |    12 |     19 |     27 |      39 |
+| Goalie controls behind the net   |   2.17 |       0 |     0 |      2 |      5 |       8 |
+| Goalie passes                    |  15.85 |       5 |     9 |     16 |     23 |      32 |
+| Goalie passes to intended skater |  11.79 |       1 |     6 |     12 |     18 |      25 |
+| Goalie rims                      |   3.44 |       0 |     1 |      3 |      7 |      13 |
+| Rebounds                         |  25.79 |       8 |    17 |     26 |     35 |      47 |
+| Covered puck whistles            |  24.89 |      10 |    17 |     25 |     34 |      44 |
+| Tips                             |   7.56 |       1 |     3 |      7 |     12 |      19 |
+| Breakaway dekes with release     |    1.3 |       0 |     0 |      1 |      4 |       8 |
+| Breakaway wrist shots            |   1.52 |       0 |     0 |      1 |      4 |       8 |
+| Breakaway goals                  |   0.57 |       0 |     0 |      0 |      2 |       4 |
+
+- Home teams won 50.45% of games, with a two-standard-error band of ±2.0 percentage points computed across the 1,000 pair averages. Mean shots were 31.16 away and 30.91 at home. The home win estimate was within two paired standard errors of 50%.
+- 15.80% went to overtime and 6.60% reached a shootout. 3 games were goalless through overtime and 658 finished one goal apart. The pooled goalie save fraction was 0.9056, excluding empty nets. Mean power play goals were 1.10 and shorthanded goals 0.44.
+- Of 347.79 possession changes, 206.41 were credited takeaways including 159.85 interceptions. The balance were uncredited recoveries. 73.0% of passes reached the intended skater. The puck was free in 15.1% of in-play ticks on average, including time in flight.
+- Away clubs had 2,763 breakaway releases and 535 goals off them. The home totals were 2,885 and 607. Tips numbered 7,608 away and 7,504 at home. These counts include both directions of attack.
+- Goalies reached their intended receiver on 74.4% of their passes, and were credited with 34 shots and 0 goals across all 2,000 games. A control starts when the goalie takes possession. It counts a save set down for a pass and excludes a freeze or a loose rebound.
+
+### Shot and save samples
+
+The 225,506 measured live attempts averaged 59.7 mph and reached 91.9 mph. The 111,746 save contacts averaged 1.19 feet above the ice and 1.06 feet to the side. The largest lateral offset was 3.63 feet. 27.3% arrived at or below six inches, 66.2% at or below 18 inches, and 7.6% above 30 inches. Live rebounds averaged 28.14 ft/s with a mean vertical component of 1.44 ft/s. Penalty shots and shootouts use a separate approach sequence.
+
+| Contact |  Saves | Rebounds | Rebound fraction |
+| ------- | -----: | -------: | ---------------: |
+| Stick   | 10,226 |    5,135 |            50.2% |
+| Pad     | 44,664 |   22,701 |            50.8% |
+| Chest   |  7,877 |    2,207 |            28.0% |
+| Glove   | 24,626 |    6,390 |            25.9% |
+| Blocker | 24,353 |   15,152 |            62.2% |
+
+The defense held a gap on 8.4% of sampled skater decisions and attempted to recover inside on 1.1%. Of 5,648 attempts labeled as a breakaway deke or wrist shot, 4,625 were followed by a shot on goal and 1,142 scored. Tip and change events can intervene.
 
 ### Position and decision samples
 
-The sweep observed every fifth tick during play, for 70,387,216 active skater samples. Position and decision checks use different measurements.
+The sweep observed every fifth tick during play, for 70,293,285 active skater samples. Position and decision checks use different measurements.
 
-- On 1.74% of team samples, two or more skaters intended to pressure or retrieve. On 1.79% at least three were physically within eight feet of the puck. Creating space occupied 16.7% of individual skater samples.
-- When opponents controlled the puck inside the defending blue line against a short-handed team, 97.8% of samples had two defenders assigned to protect the slot. At any strength against an opposing carrier within 34 feet of the goal line or deeper, 96.9% had a skater within the defensive rectangle, extending 18 feet either side of center and 34 feet ahead of the goal line to the end boards.
-- Goalies were within ten feet of the goal center in 99.99% of defending zone samples, excluding goalie changes. They showed a seal-post intention in 34.09 samples per game and 8.5% of saves were called through traffic. An empty net was present in 39.41 combined team-seconds per game, including delayed penalties.
-- Skaters used a remembered puck position in 7.3% of traces that reported vision. Late even-strength decision traces during the last five minutes of the third averaged 9.1 risk points leading and 86.6 trailing, out of 100.
-- Teams called 154.2 changes per game. An average of 498.2 skater samples per game came within the first second of a shift in the bench-side strip, within 35 feet of center and at least 15 feet toward the bench. A call can change several players. Individual skaters spent 4.03% of sampled time heading for the gate and 0.81% below 32% energy.
-- Skaters averaged a net displacement of 13.1 feet per observed second. 4.9% of intervals moved less than half a foot. 3.61% reversed heading over 120 degrees with speeds above ten feet per second at both ends. These movements merit visual inspection. A quick direction change can be deliberate.
+- On 1.19% of team samples, two or more skaters intended to pressure or retrieve. On 1.51% at least three were physically within eight feet of the puck. Creating space occupied 16.6% of individual skater samples.
+- When opponents controlled the puck inside the defending blue line against a short-handed team, 98.1% of samples had two defenders assigned to protect the slot. At any strength against an opposing carrier within 34 feet of the goal line or deeper, 99.7% had a skater within the defensive rectangle, extending 18 feet either side of center and 34 feet ahead of the goal line to the end boards.
+- Goalies were within ten feet of the goal center in more than 99.99% of defending zone samples, excluding goalie changes. They showed a seal-post intention in 26.43 samples per game and 8.1% of saves were called through traffic. An empty net was present in 39.34 combined team-seconds per game, including delayed penalties.
+- Skaters used a remembered puck position in 7.6% of traces that reported vision. Late even-strength decision traces during the last five minutes of the third averaged 9.0 risk points leading and 86.8 trailing, out of 100.
+- Teams called 154.8 changes per game. An average of 488.5 skater samples per game came within the first second of a shift in the bench-side strip, within 35 feet of center and at least 15 feet toward the bench. A call can change several players. Individual skaters spent 3.99% of sampled time heading for the gate and 0.76% below 32% energy.
+- Skaters averaged a net displacement of 13.2 feet per observed second. 3.1% of intervals moved less than half a foot. 3.77% reversed heading over 120 degrees with speeds above ten feet per second at both ends. These movements merit visual inspection. A quick direction change can be deliberate.
 
 ### Outliers for replay
 
-- The highest scoring game was pair 83, flip 1, score 10–5. Pair 955, flip 0 had 83 shots on goal. Pair 903, flip 0 had 472 changes of possession.
-- The longest skater shift was 231.8 seconds in pair 744, flip 0, global slot 3, tick 8270. This sample records one shift age per second. The actual change can occur several ticks later.
-- All three remaining shifts that exceeded 210 seconds were inspected tick by tick. In pair 744, flip 0, two overlapping penalties reduced the team from five skaters to three. Slot 3 stayed on the penalty kill as the sole forward through the two-player disadvantage. Pair 505, flip 0, slot 15 also killed overlapping penalties and had a protected icing draw. Pair 907, flip 0, slot 17 lost opportunities to change on turnovers, regained the puck and faced two consecutive protected icing draws. Those sequences warrant further tuning if their frequency stays high.
-- On rerun, pair 50, flip 0, produced 0 empty net goals. The sweep maximum was 2 in pair 38, flip 0. Pair 669, flip 0, dropped to 399 possession changes.
+- The highest scoring game was pair 76, flip 1, score 8–10. Each side had 35 shots and the teams combined for six power-play goals. Pair 99, flip 0, previously 15–3, finished 5–3 with five visiting breakaway releases and one at home. Pair 393, flip 1, had 88 shots on goal. Pair 254, flip 1, had 455 changes of possession.
+- The longest sampled skater shift was 210.6 seconds in pair 749, flip 0, global slot 23, tick 7980. 10 games had a sampled shift over three minutes and 0 over four minutes. Skater 23 killed a penalty before a proposed change at tick 7474 was recalled at 7493. A subsequent change at 7668 was also recalled, and the skater began heading for the bench at 7957. The four longest games by shift in sweep nine, pairs 398, 978, 68 and 11, now peaked at 91.2, 159.2, 121.4 and 107.4 seconds in their original venues.
+- On rerun, pair 50, flip 0, produced 0 empty net goals. The sweep maximum was 2 in pair 9, flip 0. Pair 669, flip 0, dropped to 431 possession changes.
 
 ## Matched experiments
 
@@ -115,21 +171,32 @@ The table shows the raw mean difference and two standard errors of the paired di
 
 | Change and measured response                            |    Low |   High | Change | ±2 SE | Positive pairs |
 | ------------------------------------------------------- | -----: | -----: | -----: | ----: | -------------: |
-| Center shot 38 to 95, shots                             |   2.62 |   4.50 |   1.88 |  0.62 |             41 |
-| Center shot 38 to 95, goals                             |   0.22 |   0.65 |   0.43 |  0.21 |             25 |
-| Goalie reflexes 38 to 95, save fraction                 |  0.843 |  0.936 |  0.093 | 0.024 |             51 |
-| Center aggression 38 to 95, hits                        |   1.00 |   1.88 |   0.88 |  0.41 |             34 |
-| Center aggression 38 to 95, penalty minutes             |   0.52 |   1.15 |   0.63 |  0.70 |             16 |
-| Center creativity 38 to 95, pass attempts               |  41.10 |  46.87 |   5.77 |  3.09 |             37 |
-| Initial center energy 0.14 to 1, early distance in feet | 382.17 | 450.50 |  68.33 | 29.36 |             46 |
-| Initial center energy 0.14 to 1, early puck seconds     |   3.97 |   4.85 |   0.88 |  0.94 |             35 |
-| Protect to Attack, pinching skater-seconds              |   3.83 | 464.38 | 460.55 | 21.90 |             60 |
-| Protect to Attack, team shots on goal                   |  29.58 |  35.33 |   5.75 |  1.99 |             43 |
-| Protect to Attack, team scoreboard goals                |   2.70 |   3.22 |   0.52 |  0.53 |             28 |
+| Center shot 38 to 95, shots                             |   3.13 |   5.05 |   1.92 |  0.75 |             41 |
+| Center shot 38 to 95, goals                             |   0.28 |   0.80 |   0.52 |  0.22 |             32 |
+| Goalie reflexes 38 to 95, save fraction                 |  0.840 |  0.930 |  0.090 | 0.019 |             55 |
+| Center aggression 38 to 95, hits                        |   1.15 |   1.55 |   0.40 |  0.45 |             26 |
+| Center aggression 38 to 95, penalty minutes             |   0.85 |   0.93 |   0.08 |  0.82 |             14 |
+| Center creativity 38 to 95, pass attempts               |  43.03 |  45.18 |   2.15 |  2.66 |             31 |
+| Initial center energy 0.14 to 1, early distance in feet | 383.78 | 474.11 |  90.34 | 25.56 |             53 |
+| Initial center energy 0.14 to 1, early puck seconds     |   3.85 |   5.24 |   1.39 |  0.88 |             39 |
+| Protect to Attack, pinching skater-seconds              |   5.27 | 465.83 | 460.57 | 22.03 |             60 |
+| Protect to Attack, team shots on goal                   |  30.90 |  36.35 |   5.45 |  1.92 |             41 |
+| Protect to Attack, team scoreboard goals                |   3.18 |   3.25 |   0.07 |  0.71 |             25 |
 
 Early movement integrates skating speed over the opening 185 ticks, just under 37 seconds including the opening draw. The fatigue condition changes initial energy only, so later recovery can erase part of the effect. Pinching counts the number of active skaters indicating a pinch each sampled second. A player can contribute more than one second to a single pinch.
 
-Higher shooting skill increased attempts on net and goals. Higher reflexes improved the save fraction. More aggressive skaters recorded more hits. Fresh skaters covered more ice. The attacking strategy increased pinching and shots on goal. More creative skaters attempted 5.77 additional passes per game, above two paired standard errors in this sweep. That effect fell just below the same threshold in sweep seven. Differences in penalty minutes, early possession and team goals remain inconclusive.
+The higher shot rating increased shots on goal and scoring. Greater reflexes raised save fraction. A fresh center covered more ice and had more puck time. Attack increased pinching and team shots. These changes exceeded two paired standard errors. Increases in hits, penalty minutes, pass attempts and team goals remained below two paired standard errors. The controlled decisions below separate opportunities from raw game totals.
+
+### Controlled passing and checking decisions
+
+The whole-game comparisons mix a player's decision with how often a suitable opportunity occurs. Two additional tests in `packages/engine/src/brains.test.ts` call the actual live play routine at ticks 100–5099 with the same two clubs from `makeLeague("bounded", 2, "Mix", 80)` and game seed `decision-read`. Each tick begins with a fresh copy of the relevant game state. The two arms use identical ticks and the same draw keys. The skater is away slot 0. The non-tested tendency is 65 in both arms, as are defense, passing, awareness and skating. Discipline is 95. These are controlled situations and are excluded from the full-game counts.
+
+| Opportunity                                                                        | Setting    |              At 38 |              At 95 |
+| ---------------------------------------------------------------------------------- | ---------- | -----------------: | -----------------: |
+| Carrier 10 feet behind center, open teammate 22 feet ahead and 10 feet to the side | Creativity | 161 passes (3.22%) | 368 passes (7.36%) |
+| Opposing carrier 3.25 feet away, just outside the body separation limit            | Aggression |   141 hits (2.82%) |   213 hits (4.26%) |
+
+The decision probabilities changed in these situations. Individual game totals also depend on time on ice, possession and opponent behavior.
 
 ## Normal speed viewing and listening
 
@@ -139,4 +206,4 @@ An independent listener caught opening commentary covering the draw, a shot with
 
 ## Limits
 
-These are measurements of the game. No external hockey tracking dataset was used for this audit. Puck and skater coordinates, logged decisions and event counts are observable proxies. An intent to defend the slot does not guarantee a prevented goal. Visual observations cover sampled sequences only. League fatigue over a season, human coaching and endless playoff overtime are outside the regular season sweep.
+These are measurements of the game. No external hockey tracking dataset was used for this audit. The speed and height distributions, deke success rate and reach limits are simulation measurements without independent calibration to professional event data. Puck and skater coordinates, logged decisions and event counts are observable proxies. An intent to defend the slot does not guarantee a prevented goal. Visual observations cover sampled sequences only. League fatigue over a season, human coaching and endless playoff overtime are outside the regular season sweep.

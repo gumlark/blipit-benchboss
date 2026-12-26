@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeLeague } from "@blipit/league";
 import { start, coach, assess, dist, roll, step, runPenalties } from "./index";
 import { lineUp, drop, decide, skate, units } from "./brains";
+import { play } from "./play";
 
 const [a, b] = makeLeague();
 function situation() {
@@ -19,6 +20,69 @@ function situation() {
 }
 
 describe("individual decisions", () => {
+  it.each(["pass", "hit"] as const)(
+    "varies the %s decision given the same 5,000 opportunities",
+    (event) => {
+      const [away, home] = makeLeague("bounded", 2, "Mix", 80);
+      const read = (rating: number) => {
+        const base = start(away, home, "decision-read");
+        lineUp(base);
+        drop(base);
+        Object.assign(base.teams[0].players[0], {
+          aggression: event === "hit" ? rating : 65,
+          creativity: event === "pass" ? rating : 65,
+          defense: 65,
+          discipline: 95,
+          passing: 65,
+          awareness: 65,
+          skating: 65,
+        });
+        // Keep the other players spread away from the decision. The carrier
+        // sees an open teammate. The checker is just outside body contact.
+        for (const i of base.active.flat()) {
+          const p = base.players[i];
+          if (p.slot < 18)
+            Object.assign(p, {
+              x: p.side ? 45 : -48,
+              y: ((p.slot % 10) - 2) * 9 + (p.slot >= 10 ? 18 : 0),
+            });
+          Object.assign(p, { vx: 0, vy: 0, energy: 1, confidence: 0.5 });
+        }
+        Object.assign(base.players[0], { x: -10, y: 0 });
+        Object.assign(base.players[1], { x: 12, y: 10 });
+        Object.assign(base.players[20], { x: event === "hit" ? -6.75 : 40, y: 0 });
+        base.puck.owner = base.last = event === "hit" ? 20 : 0;
+        base.touches = [base.last];
+        base.held = 5;
+        Object.assign(base.puck, { x: base.players[base.last].x, y: 0 });
+        let count = 0;
+        for (let tick = 100; tick < 5100; tick++) {
+          const g: typeof base = {
+            ...base,
+            tick,
+            puck: { ...base.puck },
+            events: [],
+            players: base.players.map((p) => ({ ...p })),
+            stats: base.stats.map((s) => ({ ...s })),
+            active: structuredClone(base.active),
+            penalties: [],
+            ejected: [],
+            pendingDiscipline: [],
+            strength: [...base.strength],
+            chances: [...base.chances],
+          };
+          play(g);
+          if (g.events.some((e) => e.player === 0 && e.kind === event)) count++;
+        }
+        return count;
+      };
+      const low = read(38),
+        high = read(95);
+      expect(low).toBeGreaterThan(0);
+      expect(high).toBeGreaterThan(low);
+      expect(high).toBeLessThan(5000);
+    },
+  );
   it.each([0, 1] as const)(
     "reads the same gap before either club glides on a mirrored rush (%i)",
     (s) => {
