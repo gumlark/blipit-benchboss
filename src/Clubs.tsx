@@ -1497,7 +1497,13 @@ function Roster({
                 <Plus size={16} /> Add player
               </Form.AddPlayerBtn>
               {!isReady || t.players.length < target ? (
-                <Form.GenerateBtn onClick={fillTeam}>
+                <Form.GenerateBtn
+                  onClick={() => {
+                    cancelDrag();
+                    say("");
+                    fillTeam();
+                  }}
+                >
                   <Sparkles size={16} /> Fill them for me
                 </Form.GenerateBtn>
               ) : null}
@@ -1816,7 +1822,9 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
   const errors = validate(t, teams);
   const issueRef = React.useRef<HTMLDivElement>(null);
   const editorTitle = React.useRef<HTMLHeadingElement>(null);
-  const pendingFocus = React.useRef<string | null>(null);
+  // Start each editor at its heading, including direct and restored drafts.
+  // A selector redirects focus after the corresponding edit or step commits.
+  const pendingFocus = React.useRef<string | null>("");
   const focus = (selector = "") => {
     pendingFocus.current = selector;
   };
@@ -1827,7 +1835,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     const element = selector ? document.querySelector<HTMLElement>(selector) : editorTitle.current;
     element?.focus();
     if (!selector) editorTitle.current?.scrollIntoView({ block: "start" });
-  }, [place]);
+  }, [place, draft]);
   React.useEffect(() => {
     if (!dirty) {
       if (!cached || draft !== base) clearDraft(id);
@@ -1996,6 +2004,10 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       return;
     }
     edit(next, "the new players");
+    focus(".club-open");
+    announce(
+      "Roster filled. " + next.players.length + " players. Undo restores your previous roster.",
+    );
   };
   const generate = () => {
     const generated = freshTeam(teams);
@@ -2015,6 +2027,9 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       return;
     }
     edit(full, "the new team");
+    // The generate button leaves the form. Keep the next action reachable.
+    focus("#club-review");
+    announce(full.players.length + " players are ready. Review them or save your team.");
   };
   function refresh(changes: Change[]) {
     const copy = batch === "all" ? undefined : batch;
@@ -2272,7 +2287,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                 </div>
               )}
               {!!t.players.length && (
-                <button onClick={() => jump(2)}>
+                <button id="club-review" onClick={() => jump(2)}>
                   <Shield size={16} /> Review {t.players.length} players <ChevronRight size={15} />
                 </button>
               )}
