@@ -373,6 +373,7 @@ export function Match({
   const run = (n: number, skip = false) => {
     // A queued shortcut can still hold the previous render's callback.
     if (!canAdvance(g)) return;
+    if (skip) booth.skip();
     let replayGoal = false;
     const eligible = tv && p.replays && !instant && !skip && mode !== "Fast" && !reduced;
     if (!eligible) pendingGoal.current = null;
@@ -416,7 +417,7 @@ export function Match({
     if (g.phase === "final") return;
     booth.unlock();
     if (!g.tick) {
-      booth.configure(p.audio);
+      booth.configure({ ...p.audio, speed: speedMap[mode], fast: mode === "Fast" });
       if (!instant && !eligible(g, p.view, mode)) booth.play(g.events[0], g);
     }
   });
@@ -444,6 +445,7 @@ export function Match({
       ...p.audio,
       amongCrowd: tv && !replay && camera.startsWith("Seat "),
       fast: mode === "Fast",
+      speed: speedMap[mode],
     });
     booth.pause(
       blocked || instant || (replay && !automatic.current) || (beforePuckDrop && tv && !!panel),
