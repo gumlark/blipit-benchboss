@@ -65,6 +65,7 @@ export default defineConfig({
   ],
   build: {
     rollupOptions: {
+      input: { index: "index.html", recover: "recover.html" },
       output: {
         onlyExplicitManualChunks: true,
         manualChunks(id) {

@@ -497,3 +497,10 @@ main.wrap {
     font-size: 0.76rem;
   }
 }
+
+.backup-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}

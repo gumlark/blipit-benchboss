@@ -1,6 +1,14 @@
+import {
+  originalLibrary,
+  scopedKey,
+  selectedLibrary,
+  selectionKey,
+  tabLibrary,
+} from "./librarySelection";
 import { LibraryConflict, exhibitionLimit } from "./synchronizedLibrary";
 import {
   GameThemeProvider,
+  ModalShell,
   EmptyState,
   StatusBanner,
   ExhibitionStyles as Exhibition,
@@ -8,7 +16,6 @@ import {
   TextInput,
   ConfirmWindow,
   GamesInProgress,
-  ModalShell,
   HomeHero,
   Icon,
   LeagueRows,
@@ -350,6 +357,8 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     [error, warn] = React.useState(store.error),
     [settings, show] = React.useState(false),
     [headerOpen, setHeaderOpen] = React.useState(false);
+  const [guidePath, readGuide] = React.useState<string>();
+  const closeGuide = React.useCallback(() => readGuide(undefined), []);
   const [question, ask] = React.useState<{
     title: string;
     detail: string;
@@ -357,12 +366,24 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     accept: () => void;
   }>();
   const [rematch, setRematch] = React.useState<Game>();
-  const [guidePath, readGuide] = React.useState<string>();
-  const closeGuide = React.useCallback(() => readGuide(undefined), []);
+  const [otherLibrary, setOtherLibrary] = React.useState(false);
+  React.useEffect(() => {
+    const check = () => setOtherLibrary(selectedLibrary() !== tabLibrary);
+    const changed = (e: StorageEvent) => {
+      if (e.key === selectionKey || !e.key) check();
+    };
+    check();
+    window.addEventListener("storage", changed);
+    window.addEventListener("pageshow", check);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pageshow", check);
+    };
+  }, []);
   const current = React.useRef<string | null>(null);
   if (current.current === null) {
     try {
-      current.current = sessionStorage.getItem("ice:current") ?? "";
+      current.current = sessionStorage.getItem(scopedKey("ice:current")) ?? "";
     } catch {
       current.current = "";
     }
@@ -386,6 +407,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     if (!writePrefs(next)) warn("Settings will last for this visit only.");
   };
   const go = (to: string, replace = false) => {
+    closeGuide();
     if (to !== "/exhibition/new") setRematch(undefined);
     if (replace) history.replaceState(history.state, "", to);
     else history.pushState({}, "", to);
@@ -394,6 +416,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   };
   React.useEffect(() => {
     const pop = () => {
+      readGuide(undefined);
       ask(undefined);
       route(location.pathname);
     };
@@ -407,7 +430,6 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   const saveSeason = async (s: Season) => {
     const saved = await write("season:" + s.id, s);
     if (!saved) return;
-    closeGuide();
     change({ seasons: [saved, ...store.data.seasons.filter((x) => x.id !== saved.id)] });
     return saved;
   };
@@ -416,7 +438,6 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
       await store.put("slot:" + id);
       change({ slots: store.data.slots.filter((x) => x.game.id !== id) });
     } catch (e) {
-      readGuide(undefined);
       warn(
         e instanceof LibraryConflict
           ? e.message
@@ -494,7 +515,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     } else void save(slot);
     current.current = game.id;
     try {
-      sessionStorage.setItem("ice:current", game.id);
+      sessionStorage.setItem(scopedKey("ice:current"), game.id);
     } catch {
       warn("To resume after reload, open Saves.");
     }
@@ -508,6 +529,12 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     (finished && finished.game.id === id && Boolean(finished.seasonId) === Boolean(leagueGame)
       ? finished
       : undefined);
+  // Keep the match, replay position and current decision mounted. Help
+  // navigation never pushes the live game out of the browser history.
+  const navigate = (to: string) => {
+    if (active && /^\/(help|credits|contact)(\/|$)/.test(to)) readGuide(to);
+    else go(to);
+  };
   const busy = data.seasons.filter((s) => !s.champion).flatMap((s) => s.teams.map((t) => t.id));
   let page: React.ReactNode;
   if (active)
@@ -529,12 +556,6 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
             if (!s) {
               warn("This league is no longer available. Reload to see your saved leagues.");
               return;
-  // Keep the match, replay position and current decision mounted. Help
-  // navigation never pushes the live game out of the browser history.
-  const navigate = (to: string) => {
-    if (active && /^\/(help|credits|contact)(\/|$)/.test(to)) readGuide(to);
-    else go(to);
-  };
             }
             const saved = await saveSeason(finalize(s, b));
             if (!saved) return;
@@ -631,7 +652,12 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   } else if (path === "/saves" || path.startsWith("/game"))
     page = (
       <section className="stack">
-        <h1>Saved games</h1>
+        <div className="row between">
+          <h1>Saved games</h1>
+          <a className="backup-link" href="/recover.html">
+            Back up or restore
+          </a>
+        </div>
         <p className="muted">
           Three exhibition slots on this device. League games save separately.
         </p>
@@ -699,10 +725,16 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
         path={path}
         go={navigate}
         inGame={!!active}
-        settings={<Settings {...{ prefs, update }} />}
+        settings={<Settings {...{ prefs, update }} backups={!active} />}
         onPanelChange={setHeaderOpen}
       />
       <main id="ice-main" tabIndex={-1} className="wrap stack">
+        {otherLibrary && (
+          <StatusBanner variant="warn">
+            Another tab switched libraries. This tab still saves to its previous library. Finish
+            your edits before reopening the game.
+          </StatusBanner>
+        )}
         {error && <StatusBanner variant="warn">{error}</StatusBanner>}
         <React.Suspense fallback={<p>Opening…</p>}>{page}</React.Suspense>
       </main>
@@ -723,6 +755,13 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
           <p>{question.detail}</p>
         </ConfirmWindow>
       )}
+      {active && guidePath && (
+        <ModalShell title="How to Play" className="game-guide" open onClose={closeGuide}>
+          <React.Suspense fallback={<p role="status">Opening help…</p>}>
+            <Guide path={guidePath} go={readGuide} onClose={closeGuide} />
+          </React.Suspense>
+        </ModalShell>
+      )}
       {settings && (
         <Dialog title="Settings" onClose={() => show(false)}>
           <Settings {...{ prefs, update }} />
@@ -739,8 +778,12 @@ function Root() {
   React.useEffect(() => {
     let disposed = false;
     let stop: (() => void) | undefined;
-    void openStore()
+    void openStore(tabLibrary)
       .then(async (s) => {
+        if (s.first && tabLibrary !== originalLibrary) {
+          await s.db.close();
+          throw Error("The selected backup library is missing.");
+        }
         if (s.first) {
           s.data.teams = makeLeague();
           await s.put("teams", s.data.teams);
@@ -755,13 +798,6 @@ function Root() {
     if (import.meta.env.PROD && "serviceWorker" in navigator)
       void navigator.serviceWorker
         .register("/sw.js")
-      {active && guidePath && (
-        <ModalShell title="How to Play" className="game-guide" open onClose={closeGuide}>
-          <React.Suspense fallback={<p role="status">Opening help…</p>}>
-            <Guide path={guidePath} go={readGuide} onClose={closeGuide} />
-          </React.Suspense>
-        </ModalShell>
-      )}
         .then((r) => {
           if (disposed) return;
           void navigator.serviceWorker.ready.then(() => prepareBroadcast());

@@ -32,7 +32,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|data/|voices/|people/|.*\\.(?:ico|json|txt|xml|mp3|svg|jpg|webp|webmanifest|png|js)$).*)",
+      "source": "/((?!recover[.]html$|assets/|data/|voices/|people/|.*\\.(?:ico|json|txt|xml|mp3|svg|jpg|webp|webmanifest|png|js)$).*)",
       "destination": "/index.html"
     }
   ],

@@ -79,10 +79,12 @@ const shortcuts = (view: Prefs["view"]) => [
   ["F", "Enter or exit full screen"],
 ];
 export function Settings({
+  backups,
   prefs: p,
   transport,
   update,
 }: {
+  backups?: boolean;
   prefs: Prefs;
   transport?: React.ReactNode;
   update: (x: Partial<Prefs>) => void;
@@ -176,6 +178,11 @@ export function Settings({
         change={(lighting) => update({ lighting })}
       />
       <Downloads />
+      {backups && (
+        <a className="backup-link" href="/recover.html">
+          Back up or restore
+        </a>
+      )}
       <p role="status">{note}</p>
     </div>
   );

@@ -294,6 +294,9 @@ export function StorageFailure() {
         Allow site storage and check the available space. Your existing records have been left in
         place.
       </StatusBanner>
+      <a className="backup-link" href="/recover.html">
+        Back up or restore
+      </a>
       <a href={emailUrl}>Contact Gumlark</a>
     </main>
   );
@@ -367,6 +370,9 @@ function AppError({ chunk }: { chunk: boolean }) {
         onReload={() => location.reload()}
         onHardReload={refresh}
       />
+      <a className="backup-link" href="/recover.html">
+        Back up or restore
+      </a>
     </main>
   );
 }
