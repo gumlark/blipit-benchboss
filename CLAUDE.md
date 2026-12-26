@@ -1,40 +1,9 @@
-# CLAUDE.md
+# BlipIt Hockey Dynasty developer guide
 
-Guidance for Claude Code working in this repository.
+Start with AGENTS.md and README.md. The public game name is BlipIt Hockey Dynasty. Keep the repository, app ID, on-device keys and Vercel project stable. This is a fictional, self-playing and coachable game.
 
-## What this is
+Use Node 24, the pinned Yarn release, React 19, Vite, TypeScript and Vitest. Follow docs/ci.md for Docker Playwright tests. Run the production build before testing the PWA. Changes to the game clock, rules or decisions should include seeded tests. Keep presentation, browser time and sound outside the engine. Use draw(seed, key) for repeatable decisions.
 
-Blipit Ice is a self-playing hockey game. The league is invented. There is no manager mode. Players and the coach are AI. Do not add NHL clubs, NHL seasons, or real players.
+Keep portable UI, sound and camera lifecycle code in packages/sports-core. Put hockey equipment and pose calculations in packages/scene3d. Keep the asset notices under public/people and preserve the origins described in docs/shared-audit.md. Read docs/audio.md before changing spoken lines or generating the voice pack.
 
-**Stack today:** React 19 · TypeScript · Vite 6 · Vitest · Yarn Berry 4 · Node 22. React Router, the service worker, and Playwright are not in the app yet.
-
-## Commands
-
-```bash
-yarn dev          # http://localhost:5173
-yarn test         # unit tests
-yarn typecheck
-yarn build        # production build
-```
-
-## Where a change goes
-
-| Kind of change | Where |
-| --- | --- |
-| One game, rates, the tape | `packages/engine` — no React |
-| Invented league, dressed lines, points | `packages/league` |
-| Spoken lines | `packages/broadcast` |
-| The page | `src/` |
-| Theme and shared controls | `packages/design` — ice palette, swap by replacing the CSS variables |
-
-Use `draw(seed, key)`. Do not call `Math.random`.
-
-A dressed club is 12 forwards, 6 defensemen, and 2 goalies.
-
-## Agents
-
-Hockey-tuned skills live in `.agents/skills/`. Routing notes are in `.github/agents/`. `AGENTS.md` is the short version of the rules above.
-
-## 3D meshes
-
-`src/rink/assets/` reuses the Legends Rocketbox body (face, arms, hands, jersey, pants, shoes). The bat, glove, and cap are not worn. The stick, helmet, and puck are hockey. The license is `src/rink/assets/LICENSE-rocketbox.txt`.
+Record finished work and gaps in docs/implementation-status.md and docs/legends-parity.md. Only the lead integrates changes and releases the verified Ice revision. Follow AGENTS.md for the full workflow.

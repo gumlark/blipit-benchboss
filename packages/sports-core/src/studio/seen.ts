@@ -1,5 +1,5 @@
 /** Remembers that the intro was shown. False if that can't be stored. */
-export const markIntroSeen = (key:string): boolean => {
+export const markIntroSeen = (key: string): boolean => {
   try {
     localStorage.setItem(key, "1");
     return true;
@@ -13,8 +13,8 @@ export const markIntroSeen = (key:string): boolean => {
  * a page or a reloaded game goes straight there. Where nothing can be stored it would come back
  * every time, so it never plays there.
  */
-export const isIntroDue = (key:string,home:string): boolean => {
-  const checkKey=key+":check";
+export const isIntroDue = (key: string, home: string): boolean => {
+  const checkKey = key + ":check";
   if (window.location.pathname !== home) return false;
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
   try {

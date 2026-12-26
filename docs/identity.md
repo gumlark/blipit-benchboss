@@ -13,4 +13,3 @@ The title image is a clean high-quality render of real in-game play, with the or
 ## Broadcast components
 
 The controls visibility and out-of-view hooks in sports-core derive from packages/broadcast/src/components/useIdleControls.ts and useOutOfSight.ts of the same Legends revision. The shared camera director delegates positions and sport-specific shots to the consumer. See shared-audit.md for the other exports.
-

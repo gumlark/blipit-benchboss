@@ -3,7 +3,7 @@ import * as React from "react";
 import { BIG_CHEW_SECONDS, createBigChew } from "./bigChew";
 import { isIntroDue, markIntroSeen } from "./seen";
 import { createIntroSound } from "./sound";
-const LEAVING_MS=250;
+const LEAVING_MS = 250;
 import { setIntroPlaying } from "./turn";
 
 /** Seconds the finished logo stays up. */
@@ -14,7 +14,14 @@ const GIVE_UP_AFTER_MS = 7_000;
 const SHARPEST = 2;
 
 /** Plays the intro in the dialog. Returns a function that stops it. */
-const play = (dialog: HTMLDialogElement, canvas: HTMLCanvasElement, onOver: () => void, storageKey:string, soundUrl:string,volume:number) => {
+const play = (
+  dialog: HTMLDialogElement,
+  canvas: HTMLCanvasElement,
+  onOver: () => void,
+  storageKey: string,
+  soundUrl: string,
+  volume: number,
+) => {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("no canvas to draw on");
   const draw = createBigChew(context);
@@ -28,7 +35,7 @@ const play = (dialog: HTMLDialogElement, canvas: HTMLCanvasElement, onOver: () =
   fit();
   window.addEventListener("resize", fit);
 
-  const sound = createIntroSound(soundUrl,volume);
+  const sound = createIntroSound(soundUrl, volume);
   let shown = 0;
   let last: number | null = null;
   const step = (now: number) => {
@@ -70,10 +77,16 @@ const play = (dialog: HTMLDialogElement, canvas: HTMLCanvasElement, onOver: () =
 };
 
 /** The studio's intro, on top of the app while that loads as usual underneath. */
-export type IntroProps = { storageKey:string; soundUrl:string; volume:number; home?:string; reduced?:boolean }
-const StudioIntro = ({storageKey, soundUrl,volume,home="/",reduced=false}:IntroProps) => {
+export type IntroProps = {
+  storageKey: string;
+  soundUrl: string;
+  volume: number;
+  home?: string;
+  reduced?: boolean;
+};
+const StudioIntro = ({ storageKey, soundUrl, volume, home = "/", reduced = false }: IntroProps) => {
   const [stage, setStage] = React.useState<"playing" | "leaving" | "gone">(() =>
-    !reduced && isIntroDue(storageKey,home) ? "playing" : "gone",
+    !reduced && isIntroDue(storageKey, home) ? "playing" : "gone",
   );
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
@@ -82,7 +95,14 @@ const StudioIntro = ({storageKey, soundUrl,volume,home="/",reduced=false}:IntroP
   React.useLayoutEffect(() => {
     if (stage !== "playing" || !dialogRef.current || !canvasRef.current) return;
     try {
-      const stop = play(dialogRef.current, canvasRef.current, () => setStage("leaving"),storageKey,soundUrl,volume);
+      const stop = play(
+        dialogRef.current,
+        canvasRef.current,
+        () => setStage("leaving"),
+        storageKey,
+        soundUrl,
+        volume,
+      );
       setIntroPlaying(true);
       return () => {
         stop();
@@ -92,7 +112,7 @@ const StudioIntro = ({storageKey, soundUrl,volume,home="/",reduced=false}:IntroP
       // The game matters more than its intro.
       setStage("gone");
     }
-  }, [stage,storageKey,soundUrl,volume]);
+  }, [stage, storageKey, soundUrl, volume]);
 
   React.useEffect(() => {
     if (stage !== "leaving") return;
@@ -102,7 +122,8 @@ const StudioIntro = ({storageKey, soundUrl,volume,home="/",reduced=false}:IntroP
 
   if (stage === "gone") return null;
   return (
-    <dialog className="studio-intro"
+    <dialog
+      className="studio-intro"
       ref={dialogRef}
       data-leaving={stage === "leaving"}
       aria-label="Gumlark presents BlipIt"
