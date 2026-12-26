@@ -73,3 +73,9 @@ The 390 × 844 public mobile check disabled HTTP caching, waited for both option
 The following simulation change is separate from that release. A rare special-team substitution tie after a long defensive shift now favors the group with less accumulated time beyond 90 seconds. Saved games preserve their previous substitution policy. This affects a coaching decision only. The score and goal credits themselves were correct. The independent measurement script now counts overlapping empty-net and special-teams credits.
 
 Integrated 1ec15e9 (relief) and d023423 (statistical accounting). Format, lint, typecheck, workspace build, coverage and production build passed with 434 tests across 61 files. Native Chrome replay, reload, radio, skip and instant paths at 390 and 1360 retained all 2,901 events and 40 player lines for onair9. The second 2,000-game sweep plus 720 controlled trials passed, with the same nine effects above the two-error margin. See the end of [realism.md](realism.md). These narrowly targeted changes do not require replacing the current production release.
+
+## December 26, 2026, protected delivery
+
+[Dynasty](https://github.com/gumlark/blipit-dynasty) is the public source for the hockey project. Open a PR against main and use the preview label for an isolated preview. The initial protected merge built staging from eacaf20. The current public game remains the build corresponding to 639eef5. See [the verification record](deployments.md) and [release instructions](ci.md) before publishing. The sports directory and saved-game migration remain in the [backlog](backlog.md).
+
+See the [live DNS handoff](dns-migration.md) before resuming any DNS work. Keep the apex and www on Legends pending explicit owner approval.

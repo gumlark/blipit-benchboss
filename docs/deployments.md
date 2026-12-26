@@ -67,3 +67,13 @@ This fixes a broadcast accessibility problem. Automatic replays used to hide the
 Seeded the protected production branch at the currently deployed 639eef5 and switched Vercel branch tracking to production. No new production build was requested. The permanent staging domain follows main. Temporary preview builds require a labeled pull request. The GitHub and Vercel settings apply to gumlark/blipit-dynasty and the existing blipit-ice project.
 
 Vercel accepted dynasty.blipit.net for production and staging.dynasty.blipit.net for main. External DNS was still pending when the mappings were created. The original blipit-ice.vercel.app address remains available. Each hostname has separate browser storage. See [the migration backlog](backlog.md) before changing existing links or redirecting players.
+
+## December 26, 2026, first protected staging build
+
+[PR #1](https://github.com/gumlark/blipit-dynasty/pull/1) passed all seven checks, including gameplay and accessibility on desktop and phone. Its merge eacaf20 triggered the [release decision](https://github.com/gumlark/blipit-dynasty/actions/runs/51993898033). The app version stayed at 0.1.0, so the publish job skipped.
+
+The existing Vercel hockey project now tracks gumlark/blipit-dynasty. Vercel confirmed the full merge SHA, the main branch, a successful deployment and the staging.dynasty.blipit.net alias. The production deployment on [the original hockey URL](https://blipit-ice.vercel.app) remained unchanged. A configured alias alone does not establish public DNS availability.
+
+On [PR #2](https://github.com/gumlark/blipit-dynasty/pull/2), the initial push of 221600d produced no preview ref, Vercel status or deployment. Adding the preview label generated a separate branch and a single link in the GitHub Actions comment. Authenticated requests to the staging and PR branch aliases returned version 0.1.0 with the full source hashes for eacaf20 and 221600d respectively.
+
+The labeled push to 8fc0f3a fast-forwarded the generated preview branch and refreshed the same comment and link. The new stamp matched the full source SHA. Removing the label deleted the generated branch and the marked comment. Historical Vercel deployments remain subject to retention. All five main checks for eacaf20 passed. No game release was made. See the [domain handoff](dns-migration.md) for alias and registrar checks.
