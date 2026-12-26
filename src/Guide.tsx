@@ -436,8 +436,8 @@ const topics: Topic[] = [
     summary: "Game, artwork, voices, music and licenses.",
     sections: [
       [
-        "Blipit Ice",
-        "A Gumlark game by gumlark and contributors. Ice adapts components, audio, camera tools and scheduling from Blipit Legends. Both projects are licensed under GPL-3.0-only. All clubs and players are fictional. The cover illustration was generated for Ice.",
+        "BlipIt Hockey Dynasty",
+        "A Gumlark game by gumlark and contributors. Hockey Dynasty adapts components, audio, camera tools and scheduling from Blipit Legends. Both projects are licensed under GPL-3.0-only. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.",
       ],
       [
         "Characters and rink",
@@ -468,7 +468,7 @@ const topics: Topic[] = [
       ],
       [
         "Check what you share",
-        "Remove any personal player names and private information from screenshots. Ice does not submit a report or attach your local saves. If you have project access, use the Blipit Ice repository to discuss the issue.",
+        "Remove any personal player names and private information from screenshots. Ice does not submit a report or attach your local saves. If you have project access, use the BlipIt Ice repository to discuss the issue.",
       ],
     ],
   },
@@ -546,7 +546,7 @@ export function Guide({ path, go }: Props) {
   const heading = topic?.title ?? "How to play";
   React.useEffect(() => {
     const old = document.title;
-    document.title = heading + " · Blipit Ice";
+    document.title = heading + " · BlipIt Hockey Dynasty";
     return () => {
       document.title = old;
     };
@@ -587,7 +587,7 @@ export function Guide({ path, go }: Props) {
             </div>
           )}
           {topic.key === "contact" && (
-            <a href="https://github.com/gumlark/blipit-ice">Blipit Ice repository</a>
+            <a href="https://github.com/gumlark/blipit-ice">BlipIt Ice repository</a>
           )}
           {topic.key === "rules" && (
             <a href="https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf">

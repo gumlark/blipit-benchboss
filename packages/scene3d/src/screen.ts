@@ -54,7 +54,7 @@ export function board(scene: Scene, teams: readonly Team[]) {
     c.fillRect(0, 0, 768, 58);
     c.fillStyle = "#70eaf4";
     c.font = "italic 900 38px sans-serif";
-    c.fillText("BLIPIT ICE", 384, 30);
+    c.fillText("HOCKEY DYNASTY", 384, 30);
     for (let s = 0; s < 2; s++) {
       const x = s === 0 ? 116 : 652,
         club = teams[s];

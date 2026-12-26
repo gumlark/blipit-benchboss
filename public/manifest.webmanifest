@@ -1,6 +1,6 @@
 {
-  "name": "Blipit Ice",
-  "short_name": "Blipit Ice",
+  "name": "BlipIt Hockey Dynasty",
+  "short_name": "Hockey Dynasty",
   "description": "Self-playing hockey. An invented league, called play by play.",
   "id": "/",
   "start_url": "/",
@@ -9,6 +9,21 @@
   "background_color": "#07111c",
   "theme_color": "#07111c",
   "icons": [
-    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

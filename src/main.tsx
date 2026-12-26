@@ -2,7 +2,7 @@ import * as React from 'react'
 import {createRoot} from 'react-dom/client'
 import {Play,BookOpen,Users,ChevronRight,ChartNoAxesCombined,Trophy,FolderOpen,ArrowRight,Shuffle,Dices,ArrowLeftRight,Settings2} from 'lucide-react'
 import StudioIntro from '@blipit/sports-core/studio'
-import {Dialog,Pick,Segments,TeamBadge,Toggle} from '@blipit/sports-core/ui'
+import {AppHeader,VolumeRow,Dialog,Pick,Segments,TeamBadge,Toggle} from '@blipit/sports-core/ui'
 import {clock} from '@blipit/sports-core/playback'
 import {makeLeague,finalize,type Team,type Season,type Box} from '@blipit/league'
 import {start,type Game} from '@blipit/engine'
@@ -21,13 +21,13 @@ const Guide=React.lazy(()=>import('./Guide').then(m=>({default:m.Guide})))
 type Go=(path:string)=>void
 const randomSeed=()=>crypto.randomUUID().slice(0,8)
 const buttons=[['/leagues','Leagues',Trophy],['/teams','Teams',Users],['/saves','Saves',FolderOpen],['/stats','Career stats',ChartNoAxesCombined],['/help','Help',BookOpen]] as const
-const Brand=()=><span className="brand"><img alt="" width={37} height={37} src="/favicon.svg"/>BLIPIT <em>ICE</em></span>
+const Brand=()=><img alt="BlipIt Hockey Dynasty" width={158} height={45} src="/logo.svg"/>
 function Home({go,slots,seasons,launch}:{go:Go;slots:Slot[];seasons:Season[];launch:(g:Game,seasonId:string)=>void}){
 const live=slots.find(x=>x.game.phase!=='final'),active=seasons.filter(s=>!s.champion)
 return <div className="stack home">
 <div className="hero"><div className="hero-copy">
 <div className="kicker"><span/> Gumlark presents</div>
-<h1>Blipit <em>Ice</em></h1><p>Build a team. Call the lines. Chase the Cup.</p>
+<h1><img src="/images/wordmark.svg" alt="BlipIt Hockey Dynasty" width="880" height="355"/></h1><p>Build a team. Call the lines. Chase the Cup.</p>
 <div className="row"><button className="primary" onClick={()=>go('/exhibition/new')}><Play size={18} fill="currentColor"/>New exhibition game</button><button onClick={()=>go('/leagues/new')}><Trophy size={19}/>Start a league</button></div>
 </div></div>
 {live&&<button className="between resume" onClick={()=>launch(live.game,live.seasonId)}><Play size={18}/> Resume · {live.label} · {period(live.game.period)} {clock(live.game.clock)}<ChevronRight/></button>}
@@ -55,7 +55,7 @@ export function Settings({prefs:p,update}:{prefs:Prefs;update:(x:Partial<Prefs>)
 const a=p.audio,[note,set]=React.useState('')
 return <div className="stack"><h3>Jules & Mara</h3><p className="muted">Two synthetic voices. Radio describes the play and the clock.</p><Segments label="Commentary" values={['TV','Radio','Off'] as const} value={a.mode} change={mode=>update({audio:{...a,mode}})}/>
 <Toggle label="Use recorded voices" value={a.pack} change={pack=>update({audio:{...a,pack}})}/><Toggle label="Captions" value={p.captions} change={captions=>update({captions})}/>
-{(['voice','crowd','effects','music','pa','chime'] as const).map((k,i)=><div className="volume" key={k}><button onClick={()=>update({audio:{...a,[k]:a[k]?0:.75}})}>{['Voice','Crowd','Ice sounds','Music','Arena PA','Alerts'][i]}</button><input aria-label={k+' volume'} type="range" min={0} max={1} step={.01} value={a[k]} onChange={e=>update({audio:{...a,[k]:+e.target.value}})}/><span>{Math.round(a[k]*100)}%</span></div>)}
+{(['voice','crowd','effects','music','pa','chime'] as const).map((k,i)=><VolumeRow key={k} label={['Voice','Crowd','Ice sounds','Music','Arena PA','Alerts'][i]} sliderLabel={k+' volume'} value={a[k]} change={value=>update({audio:{...a,[k]:value}})}/>)}
 <h3>Picture & controls</h3><Pick label="Graphics quality" values={['Auto','High','Low'] as const} value={p.quality} change={quality=>update({quality})}/>
 <Toggle label="Reduce motion" value={p.reduced} change={reduced=>update({reduced})}/><Toggle label="Automatic goal replays" value={p.replays} change={replays=>update({replays})}/><Toggle label="Keyboard shortcuts" value={p.keys} change={keys=>update({keys})}/>
 <button onClick={async()=>{if(p.alerts){update({alerts:false});return}try{if(!('Notification'in window))throw Error();const ok=await Notification.requestPermission()==='granted';update({alerts:ok});set(ok?'Decision alerts enabled.':'Permission denied. You can change notifications in site settings.')}catch{set('Notifications unavailable. In-game prompts still work.')}}}>{p.alerts?'Disable':'Enable'} decision alerts</button>
@@ -97,9 +97,9 @@ else if(path.startsWith('/stats')||path==='/career-stats')page=<Records path={pa
 else if(path==='/saves'||path.startsWith('/game'))page=<section className="stack"><h1>Saved games</h1><p className="muted">Three exhibition slots on this device. League games save separately.</p>{!data.slots.length&&<p>No saved games yet.</p>}{data.slots.map(x=><div className="card row between" key={x.game.id}><div><h3>{x.label}</h3><small>{x.game.phase==='final'?'Final':period(x.game.period)+' · '+clock(x.game.clock)} · {x.game.score.join(' – ')} · {new Date(x.time).toLocaleString()}</small></div><div className="row"><button className="primary" onClick={()=>launch(x.game,x.seasonId)}>{x.game.phase==='final'?'Recap':'Resume'}</button>{!x.seasonId&&<button className="danger" onClick={()=>{if(confirm('Delete '+x.label+'?'))remove(x.game.id)}}>Delete</button>}</div></div>)}<button onClick={()=>go('/exhibition/new')}>New exhibition game</button></section>
 else if(/^\/(help|contact|credits)/.test(path))page=<Guide path={path} go={go}/>
 else page=<Home {...{go,launch}} seasons={data.seasons} slots={data.slots}/>
-return <><header><div className="wrap row between"><button className="brand-link" onClick={()=>go('/')} aria-label="Home"><Brand/></button><nav>{buttons.map(([to,n,Icon])=><button key={to} aria-label={n} aria-current={path.startsWith(to)?'page':undefined} onClick={()=>go(to)}><Icon size={17}/><span>{n}</span></button>)}<button aria-label="Settings" onClick={()=>show(true)}><Settings2 size={20}/></button></nav></div></header>
+return <><AppHeader brand={<Brand/>} items={buttons} path={path} go={go} settings={{icon:<Settings2 size={20}/>,open:()=>show(true)}}/>
 <main className="wrap stack">{error&&<div role="alert" className="danger">{error}</div>}<React.Suspense fallback={<p>Opening…</p>}>{page}</React.Suspense></main>
-<footer className="wrap row between"><span>GUMLARK · BLIPIT ICE 1.0</span><div className="row"><button onClick={()=>go('/credits')}>Credits</button><button onClick={()=>go('/contact')}>Contact</button><button onClick={()=>go('/help')}>How to play</button></div></footer>
+<footer className="wrap row between"><span>GUMLARK · HOCKEY DYNASTY</span><div className="row"><button onClick={()=>go('/credits')}>Credits</button><button onClick={()=>go('/contact')}>Contact</button><button onClick={()=>go('/help')}>How to play</button></div></footer>
 {settings&&<Dialog title="Settings" onClose={()=>show(false)}><Settings {...{prefs,update}}/></Dialog>}</>}
 function Root(){
 const [initial]=React.useState(readPrefs)

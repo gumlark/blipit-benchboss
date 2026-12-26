@@ -271,7 +271,7 @@ function ribbon(team: Team, top = false) {
     c.font = "900 italic 59px sans-serif";
     c.textAlign = "center";
     const labels = [
-      "BLIPIT ICE",
+      "HOCKEY DYNASTY",
       team.city.toUpperCase(),
       "NORTHLINE",
       team.name.toUpperCase(),

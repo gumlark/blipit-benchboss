@@ -4,7 +4,7 @@ import {step,box,coach,info,frame,sides,type Frame,type Box,type Game,type Side}
 import {createBooth} from '@blipit/broadcast'
 import {cameraChoices} from '@blipit/scene3d/cameras'
 import {clock,keyAction,Tape} from '@blipit/sports-core/playback'
-import {Crest,Dialog,Segments,useMediaQuery} from '@blipit/sports-core/ui'
+import {Crest,SaveName,Dialog,Segments,useMediaQuery} from '@blipit/sports-core/ui'
 import {Rink} from './Board'
 import {careers,Totals,period,Scoring,Score} from './Records'
 import {Bench,choices,promptPatch} from './Coach'
@@ -91,7 +91,7 @@ React.useEffect(()=>{
 if(!g.prompt)return
 booth.chime()
 if(p.alerts&&'Notification'in window&&Notification.permission==='granted'){
-try{note.current=new Notification('Blipit Ice · '+g.prompt,{body:choices[g.prompt].detail,tag:'ice-'+g.id});note.current.onclick=()=>window.focus()}catch{warn('This device only supports in-game alerts.')}}
+try{note.current=new Notification('BlipIt Hockey Dynasty · '+g.prompt,{body:choices[g.prompt].detail,tag:'ice-'+g.id});note.current.onclick=()=>window.focus()}catch{warn('This device only supports in-game alerts.')}}
 return()=>note.current?.close()
 },[g.prompt])
 const next=React.useRef(run);next.current=run
@@ -154,6 +154,6 @@ return <div className="stack game">
 <section className="card feed"><div className="row between"><h3>Play-by-play</h3><select aria-label="Feed" value={filter} onChange={e=>setFilter(e.target.value)}>{['Key plays','All events','Goals'].map(v=><option key={v}>{v}</option>)}</select></div>
 <div className="feed-body">{filtered.map((e,i)=><div className={'event '+e.kind} key={i}><small>{period(e.period)} · {clock(e.clock)} {e.side>=0&&g.teams[e.side].abbr}</small><p>{e.text}</p></div>)}{filtered.length===logCount&&<button onClick={()=>more(logCount+100)}>Earlier plays</button>}</div></section></div>
 <details open><summary>Player stats</summary><div className="row between"><Segments label="Team stats" values={g.teams.map(t=>t.name)} value={team.name} change={name=>showStats(g.teams.findIndex(t=>t.name===name))}/><Segments label="Player totals" values={['Live','Career']} value={tab} change={select}/></div><Totals rows={tab==='Live'?team.players.slice(0,20).map((p,i)=>({p,v:g.stats[stats*20+i]})):history.filter(x=>x.club===team.id)} select={pl=>{const i=team.players.slice(0,20).findIndex(p=>p.id===pl.id);if(i>=0)open('player:'+(stats*20+i));else go('/stats/players/'+pl.id)}}/></details>
-{popup&&<Dialog title={selected>=0?info(g,selected).name:popup} onClose={()=>open('')}>{selected>=0?<><b>{g.players[selected].trace}</b><p>Energy {Math.round(100*g.players[selected].energy)}% · Previous task {g.players[selected].memory} · Reaction {g.players[selected].reaction*.2} s</p><p>{g.stats[selected].goals} goals · {g.stats[selected].assists} assists · {clock(g.stats[selected].toi)} on ice</p><button onClick={()=>go('/stats/players/'+info(g,selected).id)}>Career stats</button></>:popup==='Manager Mode'?<Bench g={g} season={!!slot.seasonId} prefs={p} update={update} changed={change}/>:<><label>Save name<input value={label} maxLength={60} onChange={e=>rename(e.target.value)}/></label><button className="primary" disabled={!label.trim()} onClick={()=>{slot.label=label;change();open('');warn('Saved on this device.')}}>Save</button><button onClick={()=>go('/saves')}>Load saved game</button></>}</Dialog>}
+{popup&&<Dialog title={selected>=0?info(g,selected).name:popup} onClose={()=>open('')}>{selected>=0?<><b>{g.players[selected].trace}</b><p>Energy {Math.round(100*g.players[selected].energy)}% · Previous task {g.players[selected].memory} · Reaction {g.players[selected].reaction*.2} s</p><p>{g.stats[selected].goals} goals · {g.stats[selected].assists} assists · {clock(g.stats[selected].toi)} on ice</p><button onClick={()=>go('/stats/players/'+info(g,selected).id)}>Career stats</button></>:popup==='Manager Mode'?<Bench g={g} season={!!slot.seasonId} prefs={p} update={update} changed={change}/>:<SaveName value={label} change={rename} save={name=>{slot.label=name;change();open('');warn('Saved on this device.')}} load={()=>go('/saves')}/>}</Dialog>}
 </div>}
 

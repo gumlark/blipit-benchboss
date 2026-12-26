@@ -24,6 +24,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint packages src",
     "format:check": "prettier --check \"packages/*/src/**/*.{ts,tsx,css}\" \"src/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\" \"*.md\" \"docs/*.md\"",
+    "brand:icons":"node scripts/brand/build.mjs --png",
     "voices": "node scripts/build-voices.mjs",
     "packages:check": "yarn workspace @blipit/sports-core build && yarn typecheck && yarn test",
     "format": "prettier --write \"packages/*/src/**/*.{ts,tsx,css}\" \"src/**/*.{ts,tsx,css}\" \"e2e/**/*.ts\" \"*.md\" \"docs/*.md\"",
