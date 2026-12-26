@@ -210,8 +210,11 @@ function choose(g: Game, b: Brain) {
   }
 }
 const shoulder = 3.2;
-function constrainSkater(p: Brain) {
-  restrict(p, 1);
+function clearance(p: Brain) {
+  return 28 - Math.hypot(Math.max(0, Math.abs(p.x) - 72), Math.max(0, Math.abs(p.y) - 14.5));
+}
+function constrainSkater(p: Brain, margin = 1) {
+  restrict(p, margin);
   const x = Math.abs(p.x),
     y = Math.abs(p.y);
   if (x <= 88 || x >= 94 || y >= 4) return;
@@ -220,9 +223,11 @@ function constrainSkater(p: Brain) {
   else p.x = Math.sign(p.x) * (x < 91 ? 88 : 94);
 }
 
-/** No hit or penalty draw while the puck travels. Contact still removes
- * closing speed. Pairwise impulses conserve momentum and cannot add energy. */
-function separate(g: Game, all: Brain[]) {
+/** Resolve bodies without drawing another hit or penalty. During a carry,
+ * contact has already handled normal spacing. Repair only severe overlaps
+ * left by an early return, a cluster, or two players entering at one gate. */
+function separate(g: Game, all: Brain[], residual = false) {
+  const limit = residual ? (shoulder / 2) ** 2 : shoulder * shoulder - 1e-6;
   for (let pass = 0; pass < 5; pass++) {
     let touched = false;
     for (let k = 0; k < all.length; k++) {
@@ -234,7 +239,7 @@ function separate(g: Game, all: Brain[]) {
         let x = a.x - b.x,
           y = a.y - b.y;
         const d2 = x * x + y * y;
-        if (d2 >= shoulder * shoulder - 1e-6) continue;
+        if (d2 >= limit) continue;
         const gap = Math.sqrt(d2);
         if (gap === 0) {
           // At coincident centers recover the incoming axis, then use
@@ -246,19 +251,49 @@ function separate(g: Game, all: Brain[]) {
         const scale = gap || Math.hypot(x, y);
         x /= scale;
         y /= scale;
-        const offset = (shoulder - gap) / 2;
-        a.x += x * offset;
-        a.y += y * offset;
-        b.x -= x * offset;
-        b.y -= y * offset;
-        constrainSkater(a);
-        constrainSkater(b);
+        let offset = (shoulder - gap) / 2;
+        let alongWall = false;
+        if (residual) {
+          // Near the boards, moving along the normal can wedge a player
+          // behind the puck carrier. Slide along the local tangent instead.
+          const mx = (a.x + b.x) / 2,
+            my = (a.y + b.y) / 2,
+            nx = Math.sign(mx) * Math.max(0, Math.abs(mx) - 72),
+            ny = Math.sign(my) * Math.max(0, Math.abs(my) - 14.5),
+            radius = Math.hypot(nx, ny);
+          if (radius > 20) {
+            alongWall = true;
+            const dot = (ny * x - nx * y) / radius,
+              sign = Math.sign(dot) || dir(g, a.side),
+              along = Math.abs(dot) * gap;
+            x = (sign * ny) / radius;
+            y = (-sign * nx) / radius;
+            offset = (Math.sqrt(shoulder * shoulder - d2 + along * along) - along) / 2;
+          }
+        }
+        // Preserve the puck anchor even if a takeaway changed its owner.
+        const pinA = residual && a.i === g.puck.owner,
+          pinB = residual && b.i === g.puck.owner;
+        if (!pinA) {
+          const margin = alongWall ? Math.max(1, clearance(a)) : 1;
+          a.x += x * offset * (pinB ? 2 : 1);
+          a.y += y * offset * (pinB ? 2 : 1);
+          constrainSkater(a, margin);
+        }
+        if (!pinB) {
+          const margin = alongWall ? Math.max(1, clearance(b)) : 1;
+          b.x -= x * offset * (pinA ? 2 : 1);
+          b.y -= y * offset * (pinA ? 2 : 1);
+          constrainSkater(b, margin);
+        }
+        touched = true;
+        if (pinA || pinB) continue;
+        // Equal masses shed inward relative speed without adding energy.
         const closing = Math.min(0, (a.vx - b.vx) * x + (a.vy - b.vy) * y) * 0.5;
         a.vx -= x * closing;
         a.vy -= y * closing;
         b.vx += x * closing;
         b.vy += y * closing;
-        touched = true;
       }
     }
     if (!touched) return;
@@ -672,5 +707,7 @@ export function play(g: Game) {
   checkBlue(g, old);
   if (g.phase !== "play") return;
   contact(g, all);
-  if (g.phase === "play" && p.owner === b.i) choose(g, b);
+  if (g.phase !== "play") return;
+  separate(g, all, true);
+  if (p.owner === b.i) choose(g, b);
 }

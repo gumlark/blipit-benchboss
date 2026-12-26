@@ -252,15 +252,17 @@ it("keeps the goalie on the ice until an outlet has been released and honors a d
 
 // Retain the original regulation clocks and seeds from the overtime and
 // shootout regressions even as different saves change their endings. Pair
-// 54 uses swapped venues. Pair 122 exercises a goalie clearance on target.
+// 54 uses swapped venues. Pair 1363 exercises a goalie clearance on target.
 it.each([
   "rush-44",
+  "rush-87",
   "rush-15",
   "rush-0",
   "realism-959",
   "realism-54",
   "realism-114",
   "realism-122",
+  "realism-1363",
 ])("resumes %s from live goalie control behind the net through the full-length final", (seed) => {
   const [a, b] = seed.startsWith("rush-")
     ? makeLeague()
@@ -274,7 +276,7 @@ it.each([
   expect(g.phase).toBe("final");
   expect(eventHash(resumed)).toBe(eventHash(g));
   expect(box(resumed)).toEqual(box(g));
-  if (seed === "realism-122")
+  if (seed === "realism-1363")
     expect(g.stats.some((s, i) => i % 20 >= 18 && s.shots > 0)).toBe(true);
   expect(g.stats.reduce((n, s) => n + s.shots, 0)).toBe(g.shots[0] + g.shots[1]);
 });
