@@ -2,7 +2,7 @@ import type { Frame, Actor, Puck } from "@blipit/engine";
 import type { Team } from "@blipit/league";
 import { PerspectiveCamera, Vector3 } from "three";
 import { LookControls, FreeCamera, type Vec3 } from "@blipit/sports-core/stage";
-import { namedView } from "./cameras";
+import { namedView, seats } from "./cameras";
 import { limit } from "./skate";
 import { exchange } from "./crew";
 
@@ -46,13 +46,10 @@ export function frameShot(camera: string, p: Puck, aspect: number, atNet: number
   const leadX = limit(p.x + p.vx * 0.22, -91, 91);
   const leadZ = limit(p.y + p.vy * 0.13, -35, 35);
   const target: Vec3 = [leadX, 1.5, leadZ];
-  if (camera.startsWith("Seat"))
+  const section = seats.get(camera);
+  if (section)
     return {
-      eye: camera.endsWith("goal")
-        ? [114, 9, -1]
-        : camera.endsWith("corner")
-          ? [-90, 14, 51]
-          : [0, 14, 62],
+      eye: [section.x, section.y, section.z],
       target: [p.x, 1, p.y],
       fov: 56,
     };
@@ -155,9 +152,17 @@ export class Director {
     this.cut = false;
     if (pov) {
       camera.position.copy(pov.center);
-      camera.fov = 82;
+      const away = Math.hypot(p.x - pov.center.x, p.y - pov.center.z);
+      camera.fov = limit(92 - away * 0.43, 47, 82);
       camera.near = 0.14;
-      camera.lookAt(p.x, 0.8, p.y);
+      // A carrier needs to see the rush over the puck. Keep the blade below
+      // center without pitching the head straight down at the skates.
+      const sight = Math.max(1, 5.5 / Math.max(0.05, away));
+      camera.lookAt(
+        pov.center.x + (p.x - pov.center.x) * sight,
+        0.8,
+        pov.center.z + (p.y - pov.center.z) * sight,
+      );
       camera.updateProjectionMatrix();
       return focus;
     }

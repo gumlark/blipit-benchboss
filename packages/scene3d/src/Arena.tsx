@@ -12,6 +12,8 @@ import type { Team } from "@blipit/league";
 import type { Actor, Frame } from "@blipit/engine";
 import { artwork, Faces, Venue, lightStage, type Vec3 } from "@blipit/sports-core/stage";
 import { athlete } from "./kit";
+import { board } from "./screen";
+import { handCam } from "./firstPerson";
 import { limit } from "./skate";
 import { exchange, official, called, penaltyBox } from "./crew";
 import { rink } from "./rink";
@@ -56,6 +58,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
   const initial = preferences();
   const { teams } = initial;
   const crowd = rink(scene, teams, stage.invalidate);
+  const scoreboard = board(scene, teams);
+  const hands = handCam(camera);
+  if (!camera.parent) scene.add(camera);
   lightStage(scene);
   const faces = new Faces();
   const director = new Director(camera, canvas, teams, stage.invalidate);
@@ -70,7 +75,29 @@ function broadcast(stage: Venue, preferences: () => Props) {
   );
   ring.rotation.x = -Math.PI / 2;
   ring.renderOrder = 4;
-  group.add(puck, ring);
+  const locator = new Mesh(
+    new RingGeometry(0.67, 1, 24),
+    new MeshBasicMaterial({
+      color: 0x00618d,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.94,
+    }),
+  );
+  const border = new Mesh(
+    new RingGeometry(1, 1.22, 24),
+    new MeshBasicMaterial({
+      color: 0xf0feff,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.89,
+    }),
+  );
+  locator.add(border);
+  locator.renderOrder = border.renderOrder = 6;
+  group.add(puck, ring, locator);
   scene.add(group);
   const hockeyShadow = artwork(64, 64, (c) => {
     const radial = c.createRadialGradient(32, 32, 1, 32, 32, 32);
@@ -253,7 +280,27 @@ function broadcast(stage: Venue, preferences: () => Props) {
       jumped,
       dt,
     );
-    if (focus !== undefined) squad.get(focus)!.root.visible = false;
+    const pov = focus !== undefined ? squad.get(focus) : undefined;
+    if (pov) pov.root.visible = false;
+    const looking = !!pov || mode.startsWith("Seat");
+    scoreboard(f, looking || mode === "Free");
+    const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
+    locator.visible = looking || crowded || mode === "Wide" || mode === "Overhead";
+    ring.visible = !locator.visible;
+    if (locator.visible) {
+      locator.material.color.set(hot ? 0xdb402f : 0x00618d);
+      locator.quaternion.copy(camera.quaternion);
+      const pixel =
+        (2 * camera.position.distanceTo(group.position) * Math.tan((camera.fov * Math.PI) / 360)) /
+        Math.max(180, canvas.clientHeight);
+      locator.scale.setScalar(Math.max(0.31, pixel * 7.5));
+    }
+    hands(
+      focus !== undefined ? eyes.get(focus)?.player : undefined,
+      pov?.p,
+      focus !== undefined ? teams[focus >= 20 ? 1 : 0] : undefined,
+      reduced ? 0 : f.tick,
+    );
     return true;
   });
   return () => {

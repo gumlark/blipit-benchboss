@@ -7,7 +7,7 @@ import { frameShot, sample } from "./director";
 import { skating } from "./skate";
 import { exchange, official, called, penaltyBox } from "./crew";
 import { rim } from "./rink";
-import { cameraChoices, cameras } from "./cameras";
+import { cameraChoices, cameras, seats } from "./cameras";
 
 it("uses the snapshot without changing live statistics or extending a jump", () => {
   const [away, home] = makeLeague();
@@ -151,4 +151,16 @@ it("animates the fight and approaching linesmen from snapshots while keeping the
     settle = skating({ ...p, fight: 3.99 });
   expect(strike.body.handR[2]).toBeGreaterThan(settle.body.handR[2]);
   expect(strike.crown[1]).toBeLessThan(0.05);
+});
+
+it("offers distinct spectator tiers and all eight sections with a clear route to the puck", () => {
+  expect(seats.size).toEqual(27);
+  const places = new Set<string>();
+  for (const [label, seat] of seats) {
+    const shot = frameShot(label, { x: 3, y: -5, z: 0, vx: 0, vy: 0, vz: 0, owner: -1 }, 1.78, 0);
+    expect(shot.eye).toEqual([seat.x, seat.y, seat.z]);
+    expect(shot.target).toEqual([3, 1, -5]);
+    places.add(shot.eye.join(","));
+  }
+  expect(places.size).toEqual(seats.size);
 });
