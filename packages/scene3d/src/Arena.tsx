@@ -31,6 +31,7 @@ import { limit } from "./skate";
 import { exchange, official, called, penaltyBox } from "./crew";
 import { rink } from "./rink";
 import { hockeyCameras, sample, type Eyes } from "./director";
+import { reducedView } from "./reducedView";
 
 type Props = {
   frame: Frame;
@@ -58,12 +59,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
   const staff = benchStaff(teams, faces, stage.invalidate);
   scene.add(staff.group);
   let end = cameraEnd(0, initial.frame.puck.x);
-  const director = new CameraDirector(
-    camera,
-    canvas,
-    hockeyCameras(teams, () => end),
-    stage.invalidate,
-  );
+  const view = reducedView(hockeyCameras(teams, () => end));
+  const director = new CameraDirector(camera, canvas, view.adapter, stage.invalidate);
   const group = new Group();
   const puck = new Mesh(
     new CylinderGeometry(0.125, 0.125, 1 / 12, 24),
@@ -154,7 +151,16 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const options = preferences();
     const next = options.frame;
     const lineup = next.tick === 0 && current.tick === 0 && next !== current;
-    const jumped = lineup || resetShot(current, next);
+    const reset = lineup || resetShot(current, next);
+    const cut = view.prepare(
+      options.camera,
+      options.reduced,
+      options.replayStation !== undefined,
+      current,
+      next,
+      reset,
+    );
+    const jumped = reset || cut;
     const changed = lineup || next.tick !== current.tick;
     if (changed) {
       if (!jumped && next.score.some((n, i) => n > current.score[i])) {
@@ -341,9 +347,11 @@ function broadcast(stage: Venue, preferences: () => Props) {
     end = cameraEnd(end, f.puck.x, jumped, keeperX);
     const switchEnd = end !== priorEnd && ["Goal line", "High slot", "Crease"].includes(station);
     const focus = director.show(station, f, eyes, jumped || switchEnd, dt);
-    const pov = focus !== undefined ? squad.get(focus) : undefined;
+    const person = focus !== undefined ? eyes.get(focus) : undefined;
+    const attached = focus !== undefined && person && view.attached(focus, person);
+    const pov = attached ? squad.get(focus) : undefined;
     if (pov) pov.root.visible = false;
-    const looking = !!pov || mode.startsWith("Seat");
+    const looking = focus !== undefined || mode.startsWith("Seat");
     scoreboard(f, looking || mode === "Free");
     const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
     const covered =
@@ -377,9 +385,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
       locator.scale.setScalar(Math.max(0.31, pixel * 7.5));
     }
     hands(
-      focus !== undefined ? eyes.get(focus)?.player : undefined,
+      attached ? person.player : undefined,
       pov?.p,
-      focus !== undefined ? teams[focus >= 20 ? 1 : 0] : undefined,
+      attached ? teams[person.player.side] : undefined,
       reduced ? 0 : f.tick,
     );
     return true;

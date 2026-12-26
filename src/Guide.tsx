@@ -95,15 +95,15 @@ const topics: Topic[] = [
     sections: [
       [
         "Pick your angle",
-        "Director follows the puck and tightens the shot around the goal. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. You can also pick a goalie or another dressed player by name.",
+        "Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. You can also pick a goalie or another dressed player by name.",
       ],
       [
         "Take a seat",
-        "Choose center, corner or goal seats. Drag to look around and pinch or scroll to zoom. Focus the picture and press Home to reset. In Free view, drag to orbit and double-tap to reset.",
+        "Pick a section, row and seat. Drag to look around. Pinch, scroll or press + and − to zoom. Zoom past 1.4× to raise binoculars, up to 8×. Press Home or choose Watch the play to reset. In Free view, drag to orbit and double-tap to reset.",
       ],
       [
         "Replay",
-        "A replay uses recent pictures. It cannot add a shot, change a score or make a coach decide twice. Return to Live to pick up play. A newly opened game needs some playing time before there is anything to replay.",
+        "A replay uses recent pictures. It cannot add a shot, change a score or make a coach decide twice. Return to Live to pick up play. A newly opened game needs some playing time before there is anything to replay. Replays from a seat or a player's view start on TV. After the game, Highlights shows goals and penalty attempts from this viewing session. Skip between clips or choose Done to return to the final recap.",
       ],
       [
         "Hear the game",
@@ -304,7 +304,7 @@ const topics: Topic[] = [
       ],
       [
         "Goalies",
-        "SA counts shots faced and SV counts saves. GA is goals allowed. Save percentage is saves divided by shots faced. Goals-against average is goals allowed per 60 minutes played. SO in a goalie table means shutouts. Empty-net goals do not count against a goalie.",
+        "SA counts shots faced and SV counts saves. GA is goals allowed. Save percentage is saves divided by shots faced. Goals-against average is goals allowed per 60 minutes played. SO in a goalie table means shutouts. Empty-net goals do not count against a goalie. To qualify for save percentage and goals-against average rankings, a goalie must face at least one shot and average 20 or more minutes per team game in the selected part of the season.",
       ],
       [
         "Standings",
@@ -434,7 +434,7 @@ const topics: Topic[] = [
       ],
       [
         "A quieter start",
-        "Turn on reduced motion on your device to skip the studio opening. You can replay the opening from this page when reduced motion is off.",
+        "Turn on reduced motion on your device to skip the studio opening. First-person cameras then hold their view during a play and reset at the next restart. You can replay the opening from this page when reduced motion is off.",
       ],
     ],
   },
