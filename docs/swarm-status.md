@@ -10,3 +10,12 @@ December 26, 2026 Eastern. The lead owns integration, main, production and the L
 | /root/parity | Legends parity and independent review, responsive editor fields, TV, seat and browser tests, handoff.test.ts                            | All 67 tracked rows have evidence. 2,618 keyboard targets, 20 rating and 20 Settings accessibility scans. Found a caption-only timing defect, then verified all 33 goals in four seeds on both TV and Radio with muted speech and separate speed switches. Three gallery scans and 48 arrow selections passed.                                           | Complete. Follow-up tests cover playing and loading names and an uninterrupted call. Physical phone keyboards, touch hardware and native screen readers remain unverified.                                                                                                                  |
 
 Earlier bounded reviews used Qwen and Gemma. Direct tests supersede model suggestions. The additional naming-panel agents completed their assignments. See [parity](legends-parity.md), [progress](implementation-status.md), [simulation audit](realism.md), [shared packages](shared-audit.md) and [deployments](deployments.md).
+
+## December 26, branch protection and releases
+
+- **/root** owns GitHub settings, deploy.mjs, preview.yml, CI cancellation, Vercel mappings and integration. Verified active rules on main and production. Ten deployment scenarios and the 474-test suite passed locally. Check the live PR, label changes and public DNS after integration.
+- **/root/arena** finished the release script, fixtures, change notes and changelog. All 40 release cases passed. Unchanged versions stay off production.
+- **/root/booth** finished the three release workflows. Checked actionlint, the PR description and 24 offline scenarios. Production publishing needs an actual reviewed version increase or deliberate hotfix or rollback.
+- **/root/parity** compared live Legends settings and reviewed the workflow code. The review identified stale cleanup and CI concurrency risks. The lead added scheduled cleanup, branch ownership checks, run-specific push groups and exact source and version verification.
+
+No game interface changed. Desktop and mobile accessibility jobs remain required. Public DNS and the first real production release are separate from local verification.

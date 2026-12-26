@@ -1,8 +1,6 @@
 # Production history
 
-Only the lead releases Ice. Git builds are disabled in vercel.json. The only enabled GitHub workflow at baseline was ci (install, tests, typecheck, build). The GitHub hooks API listed no repository hooks. Old GitHub Pages records predate the current workflow. Baseline f9477d8 had a successful Vercel status for maniator/blipit-ice. No Legends project may be used.
-
-Record verified revision, date, live URL, visible changes, browser checks and limitations for each manual release. Check for unexpected automatic releases after pushes.
+The owner approved the [protected release flow](ci.md#branch-and-deployment-policy) on December 26. Older entries describe the manual deployment policy in effect at that time. Verify the live revision, date, URL, visible changes, checks and limitations for every release.
 
 Changed the Git guard in 2cf2583. GitHub reported no Vercel status on the new push. The Vercel CLI still reported f9477d8 as the latest READY revision after the push. Verified project maniator/blipit-ice, gumlark/blipit-ice main. CLI project default Node 26, package engines now select 24.x.
 
@@ -61,3 +59,9 @@ This fixes a broadcast accessibility problem. Automatic replays used to hide the
 - Clean release verification passed the immutable install, shared workspace build, formatting, lint, typecheck, production build and 426 tests in 60 files. Statement coverage 61.13%, branch coverage 90.55%. Verified local index-C-58pZNw.js from the release checkout.
 - Local preview and public production both passed home, contact, Classic, 3D, playback, final, reload and offline navigation at 1360 and 390. No page errors or horizontal overflow. A separate normal-speed check loaded the same local game checkpoint in a new browser profile, enabled TV captions and fullscreen and played through the goal, replay and next draw. All ten clips matched the visible text in both production profiles. The mobile run measured 390 × 844 CSS pixels. No replay call covered the puck in the sampled frames.
 - Voice delivery was verified using the included recordings in Chrome. Device voices, physical touch, OS notifications and native screen readers still depend on device-level checks. The meshes remain stylized. The release contains no changes to rules, stored games or deterministic outcomes.
+
+## December 26, protected delivery
+
+Seeded the protected production branch at the currently deployed 3d1ca2b and switched Vercel branch tracking to production. No new production build was requested. The permanent staging domain follows main. Temporary preview builds require a labeled pull request. The GitHub and Vercel settings apply to gumlark/blipit-ice and the existing blipit-ice project.
+
+Vercel accepted dynasty.blipit.net for production and staging.dynasty.blipit.net for main. External DNS was still pending when the mappings were created. The original blipit-ice.vercel.app address remains available. Each hostname has separate browser storage. See [the migration backlog](backlog.md) before changing existing links or redirecting players.
