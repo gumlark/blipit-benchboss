@@ -145,3 +145,64 @@ export async function removeExhibition(previous: Exhibition) {
     throw new LibraryConflict("Another tab changed or deleted this game. The save wasn’t removed.");
   }
 }
+
+export const exhibitionLimit = 3;
+
+// All tabs share these three places. A storage read inside the lock sees
+// commits even when RxDB's multi-instance notification has not arrived yet.
+export async function createExhibition(
+  items: RxCollection<Row>,
+  row: Row,
+  slot: Slot,
+  read: (row: Row) => Slot,
+  replacing?: Exhibition,
+) {
+  const create = async () => {
+    const query = items.find({ selector: { id: { $gte: "slot:", $lt: "slot;" } } });
+    const { documents } = await items.storageInstance.query(query.getPreparedQuery());
+    const slots = documents
+      .flatMap((doc) => {
+        try {
+          const saved = read(doc);
+          return saved.seasonId ? [] : [{ id: doc.id, revision: doc._rev, time: saved.time }];
+        } catch {
+          // Retain unreadable rows. Never offer them for replacement.
+          return [];
+        }
+      })
+      .sort((a, b) => a.time - b.time || a.id.localeCompare(b.id));
+    if (slots.length > exhibitionLimit)
+      throw new LibraryConflict(
+        "More than three exhibitions are stored. Delete an unwanted game from Saves first.",
+      );
+    if (
+      replacing
+        ? slots.length !== exhibitionLimit ||
+          slots[0].id !== replacing.doc.primary ||
+          slots[0].revision !== replacing.doc.revision
+        : slots.length >= exhibitionLimit
+    )
+      throw new LibraryConflict("The list of saved games changed. Your new game has not started.");
+
+    // Insert first so running out of space leaves every existing game intact.
+    const created = await saveExhibition(items, undefined, row, slot);
+    if (replacing) {
+      try {
+        await removeExhibition(replacing);
+      } catch (error) {
+        // A concurrent edit wins. Roll back only the exact revision we created.
+        try {
+          await removeExhibition(created);
+        } catch {
+          throw new LibraryConflict(
+            "Could not finish replacing a save. Check both games in Saves.",
+          );
+        }
+        throw error;
+      }
+    }
+    return created;
+  };
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request(items.database.name + ":exhibitions", create) : create();
+}

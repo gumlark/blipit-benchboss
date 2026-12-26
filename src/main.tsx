@@ -1,4 +1,4 @@
-import { LibraryConflict } from "./synchronizedLibrary";
+import { LibraryConflict, exhibitionLimit } from "./synchronizedLibrary";
 import {
   GameThemeProvider,
   EmptyState,
@@ -471,11 +471,16 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     }
     if (seasonId && store.data.slots.some((x) => x.game.id === box.id)) remove(box.id);
   };
-  const launch = (game: Game, seasonId: string, replacing?: string) => {
+  const launching = React.useRef(false);
+  const launch = async (game: Game, seasonId: string, replacing?: string): Promise<void> => {
     const old = data.slots.find((x) => x.game.id === game.id);
     const slots = data.slots.filter((x) => !x.seasonId);
-    if (!seasonId && !old && slots.length >= 3 && !replacing) {
-      const oldest = slots.at(-1)!;
+    if (!seasonId && !old && slots.length >= exhibitionLimit && !replacing) {
+      if (slots.length > exhibitionLimit) {
+        warn("More than three exhibitions are stored. Delete an unwanted game from Saves first.");
+        return;
+      }
+      const oldest = slots.sort((a, b) => a.time - b.time || a.game.id.localeCompare(b.game.id))[0];
       ask({
         title: "Replace your oldest save?",
         detail: "This will replace " + oldest.label + ". Completed career records stay.",
@@ -491,10 +496,27 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
       label: game.teams.map((t) => t.name).join(" at "),
       time: 0,
     };
-    // A full device must never cost the player the only usable copy of a game.
-    void save(slot).then((ok) => {
-      if (ok && replacing) void remove(replacing);
-    });
+    if (!seasonId && !old) {
+      if (launching.current) return;
+      launching.current = true;
+      const origin = location.href;
+      slot.time = Date.now();
+      try {
+        await store.put("slot:" + game.id, slot, replacing);
+        change({ slots: [slot, ...store.data.slots.filter((x) => x.game.id !== replacing)] });
+        if (location.href !== origin) return;
+        warn("");
+      } catch (e) {
+        warn(
+          e instanceof LibraryConflict
+            ? e.message
+            : "Could not save the new game. Your existing saves are intact. Free some space and try again.",
+        );
+        return;
+      } finally {
+        launching.current = false;
+      }
+    } else void save(slot);
     current.current = game.id;
     try {
       sessionStorage.setItem("ice:current", game.id);

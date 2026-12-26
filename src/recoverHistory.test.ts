@@ -53,6 +53,94 @@ function one(id = "cup") {
 }
 const firstKey = (s: Season) => "record:" + s.games[0].id;
 
+function exhibition(id: string, time: number) {
+  const [away, home] = makeLeague();
+  const game = simulate(
+    start({ ...away, starter: 19 }, home, "winter0", { id, periodSeconds: 30, otSeconds: 10 }),
+  );
+  return { game, label: "Exhibition", time, seasonId: "" };
+}
+
+it("repairs an interrupted exhibition from its frozen final once, in save order across reloads", async () => {
+  const store = await openStore("iceexhibitionhistory");
+  const slot = exhibition("interrupted", 100);
+  const expected = {
+    box: box(slot.game),
+    teams: slot.game.teams,
+    seasonId: "",
+    recoveredTime: 100,
+  };
+  const key = "record:" + slot.game.id;
+  await store.put("slot:" + slot.game.id, slot);
+  await store.put("teams", makeLeague());
+  await store.put("record:newer", {
+    box: { ...expected.box, id: "newer" },
+    teams: expected.teams,
+    seasonId: "",
+  });
+  await store.db.close();
+
+  const reopened = await openStore("iceexhibitionhistory");
+  expect(reopened.error).toBe("");
+  expect(reopened.data.history.map((r) => r.box.id)).toEqual(["newer", slot.game.id]);
+  expect(reopened.data.history[1]).toEqual(expected);
+  expect(reopened.data.slots[0]).toEqual(slot);
+  expect(reopened.data.teams[0].starter).toBe(18);
+  const row = await reopened.db.items.findOne(key).exec(true);
+  expect(decode(row)).toEqual(expected);
+  await reopened.db.close();
+
+  const again = await openStore("iceexhibitionhistory");
+  try {
+    expect(again.data.history).toEqual(reopened.data.history);
+    expect((await again.db.items.findOne(key).exec(true)).revision).toBe(row.revision);
+  } finally {
+    await again.db.remove();
+  }
+});
+
+it("skips live games, league slots and protected or racing results when recovering exhibitions", async () => {
+  const store = await openStore("iceexhibitionguards");
+  const items = store.db.items;
+  try {
+    const slot = exhibition("protected", 200);
+    const season = build();
+    const live = start(...slot.game.teams, "winter0", { id: "live" });
+    const saved = [
+      { id: "record:protected", v: 2, value: "unreadable" },
+      {
+        id: "record:racing",
+        v: 1,
+        value: JSON.stringify({
+          box: { ...box(slot.game), id: "racing", seed: "different" },
+          teams: slot.game.teams,
+          seasonId: "",
+        }),
+      },
+    ];
+    await items.bulkInsert(saved);
+    const insert = vi.spyOn(items, "bulkInsert");
+    const result = await recoverHistory(
+      items,
+      [{ entry: season, time: 300 }],
+      new Set(["record:protected"]),
+      [
+        slot,
+        { ...slot, game: live },
+        { ...slot, game: { ...slot.game, id: "league" }, seasonId: "deleted" },
+        { ...slot, game: { ...slot.game, id: season.games[0].id } },
+        { ...slot, game: { ...slot.game, id: "racing" } },
+      ],
+    );
+    expect(result).toEqual([]);
+    expect(insert).toHaveBeenCalledOnce();
+    expect(insert.mock.calls[0][0].map((r) => r.id)).toEqual(["record:racing"]);
+    for (const row of saved) expect((await items.findOne(row.id).exec(true)).toJSON()).toEqual(row);
+  } finally {
+    await store.db.remove();
+  }
+});
+
 it("restores a real missing away backup appearance, preserves frozen team data, and persists chronology across two reloads", async () => {
   const s = build(),
     f = s.games[0];

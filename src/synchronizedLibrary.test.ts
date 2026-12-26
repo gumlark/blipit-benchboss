@@ -16,6 +16,154 @@ function exhibition(id: string): Slot {
 }
 const edit = (team: Team, city: string) => lock({ ...team, city }, team);
 const read = (row: Parameters<typeof decode>[0]) => decode(row) as Team[];
+type Store = Awaited<ReturnType<typeof openStore>>;
+const slotRow = (slot: Slot) => ({ id: "slot:" + slot.game.id, v: 1, value: JSON.stringify(slot) });
+async function fillExhibitions(store: Store) {
+  for (const [index, id] of ["oldest", "middle", "latest"].entries())
+    await store.put("slot:" + id, { ...exhibition(id), time: index + 1 });
+}
+async function versions(store: Store) {
+  const rows = await store.db.items.find().exec();
+  return rows.map(({ id, revision, value }) => ({ id, revision, value }));
+}
+
+it("a failed insert or aborted replacement leaves all three original revisions intact", async () => {
+  const store = await openStore("iceabortreplace");
+  const items = store.db.items;
+  try {
+    await fillExhibitions(store);
+    const before = await versions(store);
+    const full = new Error("No space");
+    const write = vi.spyOn(items.storageInstance, "bulkWrite").mockRejectedValueOnce(full);
+    await expect(store.put("slot:full", exhibition("full"), "oldest")).rejects.toBe(full);
+    write.mockRestore();
+    expect(await versions(store)).toEqual(before);
+
+    const abort = new Error("Removal interrupted");
+    const attempted: string[] = [];
+    items.preRemove((row) => {
+      attempted.push(row.id);
+      if (attempted.length === 1) throw abort;
+    }, false);
+    await expect(store.put("slot:new", exhibition("new"), "oldest")).rejects.toBe(abort);
+    expect(attempted).toEqual(["slot:oldest", "slot:new"]);
+    expect(await versions(store)).toEqual(before);
+    await store.put("slot:retry", exhibition("retry"), "oldest");
+    expect(await items.findOne("slot:oldest").exec()).toBeNull();
+    await expect(store.put("slot:oldest", exhibition("oldest"))).rejects.toThrow(/deleted/);
+    expect(await versions(store)).toHaveLength(3);
+  } finally {
+    await store.db.remove();
+  }
+});
+
+it("rolls back a fourth save if a peer advances the original between insert and removal", async () => {
+  const store = await openStore("icepeerreplace");
+  const items = store.db.items;
+  try {
+    await fillExhibitions(store);
+    const before = await versions(store);
+    const peer = exhibition("oldest");
+    step(peer.game);
+    items.preRemove(async (row, doc) => {
+      if (row.id === "slot:oldest") await doc.patch({ value: JSON.stringify(peer) });
+    }, false);
+    await expect(store.put("slot:fourth", exhibition("fourth"), "oldest")).rejects.toThrow(
+      LibraryConflict,
+    );
+    expect(await items.findOne("slot:fourth").exec()).toBeNull();
+    expect(decode(await items.findOne("slot:oldest").exec(true))).toEqual(peer);
+    const unchanged = before.filter((row) => row.id !== "slot:oldest");
+    expect(await versions(store)).toEqual(expect.arrayContaining(unchanged));
+  } finally {
+    await store.db.remove();
+  }
+});
+
+it("preserves a peer edit of the new slot if rollback cannot remove its original revision", async () => {
+  const store = await openStore("icechangedrollback");
+  const items = store.db.items;
+  try {
+    await fillExhibitions(store);
+    const before = await versions(store);
+    const peer = { ...exhibition("new"), label: "In use elsewhere" };
+    items.preRemove(async (row) => {
+      if (row.id !== "slot:oldest") return;
+      const fresh = await items.findOne("slot:new").exec(true);
+      await fresh.patch({ value: JSON.stringify(peer) });
+      throw new Error("Could not remove the old game");
+    }, false);
+    await expect(store.put("slot:new", exhibition("new"), "oldest")).rejects.toThrow(
+      /check both games/i,
+    );
+    expect(await versions(store)).toEqual(expect.arrayContaining(before));
+    expect(decode(await items.findOne("slot:new").exec(true))).toEqual(peer);
+  } finally {
+    await store.db.remove();
+  }
+});
+
+it("requires an explicit deletion to resolve an older over-capacity library", async () => {
+  const first = await openStore("iceoverflow");
+  await fillExhibitions(first);
+  await first.db.items.insert(slotRow({ ...exhibition("extra"), time: 4 }));
+  await first.db.close();
+  const store = await openStore("iceoverflow");
+  try {
+    expect(store.data.slots).toHaveLength(4);
+    const before = await versions(store);
+    await expect(store.put("slot:new", exhibition("new"))).rejects.toThrow(
+      /delete an unwanted game/i,
+    );
+    await expect(store.put("slot:new", exhibition("new"), "oldest")).rejects.toThrow(
+      /delete an unwanted game/i,
+    );
+    expect(await versions(store)).toEqual(before);
+    // Existing games still accept checkpoints and voluntary removals.
+    await store.put("slot:extra", { ...exhibition("extra"), label: "Still playing", time: 5 });
+    await store.put("slot:middle");
+    await store.put("slot:new", exhibition("new"), "oldest");
+    expect((await versions(store)).map((row) => row.id).sort()).toEqual([
+      "slot:extra",
+      "slot:latest",
+      "slot:new",
+    ]);
+  } finally {
+    await store.db.remove();
+  }
+});
+
+it("excludes league checkpoints from both capacity and replacement candidates", async () => {
+  const store = await openStore("iceleaguecapacity");
+  try {
+    const season = createSeason({
+      id: "cup",
+      name: "Cup",
+      teams: makeLeague("cup", 8),
+      seed: "cup",
+      managed: -1,
+      days: 14,
+      qualifiers: 4,
+    });
+    const f = season.games[0];
+    const game = start(season.teams[f.away], season.teams[f.home], f.seed, { id: f.id });
+    const key = "slot:" + f.id;
+    const live = { seasonId: season.id, game, label: "Older league game", time: 0 };
+    await store.put("season:cup", season);
+    await store.put(key, live);
+    await fillExhibitions(store);
+    await expect(store.put("slot:new", exhibition("new"), f.id)).rejects.toThrow(LibraryConflict);
+    await expect(store.put("slot:new", exhibition("new"), "latest")).rejects.toThrow(
+      LibraryConflict,
+    );
+    await store.put("slot:new", exhibition("new"), "oldest");
+    expect(decode(await store.db.items.findOne(key).exec(true))).toEqual(live);
+    expect(await store.db.items.findOne("slot:oldest").exec()).toBeNull();
+    expect(await store.db.items.findOne("slot:new").exec()).not.toBeNull();
+  } finally {
+    await store.db.remove();
+  }
+});
 
 it("loads a legacy game only under its own slot key and preserves mismatched rows in place", async () => {
   const first = await openStore("iceslotkeys");

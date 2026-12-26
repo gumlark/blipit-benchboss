@@ -20,6 +20,7 @@ import {
   LibraryConflict,
   exhibition,
   saveExhibition,
+  createExhibition,
   removeExhibition,
   removeTeams,
   syncTeams,
@@ -573,10 +574,10 @@ export async function openStore(name = "blipiticev1") {
     await db.close();
     throw cause;
   }
-  data.slots.sort((a, b) => b.time - a.time);
+  data.slots.sort((a, b) => b.time - a.time || b.game.id.localeCompare(a.game.id));
   const seen = new Set([...protectedIds, ...records.map((r) => "record:" + r.entry.box.id)]);
   try {
-    records.push(...(await recoverHistory(db.items, seasonRows, seen)));
+    records.push(...(await recoverHistory(db.items, seasonRows, seen, data.slots)));
   } catch {
     // Storage pressure must not stop a player from accessing the intact saves.
     error ||= "Some career records could not be restored. Free space and reload to try again.";
@@ -595,7 +596,7 @@ export async function openStore(name = "blipiticev1") {
   );
   const accepted = new Map(prior);
   let pending: Promise<Season | undefined> = Promise.resolve(undefined);
-  async function put(id: string, value?: unknown) {
+  async function put(id: string, value?: unknown, replacing?: string) {
     if (protectedIds.has(id))
       throw Error("Cannot overwrite a record from an incompatible version.");
     if (!/^((slot|season|record):.+|teams)$/.test(id) || id.length > 200)
@@ -640,7 +641,23 @@ export async function openStore(name = "blipiticev1") {
           const { seasonId } = entry.data;
           if (previous && previous.seasonId !== seasonId)
             throw new LibraryConflict("This save belongs to a different competition.");
-          const next = await saveExhibition(db.items, previous, row, entry.data);
+          const target = replacing === undefined ? undefined : savedSlots.get("slot:" + replacing);
+          if (
+            replacing !== undefined &&
+            (!target || target.seasonId || previous !== undefined || seasonId)
+          )
+            throw new LibraryConflict("The selected save is no longer available.");
+          const next =
+            previous === undefined && !seasonId
+              ? await createExhibition(
+                  db.items,
+                  row,
+                  entry.data,
+                  (r) => decode(r) as Slot,
+                  target ?? undefined,
+                )
+              : await saveExhibition(db.items, previous, row, entry.data);
+          if (target) savedSlots.set("slot:" + replacing, null);
           savedSlots.set(id, { ...next, seasonId });
           return;
         }
