@@ -38,10 +38,14 @@ import {
   type Position,
 } from "@blipit/league";
 import {
+  ChoiceRow,
   ConfirmWindow,
   Icon,
   LookControls,
+  RangeRow,
+  tabId,
   useLookControls,
+  useTabs,
   TeamEditorStyles as Form,
   TeamsStyles as Teams,
   WizardStyles as Wizard,
@@ -107,8 +111,12 @@ const unitName: Record<keyof Units, string> = {
 const playerTabs = ["Info", "Face", "Body", "Gear", "Ratings"];
 const lookTabs = ["Colors", "Jersey", "Crest"];
 const stepNames = ["Name", "Look", "Players"];
-const identityProblem = (error: string) =>
-  error.includes("team name") || error.includes("abbreviation");
+const identityField = (error: string) =>
+  error.includes("team name")
+    ? "club-name"
+    : error.includes("abbreviation")
+      ? "club-abbr"
+      : undefined;
 
 // Core Steps accepts plain text labels and always represents a sequence.
 // Use the same Progress list for Legends' StepNav, including saved-team pages.
@@ -704,41 +712,20 @@ function Tabs({
   children: React.ReactNode;
   trailing?: React.ReactNode;
 }) {
-  const id = React.useId(),
-    refs = React.useRef<(HTMLButtonElement | null)[]>([]);
-  const navigate = (event: React.KeyboardEvent) => {
-    const delta = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    const i =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? options.length - 1
-          : delta
-            ? (value + delta + options.length) % options.length
-            : -1;
-    if (i < 0) return;
-    event.preventDefault();
-    onPick(i);
-    refs.current[i]?.focus();
-  };
+  const panelId = React.useId();
+  const tabs = options.map((label, index) => ({ id: String(index), label }));
+  const open = String(value);
+  const getTabProps = useTabs({
+    tabs,
+    panelId,
+    open,
+    onOpen: (tab) => onPick(Number(tab)),
+  });
   const bar = (
-    <div className="club-tabs" role="tablist" aria-label={label} onKeyDown={navigate}>
-      {options.map((option, i) => (
-        <button
-          key={option}
-          type="button"
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          id={id + "-" + i}
-          role="tab"
-          tabIndex={value === i ? 0 : -1}
-          aria-controls={id + "-panel"}
-          aria-selected={value === i}
-          aria-description={marked[i] ? "Changed" : undefined}
-          onClick={() => onPick(i)}
-        >
-          {option}
+    <div className="club-tabs" role="tablist" aria-label={label}>
+      {tabs.map(({ id, label }, i) => (
+        <button key={id} {...getTabProps(id)} aria-description={marked[i] ? "Changed" : undefined}>
+          {label}
           {marked[i] && <span aria-hidden="true" className="club-change" />}
         </button>
       ))}
@@ -756,9 +743,9 @@ function Tabs({
       )}
       <div
         className="club-tabpanel stack"
-        id={id + "-panel"}
+        id={panelId}
         role="tabpanel"
-        aria-labelledby={id + "-" + value}
+        aria-labelledby={tabId(panelId, open)}
       >
         {children}
       </div>
@@ -897,7 +884,7 @@ function Slider({
   max = cap,
   change,
   locked = false,
-  format,
+  describe,
 }: {
   title: string;
   value: number;
@@ -905,9 +892,37 @@ function Slider({
   max?: number;
   change: (n: number) => void;
   locked?: boolean;
-  format?: string;
+  describe?: (n: number) => string;
 }) {
   const id = React.useId();
+  const step = (by: 1 | -1) => (
+    <Form.SmallIconBtn
+      type="button"
+      aria-label={(by < 0 ? "Decrease " : "Increase ") + title}
+      disabled={by < 0 ? value <= min : value >= max}
+      onClick={() => change(value + by)}
+    >
+      {by < 0 ? "−" : "+"}
+    </Form.SmallIconBtn>
+  );
+  // Keep precise touch adjustments alongside Core's descriptive body sliders.
+  // Ratings can be locked, so use the shared stat controls with native disabled.
+  if (describe && !locked)
+    return (
+      <div className="club-body-range">
+        <RangeRow
+          label={title}
+          value={value}
+          min={min}
+          max={max}
+          step={1}
+          describe={describe}
+          onChange={change}
+        />
+        {step(-1)}
+        {step(1)}
+      </div>
+    );
   return (
     <Form.StatRow className="club-slider">
       <Form.StatLabel>
@@ -915,7 +930,6 @@ function Slider({
         <Form.StatInput
           id={id}
           aria-label={title}
-          aria-valuetext={format}
           type="range"
           min={min}
           max={max}
@@ -925,29 +939,11 @@ function Slider({
         />
       </Form.StatLabel>
       <div>
-        {locked ? (
-          <LockKeyhole size={15} aria-label="Locked" />
-        ) : (
-          <Form.SmallIconBtn
-            aria-label={"Decrease " + title}
-            disabled={value <= min}
-            onClick={() => change(value - 1)}
-          >
-            −
-          </Form.SmallIconBtn>
-        )}
+        {locked ? <LockKeyhole size={15} aria-label="Locked" /> : step(-1)}
         <output htmlFor={id} aria-label={title + " value"}>
-          {format ?? value}
+          {value}
         </output>
-        {!locked && (
-          <Form.SmallIconBtn
-            aria-label={"Increase " + title}
-            disabled={value >= max}
-            onClick={() => change(value + 1)}
-          >
-            +
-          </Form.SmallIconBtn>
-        )}
+        {!locked && step(1)}
       </div>
     </Form.StatRow>
   );
@@ -1137,16 +1133,17 @@ function PlayerForm({
                   ))}
                 </Form.SelectInput>
               </Form.FieldLabel>
-              <Form.FieldLabel>
-                {p.position === "G" ? "Catches" : "Shoots"}
-                <Form.SelectInput
+              <div className="club-hand">
+                <ChoiceRow<Player["hand"]>
+                  label={p.position === "G" ? "Catches" : "Shoots"}
                   value={p.hand}
-                  onChange={(e) => update({ hand: e.target.value as Player["hand"] })}
-                >
-                  <option value="L">Left</option>
-                  <option value="R">Right</option>
-                </Form.SelectInput>
-              </Form.FieldLabel>
+                  options={[
+                    { value: "L", label: "Left" },
+                    { value: "R", label: "Right" },
+                  ]}
+                  onChange={(hand) => update({ hand })}
+                />
+              </div>
             </div>
             {ready(t) && (
               <Form.FieldLabel>
@@ -1212,13 +1209,14 @@ function PlayerForm({
               max={82}
               value={p.height}
               change={(height) => update({ height }, "Body")}
-              format={Math.floor(p.height / 12) + "′" + (p.height % 12) + "″"}
+              describe={(n) => Math.floor(n / 12) + "′" + (n % 12) + "″"}
             />
             <Slider
               title="Build"
               min={1}
               max={5}
               value={p.build}
+              describe={(n) => ["Very slim", "Slim", "Medium", "Broad", "Very broad"][n - 1]}
               change={(build) => update({ build }, "Body")}
             />
             <Slider
@@ -1226,6 +1224,7 @@ function PlayerForm({
               min={1}
               max={5}
               value={p.muscle ?? 3}
+              describe={(n) => ["Soft", "Lean", "Medium", "Defined", "Muscular"][n - 1]}
               change={(muscle) => update({ muscle }, "Body")}
             />
             <small className="muted">
@@ -1657,7 +1656,7 @@ function revealFocus(event: React.FocusEvent<HTMLElement> | React.KeyboardEvent<
   if (
     keyAdjustment &&
     !(target.matches('input[type="range"]') && /^(Arrow|Page|Home|End)/.test(event.key)) &&
-    !(target.matches(".club-color button") && (event.key === " " || event.key === "Enter"))
+    !(target.matches('input[type="radio"]') && (event.key === " " || event.key.startsWith("Arrow")))
   )
     return;
   if (
@@ -1676,7 +1675,8 @@ function revealControl(currentTarget: HTMLElement, target: HTMLElement) {
   const start = viewport?.offsetTop ?? 0;
   const clearTop = Math.max(start, header?.getBoundingClientRect().bottom ?? 0) + 7;
   const clearBottom = start + (viewport?.height ?? window.innerHeight) - 7;
-  const palette = target.closest(".club-color");
+  const cluster = ".club-color,.club-body-range";
+  const related = target.closest(cluster);
   let top = clearTop,
     bottom = clearBottom;
   const overlays = currentTarget.querySelectorAll<HTMLElement>(
@@ -1692,19 +1692,19 @@ function revealControl(currentTarget: HTMLElement, target: HTMLElement) {
       bottom = Math.min(bottom, box.top - 7);
     } else if (box.top <= parseFloat(style.top) + 1) {
       top = Math.max(top, box.bottom + 7);
-    } else if (palette && box.bottom <= rect.top) {
-      // Revealing the next palette can pin a preview or tab strip that is
+    } else if (related && box.bottom <= rect.top) {
+      // Revealing the next row can pin a preview or tab strip that is
       // still in flow. Reserve its final position before choosing a group.
       top = Math.max(top, parseFloat(style.top) + box.height + 7);
     }
   }
   // Keep related choices and their labels together when the whole group fits.
-  const group = target.closest(".club-styles,.club-slider,.club-color")?.getBoundingClientRect();
+  const group = (related ?? target.closest(".club-styles,.club-slider"))?.getBoundingClientRect();
   let view: Pick<DOMRect, "top" | "bottom"> = group && group.height <= bottom - top ? group : rect;
-  if (palette) {
-    // Show related palettes together, including the reset between equipment
-    // and tape. A short viewport still gets the active palette or swatch.
-    const choices = palette.parentElement?.querySelectorAll(":scope > .club-color");
+  if (related) {
+    // Show all body measurements or both color palettes together when they fit.
+    // Otherwise show the active row, so a sticky header can't cover its controls.
+    const choices = related.parentElement?.querySelectorAll(":scope > :is(" + cluster + ")");
     if (choices && choices.length > 1) {
       const first = choices[0].getBoundingClientRect();
       const last = choices[choices.length - 1].getBoundingClientRect();
@@ -2069,9 +2069,18 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
         move({ step: 2 }, true);
       },
     });
+  const identityProps = (id: "club-name" | "club-abbr") => {
+    const issue = submitted ? errors.findIndex((error) => identityField(error) === id) : -1;
+    return {
+      id,
+      "aria-invalid": issue >= 0 || undefined,
+      "aria-describedby": issue >= 0 ? "club-error-" + issue : "club-identity-hint",
+    };
+  };
   const solve = (error: string) => {
-    if (identityProblem(error)) {
-      move({ step: 0 }, true, error.includes("team name") ? "#club-name" : "#club-abbr");
+    const field = identityField(error);
+    if (field) {
+      move({ step: 0 }, true, "#" + field);
       return;
     }
     const i = t.players.findIndex((q, n) =>
@@ -2147,10 +2156,10 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
             current={place.step}
             jump={jump}
             problems={[
-              errors.find(identityProblem),
+              errors.find(identityField),
               lowContrast(t) ? "The team colors are hard to tell apart." : undefined,
               submitted || previous || t.players.length
-                ? errors.find((error) => !identityProblem(error))
+                ? errors.find((error) => !identityField(error))
                 : undefined,
             ]}
           />
@@ -2164,8 +2173,8 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       {submitted && !!errors.length && (
         <Form.ErrorMsg ref={issueRef} className="club-errors" tabIndex={-1} role="alert">
           <strong>Before you save</strong>
-          {errors.map((e) => (
-            <Form.ProblemLink key={e} onClick={() => solve(e)}>
+          {errors.map((e, i) => (
+            <Form.ProblemLink key={e} id={"club-error-" + i} onClick={() => solve(e)}>
               {e}
             </Form.ProblemLink>
           ))}
@@ -2219,7 +2228,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
               <Form.FieldLabel>
                 Team name
                 <Form.TextInput
-                  id="club-name"
+                  {...identityProps("club-name")}
                   autoComplete="off"
                   required
                   placeholder="e.g. Comets"
@@ -2255,7 +2264,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                 <Form.FieldLabel>
                   Short name
                   <Form.TextInput
-                    id="club-abbr"
+                    {...identityProps("club-abbr")}
                     required
                     minLength={2}
                     maxLength={3}
@@ -2272,7 +2281,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                   />
                 </Form.FieldLabel>
               </div>
-              <Form.FieldHint>
+              <Form.FieldHint id="club-identity-hint">
                 The scoreboard uses two or three letters. Use a unique team name without the city.
               </Form.FieldHint>
               {!previous && (!ready(t) || !t.name) && (

@@ -83,11 +83,11 @@ test("a saved automatic crest survives rename until reset, and TV uses the edite
   await click("Use the crest from the name");
   await expect(button(page, "Wave")).toHaveAttribute("aria-pressed", "true");
   await tab(page, "Colors").click();
-  await field(page, "Main color").fill("#422480");
-  await field(page, "Accent color").fill("#f3b933");
+  await field(page, "Main color, another color").fill("#422480");
+  await field(page, "Accent color, another color").fill("#f3b933");
   await tab(page, "Jersey").click();
-  await field(page, "Home uniform").fill("#35ef74");
-  await field(page, "Road uniform").fill("#fb24bf");
+  await field(page, "Home uniform, another color").fill("#35ef74");
+  await field(page, "Road uniform, another color").fill("#fb24bf");
   await click("Save team");
   await expect(button(page, "Open Everest Victory Wave")).toBeVisible();
   await page.goto("/exhibition/new");
@@ -134,9 +134,9 @@ test("partial fill undo keeps players, and correcting goalie ratings keeps custo
   const keeper = await field(page, "Player name").inputValue();
   await tab(page, "Gear").click();
   await expect(field(page, "Helmet visor")).toHaveCount(0);
-  await field(page, "Mask color").fill("#099788");
+  await field(page, "Mask color, another color").fill("#099788");
   await click("Pads");
-  await field(page, "Pads color").fill("#8948ae");
+  await field(page, "Pads color, another color").fill("#8948ae");
   await tab(page, "Ratings").click();
   const ratings = ["reflexes", "awareness", "passing", "skating"];
   for (const name of ratings) await slider(page, name).press("End");
@@ -160,9 +160,9 @@ test("partial fill undo keeps players, and correcting goalie ratings keeps custo
   await expect(slider(page, "passing")).toHaveValue("1");
   await expect(slider(page, "stamina")).toBeEnabled();
   await tab(page, "Gear").click();
-  await expect(field(page, "Mask color")).toHaveValue("#099788");
+  await expect(field(page, "Mask color, another color")).toHaveValue("#099788");
   await click("Pads");
-  await expect(field(page, "Pads color")).toHaveValue("#8948ae");
+  await expect(field(page, "Pads color, another color")).toHaveValue("#8948ae");
 });
 
 test(

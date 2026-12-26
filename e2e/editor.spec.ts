@@ -14,6 +14,7 @@ const pageButton = (page: Page, name: string) =>
   ].includes(name)
     ? page.getByRole("tab", { name, exact: true })
     : page.getByRole("button", { name, exact: true });
+const swatch = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
 const fits = async (page: Page) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
@@ -36,7 +37,7 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await page.goBack();
   await expect(page.getByLabel("Team name", { exact: true })).toHaveValue(editName);
   await click("Next");
-  await click("Main color Violet #8948ae");
+  await swatch(page, "Main color Violet #8948ae").check();
   await click("Jersey");
   await click("Stripes Single");
   await click("Crest");
@@ -46,13 +47,16 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await click("Add player");
   await page.getByLabel("Player name").fill("Ira Moon");
   await page.getByLabel("Number", { exact: true }).fill("0");
-  await page.getByLabel("Shoots").selectOption("L");
+  await page
+    .getByRole("radiogroup", { name: "Shoots" })
+    .getByRole("radio", { name: "Left" })
+    .check();
   await click("Face");
   await page.getByRole("button", { name: /^Face 3\./ }).click();
   await click("Body");
   await click("Increase Height");
   await click("Gear");
-  await click("Stick tape Sky blue #9edff9");
+  await swatch(page, "Stick tape Sky blue #9edff9").check();
   await click("Ratings");
   const shot = page.getByRole("slider", { name: "shot", exact: true });
   await shot.press("ArrowLeft");
@@ -81,10 +85,7 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await page.reload();
   await click("Open Riverbank " + editName);
   await click("Look");
-  await expect(pageButton(page, "Main color Violet #8948ae")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(swatch(page, "Main color Violet #8948ae")).toBeChecked();
   await click("Players");
   await expect(lineup(page).nth(1)).toContainText("Ira Moon");
   await click("Special units");
@@ -106,41 +107,60 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await fits(page);
 });
 
-test("editor restores drafts, links validation errors, protects cancel and team deletion", async ({
-  page,
-}) => {
-  const click = async (name: string) => pageButton(page, name).click();
-  await page.goto("/teams/new");
-  await page.getByLabel("Team name", { exact: true }).fill(editName);
-  await page.reload();
-  await expect(page.getByLabel("Team name", { exact: true })).toHaveValue(editName);
-  await click("Make the whole team for me");
-  await page.getByLabel("Short name").fill("");
-  await click("Save team");
-  await page.getByRole("button", { name: /two or three letters/i }).click();
-  await expect(page.getByLabel("Short name")).toBeFocused();
-  await page.getByLabel("Short name").fill("CRL");
-  const city = await page.getByLabel("City (optional)").inputValue();
-  expect(city).not.toBe("");
-  const identity = "Open " + city + " " + editName;
-  await click("Save team");
-  await click(identity);
-  await page.getByLabel("Team name", { exact: true }).fill("Throwaway");
-  await click("Cancel");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(page.getByLabel("Team name", { exact: true })).toHaveValue("Throwaway");
-  await click("Cancel");
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Discard changes", exact: true })
-    .press("Enter");
-  await click("Delete " + editName);
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Delete team", exact: true })
-    .press("Enter");
-  await expect(pageButton(page, identity)).toHaveCount(0);
-});
+test(
+  "editor restores drafts, links validation errors, protects cancel and team deletion",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    const click = async (name: string) => pageButton(page, name).click();
+    await page.goto("/teams/new");
+    await page.getByLabel("Team name", { exact: true }).fill(editName);
+    await page.reload();
+    await expect(page.getByLabel("Team name", { exact: true })).toHaveValue(editName);
+    await click("Make the whole team for me");
+    const name = page.getByLabel("Team name", { exact: true });
+    const abbr = page.getByLabel("Short name", { exact: true });
+    await name.fill("");
+    await abbr.fill("X");
+    await click("Save team");
+    await expect(name).toHaveAttribute("aria-invalid", "true");
+    await expect(name).toHaveAccessibleDescription("Choose a unique team name.");
+    await expect(abbr).toHaveAttribute("aria-invalid", "true");
+    await expect(abbr).toHaveAccessibleDescription(
+      "Use two or three letters for the abbreviation.",
+    );
+    await page.getByRole("button", { name: /unique team name/i }).click();
+    await expect(name).toBeFocused();
+    await name.fill(editName);
+    await expect(name).not.toHaveAttribute("aria-invalid", "true");
+    await page.getByRole("button", { name: /two or three letters/i }).click();
+    await expect(abbr).toBeFocused();
+    await abbr.fill("CRL");
+    await expect(abbr).not.toHaveAttribute("aria-invalid", "true");
+    const city = await page.getByLabel("City (optional)").inputValue();
+    expect(city).not.toBe("");
+    const identity = "Open " + city + " " + editName;
+    await click("Save team");
+    await click(identity);
+    await page.getByLabel("Team name", { exact: true }).fill("Throwaway");
+    await click("Cancel");
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await expect(page.getByLabel("Team name", { exact: true })).toHaveValue("Throwaway");
+    await click("Cancel");
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .press("Enter");
+    await click("Delete " + editName);
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete team", exact: true })
+      .press("Enter");
+    await expect(pageButton(page, identity)).toHaveCount(0);
+  },
+);
 
 test("failed storage keeps the draft editable and a retry persists before returning", async ({
   page,
@@ -238,9 +258,11 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await page.getByRole("slider", { name: "Muscle", exact: true }).press("End");
   await click("Gear");
   await click("Gloves");
-  await click("Gloves color Gold #f3b933");
-  const swatch = pageButton(page, "Gloves color Gold #f3b933").locator("span");
-  expect((await swatch.boundingBox())?.width).toBeGreaterThan(20);
+  await swatch(page, "Gloves color Gold #f3b933").check();
+  const gold = swatch(page, "Gloves color Gold #f3b933");
+  const bounds = await gold.boundingBox();
+  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(44);
+  expect((await gold.locator("+ span").boundingBox())?.width).toBeGreaterThan(20);
   await click("Copy gear");
   const window = page.getByRole("dialog");
   await window.getByRole("button", { name: "Goalies" }).click();
@@ -251,12 +273,9 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await expect(page.getByLabel("Helmet visor")).toHaveCount(0);
   await expect(pageButton(page, "Mask")).toBeVisible();
   await click("Gloves");
-  await expect(pageButton(page, "Gloves color Gold #f3b933")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(swatch(page, "Gloves color Gold #f3b933")).toBeChecked();
   await click("Pads");
-  await click("Pads color Violet #8948ae");
+  await swatch(page, "Pads color Violet #8948ae").check();
   await click("Reset gear");
   await expect(pageButton(page, "Using team default")).toBeDisabled();
   await fits(page);
