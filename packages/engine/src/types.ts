@@ -13,6 +13,13 @@ export type Approach = {
   started: number;
   stage: "setup" | "skate" | "release" | "goal" | "save";
 };
+/** Contact in rink feet before the puck is held, dropped or deflected. */
+export type SaveContact = XY & {
+  z: number;
+  tick: number;
+  goalie: number;
+  response: "freeze" | "outlet" | "rebound";
+};
 export type Frame = {
   approach?: Approach;
   attempts?: number[];
@@ -28,6 +35,7 @@ export type Frame = {
   clock: number;
   score: number[];
   puck: Puck;
+  saveContact?: SaveContact;
   players: Actor[];
   event: string;
 };
@@ -144,6 +152,7 @@ export type Game = Omit<Box, "teams"> & {
   clock: number;
   players: Brain[];
   puck: Puck;
+  saveContact?: SaveContact;
   active: [number[], number[]];
   events: GameEvent[];
   coaches: [Coach, Coach];

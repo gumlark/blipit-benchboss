@@ -347,7 +347,18 @@ function atNet(g: Game, sign: number, all: Brain[]) {
       g.stats[goalie.i].saves++;
       goalie.action = "save";
       goalie.confidence = clamp(goalie.confidence + 0.01, 0, 1);
+      // The final substep can pass the save plane before the response changes velocity.
+      const plane = clamp(goalie.x * sign - 1, 82, 88);
+      const rewind = clamp((p.x * sign - plane) / Math.max(1, p.vx * sign), 0, 0.2);
+      const contact = {
+        tick: g.tick,
+        goalie: goalie.i,
+        x: sign * plane,
+        y: p.y - p.vy * rewind,
+        z: clamp(p.z - p.vz * rewind - 16 * rewind * rewind, 0, 4.5),
+      };
       const response = saveResponse(g, goalie, screen);
+      g.saveContact = { ...contact, response };
       emit(
         g,
         "save",

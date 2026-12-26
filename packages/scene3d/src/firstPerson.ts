@@ -71,7 +71,7 @@ export function handCam(camera: PerspectiveCamera) {
     sleeve.color.set(a.side === 0 ? team.away : team.home);
     patch.color.set(a.side === 0 ? team.primary : team.secondary);
     tape.color.set(player.tape);
-    const k = player.hand === "L" ? -1 : 1;
+    const k = (player.hand === "L" ? -1 : 1) * (keeper ? -1 : 1);
     const h = 1.7 * Math.tan((camera.fov * Math.PI) / 360);
     const lean = 0.017 * Math.sin(time * 0.92) * Math.min(1, Math.hypot(a.vx, a.vy) / 18);
     const reach =

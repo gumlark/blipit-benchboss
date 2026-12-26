@@ -173,6 +173,9 @@ export function start(
   return g;
 }
 export const frame = (g: Game): Frame => ({
+  ...(g.saveContact && g.tick - g.saveContact.tick <= 4 && g.tick >= g.saveContact.tick
+    ? { saveContact: { ...g.saveContact } }
+    : {}),
   ...(g.approach ? { approach: { ...g.approach } } : {}),
   ...(g.phase === "shootout" || g.attempts[0] > 0
     ? { attempts: [...g.attempts], shootout: [...g.shootout] }
