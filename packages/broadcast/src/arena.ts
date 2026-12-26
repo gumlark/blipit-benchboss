@@ -235,6 +235,7 @@ export function createArena(ctx: AudioContext) {
   return {
     mixer,
     configure(settings: AudioSettings) {
+      mixer.setAmongCrowd(!!settings.amongCrowd);
       mixer.setVolume("booth", settings.mode === "Off" ? 0 : settings.voice);
       for (const channel of ["crowd", "effects", "music", "pa"] as const)
         mixer.setVolume(channel, settings[channel]);

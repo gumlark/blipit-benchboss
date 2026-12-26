@@ -407,7 +407,7 @@ const topics: Topic[] = [
       ],
       [
         "Install or use offline",
-        "While connected, open Ice and let it finish loading. Choose Install from the browser menu when available. On iPhone or iPad use Share, then Add to Home Screen. Test offline before traveling. If an optional asset is missing, reconnect and open that view again.",
+        "While connected, open Ice and let it finish loading. Choose Install from the browser menu when available. On iPhone or iPad use Share, then Add to Home Screen. Open Settings and check Offline broadcast. You can stop, resume or remove the voices and arena sounds. If data saving is on or the connection is limited, choose Download now or wait until you reconnect. For 3D, choose Download 3D for offline play. A retry keeps files already saved. Wait for the saved messages and test offline before traveling.",
       ],
       [
         "A save is missing",

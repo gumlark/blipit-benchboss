@@ -14,6 +14,7 @@ export interface AudioSettings {
   chime: number;
   pack: boolean;
   fast: boolean;
+  amongCrowd?: boolean;
 }
 
 export const defaultAudio: AudioSettings = {

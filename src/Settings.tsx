@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Pick, Toggle, VolumeRow } from "@blipit/sports-core/ui";
 import type { Prefs } from "./store";
+import { Downloads } from "./Downloads";
 const channels = [
   ["voice", "Voice"],
   ["crowd", "Crowd"],
@@ -114,22 +115,7 @@ export function Settings({
         change={(quality) => update({ quality })}
       />
 
-      <button
-        onClick={async () => {
-          try {
-            set("Downloading arena and faces…");
-            await import("@blipit/scene3d");
-            const list: string[] = await (await fetch("/arena-files.json")).json();
-            const cache = await caches.open("ice-arena-v1");
-            await cache.addAll(list);
-            set("Arena saved for offline play.");
-          } catch {
-            set("Download unavailable. Reconnect and try again.");
-          }
-        }}
-      >
-        Download 3D for offline play
-      </button>
+      <Downloads />
       <p role="status">{note}</p>
       {transport && p.keys && (
         <p className="muted">

@@ -38,16 +38,41 @@ import { period, Scoring, Score } from "./Records";
 import { LiveStats, PlayerDetails, previousTotals, type Scope } from "./LiveStats";
 import { Bench, choices, ManagerDecision } from "./Coach";
 import type { RecordGame, Slot, Prefs } from "./store";
-const Arena = React.lazy(() =>
-  import("@blipit/scene3d")
-    .then((m) => ({ default: m.Arena }))
-    .catch(() => ({
-      default: ({ onError }: { onError: (message: string) => void }) => {
-        React.useEffect(() => onError("Download 3D in Settings when online."), [onError]);
-        return <></>;
+type RinkProps = React.ComponentProps<typeof import("@blipit/scene3d").Arena>;
+let loaded: typeof import("@blipit/scene3d") | undefined;
+async function loadRink() {
+  // Do not let a known offline miss poison the browser module map. The next
+  // 3D selection should work immediately after reconnecting and downloading.
+  if (!loaded && !navigator.onLine && import.meta.env.PROD) {
+    const cache = await caches.open("ice-arena-v1");
+    const keys = await cache.keys();
+    for (const chunk of ["arena", "three"]) {
+      if (!keys.some((k) => new URL(k.url).pathname.startsWith("/assets/" + chunk + "-")))
+        throw Error("Missing offline 3D files");
+    }
+  }
+  return (loaded ??= await import("@blipit/scene3d"));
+}
+function Arena(props: RinkProps) {
+  const [scene, setScene] = React.useState(loaded);
+  const fail = props.onError;
+  React.useEffect(() => {
+    if (scene) return;
+    let active = true;
+    void loadRink().then(
+      (m) => {
+        if (active) setScene(m);
       },
-    })),
-);
+      () => {
+        if (active) fail("Download 3D in Settings when online.");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [scene, fail]);
+  return scene ? <scene.Arena {...props} /> : <div role="status">Lighting the arena…</div>;
+}
 type Props = {
   slot: Slot;
   prefs: Prefs;
@@ -351,11 +376,11 @@ export function Match({
   React.useEffect(() => {
     booth.configure({
       ...p.audio,
-      mode: p.audio.mode,
+      amongCrowd: tv && !replay && camera.startsWith("Seat "),
       fast: mode === "Fast",
     });
     booth.pause(blocked || instant || (replay && !automatic.current));
-  }, [p, booth, radio, mode, blocked, instant, replay]);
+  }, [p, booth, tv, camera, mode, blocked, instant, replay]);
   React.useEffect(() => {
     if (!g.prompt) return;
     booth.chime();
@@ -702,17 +727,15 @@ export function Match({
         <section className="stack">
           <div ref={screen} className={"picture " + (tv ? "arena" : "")}>
             {tv ? (
-              <React.Suspense fallback={<div>Lighting the arena…</div>}>
-                <Arena
-                  frame={f}
-                  replayStation={replay ? replayAngle(clips, pos) : undefined}
-                  teams={uniforms}
-                  camera={camera}
-                  quality={p.quality}
-                  reduced={reduced}
-                  onError={onFail}
-                />
-              </React.Suspense>
+              <Arena
+                frame={f}
+                replayStation={replay ? replayAngle(clips, pos) : undefined}
+                teams={uniforms}
+                camera={camera}
+                quality={p.quality}
+                reduced={reduced}
+                onError={onFail}
+              />
             ) : radio && !replay ? (
               <div className="radio">
                 <Volume2 size={48} />

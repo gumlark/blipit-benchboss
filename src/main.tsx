@@ -1,6 +1,7 @@
 import { playHomeMusic } from "@blipit/broadcast";
 import { switchView } from "./viewing";
 import { Settings } from "./Settings";
+import { prepareBroadcast } from "./offlineBroadcast";
 import { applyAIRisk } from "./Coach";
 import { Footer } from "./Footer";
 import * as React from "react";
@@ -716,6 +717,7 @@ function Root() {
       void navigator.serviceWorker
         .register("/sw.js")
         .then((r) => {
+          void navigator.serviceWorker.ready.then(() => prepareBroadcast());
           if (r.waiting) setWorker(r.waiting);
           r.onupdatefound = () => {
             const w = r.installing;
