@@ -399,7 +399,7 @@ const topics: Topic[] = [
       ],
       [
         "Make the clubs",
-        "All autogen builds the entire field. Mixed combines your clubs with generated opponents. Hand-pick fills every slot from saved teams. A club can play in one active league at a time. Choose Classic, Sci-fi, Whimsical or Mix. Higher parity brings generated ratings closer together. Keep the seed to repeat a draw.",
+        "All autogen builds the entire field. Mixed combines your clubs with generated opponents. Hand-pick fills every slot from saved teams. A club can play in one active league at a time. Choose Classic, Sci-fi, Whimsical or Mix. Higher parity brings generated ratings closer together. Each season gets a fresh draw automatically. To replay a setup, open Advanced options under Clubs and enter the master seed with the same clubs and settings.",
       ],
       [
         "Review the draw",

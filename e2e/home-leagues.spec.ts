@@ -19,6 +19,7 @@ async function home(page: Page) {
 
 async function createLeague(page: Page, name: string) {
   await button(page, "Next").click();
+  await page.getByText("Advanced options", { exact: true }).click();
   await page.getByLabel("Master seed", { exact: true }).fill("home-" + name);
   await button(page, "Next").click();
   await page.getByLabel("League name").fill(name);

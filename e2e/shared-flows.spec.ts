@@ -15,8 +15,13 @@ test(
     await expect(parity).toHaveAttribute("aria-valuetext", "Lopsided, 0%");
     await parity.press("End");
     await expect(parity).toHaveAttribute("aria-valuetext", "Balanced, 100%");
+    const advanced = page.getByText("Advanced options", { exact: true });
+    await expect(season).toBeHidden();
+    await advanced.press("Enter");
+    await expect(season).toHaveValue(/.+/);
     const original = await clubs.inputValue();
     await season.fill("  ");
+    await advanced.press("Enter");
     await next.click();
     await expect(season).toBeFocused();
     await expect(season).toHaveAttribute("aria-invalid", "true");
@@ -43,6 +48,7 @@ test(
     await page.getByRole("button", { name: "Back", exact: true }).press("Enter");
     await expect(page.getByRole("list", { name: /step 1 of 4, Format/ })).toBeFocused();
     await next.click();
+    await advanced.press("Enter");
     await season.fill("another-schedule");
     await next.click();
     await expect(buttons).toHaveCount(16);
@@ -53,6 +59,7 @@ test(
 test("a single-seed setup from earlier releases can still resume", async ({ page }) => {
   await page.goto("/leagues/new");
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByText("Advanced options", { exact: true }).click();
   await expect(page.getByLabel("Autogen seed", { exact: true })).toBeVisible();
   await page.evaluate(() => {
     const k = "blipit-ice-league-setup-v1";

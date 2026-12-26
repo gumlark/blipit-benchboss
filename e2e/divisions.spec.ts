@@ -8,6 +8,7 @@ async function openDraw(page: Page) {
   await page.goto("/leagues/new");
   await button(page, "16 teams").click();
   await button(page, "Next").click();
+  await page.getByText("Advanced options", { exact: true }).click();
   await page.getByLabel("Master seed", { exact: true }).fill("alignment");
   await button(page, "Next").click();
   await expect(page.getByRole("region", { name: "Division assignment" })).toBeVisible();

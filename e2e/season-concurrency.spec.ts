@@ -12,6 +12,7 @@ test("two new leagues cannot enroll the same active clubs from stale setup scree
   // keeps them in the library so both forms can hand-pick the same rosters.
   await page.goto("/leagues/new");
   await button(page, "Next").click();
+  await page.getByText("Advanced options", { exact: true }).click();
   await page.getByLabel("Master seed", { exact: true }).fill("eligible");
   await button(page, "Next").click();
   await page.getByLabel("League name").fill("Practice Cup");
@@ -57,6 +58,7 @@ test("two new leagues cannot enroll the same active clubs from stale setup scree
 async function openInTwoTabs(page: Page) {
   await page.goto("/leagues/new");
   await button(page, "Next").click();
+  await page.getByText("Advanced options", { exact: true }).click();
   await page.getByLabel("Master seed", { exact: true }).fill("multi-tab");
   await button(page, "Next").click();
   await page.getByLabel("League name").fill(initial);

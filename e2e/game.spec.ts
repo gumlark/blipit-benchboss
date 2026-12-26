@@ -135,6 +135,7 @@ test(
     test.setTimeout(240000);
     await p.goto("/leagues/new");
     await button(p, "Next").click();
+    await p.getByText("Advanced options", { exact: true }).click();
     await p.getByLabel("Master seed", { exact: true }).fill("league-audit");
     await p.getByLabel("Club theme").selectOption("Sci-fi");
     await p.getByRole("slider").press("End");

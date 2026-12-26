@@ -65,7 +65,8 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await button(p, "16 teams").click();
     await scan(p, "setup");
     await button(p, "Next").click();
-    await expect(p.getByLabel("Master seed", { exact: true })).toBeVisible();
+    await expect(p.getByText("Advanced options", { exact: true })).toBeVisible();
+    await expect(p.getByLabel("Master seed", { exact: true })).toBeHidden();
     await scan(p, "teams");
     await button(p, "Next").click();
     await expect(p.getByRole("region", { name: "Division assignment" })).toBeVisible();

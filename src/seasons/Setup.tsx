@@ -199,17 +199,25 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     }
     return "";
   };
+  const showSeedError = () => {
+    move(1);
+    fail(errors());
+    requestAnimationFrame(() => {
+      const options = setup.current?.querySelector("details.season-options");
+      if (options instanceof HTMLDetailsElement) options.open = true;
+      document.getElementById("master-seed")?.focus();
+    });
+  };
   const forward = (next: number) => {
     fail("");
     if (next <= step) {
       move(next);
       return;
     }
+    if (next > 1 && !seed.trim()) return showSeedError();
     if (next > 1 && errors()) {
       move(1);
       fail(errors());
-      if (!seed.trim())
-        requestAnimationFrame(() => document.getElementById("master-seed")?.focus());
       return;
     }
     if (next > 2 && size === 16 && [...divisions, ...conferences].some((v) => !v.trim())) {
@@ -227,6 +235,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
     if (creating) return;
     const issue = errors();
     if (issue) {
+      if (!seed.trim()) return showSeedError();
       fail(issue);
       return;
     }
@@ -349,93 +358,100 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             value={source}
             change={(v) => change({ source: v, order: [], managed: "" })}
           />
-          <div className="grid">
-            <div className="stack">
-              <FieldLabel htmlFor="master-seed">Master seed</FieldLabel>
-              <W.SeedRow>
-                <TextInput
-                  id="master-seed"
-                  data-testid="master-seed-input"
-                  value={seed}
-                  maxLength={64}
-                  aria-invalid={(!!error && !seed.trim()) || undefined}
-                  aria-describedby={
-                    error && !seed.trim() ? "setup-error master-seed-hint" : "master-seed-hint"
-                  }
-                  onChange={(e) => change({ seed: e.target.value, order: [] })}
-                />
-                <SecondaryButton
-                  type="button"
-                  aria-label="Re-roll master seed"
-                  onClick={() => change({ seed: identifier().slice(0, 8), order: [] })}
-                >
-                  Re-roll
-                </SecondaryButton>
-              </W.SeedRow>
-              <FieldHint id="master-seed-hint">
-                With the same teams and settings, this seed repeats the season and playoffs. Your
-                coaching decisions can change the result.
-              </FieldHint>
+          {source !== "Hand-pick" && (
+            <div className="grid">
+              <Pick
+                label="Club theme"
+                value={theme}
+                values={themes}
+                change={(theme) => change({ theme })}
+              />
+              <div>
+                <FieldLabel htmlFor="team-parity">Team parity ({parityLabel})</FieldLabel>
+                <W.SeedRow className="team-parity">
+                  <span>Lopsided</span>
+                  <W.RangeInput
+                    id="team-parity"
+                    aria-label="Team parity"
+                    aria-valuetext={parityLabel + ", " + parity + "%"}
+                    aria-describedby="parity-hint"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={parity}
+                    onChange={(e) => change({ parity: +e.target.value })}
+                  />
+                  <span>Balanced</span>
+                </W.SeedRow>
+                <FieldHint id="parity-hint">
+                  {parity}% · Higher keeps generated clubs closer in ability.
+                </FieldHint>
+              </div>
             </div>
-            {source !== "Hand-pick" && (
-              <>
-                <div className="stack">
-                  <FieldLabel htmlFor="autogen-seed">Autogen seed</FieldLabel>
-                  <W.SeedRow>
-                    <TextInput
-                      id="autogen-seed"
-                      value={autogenSeed}
-                      readOnly
-                      aria-describedby="autogen-seed-hint"
-                    />
-                    <SecondaryButton
-                      type="button"
-                      aria-label="Re-roll autogen seed"
-                      onClick={() =>
-                        change({
-                          autogenSeed: identifier().slice(0, 8),
-                          order: [],
-                          managed: chosen.some((t) => t.id === managed) ? managed : "",
-                        })
-                      }
-                    >
-                      Re-roll
-                    </SecondaryButton>
-                  </W.SeedRow>
-                  <FieldHint id="autogen-seed-hint">
-                    Re-roll to generate different clubs without changing your season seed.
-                  </FieldHint>
-                </div>
-                <Pick
-                  label="Club theme"
-                  value={theme}
-                  values={themes}
-                  change={(theme) => change({ theme })}
-                />
-                <div>
-                  <FieldLabel htmlFor="team-parity">Team parity ({parityLabel})</FieldLabel>
-                  <W.SeedRow className="team-parity">
-                    <span>Lopsided</span>
-                    <W.RangeInput
-                      id="team-parity"
-                      aria-label="Team parity"
-                      aria-valuetext={parityLabel + ", " + parity + "%"}
-                      aria-describedby="parity-hint"
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={parity}
-                      onChange={(e) => change({ parity: +e.target.value })}
-                    />
-                    <span>Balanced</span>
-                  </W.SeedRow>
-                  <FieldHint id="parity-hint">
-                    {parity}% · Higher keeps generated clubs closer in ability.
-                  </FieldHint>
-                </div>
-              </>
-            )}
-          </div>
+          )}
+          <details className="season-options">
+            <summary>Advanced options</summary>
+            <div className="grid">
+              <div className="stack">
+                <FieldLabel htmlFor="master-seed">Master seed</FieldLabel>
+                <W.SeedRow>
+                  <TextInput
+                    id="master-seed"
+                    data-testid="master-seed-input"
+                    value={seed}
+                    maxLength={64}
+                    aria-invalid={(!!error && !seed.trim()) || undefined}
+                    aria-describedby={
+                      error && !seed.trim() ? "setup-error master-seed-hint" : "master-seed-hint"
+                    }
+                    onChange={(e) => change({ seed: e.target.value, order: [] })}
+                  />
+                  <SecondaryButton
+                    type="button"
+                    aria-label="Re-roll master seed"
+                    onClick={() => change({ seed: identifier().slice(0, 8), order: [] })}
+                  >
+                    Re-roll
+                  </SecondaryButton>
+                </W.SeedRow>
+                <FieldHint id="master-seed-hint">
+                  Each season gets a new seed automatically. Reuse a seed with the same clubs and
+                  settings to repeat the draw. Coaching decisions can change the result.
+                </FieldHint>
+              </div>
+              {source !== "Hand-pick" && (
+                <>
+                  <div className="stack">
+                    <FieldLabel htmlFor="autogen-seed">Autogen seed</FieldLabel>
+                    <W.SeedRow>
+                      <TextInput
+                        id="autogen-seed"
+                        value={autogenSeed}
+                        readOnly
+                        aria-describedby="autogen-seed-hint"
+                      />
+                      <SecondaryButton
+                        type="button"
+                        aria-label="Re-roll autogen seed"
+                        onClick={() =>
+                          change({
+                            autogenSeed: identifier().slice(0, 8),
+                            order: [],
+                            managed: chosen.some((t) => t.id === managed) ? managed : "",
+                          })
+                        }
+                      >
+                        Re-roll
+                      </SecondaryButton>
+                    </W.SeedRow>
+                    <FieldHint id="autogen-seed-hint">
+                      Generate different clubs without changing the schedule seed.
+                    </FieldHint>
+                  </div>
+                </>
+              )}{" "}
+            </div>
+          </details>
           {source !== "All autogen" && (
             <>
               <h2>
@@ -539,8 +555,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
             </label>
           </div>
           <small>
-            {size} clubs · {days} games each · Master seed {seed}
-            {source !== "Hand-pick" && " · Autogen seed " + autogenSeed}
+            {size} clubs · {days} games each
           </small>
           {size === 16 ? (
             <Alignment

@@ -423,6 +423,7 @@ test("active clubs protect the roster, retain a changed crest and unlock after a
   await page.goto("/leagues/new");
   await button(page, "Final").click();
   await button(page, "Next").click();
+  await page.getByText("Advanced options", { exact: true }).click();
   await page.getByLabel("Master seed", { exact: true }).fill("cup-record");
   await button(page, "Next").click();
   await page.getByLabel("League name").fill("December Cup");

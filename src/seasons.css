@@ -576,3 +576,14 @@ dialog progress {
     grid-column: 1 / -1;
   }
 }
+
+.season-options > summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--tint);
+}
+.season-options[open] > summary {
+  margin-bottom: 0.5rem;
+}
