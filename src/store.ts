@@ -15,6 +15,15 @@ import { validApproach, type Game, type Coach, type Penalty } from "@blipit/engi
 import { defaultAudio, type AudioSettings } from "@blipit/broadcast";
 import { recoverHistory, recordTime } from "./recoverHistory";
 import { same, SeasonConflict, syncSeason } from "./synchronizedSeason";
+import {
+  type Exhibition,
+  LibraryConflict,
+  exhibition,
+  saveExhibition,
+  removeExhibition,
+  removeTeams,
+  syncTeams,
+} from "./synchronizedLibrary";
 import { readViewing, type Viewing } from "./viewing";
 export type Slot = { game: Game; label: string; seasonId: string; time: number };
 export type RecordGame = { box: Box; teams: [Team, Team]; seasonId: string };
@@ -463,7 +472,8 @@ function inspect(id: string, value: unknown): Entry {
       text(data.label) &&
       text(data.seasonId) &&
       Number.isFinite(data.time) &&
-      playable(data.game)
+      playable(data.game) &&
+      id === "slot:" + data.game.id
     )
       return { kind: "slot", data };
   }
@@ -504,6 +514,10 @@ export async function openStore(name = "blipiticev1") {
   // Keep unreadable rows in place. Do not let a later autosave or initial team
   // generation replace data the current build could not understand.
   const protectedIds = new Set<string>();
+  // null remembers a local deletion until this tab closes. A late page-hide
+  // callback must not turn a save into a fresh insert.
+  const savedSlots = new Map<string, (Exhibition & { seasonId: string }) | null>();
+  let clubs: Team[] | undefined;
   const seasonRows: { entry: Season; time: number }[] = [];
   const records: { entry: RecordGame; time: number }[] = [];
   try {
@@ -528,10 +542,12 @@ export async function openStore(name = "blipiticev1") {
         switch (item.kind) {
           case "teams":
             data.teams = item.data;
+            clubs = structuredClone(item.data);
             first = false;
             break;
           case "slot":
             data.slots.push(item.data);
+            savedSlots.set(row.id, { ...exhibition(row, item.data), seasonId: item.data.seasonId });
             break;
           case "season":
             seasonRows.push({ entry: item.data, time: row.toJSON(true)._meta.lwt });
@@ -588,12 +604,44 @@ export async function openStore(name = "blipiticev1") {
     // caller's object while IndexedDB finishes a preceding request.
     const row = value === undefined ? undefined : { id, v: 1, value: JSON.stringify(value) };
     const entry = row && readRow(row);
+    const before = clubs;
     pending = pending
       .catch(() => {})
       .then(async () => {
         if (!row) {
+          if (id.startsWith("slot:")) {
+            const previous = savedSlots.get(id);
+            if (previous === null) return;
+            if (previous) await removeExhibition(previous);
+            // A failed first save may exist only in this tab. Never remove a
+            // document which appeared elsewhere since the library was opened.
+            else if (await db.items.findOne(id).exec())
+              throw new LibraryConflict(
+                "Another tab changed or deleted this game. The save wasn’t removed.",
+              );
+            savedSlots.set(id, null);
+            return;
+          }
+          if (id === "teams") {
+            await removeTeams(db.items, before, (r) => decode(r) as Team[]);
+            clubs = undefined;
+            return;
+          }
           await db.items.findOne(id).remove();
           if (id.startsWith("season:")) accepted.delete(id.slice(7));
+          return;
+        }
+        if (entry?.kind === "teams") {
+          clubs = await syncTeams(db.items, before, entry.data, (r) => decode(r) as Team[]);
+          return;
+        }
+        if (entry?.kind === "slot") {
+          const previous = savedSlots.get(id);
+          const { seasonId } = entry.data;
+          if (previous && previous.seasonId !== seasonId)
+            throw new LibraryConflict("This save belongs to a different competition.");
+          const next = await saveExhibition(db.items, previous, row, entry.data);
+          savedSlots.set(id, { ...next, seasonId });
           return;
         }
         if (entry?.kind === "season") {
@@ -632,11 +680,12 @@ export async function openStore(name = "blipiticev1") {
           }
           return;
         }
-        await db.items.incrementalUpsert(row);
+        throw Error("Unrecognized record type.");
       });
     return pending;
   }
-  return { db, put, data, first, error, flush: () => pending };
+  const savedTeams = () => structuredClone(clubs ?? []);
+  return { db, put, data, savedTeams, first, error, flush: () => pending };
 }
 export function remember(history: RecordGame[], entry: RecordGame) {
   return history.some((r) => r.box.id === entry.box.id) ? history : [entry, ...history];

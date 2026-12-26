@@ -36,7 +36,7 @@ it.each(qualities)("persists the %s graphics tier without changing the view", (q
 });
 it("survives IndexedDB close and checks versions before reading data", async () => {
   const [a, b] = makeLeague("vault");
-  const game = start(a, b, "night", { periodSeconds: 30, otSeconds: 10 });
+  const game = start(a, b, "night", { id: "night", periodSeconds: 30, otSeconds: 10 });
   const db = await openStore("icevaulttest");
   await db.put("slot:night", { game, label: "night", time: 1, seasonId: "" });
   await db.db.close();
@@ -379,7 +379,7 @@ it("preserves new appearance fields and resumes earlier checkpoints without chan
   p.helmet = "unsafe";
   expect(() => decode(row("teams", teams))).toThrow();
   delete p.helmet;
-  const g = start(teams[0], teams[1], "return");
+  const g = start(teams[0], teams[1], "return", { id: "demo" });
   for (let i = 0; i < 40; i++) step(g);
   g.version = 1;
   const loaded = (
