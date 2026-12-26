@@ -11,5 +11,9 @@ export const useMediaQuery = (rule: string): boolean => {
     },
     [query],
   );
-  return React.useSyncExternalStore(subscribe, () => window.matchMedia?.(query)?.matches ?? false);
+  return React.useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia?.(query)?.matches ?? false,
+    () => false,
+  );
 };

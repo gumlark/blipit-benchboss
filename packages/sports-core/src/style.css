@@ -1,3 +1,4 @@
+@import "./card.css";
 :root {
   color-scheme: dark;
   --bg: #061121;
@@ -123,7 +124,11 @@ button svg,
   flex-shrink: 0;
 }
 .sports-header {
-  background: #05101fdf;
+  background: #05101f;
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid var(--line);
 }
 .sports-bar {
@@ -165,14 +170,14 @@ button svg,
   gap: 0.35rem;
 }
 .sports-nav > button {
-  min-width: 40px;
+  min-width: 44px;
   padding: 0.5rem 0.8rem;
 }
 .sports-nav > button[aria-current],
 .sports-nav > button[data-selected="true"],
 .sports-nav > button[aria-expanded="true"] {
   color: var(--accent);
-  background: #123850;
+  box-shadow: inset 0 -3px currentColor;
 }
 .sports-nav button .sports-nav-label {
   display: block;
@@ -213,15 +218,44 @@ button svg,
   justify-content: flex-start;
   text-align: left;
 }
-@media (max-width: 680px) {
+@media (max-width: 768px) {
   .sports-bar {
     min-height: 62px;
     gap: 4px;
   }
   .sports-brand > img,
   .sports-brand > svg {
-    width: 94px;
+    width: min(156px, calc(94vw - 137px));
   }
+}
+
+.sports-nav .sports-more {
+  flex-direction: column;
+  gap: 0;
+  font-size: 0.72rem;
+}
+.sports-header :focus-visible {
+  outline-offset: -2px;
+}
+@media (max-width: 559px) {
+  .sports-nav .sports-overflow:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+    width: 94vw;
+  }
+  .sports-overflow button {
+    padding-inline: 0.55rem;
+    min-width: 0;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .sports-bar {
+    min-height: 48px;
+  }
+}
+html {
+  scroll-padding-top: 82px;
 }
 .sports-volume {
   display: grid;

@@ -9,7 +9,8 @@ type HeaderProps = {
   settings?: { icon: React.ReactNode; open: () => void };
 };
 
-const minimumTouchWidth = 40;
+import { useMediaQuery } from "./media";
+const minimumTouchWidth = 44;
 
 /** The navigation owns its overflow disclosure. Consumers supply their routes and branding. */
 export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
@@ -34,12 +35,21 @@ export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
   }, []);
 
   const capacity = Math.max(0, Math.floor(width / minimumTouchWidth) - Number(!!settings));
-  const overflow = items.length > capacity;
-  const count = overflow ? Math.max(0, capacity - 1) : items.length;
-  const compact = width < items.length * 122 + (settings ? 44 : 0);
+  const phone = useMediaQuery("(max-width: 559px)");
+  const overflow = phone || items.length > capacity;
+  const count = phone
+    ? Math.min(2, items.length)
+    : overflow
+      ? Math.max(0, capacity - 1)
+      : items.length;
+  const compact =
+    useMediaQuery("(max-width: 1023px)") || width < items.length * 122 + (settings ? 44 : 0);
+  const currentPath = path.startsWith("/game/league/") ? "/leagues" : path;
   const active = items.reduce(
     (best, [route]) =>
-      (path === route || path.startsWith(route + "/")) && route.length > best.length ? route : best,
+      (currentPath === route || currentPath.startsWith(route + "/")) && route.length > best.length
+        ? route
+        : best,
     "",
   );
   const hidden = items.slice(count);
@@ -57,6 +67,24 @@ export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
       document.removeEventListener("focusin", close);
     };
   }, [open]);
+
+  const settingsControl = settings && (
+    <button
+      type="button"
+      className="sports-settings"
+      aria-haspopup="dialog"
+      aria-label="Settings"
+      title="Settings"
+      onClick={() => {
+        show(false);
+        if (phone) more.current?.focus();
+        settings.open();
+      }}
+    >
+      {settings.icon}
+      {phone && <span>Settings</span>}
+    </button>
+  );
 
   const link = ([route, label, Icon]: NavItem) => (
     <button
@@ -107,6 +135,7 @@ export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
               <button
                 type="button"
                 ref={more}
+                className="sports-more"
                 aria-label="More sections"
                 title="More sections"
                 aria-controls={panel}
@@ -125,27 +154,15 @@ export function AppHeader({ brand, items, path, go, settings }: HeaderProps) {
                     <circle key={x} cx={x} cy="10" r="1.6" />
                   ))}
                 </svg>
+                <span>More</span>
               </button>
               <div id={panel} className="sports-overflow" hidden={!open}>
                 {hidden.map(link)}
+                {phone && settingsControl}
               </div>
             </>
           )}
-          {settings && (
-            <button
-              type="button"
-              className="sports-settings"
-              aria-haspopup="dialog"
-              aria-label="Settings"
-              title="Settings"
-              onClick={() => {
-                show(false);
-                settings.open();
-              }}
-            >
-              {settings.icon}
-            </button>
-          )}
+          {!phone && settingsControl}
         </nav>
       </div>
     </header>
