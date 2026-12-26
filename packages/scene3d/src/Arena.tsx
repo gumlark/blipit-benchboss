@@ -28,14 +28,15 @@ import { hockeyCameras, sample, type Eyes } from "./director";
 
 type Props = {
   frame: Frame;
-  still?: {eye:Vec3;target:Vec3;fov:number};
+  still?: { eye: Vec3; target: Vec3; fov: number };
   teams: readonly Team[];
   camera: string;
   quality: "Auto" | "High" | "Low";
   reduced: boolean;
   onError: (message: string) => void;
 };
-const end = (a: Actor, f: Frame) => ((a.side + (f.approach?.kind==="shootout"?1:f.period)) % 2 ? 1 : -1);
+const end = (a: Actor, f: Frame) =>
+  (a.side + (f.approach?.kind === "shootout" ? 1 : f.period)) % 2 ? 1 : -1;
 const bench = (i: number): Actor => ({
   i,
   side: i >= 20 ? 1 : 0,
@@ -295,10 +296,13 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
     locator.visible = looking || crowded || mode === "Wide" || mode === "Overhead";
     ring.visible = !locator.visible;
-    if(options.still){
-      const {eye,target,fov}=options.still;
-      camera.position.set(...eye);camera.lookAt(...target);camera.fov=fov;camera.updateProjectionMatrix();
-      locator.visible=ring.visible=false;
+    if (options.still) {
+      const { eye, target, fov } = options.still;
+      camera.position.set(...eye);
+      camera.lookAt(...target);
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+      locator.visible = ring.visible = false;
     }
     if (locator.visible) {
       locator.material.color.set(hot ? 0xdb402f : 0x00618d);

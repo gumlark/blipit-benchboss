@@ -1,0 +1,471 @@
+/* Picture and instrument layout shared with the Legends broadcast design. */
+.watch.tv {
+  display: flex;
+  flex-direction: column;
+}
+.watch.tv > section {
+  width: 100%;
+  min-width: 0;
+}
+.watch.tv .feed-body {
+  max-height: 22rem;
+}
+.watch.tv .arena {
+  width: 100%;
+  aspect-ratio: 16/9;
+  max-height: 78dvh;
+  container-type: inline-size;
+}
+.watch.tv .arena:fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+}
+.telecast {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  --glass: rgba(5, 20, 36, 0.94);
+  --edge: #86bbdb4a;
+  --inset: clamp(9px, 1.6cqw, 20px);
+  --foot: 82px;
+}
+.telecast :is(button, select, input, .decision) {
+  pointer-events: auto;
+}
+.watermark {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  width: clamp(35px, 5.1cqw, 60px);
+  opacity: 0.78;
+  filter: grayscale(1) drop-shadow(0 1px 4px #112639b3);
+}
+.network-score {
+  position: absolute;
+  top: var(--inset);
+  left: var(--inset);
+  filter: drop-shadow(0 3px 5px #02182540);
+  max-width: calc(100% - 118px);
+}
+.telecast .score-dial {
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  font-size: 15px;
+  color: white;
+}
+.telecast .score-dial:hover {
+  background: #102942;
+}
+.bug-teams {
+  display: grid;
+  min-width: 155px;
+}
+.tv-team {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 7px;
+  border-left: 0;
+}
+.tv-team:first-child {
+  border-bottom: 1px solid #82b3ce40;
+}
+.tv-team strong {
+  font-weight: 850;
+  font-size: 1.14rem;
+  margin-left: auto;
+}
+.tv-team small {
+  font-size: 10px;
+  color: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bug-clock {
+  border-left: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.16;
+  align-items: center;
+  min-width: 82px;
+}
+.bug-clock > span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #77ecff;
+}
+.bug-clock b {
+  font-size: 1.2rem;
+}
+.bug-clock small {
+  font-size: 10px;
+  color: #d1e9ff;
+}
+.linestrip {
+  background: var(--glass);
+  border-radius: 0 0 9px 9px;
+  color: white;
+  display: block;
+  max-width: 236px;
+  padding: 4px 9px;
+  font-size: 11px;
+  line-height: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linestrip b {
+  font-size: 10px;
+  color: #71e7f9;
+  margin-right: 0.5rem;
+}
+.telecast .score-dial {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.power-strip,
+.score-extra {
+  font-size: 12px;
+  font-weight: 680;
+  padding: 5px 10px;
+  background: #f9bc5b;
+  color: #051423;
+  border-radius: 6px;
+  margin-top: 4px;
+}
+.score-extra {
+  display: grid;
+  color: white;
+  background: var(--glass);
+  gap: 3px;
+}
+.telecast .view-actions,
+.telecast .transport,
+.telecast .return-director,
+.telecast .broadcast-controls > .row {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px #00122530;
+}
+.telecast .view-actions {
+  position: absolute;
+  right: var(--inset);
+  bottom: var(--inset);
+}
+.broadcast-controls {
+  position: absolute;
+  bottom: var(--inset);
+  left: var(--inset);
+  right: calc(var(--inset) + 108px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.telecast .transport > .game-tools {
+  display: flex;
+  gap: 3px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+.telecast .transport button,
+.telecast .view-actions button {
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 0.5rem;
+  color: white;
+  font-size: 0.84rem;
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+}
+.telecast .transport button:hover,
+.telecast .view-actions button:hover,
+.telecast .transport button.primary {
+  color: #001a30;
+  background: var(--accent);
+}
+.telecast .transport select {
+  width: auto;
+  max-width: 154px;
+  min-width: 86px;
+  font-size: 0.86rem;
+  min-height: 40px;
+  padding: 0.4rem 0.55rem;
+  background: #143450;
+  color: white;
+  border-color: var(--edge);
+}
+.telecast .transport svg,
+.telecast .view-actions svg {
+  width: 19px;
+  height: 19px;
+}
+.telecast .return-director {
+  font-size: 0.78rem;
+  padding: 6px 12px;
+}
+.telecast .broadcast-controls > .row {
+  width: min(600px, 100%);
+  padding: 6px 10px;
+}
+.telecast .broadcast-controls > .row input {
+  min-width: 80px;
+}
+.telecast .broadcast-controls,
+.telecast .view-actions {
+  transition: opacity 0.24s;
+}
+.telecast[data-idle="true"] :is(.broadcast-controls, .view-actions) {
+  opacity: 0;
+}
+.telecast[data-idle="true"] :is(.broadcast-controls, .view-actions) *,
+.telecast[data-idle="true"] :is(.transport, .view-actions) {
+  pointer-events: none;
+}
+.bench-choice {
+  position: absolute;
+  right: var(--inset);
+  top: var(--inset);
+  max-width: min(345px, 45%);
+  font-size: 0.9rem;
+}
+.bench-choice .decision {
+  background: var(--glass);
+  padding: 1rem;
+}
+.bench-choice p {
+  margin: 0.25rem 0;
+}
+.tv-lower {
+  position: absolute;
+  left: var(--inset);
+  right: var(--inset);
+  bottom: var(--foot);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.telecast[data-idle="true"] .tv-lower {
+  bottom: var(--inset);
+}
+.telecast:has(.broadcast-controls > .row) .tv-lower {
+  bottom: 150px;
+}
+.telecast:has(.return-director) .tv-lower {
+  bottom: 114px;
+}
+.tv-subtitles,
+.call-card,
+.attempt {
+  font-weight: 660;
+  background: var(--glass, #081e35);
+  border: 1px solid var(--edge, #243b53);
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  color: white;
+  text-shadow: 0 1px 2px #000;
+}
+.tv-subtitles {
+  align-self: center;
+  max-width: min(680px, 100%);
+  text-align: center;
+}
+.call-card {
+  border-left: 5px solid var(--accent);
+}
+.attempt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+.attempt b {
+  color: var(--accent);
+}
+@media (max-width: 920px) and (orientation: portrait) {
+  .watch.tv .arena {
+    aspect-ratio: 1;
+    max-height: 63dvh;
+  }
+}
+@media (max-width: 680px) {
+  .watch.tv .arena {
+    aspect-ratio: 4/5;
+    min-height: min(400px, calc(100dvh - 24px));
+    max-height: 60dvh;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .watch.tv .arena {
+    height: calc(100dvh - 24px);
+    max-height: none;
+  }
+}
+@container (min-width:1050px) {
+  .broadcast-controls {
+    left: 50%;
+    right: auto;
+    transform: translateX(calc(-50% - 115px));
+    width: max-content;
+  }
+  .telecast .view-actions {
+    right: 4%;
+  }
+  .telecast .transport select {
+    max-width: 128px;
+  }
+}
+@container (max-width:1049px) {
+  .telecast .view-actions span {
+    display: none;
+  }
+}
+@container (max-width:900px) {
+  .telecast .transport button span {
+    display: none;
+  }
+  .telecast .transport select {
+    max-width: 138px;
+  }
+  .telecast .transport button {
+    padding: 0 6px;
+  }
+}
+@container (max-width:710px) {
+  .telecast {
+    --foot: 77px;
+  }
+  .linestrip {
+    max-width: 170px;
+  }
+  .bug-teams {
+    min-width: 105px;
+  }
+  .tv-team {
+    font-size: 0.85rem;
+    padding: 2px 6px;
+    gap: 3px;
+  }
+  .tv-team small {
+    display: none;
+  }
+  .tv-team svg {
+    width: 20px;
+  }
+  .tv-team strong {
+    font-size: 1rem;
+  }
+  .bug-clock {
+    min-width: 65px;
+  }
+  .bug-clock b {
+    font-size: 1rem;
+  }
+  .bug-clock small {
+    font-size: 9px;
+  }
+  .telecast .view-actions {
+    top: var(--inset);
+    bottom: auto;
+  }
+  .telecast:not([data-idle="true"]) .watermark {
+    opacity: 0;
+  }
+  .broadcast-controls {
+    right: var(--inset);
+  }
+  .telecast .transport {
+    max-width: 100%;
+  }
+  .telecast .transport > .game-tools {
+    max-width: calc(100% - 44px);
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .telecast .transport select {
+    font-size: 0.8rem;
+    max-width: 116px;
+  }
+  .telecast .transport button {
+    min-width: 38px;
+  }
+  .tv-lower {
+    font-size: 0.82rem;
+  }
+  .bench-choice {
+    top: auto;
+    bottom: 112px;
+    max-width: 100%;
+    left: var(--inset);
+  }
+}
+@container (max-width:545px) {
+  .telecast {
+    --foot: 110px;
+  }
+  .telecast:has(.broadcast-controls > .row) .tv-lower {
+    bottom: 205px;
+  }
+  .telecast:has(.return-director) .tv-lower {
+    bottom: 152px;
+  }
+  .telecast .transport {
+    width: 100%;
+  }
+  .telecast .transport > .game-tools {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 3px;
+    width: 100%;
+  }
+  .telecast .transport select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    grid-column: span 3;
+    grid-row: 2;
+  }
+  .telecast .transport button {
+    min-width: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  .telecast .transport > button {
+    min-width: 38px;
+  }
+  .telecast .segments button {
+    font-size: 0.78rem;
+    padding: 0.4rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .telecast .view-actions,
+  .telecast .broadcast-controls {
+    transition: none;
+  }
+}
