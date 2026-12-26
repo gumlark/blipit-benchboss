@@ -73,3 +73,5 @@ Vercel accepted dynasty.blipit.net for production and staging.dynasty.blipit.net
 [PR #1](https://github.com/gumlark/blipit-dynasty/pull/1) passed all seven checks, including gameplay and accessibility on desktop and phone. Its merge eacaf20 triggered the [release decision](https://github.com/gumlark/blipit-dynasty/actions/runs/51993898033). The app version stayed at 0.1.0, so the publish job skipped.
 
 The existing Vercel hockey project now tracks gumlark/blipit-dynasty. Vercel confirmed the full merge SHA, the main branch, a successful deployment and the staging.dynasty.blipit.net alias. The production deployment on [the original hockey URL](https://blipit-ice.vercel.app) remained unchanged. A configured alias alone does not establish public DNS availability.
+
+On [PR #2](https://github.com/gumlark/blipit-dynasty/pull/2), the initial push of 221600d produced no preview ref, Vercel status or deployment. Adding the preview label generated a separate branch and a single link in the GitHub Actions comment. Authenticated requests to the staging and PR branch aliases returned version 0.1.0 with the full source hashes for eacaf20 and 221600d respectively.
