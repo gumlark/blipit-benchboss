@@ -30,11 +30,36 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.club-page > ol {
+.club-page .club-parts {
   flex-wrap: wrap;
+  margin-bottom: 0;
 }
-.club-page > ol > li[aria-current] {
+.club-page .club-parts > li {
+  flex: 1 1 5.4em;
+  min-width: 0;
+  border: 0;
+}
+.club-page .club-parts button {
+  text-align: start;
+  font-size: 0.93rem;
+  font-weight: 500;
+  border-top: 4px solid var(--line);
+  border-radius: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.club-page .club-parts [data-done] button {
+  border-color: var(--muted);
+}
+.club-page .club-parts button[aria-current] {
   border-color: var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+.club-parts button svg {
+  vertical-align: middle;
+  margin-inline-start: 0.3em;
+  color: #efbb75;
 }
 .club-page small {
   font-size: 0.79rem;

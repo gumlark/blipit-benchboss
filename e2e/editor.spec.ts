@@ -80,12 +80,12 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await expect(pageButton(page, "Open Riverbank " + editName)).toBeVisible();
   await page.reload();
   await click("Open Riverbank " + editName);
-  await click("Next");
+  await click("Look");
   await expect(pageButton(page, "Main color Violet #8948ae")).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await click("Next");
+  await click("Players");
   await expect(lineup(page).nth(1)).toContainText("Ira Moon");
   await click("Special units");
   await expect(page.getByLabel("Starting goalie")).toHaveValue("19");
@@ -100,8 +100,8 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await click("Done");
   await click("Save team");
   await click("Open Riverbank " + editName);
-  await click("Next");
-  await click("Next");
+  await click("Look");
+  await click("Players");
   await expect(lineup(page).nth(1)).toContainText("Ira North");
   await fits(page);
 });
@@ -272,11 +272,11 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await page.reload();
   await expect(saved).toBeVisible();
   await saved.click();
-  await click("Next");
+  await click("Look");
   await click("Jersey");
   for (const button of ["Front Number", "Sleeves Shoulders", "Stripes Plain"])
     await expect(pageButton(page, button)).toHaveAttribute("aria-pressed", "true");
-  await click("Next");
+  await click("Players");
   await lineup(page).first().click();
   await click("Face");
   await expect(last).toHaveAttribute("aria-pressed", "true");

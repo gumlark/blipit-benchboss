@@ -43,10 +43,12 @@ import {
 } from "@blipit/league";
 import {
   ConfirmWindow,
+  Icon,
   TeamEditorStyles as Form,
   TeamsStyles as Teams,
+  WizardStyles as Wizard,
 } from "@gumlark/blipit-components/game";
-import { Crest, Steps } from "@blipit/sports-core/ui";
+import { Crest } from "@blipit/sports-core/ui";
 import { LibraryConflict } from "./synchronizedLibrary";
 import { Drawing, JerseyChoices } from "./editor/Jersey";
 import { BatchLooks, Faces, Gear, PartTools, Swatches } from "./editor/LookTools";
@@ -81,6 +83,9 @@ type Draft = {
   manualCrest: boolean;
   customLooks: string[];
 };
+// Like Legends' editorHistory, keep the description with both sides of an
+// edit. Only Draft goes into session storage, never the undo stack.
+type HistoryEntry = { draft: Draft; what: string; player?: string };
 type Confirm = { title: string; body: string; action: string; accept: () => void };
 const draftKey = (id: string) => "blipit-ice:draft:v1:" + id;
 const rosterLimit = 30;
@@ -103,6 +108,47 @@ const unitName: Record<keyof Units, string> = {
 const playerTabs = ["Info", "Face", "Body", "Gear", "Ratings"];
 const lookTabs = ["Colors", "Jersey", "Crest"];
 const stepNames = ["Name", "Look", "Players"];
+const identityProblem = (error: string) =>
+  error.includes("team name") || error.includes("abbreviation");
+
+// Core Steps accepts plain text labels and always represents a sequence.
+// Use the same Progress list for Legends' StepNav, including saved-team pages.
+function TeamParts({
+  guide,
+  current,
+  problems,
+  jump,
+}: {
+  guide: boolean;
+  current: number;
+  problems: (string | undefined)[];
+  jump: (step: number) => void;
+}) {
+  return (
+    <nav aria-label={guide ? "Steps" : "Parts of the team"}>
+      <Wizard.Progress className="club-parts">
+        {stepNames.map((label, i) => {
+          const problem = i === current ? undefined : problems[i];
+          return (
+            <li key={label} data-done={guide && i < current && !problem ? true : undefined}>
+              <button
+                type="button"
+                aria-current={i === current ? (guide ? "step" : "page") : undefined}
+                aria-description={problem}
+                title={problem}
+                onClick={() => jump(i)}
+              >
+                {guide && <span aria-hidden="true">{i + 1}. </span>}
+                {label}
+                {problem && <Icon name="warning" />}
+              </button>
+            </li>
+          );
+        })}
+      </Wizard.Progress>
+    </nav>
+  );
+}
 const slot = (i: number) =>
   i < 12
     ? "Line " + (1 + Math.floor(i / 3))
@@ -737,12 +783,15 @@ function luminance(hex: string) {
     return l + k * (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
   }, 0);
 }
-type Edit = (patch: Partial<Team>, meta?: Partial<Draft>) => void;
+type Edit = (patch: Partial<Team>, what: string, meta?: Partial<Draft>, group?: string) => void;
+function lowContrast(t: Team) {
+  const a = luminance(t.primary),
+    b = luminance(t.secondary);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 2;
+}
 function Look({ t, edit }: { t: Team; edit: Edit }) {
   const [page, setPage] = React.useState(0);
   const [opened] = React.useState(t);
-  const a = luminance(t.primary),
-    b = luminance(t.secondary);
   return (
     <div className="club-fields stack">
       <Tabs
@@ -765,21 +814,28 @@ function Look({ t, edit }: { t: Team; edit: Edit }) {
             <Swatches
               label="Main color"
               value={t.primary}
-              change={(primary) => edit({ primary, home: t.home === t.primary ? primary : t.home })}
+              change={(primary) =>
+                edit({ primary, home: t.home === t.primary ? primary : t.home }, "the main color")
+              }
             />
             <Swatches
               label="Accent color"
               value={t.secondary}
-              change={(secondary) => edit({ secondary })}
+              change={(secondary) => edit({ secondary }, "the accent color")}
             />
-            {(Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 2 && (
+            {lowContrast(t) && (
               <p className="club-warn" role="status">
                 These colors are hard to tell apart. Choose a lighter accent for dark jerseys or a
                 darker one for light jerseys.
               </p>
             )}
             <button
-              onClick={() => edit({ primary: colors[1], secondary: colors[9], home: colors[1] })}
+              onClick={() =>
+                edit(
+                  { primary: colors[1], secondary: colors[9], home: colors[1] },
+                  "the color reset",
+                )
+              }
             >
               Reset colors
             </button>
@@ -790,18 +846,29 @@ function Look({ t, edit }: { t: Team; edit: Edit }) {
             <small className="muted">
               Choose the home and road colors, then compare the fronts and trim on your home jersey.
             </small>
-            <Swatches label="Home uniform" value={t.home} change={(home) => edit({ home })} />
-            <Swatches label="Road uniform" value={t.away} change={(away) => edit({ away })} />
-            <JerseyChoices team={t} edit={edit} />
+            <Swatches
+              label="Home uniform"
+              value={t.home}
+              change={(home) => edit({ home }, "the home uniform")}
+            />
+            <Swatches
+              label="Road uniform"
+              value={t.away}
+              change={(away) => edit({ away }, "the road uniform")}
+            />
+            <JerseyChoices team={t} edit={(patch) => edit(patch, "the jersey")} />
             <button
               onClick={() =>
-                edit({
-                  home: t.primary,
-                  away: "#f4f8fb",
-                  stripes: "Double",
-                  front: "Crest",
-                  sleeves: "Bands",
-                })
+                edit(
+                  {
+                    home: t.primary,
+                    away: "#f4f8fb",
+                    stripes: "Double",
+                    front: "Crest",
+                    sleeves: "Bands",
+                  },
+                  "the automatic jersey",
+                )
               }
             >
               Use automatic jersey
@@ -815,14 +882,18 @@ function Look({ t, edit }: { t: Team; edit: Edit }) {
                 <button
                   key={name}
                   aria-pressed={t.crest === name}
-                  onClick={() => edit({ crest: name }, { manualCrest: true })}
+                  onClick={() => edit({ crest: name }, "the crest", { manualCrest: true })}
                 >
                   <Crest name={name} primary={t.primary} secondary={t.secondary} size={50} />
                   {name}
                 </button>
               ))}
             </div>
-            <button onClick={() => edit({ crest: crestFor(t.name) }, { manualCrest: false })}>
+            <button
+              onClick={() =>
+                edit({ crest: crestFor(t.name) }, "the automatic crest", { manualCrest: false })
+              }
+            >
               Use the crest from the name
             </button>
           </>
@@ -922,19 +993,24 @@ function PlayerForm({
     spent = total(p);
   const [opened] = React.useState(p);
   const [prior] = React.useState(protectedParts);
-  const replacePlayer = (next: Player, part?: Part) => {
+  const playerName = p.name.trim() || "New player";
+  const replacePlayer = (next: Player, part?: Part, field?: string) => {
     const players = t.players.slice();
     players[index] = next;
+    const label = part?.toLowerCase() ?? (field === "hand" ? "handedness" : field);
+    const what = playerName + "’s " + label;
+    const group = field && (!part || part === "Body") ? p.id + ":" + field : undefined;
     if (!part) {
-      edit({ players });
+      edit({ players }, what, {}, group);
       return;
     }
     const key = token(p.id, part);
     const customLooks = protectedParts.filter((value) => value !== key);
     if (differs(next, opened, part) || prior.includes(key)) customLooks.push(key);
-    edit({ players }, { customLooks });
+    edit({ players }, what, { customLooks }, group);
   };
-  const update = (patch: Partial<Player>, part?: Part) => replacePlayer({ ...p, ...patch }, part);
+  const update = (patch: Partial<Player>, part?: Part) =>
+    replacePlayer({ ...p, ...patch }, part, Object.keys(patch)[0]);
   const changed = parts.map((part) => differs(p, opened, part));
   const marked = [
     p.name !== opened.name ||
@@ -951,10 +1027,9 @@ function PlayerForm({
     const players = t.players.slice();
     players[index] = parts.reduce((current, k) => copyPart(current, opened, k), p);
     const mine = (key: string) => key === p.id || key.startsWith(p.id + "|");
-    edit(
-      { players },
-      { customLooks: [...protectedParts.filter((key) => !mine(key)), ...prior.filter(mine)] },
-    );
+    edit({ players }, "restoring " + playerName + "’s opening look", {
+      customLooks: [...protectedParts.filter((key) => !mine(key)), ...prior.filter(mine)],
+    });
   };
   const pos = (position: Position) => {
     if (position === p.position) return;
@@ -986,7 +1061,7 @@ function PlayerForm({
         const players = t.players.slice();
         players[index] = { ...other, position: p.position };
         players[i] = { ...p, position };
-        edit({ players });
+        edit({ players }, "the position trade with " + (other.name.trim() || "another player"));
       },
     });
   };
@@ -1091,7 +1166,8 @@ function PlayerForm({
                 <Form.SelectInput
                   value=""
                   onChange={(e) => {
-                    if (e.target.value !== "") edit(swap(t, index, Number(e.target.value)));
+                    if (e.target.value !== "")
+                      edit(swap(t, index, Number(e.target.value)), playerName + "’s lineup swap");
                   }}
                 >
                   <option value="">Choose teammate</option>
@@ -1267,7 +1343,10 @@ function UnitsPanel({ t, edit }: { t: Team; edit: Edit }) {
       other = unit.indexOf(next);
     if (other >= 0) unit[other] = unit[i];
     unit[i] = next;
-    edit({ units: { ...t.units, [key]: unit } });
+    edit(
+      { units: { ...t.units, [key]: unit } },
+      "the " + unitName[key].toLowerCase() + " assignment",
+    );
   }
   return (
     <div className="stack">
@@ -1279,7 +1358,7 @@ function UnitsPanel({ t, edit }: { t: Team; edit: Edit }) {
         <Form.SelectInput
           aria-label="Starting goalie"
           value={t.starter}
-          onChange={(e) => edit({ starter: Number(e.target.value) })}
+          onChange={(e) => edit({ starter: Number(e.target.value) }, "the starting goalie")}
         >
           {[18, 19].map((i) => (
             <option key={i} value={i}>
@@ -1315,7 +1394,9 @@ function UnitsPanel({ t, edit }: { t: Team; edit: Edit }) {
           </section>
         ))}
       </div>
-      <button onClick={() => edit({ units: defaultUnits(), starter: 18 })}>
+      <button
+        onClick={() => edit({ units: defaultUnits(), starter: 18 }, "the special units reset")}
+      >
         Reset assignments
       </button>
     </div>
@@ -1363,7 +1444,7 @@ function Roster({
   };
   function trade(from: number, to: number) {
     try {
-      edit(swap(t, from, to));
+      edit(swap(t, from, to), "the lineup swap");
       say(t.players[from].name + " traded places with " + t.players[to].name + ".");
     } catch (e) {
       say(e instanceof Error ? e.message : "Invalid swap.");
@@ -1438,7 +1519,7 @@ function Roster({
                     onClick={() => {
                       hold(null);
                       const next = arrange(t);
-                      edit(next);
+                      edit(next, "the automatic lines");
                       say(
                         ready(next)
                           ? "Lines arranged."
@@ -1717,8 +1798,12 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
   const [playerTab, setPlayerTab] = React.useState(0),
     [units, setUnits] = React.useState(false);
   const [submitted, submit] = React.useState(false);
-  const [past, setPast] = React.useState<Draft[]>([]),
-    [future, setFuture] = React.useState<Draft[]>([]);
+  const [past, setPast] = React.useState<HistoryEntry[]>([]),
+    [future, setFuture] = React.useState<HistoryEntry[]>([]);
+  const [announcement, announce] = React.useState("");
+  const typing = React.useRef<{ key: string; input: Element; at: number } | null>(null);
+  const undoButton = React.useRef<HTMLButtonElement>(null);
+  const redoButton = React.useRef<HTMLButtonElement>(null);
   const t = draft.club,
     index = t.players.findIndex((p) => p.id === place.player),
     p = t.players[index];
@@ -1766,6 +1851,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     if (locked && next.step !== 1) return;
     if (!replace && next.step === place.step && next.player === place.player) return;
     const state = { ...history.state, clubRoute: id, clubPlace: next };
+    typing.current = null;
     if (replace) history.replaceState(state, "");
     else history.pushState(state, "");
     setPlace(next);
@@ -1777,9 +1863,23 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     focus(selector);
   };
   const jump = (step: number) => move({ step }, step < place.step);
-  const edit: Edit = (patch, meta = {}) => {
+  const edit: Edit = (patch, what, meta = {}, group) => {
     setNotice("");
-    setPast([...past.slice(-49), draft]);
+    announce("");
+    // Legends treats a continuous drag or run of typing as one edit. Leave
+    // choices, resets and individual button presses as separate actions.
+    const input = document.activeElement;
+    const next = group && input?.matches("input") ? { key: group, input, at: Date.now() } : null;
+    const last = typing.current;
+    if (
+      !next ||
+      !last ||
+      last.input !== next.input ||
+      last.key !== next.key ||
+      next.at - last.at > 1500
+    )
+      setPast([...past.slice(-49), { draft, what, player: place.player }]);
+    typing.current = next;
     setFuture([]);
     setDraft({
       ...draft,
@@ -1792,16 +1892,52 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     const stack = undo ? past : future,
       change = stack.at(-1);
     if (!change) return;
-    if (undo) {
-      setPast(stack.slice(0, -1));
-      setFuture([...future, draft]);
-    } else {
-      setFuture(stack.slice(0, -1));
-      setPast([...past, draft]);
+    typing.current = null;
+    setNotice("");
+    setPast(undo ? past.slice(0, -1) : [...past, { ...change, draft }]);
+    setFuture(undo ? [...future, { ...change, draft }] : future.slice(0, -1));
+    setDraft(change.draft);
+    announce((undo ? "Undone: " : "Redone: ") + change.what + ".");
+    if (place.player) {
+      const players = change.draft.club.players;
+      if (change.player && players.some((q) => q.id === change.player)) {
+        if (place.player !== change.player) move({ step: 2, player: change.player }, true);
+      } else if (!players.some((q) => q.id === place.player)) move({ step: 2 }, true);
     }
-    setDraft(change);
-    if (place.player && !change.club.players.some((q) => q.id === place.player))
-      move({ step: 2 }, true);
+  };
+  // When the last step disables the focused button, keep keyboard focus on
+  // the opposite action. A player change takes priority and focuses its title.
+  const focusHistory = React.useRef<"undo" | "redo" | null>(null);
+  React.useLayoutEffect(() => {
+    if (focusHistory.current)
+      (focusHistory.current === "undo" ? undoButton : redoButton).current?.focus();
+    focusHistory.current = null;
+  }, [past, future]);
+  const historyAction = (undo: boolean) => {
+    const entries = undo ? past : future;
+    const name = undo ? "Undo" : "Redo";
+    const what = entries.at(-1)?.what;
+    const action = undo ? undoButton : redoButton;
+    return (
+      <Form.SmallIconBtn
+        ref={action}
+        aria-label={name}
+        aria-description={what}
+        title={what ? name + " " + what : name}
+        disabled={!entries.length}
+        onClick={() => {
+          travel(undo);
+          if (
+            entries.length === 1 &&
+            document.activeElement === action.current &&
+            pendingFocus.current === null
+          )
+            focusHistory.current = undo ? "redo" : "undo";
+        }}
+      >
+        {undo ? <Undo2 size={18} /> : <Redo2 size={18} />}
+      </Form.SmallIconBtn>
+    );
   };
   const leave = (visit: TeamVisit) => {
     go("/teams");
@@ -1855,7 +1991,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       );
       return;
     }
-    edit(next);
+    edit(next, "the new players");
   };
   const generate = () => {
     const generated = freshTeam(teams);
@@ -1874,7 +2010,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       );
       return;
     }
-    edit(full);
+    edit(full, "the new team");
   };
   function refresh(changes: Change[]) {
     const copy = batch === "all" ? undefined : batch;
@@ -1882,7 +2018,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     const customLooks = copy
       ? [...new Set([...draft.customLooks, ...changes.map((c) => token(c.id, "Gear"))])]
       : draft.customLooks;
-    edit({ players }, { customLooks });
+    edit({ players }, copy ? "copying gear" : "the new player looks", { customLooks });
     setNotice(
       (copy ? "Copied gear to " : "Updated looks for ") +
         changes.length +
@@ -1896,7 +2032,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
   };
   const add = () => {
     const q = { ...makePlayer(requestID(), firstOpen(t) ?? 20), number: freeNumber(t.players) };
-    edit({ ...arrange({ ...t, players: [...t.players, q] }) });
+    edit(arrange({ ...t, players: [...t.players, q] }), "the new player");
     setPlayerTab(0);
     move({ step: 2, player: q.id }, false, "#club-player-name");
   };
@@ -1907,12 +2043,15 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       body: "You can undo this until you save the team. Fill any empty lineup spots before saving.",
       action: "Remove player",
       accept: () => {
-        edit(arrange({ ...t, players: t.players.filter((q) => q.id !== p.id) }));
+        edit(
+          arrange({ ...t, players: t.players.filter((q) => q.id !== p.id) }),
+          "removing " + (p.name.trim() || "the player"),
+        );
         move({ step: 2 }, true);
       },
     });
   const solve = (error: string) => {
-    if (error.includes("team name") || error.includes("abbreviation")) {
+    if (identityProblem(error)) {
       move({ step: 0 }, true, error.includes("team name") ? "#club-name" : "#club-abbr");
       return;
     }
@@ -1970,16 +2109,11 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           </Form.EditorKicker>
         </div>
         <div className="row">
-          <Form.SmallIconBtn aria-label="Undo" disabled={!past.length} onClick={() => travel(true)}>
-            <Undo2 size={18} />
-          </Form.SmallIconBtn>
-          <Form.SmallIconBtn
-            aria-label="Redo"
-            disabled={!future.length}
-            onClick={() => travel(false)}
-          >
-            <Redo2 size={18} />
-          </Form.SmallIconBtn>
+          {historyAction(true)}
+          {historyAction(false)}
+          <span aria-live="polite" aria-atomic="true" className="club-label-prefix">
+            {announcement}
+          </span>
         </div>
       </div>
       {locked ? (
@@ -1988,7 +2122,20 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           players unlock when the season ends.
         </div>
       ) : (
-        !p && <Steps position={place.step} onSelect={jump} label="Team setup" steps={stepNames} />
+        !p && (
+          <TeamParts
+            guide={!previous}
+            current={place.step}
+            jump={jump}
+            problems={[
+              errors.find(identityProblem),
+              lowContrast(t) ? "The team colors are hard to tell apart." : undefined,
+              submitted || previous || t.players.length
+                ? errors.find((error) => !identityProblem(error))
+                : undefined,
+            ]}
+          />
+        )
       )}
       {notice && (
         <Form.ErrorMsg role="alert" className="club-warn" data-save-error tabIndex={-1}>
@@ -2061,11 +2208,16 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                   maxLength={32}
                   onChange={(e) => {
                     const name = e.target.value;
-                    edit({
-                      name,
-                      abbr: draft.manualCode ? t.abbr : abbreviation(name),
-                      crest: draft.manualCrest ? t.crest : crestFor(name),
-                    });
+                    edit(
+                      {
+                        name,
+                        abbr: draft.manualCode ? t.abbr : abbreviation(name),
+                        crest: draft.manualCrest ? t.crest : crestFor(name),
+                      },
+                      "the team name",
+                      {},
+                      "team:name",
+                    );
                   }}
                 />
               </Form.FieldLabel>
@@ -2076,7 +2228,9 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                     value={t.city}
                     placeholder="e.g. Crestwood"
                     maxLength={32}
-                    onChange={(e) => edit({ city: e.target.value })}
+                    onChange={(e) =>
+                      edit({ city: e.target.value }, "the team city", {}, "team:city")
+                    }
                   />
                 </Form.FieldLabel>
                 <Form.FieldLabel>
@@ -2091,7 +2245,9 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                     onChange={(e) =>
                       edit(
                         { abbr: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") },
+                        "the short name",
                         { manualCode: true },
+                        "team:abbr",
                       )
                     }
                   />
@@ -2138,10 +2294,10 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
         ) : (
           <>
             <Form.CancelBtn onClick={cancel}>Cancel</Form.CancelBtn>
-            {!locked && place.step > 0 && (
+            {!previous && place.step > 0 && (
               <Form.CancelBtn onClick={() => jump(place.step - 1)}>Back</Form.CancelBtn>
             )}
-            {!locked && place.step < 2 && (
+            {!previous && place.step < 2 && (
               <Form.SaveBtn $quiet={canSave} onClick={() => jump(place.step + 1)}>
                 Next <ArrowRight size={16} />
               </Form.SaveBtn>

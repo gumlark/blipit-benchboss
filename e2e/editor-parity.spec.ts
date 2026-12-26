@@ -17,6 +17,56 @@ test.beforeEach(async ({ page }) => {
   await field(page, "City (optional)").fill("Everest");
 });
 
+test(
+  "creation flags incomplete steps and the saved editor names changes without renaming Undo",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    const press = (name: string) => button(page, name).press("Enter");
+    const undo = button(page, "Undo");
+    const redo = button(page, "Redo");
+    const guide = page.getByRole("navigation", { name: "Steps", exact: true });
+    await expect(guide).toBeVisible();
+    await expect(button(page, "Name")).toHaveAttribute("aria-current", "step");
+    await expect(button(page, "Look")).toHaveText("2. Look");
+    await field(page, "Short name").fill("P");
+    await press("Next");
+    const name = button(page, "Name");
+    await expect(name).toHaveAccessibleDescription(
+      "Use two or three letters for the abbreviation.",
+    );
+    await expect(name.locator("svg")).toBeVisible();
+    await expect(undo).toHaveAccessibleDescription("the short name");
+    await press("Undo");
+    await expect(name.locator("svg")).toHaveCount(0);
+    await expect(redo).toHaveAccessibleDescription("the short name");
+    await press("Back");
+    await expect(field(page, "Short name")).toHaveValue("PN");
+    await press("Make the whole team for me");
+    await expect(undo).toHaveAccessibleDescription("the new team");
+    await expect(redo).toBeDisabled();
+    await press("Save team");
+    await press("Open Everest Polar Night");
+    await expect(page.getByRole("navigation", { name: "Parts of the team" })).toBeVisible();
+    await expect(name).toHaveAttribute("aria-current", "page");
+    await expect(button(page, "Look")).toHaveText("Look");
+    await expect(button(page, "Next")).toHaveCount(0);
+    const city = field(page, "City (optional)");
+    await city.press("End");
+    await city.pressSequentially(" Park");
+    await expect(undo).toHaveAccessibleDescription("the team city");
+    await press("Undo");
+    await expect(city).toHaveValue("Everest");
+    await expect(redo).toBeFocused();
+    await expect(redo).toHaveAccessibleDescription("the team city");
+    await page.keyboard.press("Space");
+    await expect(city).toHaveValue("Everest Park");
+    await expect(undo).toBeFocused();
+    await press("Players");
+    await expect(button(page, "Players")).toHaveAttribute("aria-current", "page");
+    await expect(lineup(page)).toHaveCount(23);
+  },
+);
+
 test("a saved automatic crest survives rename until reset, and TV uses the edited identity", async ({
   page,
 }) => {
@@ -27,7 +77,7 @@ test("a saved automatic crest survives rename until reset, and TV uses the edite
   await click("Open Everest Polar Night");
   await field(page, "Team name").fill("Victory Wave");
   await expect(field(page, "Short name")).toHaveValue("PNX");
-  await click("Next");
+  await click("Look");
   await tab(page, "Crest").click();
   await expect(button(page, "Moon")).toHaveAttribute("aria-pressed", "true");
   await click("Use the crest from the name");
@@ -44,7 +94,7 @@ test("a saved automatic crest survives rename until reset, and TV uses the edite
   const picker = (name: string) => page.getByRole("combobox", { name, exact: true });
   await picker("Away club").selectOption({ label: "Stonehaven Summit" });
   await picker("Home club").selectOption({ label: "Everest Victory Wave" });
-  await picker("How do you want to watch?").selectOption("3D");
+  await page.getByRole("radio", { name: "3D", exact: true }).check();
   await picker("Announcers").selectOption("Off");
   await click("Drop the puck");
   await expect(page.locator(".arena canvas[data-shot]")).toBeVisible({ timeout: 60000 });
@@ -67,10 +117,12 @@ test("partial fill undo keeps players, and correcting goalie ratings keeps custo
   }
   const before = await identities(page);
   await click("Fill them for me");
+  await expect(button(page, "Undo")).toHaveAccessibleDescription("the new players");
   await expect(lineup(page)).toHaveCount(23);
   const filled = await identities(page);
   expect(filled.slice(0, 2)).toEqual(before);
   await click("Undo");
+  await expect(button(page, "Redo")).toHaveAccessibleDescription("the new players");
   await expect(lineup(page)).toHaveCount(2);
   expect(await identities(page)).toEqual(before);
   await expect(lineup(page).nth(1)).toContainText("Elm Cedar");
