@@ -105,6 +105,19 @@ const credits = [
     title: "Voices and arena",
     items: [
       {
+        what: "First Shift",
+        by: "Gumlark’s hockey arrangement of the BlipIt theme uses recordings from the Versilian Studios Chamber Orchestra 2 Community Edition.",
+        source: "https://github.com/sgossner/VSCO-2-CE/tree/6dd651d5",
+        license: "CC0",
+        licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+      },
+      {
+        what: "Rink boards",
+        by: "Verticopolis and Gumlark artwork from BlipIt. For ad space, contact hello@gumlark.com. The other sponsors are fictional.",
+        source: "https://github.com/gumlark/blipit-core/blob/v0.6.1/docs/boards.md",
+        ...gpl,
+      },
+      {
         what: "Synthetic commentary",
         by: "Jules, Mara and the public-address voice use synthetic performances generated with KittenML Kitten TTS Nano.",
         source: "https://huggingface.co/KittenML/kitten-tts-nano-0.8-int8",
@@ -278,7 +291,7 @@ const topics: Topic[] = [
       ],
       [
         "Where the sound comes from",
-        "The two voices use locally generated recordings. Custom names may use a voice installed on your device. Without a suitable voice you may hear a shorter call. The event log keeps player names. Adjust voices, crowd, effects, arena music, public address and decision chime separately.",
+        "The two voices use locally generated recordings. Custom names may use a voice installed on your device. Without a suitable voice you may hear a shorter call. The event log keeps player names. Music controls both the menu theme and the rink organ. The theme continues in Help and stops when a game starts. Alerts controls the decision chime separately. Adjust voices, crowd, ice sounds and arena PA independently.",
       ],
       [
         "Trouble with 3D",

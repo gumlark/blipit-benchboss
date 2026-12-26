@@ -17,3 +17,6 @@ level: minor
 - Hear a new arrangement of the BlipIt theme across menus and Help. Music pauses when you enter a game.
 - Spot staging by its labeled install icon, page title and test banner.
 - See new goalie catches, padded grips and planted blades at faceoffs.
+- Hear the arena organ answer a penalty or big stop. Music and decision alerts have separate volume controls.
+- See the puck approach the blocker in the new home photos and see shared sponsor signs around the rink.
+- Check a duplicate division name before scheduling and confirm before discarding a league draft.

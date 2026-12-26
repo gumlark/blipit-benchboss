@@ -8,10 +8,10 @@ The Gumlark family wordmark outlines in scripts/brand/wordmark.svg and curled mo
 
 ## Camera still
 
-Both homepage images show the same real blocker rebound. Run the development server and capture the canvas at JPEG quality 95 after the arena and crowd finish loading. The current replay is winter0, tick 573, with the synchronized skating update in a34f559, curved goal in e8fcb3f and rebuilt crowd in ab6e71f. Changes to gameplay may move the save to a different tick.
+The Summit and Bolts game uses seed `Game` (case sensitive). The photograph is tick 2208, one step before the blocker-side rebound. It shows a puck in flight in front of the goalie and the studio signs painted by Core. Use the development server. Capture the canvas at JPEG quality 95 once the crowd and faces have loaded and the title reads Frame 2208. Gameplay changes can move the shot to another tick.
 
-- [Desktop and tablet](http://localhost:5173/scripts/cover.html?tick=573&eye=68,2.45,11&target=83.65,2.65,-4.1&fov=22&seed=winter0) at 1220 × 510 with device scale 1.6 produces public/rush.jpg.
-- [Portrait phone](http://localhost:5173/scripts/cover.html?tick=573&eye=70,2.4,10&target=83.8,2.48,1.0&fov=24&seed=winter0) at 490 × 390 with device scale 2 produces public/rush-phone.jpg.
+- [Desktop and tablet](http://localhost:5173/scripts/cover.html?tick=2208&eye=76.3,5.55,11.9&target=79.5,1.55,-3.6&fov=30.5&seed=Game) at 1220 × 510 with device scale 1.6 produces public/rush.jpg.
+- [Portrait phone](http://localhost:5173/scripts/cover.html?tick=2208&eye=77.8,5.7,11&target=83.55,.95,-1&fov=35.5&seed=Game) at 490 × 390 with device scale 2 produces public/rush-phone.jpg.
 
 The live wordmark, contrast, saturation and gradients are in src/app.css. The picture source in src/main.tsx selects the lens for each layout. No stock or generated player is composited into either frame.
 
