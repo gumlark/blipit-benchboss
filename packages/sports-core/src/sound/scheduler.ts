@@ -16,7 +16,7 @@ export function createNarrator(url: string, onCaption: Caption) {
   let library: ReturnType<typeof createLibrary> | undefined;
   let output: Output | undefined;
   let settings: VoiceSettings = { voice: 1, pa: 0, pack: true };
-  type Turn = { priority: number; abort: AbortController; opening?: string };
+  type Turn = { priority: number; abort: AbortController; opening?: string; clip?: string };
   let current: Turn | undefined;
   let queued: Cue[] | undefined;
   let gone = false,
@@ -30,6 +30,7 @@ export function createNarrator(url: string, onCaption: Caption) {
   const deliver = async (cue: Cue, turn: Turn) => {
     const { signal } = turn.abort;
     turn.opening = cue.parts[0];
+    turn.clip = undefined;
     const isPa = cue.speaker === "pa";
     const volume = isPa ? settings.pa : settings.voice;
     if (isPa && volume === 0) return;
@@ -45,12 +46,17 @@ export function createNarrator(url: string, onCaption: Caption) {
       text: (record?.parts ?? cue.parts).join(" "),
       energy: cue.energy ?? "engaged",
     };
-    onCaption(line);
+    const brief =
+      cue.captionOpening && cue.captionOpening === record?.parts[0] && record.segments.length > 1;
+    onCaption(brief ? { ...line, text: record.parts[0] } : line);
     if (record && target) {
-      for (const clip of record.segments) {
+      turn.clip = record.parts[0];
+      for (const [index, clip] of record.segments.entries()) {
         if (signal.aborted) return;
+        if (brief && index === 1) onCaption(line);
         await player.play(clip, target, signal);
         turn.opening = undefined;
+        turn.clip = undefined;
         if (queued?.[0].continueAfter) break;
       }
     } else if (local) {
@@ -76,6 +82,12 @@ export function createNarrator(url: string, onCaption: Caption) {
         (queued && priority <= queued[0].priority)
       )
         return false;
+      const splice = lines[0].afterClip;
+      if (splice && current.clip === splice.fragment) {
+        const [lead, ...rest] = lines;
+        queued = [{ ...lead, parts: splice.parts, continueAfter: splice.fragment }, ...rest];
+        return true;
+      }
       if (lines[0].continueAfter && current.opening === lines[0].continueAfter) {
         queued = lines;
         return true;

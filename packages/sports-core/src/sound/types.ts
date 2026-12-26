@@ -12,6 +12,11 @@ export type Cue = {
   fallback?: readonly string[];
   /** Let this fragment finish before replacing an earlier line with the outcome. */
   continueAfter?: string;
+  /** Reveal the rest of a replaceable recorded cue only when it starts. */
+  captionOpening?: string;
+  /** Shorter handoff only while a specific recorded clip is on air.
+   * Device speech and caption-only delivery always use the complete line. */
+  afterClip?: { fragment: string; parts: readonly string[] };
   energy?: Energy;
 };
 // Legends booth/writer/words.ts

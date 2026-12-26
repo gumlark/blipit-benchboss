@@ -429,7 +429,7 @@ export function createWriter(offer: (cues: Cue[]) => boolean = () => true) {
   let lastClock = -Infinity,
     lastAnalysis = 0;
   let shot: GameEvent | undefined;
-  let shooterNamed = false;
+  let namedShot: { mode: BroadcastMode; name: string } | undefined;
   return (event: GameEvent, game: Game, mode: BroadcastMode, fast = false): Cue[] => {
     // A deflection to the boards can follow a save, block, post or a genuine
     // miss. Only call the miss while the original shot is still unresolved.
@@ -439,23 +439,44 @@ export function createWriter(offer: (cues: Cue[]) => boolean = () => true) {
       event.tick - shot.tick < 10 &&
       event.player === shot.player
     );
-    const continuation = missed && shooterNamed;
+    // A close shot often resolves before the surname finishes. Let the
+    // recorded name land, then go straight to the result. Never drop a
+    // deflector's name, the goalie's credit or an unplayed scoring call.
+    const recent = shot && event.tick >= shot.tick && event.tick - shot.tick < 10;
+    const opening = recent && namedShot?.mode === mode ? namedShot.name : undefined;
+    const outcome =
+      missed ||
+      event.kind === "goal" ||
+      event.kind === "save" ||
+      event.kind === "block" ||
+      event.kind === "post";
+    const sameShooter = shot?.player === event.player;
     if (event.kind === "shot" || event.kind === "tip") {
       shot = event;
-      shooterNamed = false;
+      namedShot = undefined;
     } else if (event.kind !== "coach" && event.kind !== "change" && event.kind !== "delayed")
       shot = undefined;
     const lines = write(event, game, mode, fast, pick, lastClock, lastAnalysis, missed);
     const lead = lines[0];
-    if (continuation && lead?.parts.length > 1) {
-      lead.continueAfter = lead.parts[0];
-      lead.parts = lead.parts.slice(1);
+    if (opening && outcome && lead?.speaker === "play_by_play" && game.phase !== "final") {
+      const named = sameShooter && lead.parts[0] === opening && lead.parts.length > 1;
+      if (missed && named) {
+        lead.continueAfter = opening;
+        lead.parts = lead.parts.slice(1);
+      } else {
+        lead.afterClip = {
+          fragment: opening,
+          parts: named && event.kind === "goal" ? lead.parts.slice(1) : lead.parts,
+        };
+      }
     }
-    if (!offer(lines)) return [];
     if (event === shot && lead?.speaker === "play_by_play" && event.player >= 0) {
       const { players } = game.teams[event.player >= 20 ? 1 : 0];
-      shooterNamed = lead.parts[0] === surname(players[event.player % 20].name);
+      if (lead.parts[0] === surname(players[event.player % 20].name))
+        lead.captionOpening = lead.parts[0];
     }
+    if (!offer(lines)) return [];
+    if (lead?.captionOpening) namedShot = { mode, name: lead.captionOpening };
     if (event.kind === "faceoff" && event.period === 1 && event.tick <= 12) lastClock = event.tick;
     if (lines.some((line) => line.speaker === "color")) lastAnalysis = event.tick;
     if (lines.some((line) => line.parts.some((part) => /seconds? left\./.test(part))))

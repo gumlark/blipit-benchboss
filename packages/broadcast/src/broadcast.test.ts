@@ -180,6 +180,64 @@ it("keeps the shooter in the result when the booth skipped the attempt", () => {
   expect(result.parts[0]).toBe(surname(away.players[3].name));
   expect(result.continueAfter).toBeUndefined();
 });
+it.each(["TV", "Radio"] as const)("joins an accepted close shot and its result in %s", (mode) => {
+  const game = fixture();
+  const writer = createWriter();
+  const shot: GameEvent = { ...draw, kind: "shot", tick: 20 };
+  const name = surname(away.players[shot.player].name);
+  writer(shot, game, mode);
+  const [result] = writer(goal, game, mode);
+  expect(result.afterClip?.fragment).toBe(name);
+  expect(calls.goal).toContain(result.afterClip?.parts[0]);
+  expect(result.afterClip?.parts).not.toContain(name);
+  expect(result.parts[0]).toBe(name);
+  for (const kind of ["save", "block", "post", "goal"] as const) {
+    writer(shot, game, mode);
+    const [other] = writer({ ...goal, kind, player: kind === "save" ? 38 : 4 }, game, mode);
+    expect(other.afterClip?.fragment).toBe(name);
+    expect(other.afterClip?.parts).toEqual(other.parts);
+    if (kind !== "post")
+      expect(other.parts[0]).toBe(
+        surname((kind === "save" ? home.players[18] : away.players[4]).name),
+      );
+  }
+});
+it("keeps the complete goal call on an unplayed, stale, switched or winning shot", () => {
+  const game = fixture();
+  const shot: GameEvent = { ...draw, kind: "shot", tick: 20 };
+  for (const reason of ["skipped", "stale", "switched", "winning"]) {
+    const writer = createWriter((cues) => reason !== "skipped" || cues[0].priority >= 3);
+    writer({ ...shot, tick: reason === "stale" ? 10 : 20 }, game, "TV");
+    const [result] = writer(
+      goal,
+      reason === "winning" ? { ...game, phase: "final" } : game,
+      reason === "switched" ? "Radio" : "TV",
+    );
+    expect(result.continueAfter).toBeUndefined();
+    expect(result.afterClip).toBeUndefined();
+    expect(result.parts[0]).toBe(surname(away.players[goal.player].name));
+  }
+});
+
+it("announces a caption-only goal immediately with the scorer before automatic replay", async () => {
+  vi.useFakeTimers();
+  const log: string[] = [];
+  const narrator = createNarrator("/", (line) => {
+    if (line) log.push(line.text);
+  });
+  narrator.configure({ voice: 0, pa: 0, pack: false });
+  const write = createWriter(narrator.say);
+  const game = fixture();
+  write({ ...draw, tick: 20, kind: "shot" }, game, "TV");
+  await vi.advanceTimersByTimeAsync(400);
+  const [outcome] = write(goal, game, "TV");
+  expect(log).toHaveLength(2);
+  expect(log.at(-1)).toBe(outcome.parts.join(" "));
+  expect(outcome.parts[0]).toBe(surname(away.players[3].name));
+  expect(calls.goal).toContain(outcome.parts[1]);
+  narrator.dispose();
+});
+
 it("lets an opening name finish before an immediate result, but yields to a goal", async () => {
   vi.useFakeTimers();
   const spoken: string[] = [];

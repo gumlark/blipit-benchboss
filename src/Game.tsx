@@ -858,7 +858,7 @@ export function Match({
                   playback,
                 }}
                 decision={decisionUi}
-                captions={p.captions && !replay ? caption : ""}
+                captions={p.captions && (!replay || automatic.current) ? caption : ""}
                 locked={settings || !!popup}
                 automatic={automatic.current}
               />
