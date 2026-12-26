@@ -59,7 +59,7 @@ export default defineConfig({
           "assets/homeScore-*.mp3",
           "arena-files.json",
         ],
-        globIgnores: ["people/**", "assets/arena-*", "assets/three-*"],
+        globIgnores: ["people/**", "assets/arena-*", "assets/three-*", "staging-sign-in.html"],
         maximumFileSizeToCacheInBytes: 6000000,
       },
     }),

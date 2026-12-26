@@ -1,9 +1,82 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 // Exercise the release hostname against the production bundle without sending
 // any requests to the deployed site, its authentication service or real saves.
 test.describe("Installed app identity", () => {
   test.use({ serviceWorkers: "block" });
+  test(
+    "a protected staging app can request sign-in without reopening the game",
+    { tag: "@accessibility" },
+    async ({ page, baseURL, context }) => {
+      const stage = "https://staging.dynasty.blipit.net";
+      const prod = "https://dynasty.blipit.net";
+      let status = 503;
+      let probes = 0;
+      await context.route("**/*", async (route) => {
+        const u = new URL(route.request().url());
+        if (![stage, prod].includes(u.origin)) return route.abort();
+        if (u.pathname === "/version.json") {
+          probes++;
+          return route.fulfill({
+            status,
+            headers: status === 302 ? { location: "/login" } : {},
+            body: "{}",
+          });
+        }
+        const response = await page.request.get(new URL(u.pathname + u.search, baseURL).href, {
+          maxRedirects: 0,
+        });
+        await route.fulfill({ response });
+      });
+      const link = page.getByRole("link", { name: "Sign in for updates (new tab)" });
+      await page.goto(prod + "/recover.html");
+      await expect(page.locator("link[rel=manifest]")).toHaveCount(1);
+      expect(probes).toBe(0);
+      const unavailable = page.waitForResponse(stage + "/version.json");
+      await page.goto(stage + "/recover.html");
+      await (await unavailable).finished();
+      await expect(link).toHaveCount(0);
+      const resume = async (next: number) => {
+        status = next;
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      };
+      for (const code of [401, 403, 302]) {
+        await resume(code);
+        await expect(link).toBeVisible();
+        if (code !== 302) {
+          await resume(200);
+          await expect(link).toHaveCount(0);
+        }
+      }
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+      expect(
+        await page.locator(".staging-label").evaluate((el) => el.scrollWidth),
+      ).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+      await page.evaluate(() => sessionStorage.setItem("ice:current", "original-game"));
+      await link.focus();
+      const [tab] = await Promise.all([context.waitForEvent("page"), page.keyboard.press("Enter")]);
+      await expect(tab.getByRole("heading", { name: "Return to Hockey Dynasty" })).toBeVisible();
+      expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+      expect(await tab.evaluate(() => sessionStorage.getItem("ice:current"))).toBeNull();
+      const scan = new AxeBuilder({ page: tab });
+      expect((await scan.analyze()).violations.map((v) => v.id)).toEqual([]);
+      await tab.close();
+      await page.bringToFront();
+      await expect(page).toHaveURL(stage + "/recover.html");
+      expect(await page.evaluate(() => sessionStorage.getItem("ice:current"))).toBe(
+        "original-game",
+      );
+      const banner = new AxeBuilder({ page }).include(".staging-label");
+      expect((await banner.analyze()).violations.map((v) => v.id)).toEqual([]);
+      await link.focus();
+      await resume(200);
+      await expect(link).toHaveCount(0);
+      await expect(page.locator(".staging-label")).toBeFocused();
+    },
+  );
   test(
     "staging keeps the existing app ID, identifies itself and isolates progress",
     { tag: "@accessibility" },
@@ -78,6 +151,11 @@ test("installed shell reopens Help and recovery offline including the launch til
   await page.reload();
   await expect(page).toHaveTitle(/How to Play/);
   await context.setOffline(true);
+  expect(
+    await page.evaluate(async () =>
+      Boolean(await caches.match("/staging-sign-in.html", { ignoreSearch: true })),
+    ),
+  ).toBe(false);
   await page.goto("/recover.html");
   await expect(page).toHaveTitle(/Backups/);
   const ready = await page.evaluate(async () => {

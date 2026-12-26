@@ -6,6 +6,15 @@
   "outputDirectory": "dist",
   "headers": [
     {
+      "source": "/staging-sign-in.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
       "source": "/version.json",
       "headers": [
         {
@@ -32,7 +41,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!recover[.]html$|assets/|data/|voices/|people/|.*\\.(?:ico|json|txt|xml|mp3|svg|jpg|webp|webmanifest|png|js)$).*)",
+      "source": "/((?!recover[.]html$|staging-sign-in[.]html$|assets/|data/|voices/|people/|.*\\.(?:ico|json|txt|xml|mp3|svg|jpg|webp|webmanifest|png|js)$).*)",
       "destination": "/index.html"
     }
   ],
