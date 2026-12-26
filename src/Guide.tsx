@@ -437,7 +437,7 @@ const topics: Topic[] = [
     sections: [
       [
         "BlipIt Hockey Dynasty",
-        "A Gumlark game by gumlark and contributors. Hockey Dynasty adapts components, audio, camera tools and scheduling from Blipit Legends. Both projects are licensed under GPL-3.0-only. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.",
+        "By gumlark and contributors. Hockey Dynasty adapts components, audio, camera tools and scheduling from Blipit Legends. Both projects are licensed under GPL-3.0-only. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.",
       ],
       [
         "Characters and rink",
@@ -468,7 +468,7 @@ const topics: Topic[] = [
       ],
       [
         "Check what you share",
-        "Remove any personal player names and private information from screenshots. Ice does not submit a report or attach your local saves. If you have project access, use the BlipIt Ice repository to discuss the issue.",
+        "Remove any personal player names and private information from screenshots. Review your draft before sending. No saves or screenshots are attached automatically.",
       ],
     ],
   },
@@ -587,7 +587,15 @@ export function Guide({ path, go }: Props) {
             </div>
           )}
           {topic.key === "contact" && (
-            <a href="https://github.com/gumlark/blipit-ice">BlipIt Ice repository</a>
+            <div className="row">
+              <a
+                href={`mailto:hello@gumlark.com?subject=${encodeURIComponent("BlipIt Hockey Dynasty")}&body=${encodeURIComponent("What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n")}`}
+              >
+                Email me · hello@gumlark.com
+              </a>
+              <a href="https://github.com/gumlark/blipit-ice/issues/new">Open a GitHub issue</a>
+              <a href="https://github.com/gumlark/blipit-ice">Game repository</a>
+            </div>
           )}
           {topic.key === "rules" && (
             <a href="https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf">
