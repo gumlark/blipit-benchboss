@@ -10,6 +10,7 @@ import * as React from "react";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
 import "./guide.css";
 
+declare const __ICE_RELEASES__: { version: string; notes: string[] }[];
 const repository = "https://github.com/gumlark/blipit-dynasty";
 const email = "hello@gumlark.com";
 const reportPrompt =
@@ -755,6 +756,17 @@ export function Guide({ path, go }: Props) {
               <p>{body}</p>
             </section>
           ))}
+          {topic.key === "whats-new" &&
+            __ICE_RELEASES__.map(({ version, notes }) => (
+              <section key={version}>
+                <h2>Version {version}</h2>
+                <ul>
+                  {notes.map((note, i) => (
+                    <li key={i}>{note}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           {topic.key === "whats-new" && <button onClick={replay}>Replay studio intro</button>}
           {topic.key === "rules" && (
             <a href="https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf">

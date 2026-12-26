@@ -86,7 +86,7 @@ export async function keepProgress({ slot, save, store }: Checkpoint) {
   return record.seasonId === slot.seasonId && same(record.box, result);
 }
 
-type Release = { version: string; sha: string };
+type Release = { version: string; sha: string; notes?: string[] };
 const closedKey = "ice:updates:later";
 export function releaseInfo(value: unknown): Release | null {
   if (!value || typeof value !== "object") return null;
@@ -99,14 +99,34 @@ export function releaseInfo(value: unknown): Release | null {
     : null;
 }
 
+// Read only the matching released game's notes. Staging may be newer
+// than the latest release and an installed worker can be available offline.
+export function releaseNotes(data: unknown, version: string): string[] {
+  if (!Array.isArray(data)) return [];
+  const notes: unknown = data.find((item) => item?.version === version)?.notes;
+  if (!Array.isArray(notes)) return [];
+  return [
+    ...new Set(
+      notes.filter((value): value is string => typeof value === "string" && !!value.trim()),
+    ),
+  ];
+}
 async function release(signal: AbortSignal) {
-  try {
-    const response = await fetch("/version.json?at=" + Date.now(), { cache: "no-store", signal });
-    if (response.ok) return releaseInfo(await response.json());
-  } catch {
-    // The waiting worker may be fully installed while the device is offline.
-  }
-  return null;
+  const at = "?at=" + Date.now();
+  const read = async (file: string) => {
+    try {
+      const response = await fetch(file + at, { cache: "no-store", signal });
+      if (response.ok) return await response.json();
+    } catch {
+      // The notice and the manual update remain available without the network.
+    }
+  };
+  const [metadata, changes] = await Promise.all([
+    read("/version.json"),
+    read("/release-notes.json"),
+  ]);
+  const info = releaseInfo(metadata);
+  return info && { ...info, notes: releaseNotes(changes, info.version) };
 }
 
 export function activate(worker: ServiceWorker) {
@@ -211,7 +231,12 @@ export function Updates({ worker, ...checkpoint }: Checkpoint & { worker: Servic
     hold(false);
     setBusy(false);
   };
-  const news: News = { version: waiting?.info?.version, lines: [], hasMore: false };
+  const notes = waiting?.info?.notes ?? [];
+  const news: News = {
+    version: waiting?.info?.version,
+    lines: notes.slice(0, 2),
+    hasMore: notes.length > 2,
+  };
   const note =
     error === "activate"
       ? "Your progress was saved. The update couldn’t start. Try again later."
@@ -236,7 +261,11 @@ export function Updates({ worker, ...checkpoint }: Checkpoint & { worker: Servic
         createPortal(
           <UpdateBanner
             news={news}
-            changesUrl="/help/whats-new"
+            changesUrl={
+              notes.length
+                ? "https://github.com/gumlark/blipit-dynasty/releases/tag/v" + news.version
+                : "/help/whats-new"
+            }
             note={note}
             takesFocus={focus}
             hasSaveFailed={error === "save"}

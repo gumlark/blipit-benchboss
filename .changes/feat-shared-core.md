@@ -7,3 +7,6 @@ level: minor
 - Resume league setup where you left it and browse every scheduled game from the day picker.
 - Review career cards by season with regular and playoff results together.
 - Choose when to apply an update and keep playing if your game could not be saved.
+- Find teams by name and keep your edits if another tab saves first.
+- Protect previous exhibitions when storage fills up and recover a missing career record from a completed game.
+- See when you can switch goalies and when pulling one can cost a standings point.

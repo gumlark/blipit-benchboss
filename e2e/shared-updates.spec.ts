@@ -6,6 +6,16 @@ import { expect, test, type Page } from "@playwright/test";
 // still use the browser, with no test-only flags in the application.
 async function offer(page: Page, metadata = true) {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/release-notes.json?*", (route) =>
+    route.fulfill({
+      json: [
+        {
+          version: "8.3.2",
+          notes: ["New goalie controls", "Updated league setup", "Rink lighting"],
+        },
+      ],
+    }),
+  );
   await page.route("**/version.json?*", (route) =>
     metadata ? route.fulfill({ json: { version: "8.3.2", sha: "a".repeat(40) } }) : route.abort(),
   );
@@ -41,9 +51,11 @@ test.describe("Update safety", { tag: "@accessibility" }, () => {
     const open = page.getByRole("button", { name: "Update", exact: true });
     const install = notice.getByRole("button", { name: "Update now" });
     await expect(notice).toContainText("Version 8.3.2 is ready");
-    await expect(notice.getByRole("link", { name: "All changes" })).toHaveAttribute(
+    await expect(notice.getByText("New goalie controls")).toBeVisible();
+    await expect(notice.getByText("Rink lighting")).toHaveCount(0);
+    await expect(notice.getByRole("link", { name: /all changes/i })).toHaveAttribute(
       "href",
-      "/help/whats-new",
+      "https://github.com/gumlark/blipit-dynasty/releases/tag/v8.3.2",
     );
     const { violations } = await new AxeBuilder({ page })
       .include('[data-testid="update-banner"]')
@@ -60,7 +72,7 @@ test.describe("Update safety", { tag: "@accessibility" }, () => {
     await expect(open).toBeVisible();
     await expect(notice).toHaveCount(0);
     await page.getByLabel("Game seed").fill("winter0");
-    await page.getByLabel("Manager Mode").selectOption("0");
+    await page.getByRole("radio", { name: /^Away \(/ }).check();
     await page.getByRole("button", { name: "Drop the puck" }).click();
     const pending = page.getByRole("group", { name: "Manager decision" });
     await expect(pending).toBeVisible();

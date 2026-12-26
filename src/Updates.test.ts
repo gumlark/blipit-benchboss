@@ -3,7 +3,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { makeLeague, createSeason, finalize } from "@blipit/league";
 import { start, box, step, simulate } from "@blipit/engine";
 import { openStore, type Slot } from "./store";
-import { activate, keepProgress, releaseInfo, RecoveryBoundary, refreshShell } from "./Updates";
+import {
+  activate,
+  keepProgress,
+  releaseInfo,
+  releaseNotes,
+  RecoveryBoundary,
+  refreshShell,
+} from "./Updates";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -242,4 +249,17 @@ it("refreshes only a verified matching shell, preserving offline downloads and u
   expect(caches.open).toHaveBeenCalledWith("workbox-precache-v2-" + registration.scope);
   expect(shell.put).toHaveBeenCalledTimes(1);
   expect(shell.put).toHaveBeenCalledWith(entry, expect.any(Response));
+});
+
+it("shows only bullet text for the waiting version, with no invented changes", () => {
+  const versions = [
+    { version: "2.0.0", notes: ["Later release"] },
+    {
+      version: "1.2.0",
+      notes: ["Watch from the glass", "", false, "Watch from the glass", "View line changes"],
+    },
+  ];
+  expect(releaseNotes(versions, "1.2.0")).toEqual(["Watch from the glass", "View line changes"]);
+  expect(releaseNotes(versions, "1.1.0")).toEqual([]);
+  expect(releaseNotes({}, "1.2.0")).toEqual([]);
 });
