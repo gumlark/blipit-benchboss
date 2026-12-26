@@ -5,3 +5,9 @@ Only the lead releases Ice. Git builds are disabled in vercel.json. The only ena
 Record verified revision, date, live URL, visible changes, browser checks and limitations for each manual release. Check for unexpected automatic releases after pushes.
 
 Changed the Git guard in 2cf2583. GitHub reported no Vercel status on the new push. The Vercel CLI still reported f9477d8 as the latest READY revision after the push. Verified project maniator/blipit-ice, gumlark/blipit-ice main. CLI project default Node 26, package engines now select 24.x.
+
+## 2026-12-25, check after 65ddbcb
+
+The 19:43 Eastern push passed GitHub CI (51872600105). At 19:46:42 a Git-sourced Vercel production build appeared for 65ddbcb despite git.deploymentEnabled being false. Vercel lists dpl_ECFmBfegJjCwtiN2vBkS2sZXHBXV with the main ref. No deploy command was issued by the lead. The API did not establish whether this came from a dashboard action or the push. No project deploy hooks were configured. Preserve the Git flag and add an ignored-build guard for Git builds. Recheck the deployment list after the next push.
+
+Verified [live site](https://blipit-ice.vercel.app) in Chromium at 1360 × 880 and 390 × 880. Both ran the Gumlark intro, home, exhibition setup, Manager Mode, a 3D sequence and a complete instant game from Classic. Seed winter0 ended 8–5 with 45–24 shots on each device. No page errors appeared. Screenshots retained outside source. Known issues in that revision included overly aggressive goalie pulls, early Three.js downloads, and limited seat selection. These were addressed locally in the next set of commits.

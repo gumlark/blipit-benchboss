@@ -7,3 +7,9 @@ Start with the engine and Classic. Follow with league, teams, audio, arena and a
 ## Headless match
 
 Node 24.24.0 with pinned Yarn install, node node_modules/vitest/vitest.mjs run (14 tests passed) and node node_modules/typescript/bin/tsc --noEmit passed. Initial winter0 sample had excessive shots and offsides. After reducing the propensity to shoot and tuning conversion, node node_modules/tsx/dist/cli.mjs scripts/calibrate.ts 10 gave 63.5 shots and 6.9 goals. Shifts and offsides still too high. Recalibrate after intelligence updates. First local Qwen review hit HTTP 500. Smaller Qwen returned an incomplete roster review with speculative collision and swap scenarios. Direct tests check preservation, numbering, eligibility and locks.
+
+## 2026-12-25 integration
+
+- Pushed through 65ddbcb. Node 24 typecheck, unit tests, production build and GitHub CI succeeded. Docker Playwright 1.58.2 verified 28/28 browser journeys across phone and desktop builds, including a completed season, offline shell, coaching and camera use.
+- ca03384 through 6fcdb4a add 24 seat choices, an arena scoreboard, improved voice calls (523 clips), new penalty and substitution logic, improved memory safety and validated settings. Ran node node_modules/typescript/bin/tsc --noEmit, node node_modules/vitest/vitest.mjs run (142 tests), node node_modules/eslint/bin/eslint.js src packages and yarn build successfully. Classic HTML no longer preloads the separate Three.js or arena chunks.
+- Fourth independent paired simulation sweep underway. Keep investigating long shifts and goalie pulls. See docs/swarm-status.md, docs/qa.md and docs/realism.md. Work in progress on Legends-style hockey branding, the in-game cover shot, TV graphics, shootout approach and advanced records. Check every route after changes. All captures should use genuine game geometry and state.

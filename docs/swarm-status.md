@@ -1,20 +1,12 @@
-# Blipit Ice working groups
+# Blipit Ice swarm
 
-All code paths relative to Ice. Four simultaneous seats including the integration owner. The work rotates in waves. Only the lead may push and manually release verified milestones. See implementation-status and legends-parity for test evidence.
+Snapshot on 2026-12-25 at 19:52 Eastern. All four execution slots occupied. The first column matches the running agent inventory. Only the lead commits, pushes and releases. Ownership rotates after integration. No writes to Legends.
 
-| Agent | Responsibility | Files | Current task, dependency, result and open work |
-|---|---|---|---|
-| Lead | integration, shared platform UI, hockey engine, individual intelligence, coaching, league contracts, Classic and storage | root, packages/engine, league types, sports-core UI/playback, src unless assigned | Active. Pinned reference, clean branch, dependency install, contracts and initial matrix in place. Simulation and integration checks pending. |
-| parity | Legends parity auditor | docs/legends-parity.md, reference-audit.md | First audit complete, 34 screenshots incl. phone. Active as UI and team editor engineer owning src/Clubs.tsx, clubs.css, editor tests. |
-| arena | shared platform 3D, 3D and animation engineer | sports-core/src/stage*, scene3d, public/people, docs/arena.md | Active. Rig, face assets, free and seat controls delivered for review. Visual and performance checks pending. |
-| booth | shared audio, broadcast and audio engineer | sports-core/src/sound*, mixer, types, variety, broadcast, scripts/*voices*, public/voices, docs/audio.md | Active. Kitten TTS model located. Recording local MP3 banks. Pack, fallback and playback checks pending. |
-| Next wave | UI and team editor engineer, league and management engineer, QA and simulation analyst, independent critic | ownership announced before handover | Waiting for available seats. Integration review required for every handover. |
+| Agent | Responsibilities and file ownership | Completed and checked | Current task, dependencies and issues |
+| --- | --- | --- | --- |
+| /root | Architecture and integration, hockey rules, shared UI, app, Classic and coaching. Owns src except listed screens, engine except discipline and assigned tests, release docs and configuration. | Pushed through 65ddbcb, verified GitHub CI and local production build. 95 tests passed. Both manager journeys pass. Staged arena and voice updates in ca03384 and abfd78b. | Reconcile Vercel Git deployment, correct three-dimensional module loading, verify browser camera shortcut and complete gameplay and parity work. |
+| /root/parity | Legends parity auditor, team editor, player intelligence, independent critic. Owns docs/legends-parity.md, docs/independent-review.md, src/Clubs*, Guide*, e2e/editor, help and audit specs. Initial brains.ts work handed to lead. | Recorded 34 Legends screen captures. Reviewed reusable package provenance and neutral fixture. Editor, help and additional desktop and phone checks passed. Listened to real mix and compared with captions. | Active on src/store.ts and store tests. Check corrupt data and unavailable settings. Lead handling indirect command replay, session guards and playback issues. |
+| /root/arena | 3D and animation, shared people and camera tools, discipline and QA analyst. Owns packages/scene3d, sports-core stage and director, engine discipline and invariant tests, scripts/qa.ts, arena, QA and rules docs. | Inspected first-person, row and director views, arena board and marked puck. Seven scene, twelve discipline and sixteen invariant checks passed. | Extract shared camera selection and test an independent consumer. Rerunning clock and penalty checks. Software rendering limits performance conclusions. |
+| /root/booth | Broadcast, league and management, independent simulation analyst, CI. Owns broadcast, sports-core sound, public/voices, league competition code, src/Seasons*, scripts/realism.ts, audio and realism docs and CI workflows. | 523 clips across eight banks. Ten broadcast tests. Short opening draw now audible. Two 2,000-game sweeps and paired comparisons. Detected excessive empty-net scoring. | Third sweep running against revised pulls, screens and shift changes. Document distribution changes and reproducible outliers. Browser CI pending full local run. |
 
-
-
-## Second wave
-
-- parity finished editor initial UI, now active as player intelligence engineer, owning engine/src/brains.ts and its tests. Reduce offside and shift churn. Browser acceptance remains.
-- booth delivered audio, 7 Vitest checks and local Chromium smoke. Active as league and management engineer owning league/src/season*, stats, src/Seasons and worker. Integrates with lead storage.
-- arena delivered initial scene and portrait. Active fixing camera occlusion in Docker. Lead integration pending.
-- Lead verified 14 tests and TS, reviewing deliveries and building application shell, records, Classic and coaching.
+Earlier work included a bounded review from the installed Qwen helper. Its roster suggestions were checked with deterministic tests. Unverified suggestions carry no acceptance weight. Game and fixture evidence lives in the parity matrix, independent review and implementation log.

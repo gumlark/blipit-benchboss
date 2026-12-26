@@ -1,12 +1,13 @@
 {
   "version": 2,
   "framework": "vite",
+  "ignoreCommand": "exit 0",
   "installCommand": "node .yarn/releases/yarn-4.19.0.cjs install --immutable",
   "buildCommand": "node .yarn/releases/yarn-4.19.0.cjs build",
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|data/|voices/|.*\\.(?:ico|json|txt|xml|mp3|svg)$).*)",
+      "source": "/((?!assets/|data/|voices/|people/|.*\\.(?:ico|json|txt|xml|mp3|svg|webp|webmanifest|png|js)$).*)",
       "destination": "/index.html"
     }
   ],
