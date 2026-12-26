@@ -13,9 +13,15 @@ Normal development and deployment use the checked-in MP3 banks. Regeneration is 
 
 ## Playback
 
-The pack has 523 clips in eight banks totaling about 5.7 MB before the crowd. Classic opens the audio graph only on unlock. The offline worker caches the assets separately from JavaScript. Narration prefers complete recordings, then an English local device voice and exact captions. Custom names without local speech can use a generic recorded alternative and the event log retains full names. Device voices and pronunciation vary. No club data goes to a remote speech service. PA, crowd, music, effects and alerts have separate levels. Replay suppresses live calls. Fast skips routine calls and analysis.
+The pack has 536 clips in eight banks totaling 5,926,584 bytes before the crowd. Classic opens the audio graph only on unlock. The offline worker caches the assets separately from JavaScript. Narration prefers complete recordings, then an English local device voice and exact captions. Custom names without local speech can use a generic recorded alternative and the event log retains full names. Device voices and pronunciation vary. No club data goes to a remote speech service. PA, crowd, music, effects and alerts have separate levels. Replay suppresses live calls. Fast skips routine calls and analysis.
 
 The radio writer includes rink direction, zone, team, time checks and score. Goals and penalties preempt routine speech. One critical follow-up can wait. On an immediate miss, the narrator finishes a recorded surname before moving straight to the result. If the original attempt had no airtime the result includes the shooter. The engine supplies stoppages and wave-offs. Commentary does not assume a rivalry without previous-meeting data.
+
+## Goalie coverage
+
+A goalie release uses the actual puck location and event type. Jules distinguishes a pass from a rim and the area behind the goal from the rest of the defensive zone. A brief pickup does not interrupt the preceding save. Mara uses forechecking and breakout analysis for these releases. A 12-game seeded check passed all 283 goalie releases through the radio writer with airtime available. All 47 from behind the net had a corresponding location call. A live audio queue can skip low-priority speech.
+
+The rehearsal for `rush-3` uses a real release in both TV and Radio modes. Tests check the goalkeeper's surname against the game roster and verify every cue against the offline pack. All ten new lead calls and three analysis clips were auditioned from the final encoded bank. The first seven banks retained their previous content hashes.
 
 ## Source map
 

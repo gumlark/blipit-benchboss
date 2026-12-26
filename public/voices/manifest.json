@@ -2166,6 +2166,56 @@
     4,
     2328294,
     41595
+   ],
+   "the goalie starts the breakout": [
+    7,
+    1650644,
+    40551
+   ],
+   "an outlet pass from the goalie": [
+    7,
+    1694395,
+    42672
+   ],
+   "the goalie plays it up ice": [
+    7,
+    1740267,
+    36865
+   ],
+   "a pass from behind the net": [
+    7,
+    1780332,
+    37739
+   ],
+   "the goalie moves it from behind the goal": [
+    7,
+    1821271,
+    45667
+   ],
+   "starts the breakout from behind the net": [
+    7,
+    1870138,
+    49059
+   ],
+   "the goalie sends it up the boards": [
+    7,
+    1922397,
+    41360
+   ],
+   "rims it around the wall": [
+    7,
+    1966957,
+    34617
+   ],
+   "rims it from behind the net": [
+    7,
+    2004774,
+    39438
+   ],
+   "around the boards from behind the goal": [
+    7,
+    2047412,
+    47471
    ]
   },
   "color": {
@@ -2593,32 +2643,47 @@
     7,
     1047317,
     50513
+   ],
+   "a quick pass from the goalie can beat the first forechecker": [
+    7,
+    1101030,
+    74433
+   ],
+   "if you're the first forechecker in take away that easy pass": [
+    7,
+    1178663,
+    76735
+   ],
+   "this is where a goalie can save the defense a lot of skating": [
+    7,
+    1258598,
+    85408
    ]
   },
   "pa": {
    "welcome hockey fans": [
     7,
-    1101030,
+    1347206,
     44431
    ],
    "home team goal": [
     7,
-    1148661,
+    1394837,
     33467
    ],
    "fans please stay clear of the glass": [
     7,
-    1185328,
+    1431504,
     61854
    ],
    "please stay in your seats for overtime": [
     7,
-    1250382,
+    1496558,
     68792
    ],
    "thank you for joining us have a safe trip home": [
     7,
-    1322374,
+    1568550,
     78894
    ]
   }
@@ -2631,6 +2696,6 @@
   "27a8a3cc6e41491d.mp3",
   "bec33c2eeed84dfd.mp3",
   "1cdabd7c0e2cf644.mp3",
-  "87c11b1aa2a7d767.mp3"
+  "258f795c58b7f083.mp3"
  ]
 }

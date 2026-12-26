@@ -1,7 +1,9 @@
 // Node 24. Render from the exact same copy the announcers use.
 import { spawnSync } from "node:child_process";
+import process from "node:process";
 import {
   calls,
+  goalieCalls,
   analysis,
   publicAddress,
   teamScore,
@@ -28,7 +30,11 @@ const lines = {
 };
 const processResult = spawnSync(process.env.ICE_PYTHON || "python", ["scripts/render-voices.py"], {
   stdio: ["pipe", "inherit", "inherit"],
-  input: JSON.stringify(lines),
+  // Append new recording sessions so older banks can stay in offline caches.
+  input: JSON.stringify([
+    ...Object.entries(lines),
+    ["play_by_play", Object.values(goalieCalls).flat()],
+  ]),
 });
 if (processResult.error) throw processResult.error;
 process.exitCode = processResult.status ?? 1;

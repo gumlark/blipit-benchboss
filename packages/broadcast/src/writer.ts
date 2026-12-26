@@ -1,6 +1,15 @@
 import type { Game, GameEvent, Kind } from "@blipit/engine";
 import { type Cue, createRotation, indexFrom } from "@blipit/sports-core/sound";
-import { analysis, calls, minutes, publicAddress, seconds, surname, teamScore } from "./lexicon";
+import {
+  analysis,
+  calls,
+  goalieCalls,
+  minutes,
+  publicAddress,
+  seconds,
+  surname,
+  teamScore,
+} from "./lexicon";
 
 type Topic = keyof typeof calls;
 type Insight = keyof typeof analysis;
@@ -336,6 +345,18 @@ function write(
       facts.push(label(kind));
       break;
     default:
+      // The keeper either releases after a brief survey or a whistle follows.
+      // Let the outlet tell the story, without talking over the preceding save.
+      if (player % 20 >= 18 && (kind === "carry" || kind === "takeaway")) return [];
+      if (player % 20 >= 18 && (kind === "pass" || kind === "dump")) {
+        const behind = zone === "behind";
+        const topic = kind === "pass" ? (behind ? "behind" : "outlet") : behind ? "rim" : "bank";
+        facts.push(name, pick(goalieCalls[topic]));
+        importance = 2;
+        if (radio && side >= 0 && !behind) facts.push(label("defense"));
+        if (explain) comment = "keeper";
+        break;
+      }
       if ((kind === "pass" || kind === "carry") && explain && side >= 0) {
         const tired = game.active[side].some(
           (i) =>

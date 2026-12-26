@@ -140,6 +140,20 @@ export const calls = {
   fighting: ["Five for fighting.", "A fighting major."],
   receiver: ["The feed goes to", "Settled by", "Across to", "Taken by"],
 };
+export const goalieCalls = {
+  outlet: [
+    "The goalie starts the breakout.",
+    "An outlet pass from the goalie.",
+    "The goalie plays it up ice.",
+  ],
+  behind: [
+    "A pass from behind the net.",
+    "The goalie moves it from behind the goal.",
+    "Starts the breakout from behind the net.",
+  ],
+  bank: ["The goalie sends it up the boards.", "Rims it around the wall."],
+  rim: ["Rims it from behind the net.", "Around the boards from behind the goal."],
+};
 export const analysis = {
   start: [
     "Keep an eye on the weak side. A winger can disappear over there.",
@@ -283,6 +297,11 @@ export const analysis = {
   final: [
     "That's a game the winning bench will be happy to take home.",
     "The coaches will have plenty to look at on video.",
+  ],
+  keeper: [
+    "A quick pass from the goalie can beat the first forechecker.",
+    "If you're the first forechecker in, take away that easy pass.",
+    "This is where a goalie can save the defense a lot of skating.",
   ],
 };
 export const publicAddress = {

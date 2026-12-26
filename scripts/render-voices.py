@@ -113,9 +113,9 @@ def publish(lines, out):
         length = 0
 
     count = 0
-    for speaker, script in lines.items():
+    for speaker, script in lines:
         voice, speed = styles[speaker]
-        target = manifest["clips"][speaker] = {}
+        target = manifest["clips"].setdefault(speaker, {})
         for text in script:
             key = key_of(text)
             if key in target:

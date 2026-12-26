@@ -1,11 +1,20 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import type { GameEvent } from "@blipit/engine";
-import { start } from "@blipit/engine";
+import { start, step } from "@blipit/engine";
 import { makeLeague, last, nicknames } from "@blipit/league";
 import { createNarrator, findClips, type VoiceManifest } from "@blipit/sports-core/sound";
 import { createBooth, createWriter, defaultAudio, location } from "./index";
-import { analysis, calls, minutes, publicAddress, seconds, surname, teamScore } from "./lexicon";
+import {
+  analysis,
+  calls,
+  goalieCalls,
+  minutes,
+  publicAddress,
+  seconds,
+  surname,
+  teamScore,
+} from "./lexicon";
 import { foley } from "./arena";
 
 const [away, home] = makeLeague("studio");
@@ -35,6 +44,7 @@ afterEach(() => {
 it("records every script, generated name, score and clock segment", () => {
   const lead = [
     ...Object.values(calls).flat(),
+    ...Object.values(goalieCalls).flat(),
     ...last.map(surname),
     ...nicknames.flat().map((n) => n + "."),
   ];
@@ -66,6 +76,40 @@ it("orients radio by period, uses the faceoff winner and event clock", () => {
   });
   expect(location({ ...draw, y: 20, x: 44 })).toMatchObject({ lane: "left", zone: "defense" });
   expect(createWriter()(draw, game, "TV")[0].parts.join(" ")).not.toContain("seconds");
+});
+it("names the goalie playing a live puck behind the net without attacking analysis", () => {
+  const [a, b] = makeLeague();
+  const game = start(a, b, "rush-3");
+  const release = () =>
+    game.events.find(
+      (e) => e.player % 20 >= 18 && Math.abs(e.x) > 89 && (e.kind === "pass" || e.kind === "dump"),
+    );
+  while (game.tick < 2000 && !release()) step(game);
+  const event = release()!;
+  expect(event).toBeDefined();
+  for (const mode of ["TV", "Radio"] as const) {
+    const writer = createWriter();
+    const pickup: GameEvent = { ...event, tick: event.tick - 2, kind: "carry" };
+    expect(writer(pickup, game, mode)).toEqual([]);
+    const [lead, reply] = writer(event, game, mode);
+    expect(lead.parts[0]).toBe(surname(game.teams[event.side].players[event.player % 20].name));
+    expect(lead.parts[1]).toMatch(/behind the (goal|net)/);
+    expect(reply.speaker).toBe("color");
+    expect(analysis.keeper).toContain(reply.parts[0]);
+    expect(findClips(manifest, lead.speaker, lead.parts)).not.toBeNull();
+    expect(writer(event, game, mode, true)).toEqual([]);
+  }
+});
+it("distinguishes a goalie rim from a skater dumping the puck in", () => {
+  const writer = createWriter(),
+    game = fixture();
+  const rim: GameEvent = { ...draw, kind: "dump", player: 19, x: 97 };
+  expect(goalieCalls.rim).toContain(writer(rim, game, "Radio")[0].parts[1]);
+  expect(goalieCalls.bank).toContain(writer({ ...rim, x: 88 }, game, "TV")[0].parts[1]);
+  expect(goalieCalls.outlet).toContain(
+    writer({ ...rim, x: 86, kind: "pass" }, game, "TV")[0].parts[1],
+  );
+  expect(calls.dump).toContain(writer({ ...rim, x: -9, player: 4 }, game, "TV")[0].parts[1]);
 });
 it("uses the current goal and score, suppresses chatter at fast speed, rotates calls", () => {
   const game = fixture(),
