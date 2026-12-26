@@ -242,7 +242,7 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
     await expect(report.getByRole("table", { name: "Team comparison" })).toContainText(
       "Shots on goal",
     );
-    await expect(report.getByRole("heading", { name: "Play-by-play" })).toBeVisible();
+    await expect(report.getByRole("heading", { name: "Play-by-play", exact: true })).toBeVisible();
     await audit(page, "stats and plays");
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
