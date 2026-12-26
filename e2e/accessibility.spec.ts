@@ -9,12 +9,10 @@ async function scan(page: Page, screen: string) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
   if (violations.length) {
-    await test
-      .info()
-      .attach(screen + ".json", {
-        body: JSON.stringify(violations, null, 2),
-        contentType: "application/json",
-      });
+    await test.info().attach(screen + ".json", {
+      body: JSON.stringify(violations, null, 2),
+      contentType: "application/json",
+    });
   }
   expect
     .soft(
