@@ -408,6 +408,7 @@ export function createWriter(offer: (cues: Cue[]) => boolean = () => true) {
   let lastClock = -Infinity,
     lastAnalysis = 0;
   let shot: GameEvent | undefined;
+  let shooterNamed = false;
   return (event: GameEvent, game: Game, mode: BroadcastMode, fast = false): Cue[] => {
     // A deflection to the boards can follow a save, block, post or a genuine
     // miss. Only call the miss while the original shot is still unresolved.
@@ -417,11 +418,23 @@ export function createWriter(offer: (cues: Cue[]) => boolean = () => true) {
       event.tick - shot.tick < 10 &&
       event.player === shot.player
     );
-    if (event.kind === "shot" || event.kind === "tip") shot = event;
-    else if (event.kind !== "coach" && event.kind !== "change" && event.kind !== "delayed")
+    const continuation = missed && shooterNamed;
+    if (event.kind === "shot" || event.kind === "tip") {
+      shot = event;
+      shooterNamed = false;
+    } else if (event.kind !== "coach" && event.kind !== "change" && event.kind !== "delayed")
       shot = undefined;
     const lines = write(event, game, mode, fast, pick, lastClock, lastAnalysis, missed);
+    const lead = lines[0];
+    if (continuation && lead?.parts.length > 1) {
+      lead.continueAfter = lead.parts[0];
+      lead.parts = lead.parts.slice(1);
+    }
     if (!offer(lines)) return [];
+    if (event === shot && lead?.speaker === "play_by_play" && event.player >= 0) {
+      const { players } = game.teams[event.player >= 20 ? 1 : 0];
+      shooterNamed = lead.parts[0] === surname(players[event.player % 20].name);
+    }
     if (event.kind === "faceoff" && event.period === 1 && event.tick <= 12) lastClock = event.tick;
     if (lines.some((line) => line.speaker === "color")) lastAnalysis = event.tick;
     if (lines.some((line) => line.parts.some((part) => /seconds? left\./.test(part))))

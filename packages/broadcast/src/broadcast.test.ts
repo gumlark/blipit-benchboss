@@ -119,12 +119,42 @@ it("calls a missed shot hitting the boards but never after a save or block", () 
   const boards: GameEvent = { ...draw, kind: "boards", tick: 15 };
   writer(shot, game, "TV");
   const missed = writer(boards, game, "TV");
+  expect(missed[0].parts).toHaveLength(1);
+  expect(missed[0].continueAfter).toBe(surname(away.players[3].name));
   expect(calls.wide).toContain(missed[0].parts.at(-1));
   for (const kind of ["save", "block", "post"] as const) {
     writer(shot, game, "TV");
     writer({ ...draw, kind, tick: 14 }, game, "TV");
     expect(writer(boards, game, "TV")).toEqual([]);
   }
+});
+it("keeps the shooter in the result when the booth skipped the attempt", () => {
+  const game = fixture();
+  const writer = createWriter((lines) => lines[0]?.priority >= 3);
+  expect(writer({ ...draw, kind: "shot" }, game, "Radio")).toHaveLength(0);
+  const result = writer({ ...draw, tick: 14, kind: "boards" }, game, "Radio")[0];
+  expect(result.parts[0]).toBe(surname(away.players[3].name));
+  expect(result.continueAfter).toBeUndefined();
+});
+it("lets an opening name finish before an immediate result, but yields to a goal", async () => {
+  vi.useFakeTimers();
+  const spoken: string[] = [];
+  const narrator = createNarrator("/", (line) => {
+    if (line) spoken.push(line.text);
+  });
+  const shot = { speaker: "play_by_play" as const, parts: ["Toma.", "Shoots!"], priority: 2 };
+  const result = { ...shot, parts: ["Wide."], continueAfter: "Toma.", priority: 3 };
+  narrator.say([shot]);
+  narrator.say([result]);
+  expect(spoken).toEqual(["Toma. Shoots!"]);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(spoken).toEqual(["Toma. Shoots!", "Wide."]);
+  narrator.say([shot]);
+  narrator.say([result]);
+  narrator.say([{ ...shot, parts: ["Scores!"], priority: 5 }]);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(spoken.slice(2)).toEqual(["Toma. Shoots!", "Scores!"]);
+  narrator.dispose();
 });
 it("returns to rink-specific analysis during sustained passing and retries rejected turns", () => {
   const game = fixture();

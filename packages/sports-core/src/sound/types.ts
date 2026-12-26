@@ -10,6 +10,8 @@ export type Cue = {
   parts: readonly string[];
   priority: number;
   fallback?: readonly string[];
+  /** Let this fragment finish before replacing an earlier line with the outcome. */
+  continueAfter?: string;
   energy?: Energy;
 };
 // Legends booth/writer/words.ts

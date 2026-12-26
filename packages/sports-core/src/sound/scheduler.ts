@@ -16,7 +16,8 @@ export function createNarrator(url: string, onCaption: Caption) {
   let library: ReturnType<typeof createLibrary> | undefined;
   let output: Output | undefined;
   let settings: VoiceSettings = { voice: 1, pa: 0, pack: true };
-  let current: { priority: number; abort: AbortController } | undefined;
+  type Turn = { priority: number; abort: AbortController; opening?: string };
+  let current: Turn | undefined;
   let queued: Cue[] | undefined;
   let gone = false,
     paused = false;
@@ -26,7 +27,9 @@ export function createNarrator(url: string, onCaption: Caption) {
     current = undefined;
     onCaption(null);
   };
-  const deliver = async (cue: Cue, signal: AbortSignal) => {
+  const deliver = async (cue: Cue, turn: Turn) => {
+    const { signal } = turn.abort;
+    turn.opening = cue.parts[0];
     const isPa = cue.speaker === "pa";
     const volume = isPa ? settings.pa : settings.voice;
     if (isPa && volume === 0) return;
@@ -47,6 +50,8 @@ export function createNarrator(url: string, onCaption: Caption) {
       for (const clip of record.segments) {
         if (signal.aborted) return;
         await player.play(clip, target, signal);
+        turn.opening = undefined;
+        if (queued?.[0].continueAfter) break;
       }
     } else if (local) {
       device ??= createDeviceEngine();
@@ -65,7 +70,17 @@ export function createNarrator(url: string, onCaption: Caption) {
         queued = lines;
         return true;
       }
-      if (priority < 3 || priority <= current.priority || queued) return false;
+      if (
+        priority < 3 ||
+        priority <= current.priority ||
+        (queued && priority <= queued[0].priority)
+      )
+        return false;
+      if (lines[0].continueAfter && current.opening === lines[0].continueAfter) {
+        queued = lines;
+        return true;
+      }
+      queued = undefined;
       current.abort.abort();
     }
     const turn = { priority, abort: new AbortController() };
@@ -75,7 +90,7 @@ export function createNarrator(url: string, onCaption: Caption) {
       for (const cue of lines) {
         if (signal.aborted || queued) break;
         turn.priority = cue.priority;
-        await deliver(cue, signal);
+        await deliver(cue, turn);
       }
     }
     void run()
