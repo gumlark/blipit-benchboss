@@ -1,0 +1,28 @@
+# The Ice booth
+
+Jules, Mara and the public-address voice are fictional. Their lines are synthetic, performed offline with stock voices from [Kitten TTS Nano 0.8 int8](https://huggingface.co/KittenML/kitten-tts-nano-0.8-int8) (KittenML, Apache 2.0). No human announcer recordings, private voices or model files ship. Original hockey scripts and this generated performance are provided under GPL-3.0-only.
+
+## Rebuild
+
+Normal development and deployment use the checked-in MP3 banks. Regeneration is optional and runs locally.
+
+1. Use Node 24, the pinned Yarn release, an installed ffmpeg with libmp3lame (tested 9.1), and a separate Python 3.12 environment. Install numpy==2.5.4 onnxruntime==1.31.0 espeakng-loader==0.2.4. eSpeak NG supplies US English phonemes at build time only.
+2. Obtain kitten_tts_nano_v0_8.onnx and voices.npz from [the pinned checkpoint](https://huggingface.co/KittenML/kitten-tts-nano-0.8-int8/tree/84781d74e29ee25217551556398b42f80593a813). Point ICE_VOICE_MODEL to their directory and ICE_PYTHON to your interpreter if it is not python. The builder verifies both SHA-256 digests.
+3. Run `yarn voices`. scripts/build-voices.mjs reads the game script, generated club names and surnames. scripts/render-voices.py uses CPU inference, normalizes, pads for decoder delay, encodes short mono banks and emits the sample-indexed public/voices/manifest.json. Change the render cache version after changing synthesis. Check the output for pronunciation and remove superseded hash-named banks on a subsequent rebuild. Inference and encoder versions can change bytes.
+4. Run `yarn test packages/broadcast/src/broadcast.test.ts`. Listen to the opening, a goal and the next analyst line in a game. Change modes during a call. In a clean browser context, block /voices/ to check local speech or text fallback.
+
+## Playback
+
+The pack has 494 clips in seven banks totaling about 5.2 MB before the crowd. Classic opens the audio graph only on unlock. The offline worker caches the assets separately from JavaScript. Narration prefers complete recordings, then an English local device voice and exact captions. Custom names without local speech can use a generic recorded alternative and the event log retains full names. Device voices and pronunciation vary. No club data goes to a remote speech service. PA, crowd, music, effects and alerts have separate levels. Replay suppresses live calls. Fast skips routine calls and analysis.
+
+The radio writer includes rink direction, zone, team, time checks and score. Goals and penalties preempt routine speech. One critical follow-up can wait. No rivalry is assumed without previous-meeting data. The engine supplies stoppages and wave-offs rather than a separate video review feed.
+
+## Source map
+
+Adapted from [gumlark/blipit-legends](https://github.com/gumlark/blipit-legends/tree/1c3832f0ce59842c7b61b225787442f6e1cbc9e8), GPL-3.0-only, gumlark and contributors.
+
+- packages/broadcast/src/audio/mixer.ts, variety.ts, effects/dsp.ts and crowd/bed.ts became sports-core/src/mixer.ts, variety.ts and sound/{dsp,bed}.ts. The new arena adapter supplies rink acoustics and effects.
+- booth/voice/{deviceEngine,pausable,playback}.ts, booth/recorded/{library,engine}.ts, booth/writer/words.ts and scripts/broadcast/voices/recorded/publish.py supplied local voice selection and pause logic, clip playback, manifest keys, recording deadlines, text timing and publication conventions. Changes include the three speaker roles, local-only device selection and compact audio banks. Sports-core sound exports createNarrator(baseUrl, onCaption) for other games. Connect its booth and pa nodes to createMixer(context, hallSeconds). Submit cues via say([{speaker,parts,priority}]) in descending urgency. Priorities 3 and up preempt lower calls and 5 and up preserve one critical follow-up. The caller owns the audio context, pause, disposal and mixer levels.
+- public/voices/{bed_low,bed_high,cheer_1–3,roar_1–2,groan_1–2,gasp_1–2}.mp3 are unchanged crowd mixes from Legends public/broadcast/audio. See [its asset ledger](https://github.com/gumlark/blipit-legends/blob/1c3832f0ce59842c7b61b225787442f6e1cbc9e8/docs/broadcast/assets.md) and [recording IDs](https://github.com/gumlark/blipit-legends/blob/1c3832f0ce59842c7b61b225787442f6e1cbc9e8/scripts/broadcast/audio/recordings.mjs). Mixes combine generated Qwen3-TTS VoiceDesign voices (Apache 2.0 model) and CC0 1.0 Freesound samples by eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion.
+
+A standalone Docker Chromium check opened the real mixer, recorded Web Audio start calls, paused, resumed, and interrupted analysis with a goal. Both speakers produced decoded 44.1 kHz segments, with caption-only delivery under forced 404s and no uncaught exceptions. Six raw synthesis samples were auditioned. Full-game acoustic balance, every line pronunciation, real mobile devices and native voice quality still need human listening.

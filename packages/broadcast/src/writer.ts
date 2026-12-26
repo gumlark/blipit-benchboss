@@ -1,0 +1,369 @@
+import type { Game, GameEvent, Kind } from "@blipit/engine";
+import { type Cue, createRotation, indexFrom } from "@blipit/sports-core/sound";
+import { analysis, calls, minutes, publicAddress, seconds, surname, teamScore } from "./lexicon";
+
+type Topic = keyof typeof calls;
+type Insight = keyof typeof analysis;
+type Pick = (options: readonly string[]) => string;
+export type BroadcastMode = "TV" | "Radio" | "Off";
+
+const priority: Record<Kind, number> = {
+  start: 3,
+  faceoff: 1,
+  pass: 1,
+  carry: 1,
+  dump: 1,
+  takeaway: 2,
+  hit: 2,
+  shot: 2,
+  block: 2,
+  save: 3,
+  goal: 5,
+  post: 3,
+  tip: 2,
+  boards: 0,
+  whistle: 2,
+  penalty: 4,
+  delayed: 3,
+  release: 2,
+  change: 0,
+  coach: 2,
+  intermission: 4,
+  overtime: 4,
+  shootout: 5,
+  penaltyShot: 4,
+  final: 6,
+};
+export function clockCall(event: GameEvent) {
+  const whole = Math.ceil(event.clock);
+  const min = Math.floor(whole / 60);
+  const sec = whole % 60;
+  return [
+    ...(min ? [minutes(min)] : []),
+    seconds(sec),
+    calls.period[Math.min(event.period, 4) - 1],
+  ];
+}
+
+export function location(event: GameEvent) {
+  const direction = (event.period + event.side) % 2 ? 1 : -1;
+  const depth = event.x * direction;
+  const width = event.y * direction;
+  const zone: Topic =
+    Math.abs(event.x) > 89 ? "behind" : depth > 25 ? "attack" : depth < -25 ? "defense" : "neutral";
+  const lane: Topic = width > 13 ? "right" : width < -13 ? "left" : "middle";
+  return { zone, lane, direction: calls.direction[direction > 0 ? 0 : 1] };
+}
+
+function stoppage(text: string): Topic {
+  if (/no goal|disallow|wave[sd]? off/i.test(text)) return "disallowed";
+  if (/freez|cover|held|frozen|smother/i.test(text)) return "freeze";
+  if (/off-?side/i.test(text)) return "offside";
+  if (/icing/i.test(text)) return "icing";
+  if (/high[- ]?stick/i.test(text)) return "high";
+  if (/hand pass/i.test(text)) return "hand";
+  if (/interference/i.test(text)) return "interference";
+  if (/out of play|over the glass/i.test(text)) return "out";
+  return "whistle";
+}
+
+function penaltyDetail(text: string) {
+  const kind: Topic = /\b10 min/.test(text)
+    ? "misconduct"
+    : /\b5 min/.test(text)
+      ? "major"
+      : /\b4 min/.test(text)
+        ? "double"
+        : /\b2 min/.test(text)
+          ? "minor"
+          : "penalty";
+  const reason = (
+    [
+      "tripping",
+      "hooking",
+      "boarding",
+      "holding",
+      "slashing",
+      "roughing",
+      "interference",
+      "delay",
+    ] as const
+  ).find((w) => text.toLowerCase().includes(w));
+  return { kind, reason };
+}
+
+function goalContext(event: GameEvent, game: Game) {
+  const { side, score, period, player, clock } = event;
+  const against = 1 - side;
+  const winning = score[side] - score[against];
+  const detail = game.goals.find(
+    (g) => g.period === period && g.clock === clock && g.player === player,
+  );
+  const type = detail?.type;
+  const special =
+    type === "PP" ? "power" : type === "SH" ? "short" : type === "EN" ? "empty" : undefined;
+  const total = game.goals.filter(
+    (g) => g.player === player && (g.period < period || (g.period === period && g.clock >= clock)),
+  ).length;
+  const situation: Topic | undefined =
+    period > 3
+      ? "winner"
+      : total === 3
+        ? "hat"
+        : (special ??
+          (winning === 0
+            ? "tie"
+            : score[0] + score[1] === 1
+              ? "first"
+              : winning === 1
+                ? "lead"
+                : undefined));
+  const rally =
+    winning === 0 &&
+    game.events.some(
+      (p) => p.kind === "goal" && p.tick < event.tick && p.score[against] - p.score[side] >= 2,
+    );
+  const response: Insight =
+    total === 3
+      ? "hat"
+      : total === 2
+        ? "second"
+        : special === "power" || special === "short"
+          ? special
+          : rally
+            ? "rally"
+            : winning === 0
+              ? "tie"
+              : winning === 1
+                ? "lead"
+                : "goal";
+  return { situation, response };
+}
+
+function announce(event: GameEvent) {
+  switch (event.kind) {
+    case "start":
+    case "final":
+    case "overtime":
+    case "intermission":
+      return publicAddress[event.kind];
+    case "goal":
+      if (event.side === 1) return publicAddress.home;
+  }
+}
+
+/** Facts are read from the event, not from a future score or the displayed frame. */
+function write(
+  event: GameEvent,
+  game: Game,
+  mode: BroadcastMode,
+  fast: boolean,
+  pick: Pick,
+  lastClock: number,
+  lastAnalysis: number,
+) {
+  const { tick, kind, score, side, player, period, text } = event;
+  const pa = announce(event);
+  const lines: Cue[] = [];
+  const radio = mode === "Radio";
+  const full = !fast;
+  const rank = priority[kind];
+  if (mode === "Off")
+    return pa && full ? [{ speaker: "pa", parts: [pick(pa)], priority: rank } satisfies Cue] : [];
+  if (fast && rank < 4) return [];
+  const shortName = (i: number) =>
+    i < 0 ? "" : surname(game.teams[i >= 20 ? 1 : 0].players[i % 20].name);
+  const name = shortName(player);
+  const club = (i: number) => game.teams[i].name + ".";
+  const team = side >= 0 ? club(side) : "";
+  const totals = [teamScore(0, score[0]), teamScore(1, score[1])];
+  const label = (key: Topic) => pick(calls[key]);
+  const facts: string[] = [];
+  let comment: Insight | undefined;
+  let importance = rank;
+  const { zone, lane, direction } = location(event);
+  const due = radio && tick - lastClock >= 300;
+  const late = period === 3 && event.clock < 100 && Math.abs(score[0] - score[1]) === 1;
+  const explain = full && tick - lastAnalysis > 90;
+  const chance = (oneIn: number) => indexFrom(game.seed + "|" + tick + "|" + kind, oneIn) === 0;
+  switch (kind) {
+    case "start":
+      facts.push(label("start"), label("away"), club(0), label("home"), club(1));
+      comment = "start";
+      break;
+    case "final":
+      facts.push(label("final"), team, ...totals);
+      comment = Math.min(...score) === 0 ? "shutout" : "final";
+      break;
+    case "intermission":
+      facts.push(label("intermission"), ...totals);
+      comment =
+        Math.abs(game.shots[0] - game.shots[1]) >= 10
+          ? "pressure"
+          : score[0] === score[1]
+            ? "even"
+            : "intermission";
+      break;
+    case "overtime":
+      facts.push(label("overtime"));
+      comment = game.rules.playoff
+        ? "playoff"
+        : game.strength.some((n) => n !== 3)
+          ? "sudden"
+          : "overtime";
+      break;
+    case "penaltyShot":
+    case "shootout":
+      if (player < 0) {
+        facts.push(label(kind));
+        comment = "shootout";
+      } else {
+        // A converted penalty shot also produces a goal. Let that goal have the air.
+        if (kind === "penaltyShot" && /scores!/i.test(text)) return [];
+        facts.push(name, label(/scores!/i.test(text) ? "scored" : "miss"));
+      }
+      break;
+    case "goal": {
+      const result = goalContext(event, game);
+      facts.push(name, label("goal"));
+      if (result.situation && full) facts.push(label(result.situation));
+      if (full) facts.push(team);
+      if (radio) facts.push(...totals);
+      comment = result.response;
+      break;
+    }
+    case "faceoff":
+      if (due) importance = 3;
+      facts.push(name, label(kind));
+      if (radio) {
+        facts.push(team, direction);
+        if (due) facts.push(...clockCall(event));
+      }
+      break;
+    case "penalty": {
+      const detail = penaltyDetail(text);
+      facts.push(name, label(detail.kind));
+      if (detail.reason) facts.push(label(detail.reason));
+      else if (/high sticking/i.test(text)) facts.push(label("high"));
+      if (radio) facts.push(team);
+      if (explain)
+        comment = game.strength[1 - side] > game.strength[side] ? "advantage" : "penalty";
+      break;
+    }
+    case "coach": {
+      const move = /pull true/.test(text)
+        ? "pull"
+        : /timeout true/.test(text)
+          ? "timeout"
+          : /goalie |pull false/.test(text)
+            ? "goalie"
+            : "coach";
+      facts.push(team, label(move));
+      if (move === "pull") importance = 4;
+      break;
+    }
+    case "whistle": {
+      if (/Start of period/i.test(text)) return [];
+      const reason = stoppage(text);
+      if (reason === "disallowed") importance = 5;
+      else if (reason !== "whistle" && reason !== "freeze") importance = 3;
+      facts.push(label(reason));
+      if (reason === "disallowed")
+        facts.push(label(/interference/i.test(text) ? "interference" : "offside"));
+      if (due) {
+        facts.push(...clockCall(event), ...totals);
+        importance = Math.max(importance, 3);
+      } else if (late && event.clock > 0 && event.clock < 10) facts.push(label("lastTen"));
+      else if (late && event.clock > 0 && event.clock < 60 && chance(3))
+        facts.push(label("lastMinute"));
+      if (explain && (reason === "icing" || reason === "offside" || reason === "freeze"))
+        comment = reason;
+      else if (explain && late) comment = "late";
+      break;
+    }
+    case "shot": {
+      const close = Math.abs(event.x) > 72 && Math.abs(event.y) < 13;
+      facts.push(name, label(close ? "close" : "shot"));
+      break;
+    }
+    case "save":
+    case "block": {
+      facts.push(name, label(kind));
+      if (kind === "save" && game.stats[player]?.saves === 30) comment = "wall";
+      else if (explain && chance(3))
+        comment =
+          kind === "save" &&
+          game.events.some(
+            (p) =>
+              p.kind === "shot" &&
+              p.tick <= tick &&
+              p.tick >= tick - 2 &&
+              Math.abs(p.x) > 72 &&
+              Math.abs(p.y) < 13,
+          )
+            ? "close"
+            : kind;
+      break;
+    }
+    case "change":
+      if (!radio || !chance(6)) return [];
+      facts.push(team, label(kind));
+      break;
+    case "release":
+    case "delayed":
+      if (/offside|first minor/i.test(text)) return [];
+      facts.push(team, label(kind));
+      break;
+    case "post":
+    case "boards":
+      if (kind === "boards" && !radio) return [];
+      facts.push(label(kind));
+      break;
+    default:
+      if (!radio && kind === "carry" && !chance(3)) return [];
+      if (radio && side >= 0) facts.push(team);
+      facts.push(name, label(kind));
+      if (radio && side >= 0) {
+        facts.push(label(zone));
+        if (zone !== "behind") facts.push(label(lane));
+      }
+  }
+  const parts = facts.filter(Boolean);
+  if (parts.length) {
+    const fallback = parts.flatMap((piece) =>
+      piece === name
+        ? []
+        : piece === club(0)
+          ? calls.visitors
+          : piece === club(1)
+            ? calls.hosts
+            : [piece],
+    );
+    lines.push({
+      speaker: "play_by_play",
+      parts,
+      fallback,
+      priority: importance,
+      energy: importance >= 5 ? "electric" : importance >= 3 ? "excited" : "engaged",
+    });
+  }
+  if (comment && full)
+    lines.push({ speaker: "color", parts: [pick(analysis[comment])], priority: 1, energy: "calm" });
+  if (pa && full) lines.push({ speaker: "pa", parts: [pick(pa)], priority: 0 });
+  return lines;
+}
+
+/** Rotation is presentation-only. An unplayed line does not reserve airtime. */
+export function createWriter() {
+  const rotate = createRotation<{ id: string }>("Blipit Ice");
+  const pick: Pick = (options) => rotate(options.map((id) => ({ id }))).id;
+  let lastClock = -Infinity,
+    lastAnalysis = -Infinity;
+  return (event: GameEvent, game: Game, mode: BroadcastMode, fast = false): Cue[] => {
+    const lines = write(event, game, mode, fast, pick, lastClock, lastAnalysis);
+    if (lines.some((line) => line.speaker === "color")) lastAnalysis = event.tick;
+    if (lines.some((line) => line.parts.some((part) => /seconds? left\./.test(part))))
+      lastClock = event.tick;
+    return lines;
+  };
+}

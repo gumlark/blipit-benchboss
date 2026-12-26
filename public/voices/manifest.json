@@ -1,0 +1,2490 @@
+{
+ "version": 1,
+ "clips": {
+  "play_by_play": {
+   "good evening from the rink": [
+    0,
+    1600,
+    35409
+   ],
+   "welcome to blipit ice": [
+    0,
+    40209,
+    36782
+   ],
+   "we're set for hockey": [
+    0,
+    80191,
+    30868
+   ],
+   "on the road": [
+    0,
+    114259,
+    20296
+   ],
+   "the visitors": [
+    0,
+    137755,
+    22997
+   ],
+   "at home": [
+    0,
+    163952,
+    17495
+   ],
+   "hosting tonight": [
+    0,
+    184647,
+    29213
+   ],
+   "wins the draw": [
+    0,
+    217060,
+    26820
+   ],
+   "gets the drop": [
+    0,
+    247080,
+    26127
+   ],
+   "wins it": [
+    0,
+    276407,
+    12624
+   ],
+   "first on the puck": [
+    0,
+    292231,
+    28315
+   ],
+   "takes the faceoff": [
+    0,
+    323746,
+    29985
+   ],
+   "slides it over": [
+    0,
+    356931,
+    25627
+   ],
+   "moves it": [
+    0,
+    385758,
+    15241
+   ],
+   "sends it on": [
+    0,
+    404199,
+    19475
+   ],
+   "looking for a teammate": [
+    0,
+    426874,
+    33924
+   ],
+   "moves the puck": [
+    0,
+    463998,
+    24939
+   ],
+   "plays it off the blade": [
+    0,
+    492137,
+    32927
+   ],
+   "in possession": [
+    0,
+    528264,
+    25079
+   ],
+   "on the move": [
+    0,
+    556543,
+    22739
+   ],
+   "with it": [
+    0,
+    582482,
+    10337
+   ],
+   "controls": [
+    0,
+    596019,
+    20295
+   ],
+   "hangs on": [
+    0,
+    619514,
+    20970
+   ],
+   "on the puck": [
+    0,
+    643684,
+    16427
+   ],
+   "sends it deep": [
+    0,
+    663311,
+    21680
+   ],
+   "dumps it in": [
+    0,
+    688191,
+    17560
+   ],
+   "chips it ahead": [
+    0,
+    708951,
+    23833
+   ],
+   "lets it go down ice": [
+    0,
+    735984,
+    31864
+   ],
+   "takes it away": [
+    0,
+    771048,
+    21578
+   ],
+   "picks it off": [
+    0,
+    795826,
+    14274
+   ],
+   "turns it around": [
+    0,
+    813300,
+    25034
+   ],
+   "comes up with it": [
+    0,
+    841534,
+    26141
+   ],
+   "wrestles it free": [
+    0,
+    870875,
+    32213
+   ],
+   "throws a hit": [
+    0,
+    906288,
+    14551
+   ],
+   "leans into the check": [
+    0,
+    924039,
+    32431
+   ],
+   "makes contact": [
+    0,
+    959670,
+    27652
+   ],
+   "finishes the check": [
+    0,
+    990522,
+    28218
+   ],
+   "with a solid hit": [
+    0,
+    1021940,
+    29742
+   ],
+   "shoots": [
+    0,
+    1054882,
+    14037
+   ],
+   "fires": [
+    0,
+    1072119,
+    14932
+   ],
+   "lets it go": [
+    0,
+    1090251,
+    18606
+   ],
+   "with a chance": [
+    0,
+    1112057,
+    19331
+   ],
+   "takes a shot": [
+    0,
+    1134588,
+    18949
+   ],
+   "pulls the trigger": [
+    0,
+    1156737,
+    22811
+   ],
+   "sends it toward goal": [
+    0,
+    1182748,
+    28281
+   ],
+   "right in front": [
+    0,
+    1214229,
+    26827
+   ],
+   "from in tight": [
+    0,
+    1244256,
+    20487
+   ],
+   "close range": [
+    0,
+    1267943,
+    22485
+   ],
+   "at the doorstep": [
+    0,
+    1293628,
+    25682
+   ],
+   "in the way": [
+    0,
+    1322510,
+    12755
+   ],
+   "blocks it": [
+    0,
+    1338465,
+    14466
+   ],
+   "gets a piece of that one": [
+    0,
+    1356131,
+    34549
+   ],
+   "stops the shot": [
+    0,
+    1393880,
+    27813
+   ],
+   "makes the block": [
+    0,
+    1424893,
+    25913
+   ],
+   "makes the save": [
+    0,
+    1454006,
+    27595
+   ],
+   "stops it": [
+    0,
+    1484801,
+    17443
+   ],
+   "keeps it out": [
+    0,
+    1505444,
+    14968
+   ],
+   "denies the shot": [
+    0,
+    1523612,
+    27687
+   ],
+   "there for the save": [
+    0,
+    1554499,
+    27273
+   ],
+   "has the answer": [
+    0,
+    1584972,
+    26869
+   ],
+   "says no": [
+    0,
+    1615041,
+    16289
+   ],
+   "shuts the door": [
+    0,
+    1634530,
+    22939
+   ],
+   "gets the stop": [
+    0,
+    1660669,
+    26717
+   ],
+   "scores": [
+    0,
+    1690586,
+    14280
+   ],
+   "it's in": [
+    0,
+    1708066,
+    13463
+   ],
+   "lights the lamp": [
+    0,
+    1724729,
+    25456
+   ],
+   "finds the net": [
+    0,
+    1753385,
+    23143
+   ],
+   "over the line": [
+    0,
+    1779728,
+    26692
+   ],
+   "what a goal": [
+    0,
+    1809620,
+    19154
+   ],
+   "we're level": [
+    0,
+    1831974,
+    20427
+   ],
+   "that ties the game": [
+    0,
+    1855601,
+    27490
+   ],
+   "all square again": [
+    0,
+    1886291,
+    30715
+   ],
+   "and that's the opener": [
+    0,
+    1920206,
+    25940
+   ],
+   "first goal of the game": [
+    0,
+    1949346,
+    35291
+   ],
+   "breaks the deadlock": [
+    0,
+    1987837,
+    29832
+   ],
+   "they take the lead": [
+    0,
+    2020869,
+    23829
+   ],
+   "out in front": [
+    0,
+    2047898,
+    23066
+   ],
+   "that's the go ahead goal": [
+    0,
+    2074164,
+    36085
+   ],
+   "a shorthanded goal": [
+    0,
+    2113449,
+    30675
+   ],
+   "a goal on the kill": [
+    0,
+    2147324,
+    26257
+   ],
+   "they strike on the power play": [
+    0,
+    2176781,
+    35416
+   ],
+   "they convert with the extra skater": [
+    0,
+    2215397,
+    42356
+   ],
+   "that wins it in overtime": [
+    0,
+    2260953,
+    34158
+   ],
+   "that's the overtime winner": [
+    0,
+    2298311,
+    34825
+   ],
+   "into the empty net": [
+    0,
+    2336336,
+    25164
+   ],
+   "an empty net goal": [
+    0,
+    2364700,
+    35378
+   ],
+   "that's a hat trick": [
+    0,
+    2403278,
+    25680
+   ],
+   "three goals tonight": [
+    0,
+    2432158,
+    32282
+   ],
+   "off the iron": [
+    0,
+    2467640,
+    21740
+   ],
+   "rings the post": [
+    0,
+    2492580,
+    29281
+   ],
+   "that hits the frame": [
+    0,
+    2525061,
+    27762
+   ],
+   "gets a stick on it": [
+    0,
+    2556023,
+    27834
+   ],
+   "a deflection": [
+    0,
+    2587057,
+    20420
+   ],
+   "changes the angle": [
+    0,
+    2610677,
+    30633
+   ],
+   "off the boards": [
+    1,
+    1600,
+    27775
+   ],
+   "against the wall": [
+    1,
+    32575,
+    29559
+   ],
+   "that comes off the boards": [
+    1,
+    65334,
+    37627
+   ],
+   "there's the whistle": [
+    1,
+    106161,
+    24869
+   ],
+   "play stops": [
+    1,
+    134230,
+    19884
+   ],
+   "the whistle goes": [
+    1,
+    157314,
+    29944
+   ],
+   "a break in the action": [
+    1,
+    190458,
+    31706
+   ],
+   "play is dead": [
+    1,
+    225364,
+    26284
+   ],
+   "covered up": [
+    1,
+    254848,
+    12315
+   ],
+   "the goalie hangs on": [
+    1,
+    270363,
+    33173
+   ],
+   "no rebound to chase": [
+    1,
+    306736,
+    37323
+   ],
+   "they'll get a draw": [
+    1,
+    347259,
+    23409
+   ],
+   "icing is the call": [
+    1,
+    373868,
+    34314
+   ],
+   "that goes for icing": [
+    1,
+    411382,
+    30872
+   ],
+   "icing they'll bring it back": [
+    1,
+    445454,
+    40539
+   ],
+   "offside at the line": [
+    1,
+    489193,
+    34786
+   ],
+   "offside": [
+    1,
+    527179,
+    19714
+   ],
+   "the play's offside": [
+    1,
+    550093,
+    29709
+   ],
+   "high stick is the call": [
+    1,
+    583002,
+    34411
+   ],
+   "a hand pass": [
+    1,
+    620613,
+    26336
+   ],
+   "puck out of play": [
+    1,
+    650149,
+    31468
+   ],
+   "out of the rink": [
+    1,
+    684817,
+    25993
+   ],
+   "interference is the call": [
+    1,
+    714010,
+    38075
+   ],
+   "no goal they wave it off": [
+    1,
+    755285,
+    38611
+   ],
+   "that one won't count": [
+    1,
+    797096,
+    26967
+   ],
+   "a penalty coming up": [
+    1,
+    827263,
+    34497
+   ],
+   "a trip to the box": [
+    1,
+    864960,
+    32564
+   ],
+   "the referee calls a penalty": [
+    1,
+    900724,
+    42129
+   ],
+   "a minor penalty": [
+    1,
+    946053,
+    31326
+   ],
+   "two minutes": [
+    1,
+    980579,
+    20149
+   ],
+   "five minutes a major": [
+    1,
+    1003928,
+    30967
+   ],
+   "that's a double minor": [
+    1,
+    1038095,
+    31619
+   ],
+   "a ten minute misconduct": [
+    1,
+    1072914,
+    42132
+   ],
+   "for tripping": [
+    1,
+    1118246,
+    21991
+   ],
+   "for holding": [
+    1,
+    1143437,
+    21464
+   ],
+   "for hooking": [
+    1,
+    1168101,
+    20041
+   ],
+   "for slashing": [
+    1,
+    1191342,
+    24432
+   ],
+   "for roughing": [
+    1,
+    1218974,
+    18437
+   ],
+   "for boarding": [
+    1,
+    1240611,
+    22431
+   ],
+   "for delay of game": [
+    1,
+    1266242,
+    31670
+   ],
+   "arm up delayed call": [
+    1,
+    1301112,
+    35717
+   ],
+   "delayed penalty coming": [
+    1,
+    1340029,
+    40688
+   ],
+   "a penalty pending": [
+    1,
+    1383917,
+    31098
+   ],
+   "penalty time runs out": [
+    1,
+    1418215,
+    35164
+   ],
+   "the penalty expires": [
+    1,
+    1456579,
+    38122
+   ],
+   "fresh legs": [
+    1,
+    1497901,
+    21426
+   ],
+   "a change on the ice": [
+    1,
+    1522527,
+    34143
+   ],
+   "time for a change": [
+    1,
+    1559870,
+    33732
+   ],
+   "a move from the bench": [
+    1,
+    1596802,
+    33999
+   ],
+   "new orders from the bench": [
+    1,
+    1634001,
+    40141
+   ],
+   "a change in goal": [
+    1,
+    1677342,
+    32680
+   ],
+   "the goalie comes off": [
+    1,
+    1713222,
+    26640
+   ],
+   "they're going with the empty net": [
+    1,
+    1743062,
+    36578
+   ],
+   "time out at the bench": [
+    1,
+    1782840,
+    26613
+   ],
+   "that ends the period": [
+    1,
+    1812653,
+    31865
+   ],
+   "there's the horn": [
+    1,
+    1847718,
+    24708
+   ],
+   "we'll take a break": [
+    1,
+    1875626,
+    26519
+   ],
+   "we're going to overtime": [
+    1,
+    1905345,
+    34703
+   ],
+   "next goal wins": [
+    1,
+    1943248,
+    31735
+   ],
+   "sudden death overtime": [
+    1,
+    1978183,
+    33238
+   ],
+   "time for the shootout": [
+    1,
+    2014621,
+    30998
+   ],
+   "we'll settle this in a shootout": [
+    1,
+    2048819,
+    40984
+   ],
+   "no goal": [
+    1,
+    2093003,
+    21481
+   ],
+   "can't convert": [
+    1,
+    2117684,
+    24023
+   ],
+   "that one stays out": [
+    1,
+    2144907,
+    31017
+   ],
+   "converts": [
+    1,
+    2179124,
+    17603
+   ],
+   "makes it count": [
+    1,
+    2199927,
+    24344
+   ],
+   "beats the goalie": [
+    1,
+    2227471,
+    26934
+   ],
+   "a penalty shot": [
+    1,
+    2257605,
+    31128
+   ],
+   "they've awarded a penalty shot": [
+    1,
+    2291933,
+    41864
+   ],
+   "that's the game": [
+    1,
+    2336997,
+    25871
+   ],
+   "it's all over": [
+    1,
+    2366068,
+    21458
+   ],
+   "and there's your final": [
+    1,
+    2390726,
+    30806
+   ],
+   "going left to right": [
+    1,
+    2424732,
+    31567
+   ],
+   "going right to left": [
+    1,
+    2459499,
+    30483
+   ],
+   "in the first": [
+    1,
+    2493182,
+    19677
+   ],
+   "in the second": [
+    1,
+    2516059,
+    26413
+   ],
+   "in the third": [
+    1,
+    2545672,
+    22276
+   ],
+   "in overtime": [
+    1,
+    2571148,
+    25583
+   ],
+   "on the left wing": [
+    1,
+    2599931,
+    27923
+   ],
+   "left side": [
+    2,
+    1600,
+    21473
+   ],
+   "down the left": [
+    2,
+    26273,
+    24120
+   ],
+   "on the right wing": [
+    2,
+    53593,
+    24839
+   ],
+   "right side": [
+    2,
+    81632,
+    17955
+   ],
+   "down the right": [
+    2,
+    102787,
+    22908
+   ],
+   "in the middle": [
+    2,
+    128895,
+    18600
+   ],
+   "middle of the ice": [
+    2,
+    150695,
+    30811
+   ],
+   "up the middle": [
+    2,
+    184706,
+    26874
+   ],
+   "in neutral ice": [
+    2,
+    214780,
+    30323
+   ],
+   "between the blue lines": [
+    2,
+    248303,
+    36626
+   ],
+   "in the neutral zone": [
+    2,
+    288129,
+    30431
+   ],
+   "in their own zone": [
+    2,
+    321760,
+    32072
+   ],
+   "in the defensive end": [
+    2,
+    357032,
+    33280
+   ],
+   "back in their end": [
+    2,
+    393512,
+    28106
+   ],
+   "in the attacking end": [
+    2,
+    424818,
+    30484
+   ],
+   "inside the offensive zone": [
+    2,
+    458502,
+    45856
+   ],
+   "in the offensive end": [
+    2,
+    507558,
+    33448
+   ],
+   "behind the net": [
+    2,
+    544206,
+    28134
+   ],
+   "back of the goal": [
+    2,
+    575540,
+    23358
+   ],
+   "the home side": [
+    2,
+    602098,
+    28965
+   ],
+   "the score": [
+    2,
+    634263,
+    15929
+   ],
+   "here's the score": [
+    2,
+    653392,
+    27348
+   ],
+   "under a minute to go": [
+    2,
+    683940,
+    31193
+   ],
+   "inside the final minute": [
+    2,
+    718333,
+    40029
+   ],
+   "inside ten seconds": [
+    2,
+    761562,
+    36765
+   ],
+   "less than ten seconds": [
+    2,
+    801527,
+    36063
+   ],
+   "ashby": [
+    2,
+    840790,
+    13734
+   ],
+   "berg": [
+    2,
+    857724,
+    13624
+   ],
+   "chen": [
+    2,
+    874548,
+    12683
+   ],
+   "dube": [
+    2,
+    890431,
+    14523
+   ],
+   "eriksen": [
+    2,
+    908154,
+    15959
+   ],
+   "fontaine": [
+    2,
+    927313,
+    19004
+   ],
+   "grant": [
+    2,
+    949517,
+    12566
+   ],
+   "hall": [
+    2,
+    965283,
+    10495
+   ],
+   "ivers": [
+    2,
+    978978,
+    15829
+   ],
+   "jost": [
+    2,
+    998007,
+    15823
+   ],
+   "kim": [
+    2,
+    1017030,
+    10198
+   ],
+   "lorne": [
+    2,
+    1030428,
+    13181
+   ],
+   "martel": [
+    2,
+    1046809,
+    14417
+   ],
+   "nowak": [
+    2,
+    1064426,
+    14478
+   ],
+   "orris": [
+    2,
+    1082104,
+    13113
+   ],
+   "pavlov": [
+    2,
+    1098417,
+    14294
+   ],
+   "qadir": [
+    2,
+    1115911,
+    13520
+   ],
+   "ross": [
+    2,
+    1132631,
+    14894
+   ],
+   "singh": [
+    2,
+    1150725,
+    12624
+   ],
+   "tremblay": [
+    2,
+    1166549,
+    17636
+   ],
+   "ulrich": [
+    2,
+    1187385,
+    14890
+   ],
+   "vega": [
+    2,
+    1205475,
+    14175
+   ],
+   "wells": [
+    2,
+    1222850,
+    13798
+   ],
+   "xu": [
+    2,
+    1239848,
+    10469
+   ],
+   "yates": [
+    2,
+    1253517,
+    13945
+   ],
+   "zoric": [
+    2,
+    1270662,
+    15140
+   ],
+   "roux": [
+    2,
+    1289002,
+    10704
+   ],
+   "mcneil": [
+    2,
+    1302906,
+    20856
+   ],
+   "han": [
+    2,
+    1326962,
+    11967
+   ],
+   "koivu": [
+    2,
+    1342129,
+    13444
+   ],
+   "inoue": [
+    2,
+    1358773,
+    13624
+   ],
+   "silva": [
+    2,
+    1375597,
+    15475
+   ],
+   "sund": [
+    2,
+    1394272,
+    13301
+   ],
+   "danner": [
+    2,
+    1410773,
+    13156
+   ],
+   "roy": [
+    2,
+    1427129,
+    11827
+   ],
+   "anand": [
+    2,
+    1442156,
+    14193
+   ],
+   "otis": [
+    2,
+    1459549,
+    14411
+   ],
+   "kaur": [
+    2,
+    1477160,
+    11544
+   ],
+   "duran": [
+    2,
+    1491904,
+    14063
+   ],
+   "flores": [
+    2,
+    1509167,
+    15667
+   ],
+   "price": [
+    2,
+    1528034,
+    13241
+   ],
+   "ramos": [
+    2,
+    1544475,
+    16363
+   ],
+   "dubois": [
+    2,
+    1564038,
+    15942
+   ],
+   "havel": [
+    2,
+    1583180,
+    13014
+   ],
+   "jensen": [
+    2,
+    1599394,
+    17186
+   ],
+   "west": [
+    2,
+    1619780,
+    12795
+   ],
+   "rios": [
+    2,
+    1635775,
+    16311
+   ],
+   "peltier": [
+    2,
+    1655286,
+    14736
+   ],
+   "toma": [
+    2,
+    1673222,
+    13124
+   ],
+   "sharp": [
+    2,
+    1689546,
+    12567
+   ],
+   "knox": [
+    2,
+    1705313,
+    15057
+   ],
+   "burke": [
+    2,
+    1723570,
+    12810
+   ],
+   "ryder": [
+    2,
+    1739580,
+    13249
+   ],
+   "wolf": [
+    2,
+    1756029,
+    12582
+   ],
+   "blanc": [
+    2,
+    1771811,
+    13539
+   ],
+   "summit": [
+    2,
+    1788550,
+    14264
+   ],
+   "bolts": [
+    2,
+    1806014,
+    15306
+   ],
+   "comets": [
+    2,
+    1824520,
+    15459
+   ],
+   "talons": [
+    2,
+    1843179,
+    17416
+   ],
+   "monarchs": [
+    2,
+    1863795,
+    16843
+   ],
+   "breakers": [
+    2,
+    1883838,
+    18325
+   ],
+   "eclipse": [
+    2,
+    1905363,
+    15651
+   ],
+   "spruce": [
+    2,
+    1924214,
+    18505
+   ],
+   "wolves": [
+    2,
+    1945919,
+    14967
+   ],
+   "forge": [
+    2,
+    1964086,
+    14710
+   ],
+   "arrows": [
+    2,
+    1981996,
+    15356
+   ],
+   "steam": [
+    2,
+    2000552,
+    14995
+   ],
+   "ospreys": [
+    2,
+    2018747,
+    19561
+   ],
+   "otters": [
+    2,
+    2041508,
+    14847
+   ],
+   "lights": [
+    2,
+    2059555,
+    13538
+   ],
+   "falcons": [
+    2,
+    2076293,
+    17936
+   ],
+   "pulsars": [
+    2,
+    2097429,
+    18281
+   ],
+   "quasars": [
+    2,
+    2118910,
+    19200
+   ],
+   "novas": [
+    2,
+    2141310,
+    16979
+   ],
+   "orbits": [
+    2,
+    2161489,
+    15601
+   ],
+   "droids": [
+    2,
+    2180290,
+    15859
+   ],
+   "vectors": [
+    2,
+    2199349,
+    18229
+   ],
+   "moons": [
+    2,
+    2220778,
+    15183
+   ],
+   "horizons": [
+    2,
+    2239161,
+    21087
+   ],
+   "jetsites": [
+    2,
+    2263448,
+    21916
+   ],
+   "relays": [
+    2,
+    2288564,
+    17582
+   ],
+   "zenith": [
+    2,
+    2309346,
+    14064
+   ],
+   "voyagers": [
+    2,
+    2326610,
+    20798
+   ],
+   "photons": [
+    2,
+    2350608,
+    19112
+   ],
+   "ionics": [
+    2,
+    2372920,
+    17594
+   ],
+   "galaxies": [
+    2,
+    2393714,
+    21360
+   ],
+   "lasers": [
+    2,
+    2418274,
+    17659
+   ],
+   "mittens": [
+    2,
+    2439133,
+    11955
+   ],
+   "waffles": [
+    2,
+    2454288,
+    16035
+   ],
+   "sprinkles": [
+    2,
+    2473523,
+    18789
+   ],
+   "puffins": [
+    2,
+    2495512,
+    15136
+   ],
+   "marmalade": [
+    2,
+    2513848,
+    18121
+   ],
+   "bubbles": [
+    2,
+    2535169,
+    15616
+   ],
+   "noodles": [
+    2,
+    2553985,
+    16825
+   ],
+   "gnomes": [
+    2,
+    2574010,
+    15979
+   ],
+   "raccoons": [
+    2,
+    2593189,
+    18045
+   ],
+   "pickles": [
+    2,
+    2614434,
+    15741
+   ],
+   "moose": [
+    3,
+    1600,
+    14236
+   ],
+   "pretzels": [
+    3,
+    19036,
+    18368
+   ],
+   "pancakes": [
+    3,
+    40604,
+    18115
+   ],
+   "cacti": [
+    3,
+    61919,
+    15814
+   ],
+   "turnips": [
+    3,
+    80933,
+    13591
+   ],
+   "slippers": [
+    3,
+    97724,
+    18893
+   ],
+   "visitors zero": [
+    3,
+    119817,
+    33489
+   ],
+   "visitors one": [
+    3,
+    156506,
+    29683
+   ],
+   "visitors two": [
+    3,
+    189389,
+    28859
+   ],
+   "visitors three": [
+    3,
+    221448,
+    31129
+   ],
+   "visitors four": [
+    3,
+    255777,
+    31924
+   ],
+   "visitors five": [
+    3,
+    290901,
+    33884
+   ],
+   "visitors six": [
+    3,
+    327985,
+    32053
+   ],
+   "visitors seven": [
+    3,
+    363238,
+    31501
+   ],
+   "visitors eight": [
+    3,
+    397939,
+    26334
+   ],
+   "visitors nine": [
+    3,
+    427473,
+    33068
+   ],
+   "visitors ten": [
+    3,
+    463741,
+    33900
+   ],
+   "visitors eleven": [
+    3,
+    500841,
+    33268
+   ],
+   "visitors twelve": [
+    3,
+    537309,
+    33344
+   ],
+   "visitors thirteen": [
+    3,
+    573853,
+    35002
+   ],
+   "visitors fourteen": [
+    3,
+    612055,
+    33678
+   ],
+   "visitors fifteen": [
+    3,
+    648933,
+    36152
+   ],
+   "visitors sixteen": [
+    3,
+    688285,
+    36551
+   ],
+   "visitors seventeen": [
+    3,
+    728036,
+    38247
+   ],
+   "visitors eighteen": [
+    3,
+    769483,
+    31460
+   ],
+   "visitors nineteen": [
+    3,
+    804143,
+    33995
+   ],
+   "visitors twenty": [
+    3,
+    841338,
+    34009
+   ],
+   "home team zero": [
+    3,
+    878547,
+    32147
+   ],
+   "home team one": [
+    3,
+    913894,
+    31892
+   ],
+   "home team two": [
+    3,
+    948986,
+    31849
+   ],
+   "home team three": [
+    3,
+    984035,
+    31069
+   ],
+   "home team four": [
+    3,
+    1018304,
+    30168
+   ],
+   "home team five": [
+    3,
+    1051672,
+    31453
+   ],
+   "home team six": [
+    3,
+    1086325,
+    33274
+   ],
+   "home team seven": [
+    3,
+    1122799,
+    34238
+   ],
+   "home team eight": [
+    3,
+    1160237,
+    27685
+   ],
+   "home team nine": [
+    3,
+    1191122,
+    31610
+   ],
+   "home team ten": [
+    3,
+    1225932,
+    33412
+   ],
+   "home team eleven": [
+    3,
+    1262544,
+    33212
+   ],
+   "home team twelve": [
+    3,
+    1298956,
+    36463
+   ],
+   "home team thirteen": [
+    3,
+    1338619,
+    36056
+   ],
+   "home team fourteen": [
+    3,
+    1377875,
+    35870
+   ],
+   "home team fifteen": [
+    3,
+    1416945,
+    34303
+   ],
+   "home team sixteen": [
+    3,
+    1454448,
+    34772
+   ],
+   "home team seventeen": [
+    3,
+    1492420,
+    37964
+   ],
+   "home team eighteen": [
+    3,
+    1533584,
+    34947
+   ],
+   "home team nineteen": [
+    3,
+    1571731,
+    36164
+   ],
+   "home team twenty": [
+    3,
+    1611095,
+    34172
+   ],
+   "one minute": [
+    3,
+    1648467,
+    16485
+   ],
+   "three minutes": [
+    3,
+    1668152,
+    22123
+   ],
+   "four minutes": [
+    3,
+    1693475,
+    19331
+   ],
+   "five minutes": [
+    3,
+    1716006,
+    21346
+   ],
+   "six minutes": [
+    3,
+    1740552,
+    21741
+   ],
+   "seven minutes": [
+    3,
+    1765493,
+    25638
+   ],
+   "eight minutes": [
+    3,
+    1794331,
+    20779
+   ],
+   "nine minutes": [
+    3,
+    1818310,
+    22801
+   ],
+   "ten minutes": [
+    3,
+    1844311,
+    19091
+   ],
+   "eleven minutes": [
+    3,
+    1866602,
+    29737
+   ],
+   "twelve minutes": [
+    3,
+    1899539,
+    28105
+   ],
+   "thirteen minutes": [
+    3,
+    1930844,
+    30544
+   ],
+   "fourteen minutes": [
+    3,
+    1964588,
+    30339
+   ],
+   "fifteen minutes": [
+    3,
+    1998127,
+    29336
+   ],
+   "sixteen minutes": [
+    3,
+    2030663,
+    26127
+   ],
+   "seventeen minutes": [
+    3,
+    2059990,
+    30528
+   ],
+   "eighteen minutes": [
+    3,
+    2093718,
+    29214
+   ],
+   "nineteen minutes": [
+    3,
+    2126132,
+    31129
+   ],
+   "twenty minutes": [
+    3,
+    2160461,
+    27259
+   ],
+   "zero seconds left": [
+    3,
+    2190920,
+    38337
+   ],
+   "one second left": [
+    3,
+    2232457,
+    32849
+   ],
+   "two seconds left": [
+    3,
+    2268506,
+    33157
+   ],
+   "three seconds left": [
+    3,
+    2304863,
+    31918
+   ],
+   "four seconds left": [
+    3,
+    2339981,
+    34970
+   ],
+   "five seconds left": [
+    3,
+    2378151,
+    36663
+   ],
+   "six seconds left": [
+    3,
+    2418014,
+    31378
+   ],
+   "seven seconds left": [
+    3,
+    2452592,
+    35463
+   ],
+   "eight seconds left": [
+    3,
+    2491255,
+    32495
+   ],
+   "nine seconds left": [
+    3,
+    2526950,
+    37143
+   ],
+   "ten seconds left": [
+    3,
+    2567293,
+    34119
+   ],
+   "eleven seconds left": [
+    4,
+    1600,
+    37684
+   ],
+   "twelve seconds left": [
+    4,
+    42484,
+    35438
+   ],
+   "thirteen seconds left": [
+    4,
+    81122,
+    34778
+   ],
+   "fourteen seconds left": [
+    4,
+    119100,
+    35397
+   ],
+   "fifteen seconds left": [
+    4,
+    157697,
+    36177
+   ],
+   "sixteen seconds left": [
+    4,
+    197074,
+    35837
+   ],
+   "seventeen seconds left": [
+    4,
+    236111,
+    41956
+   ],
+   "eighteen seconds left": [
+    4,
+    281267,
+    36177
+   ],
+   "nineteen seconds left": [
+    4,
+    320644,
+    38767
+   ],
+   "twenty seconds left": [
+    4,
+    362611,
+    33128
+   ],
+   "twenty one seconds left": [
+    4,
+    398939,
+    39540
+   ],
+   "twenty two seconds left": [
+    4,
+    441679,
+    39053
+   ],
+   "twenty three seconds left": [
+    4,
+    483932,
+    39997
+   ],
+   "twenty four seconds left": [
+    4,
+    527129,
+    39026
+   ],
+   "twenty five seconds left": [
+    4,
+    569355,
+    40084
+   ],
+   "twenty six seconds left": [
+    4,
+    612639,
+    41571
+   ],
+   "twenty seven seconds left": [
+    4,
+    657410,
+    43989
+   ],
+   "twenty eight seconds left": [
+    4,
+    704599,
+    38807
+   ],
+   "twenty nine seconds left": [
+    4,
+    746606,
+    40192
+   ],
+   "thirty seconds left": [
+    4,
+    789998,
+    34252
+   ],
+   "thirty one seconds left": [
+    4,
+    827450,
+    39511
+   ],
+   "thirty two seconds left": [
+    4,
+    870161,
+    39235
+   ],
+   "thirty three seconds left": [
+    4,
+    912596,
+    40243
+   ],
+   "thirty four seconds left": [
+    4,
+    956039,
+    38081
+   ],
+   "thirty five seconds left": [
+    4,
+    997320,
+    40282
+   ],
+   "thirty six seconds left": [
+    4,
+    1040802,
+    41767
+   ],
+   "thirty seven seconds left": [
+    4,
+    1085769,
+    45130
+   ],
+   "thirty eight seconds left": [
+    4,
+    1134099,
+    40005
+   ],
+   "thirty nine seconds left": [
+    4,
+    1177304,
+    38452
+   ],
+   "forty seconds left": [
+    4,
+    1218956,
+    33661
+   ],
+   "forty one seconds left": [
+    4,
+    1255817,
+    39304
+   ],
+   "forty two seconds left": [
+    4,
+    1298321,
+    39157
+   ],
+   "forty three seconds left": [
+    4,
+    1340678,
+    37840
+   ],
+   "forty four seconds left": [
+    4,
+    1381718,
+    39183
+   ],
+   "forty five seconds left": [
+    4,
+    1424101,
+    40472
+   ],
+   "forty six seconds left": [
+    4,
+    1467773,
+    41396
+   ],
+   "forty seven seconds left": [
+    4,
+    1512369,
+    42026
+   ],
+   "forty eight seconds left": [
+    4,
+    1557595,
+    37343
+   ],
+   "forty nine seconds left": [
+    4,
+    1598138,
+    40979
+   ],
+   "fifty seconds left": [
+    4,
+    1642317,
+    33612
+   ],
+   "fifty one seconds left": [
+    4,
+    1679129,
+    39276
+   ],
+   "fifty two seconds left": [
+    4,
+    1721605,
+    39781
+   ],
+   "fifty three seconds left": [
+    4,
+    1764586,
+    39469
+   ],
+   "fifty four seconds left": [
+    4,
+    1807255,
+    39683
+   ],
+   "fifty five seconds left": [
+    4,
+    1850138,
+    41374
+   ],
+   "fifty six seconds left": [
+    4,
+    1894712,
+    42063
+   ],
+   "fifty seven seconds left": [
+    4,
+    1939975,
+    43749
+   ],
+   "fifty eight seconds left": [
+    4,
+    1986924,
+    38421
+   ],
+   "fifty nine seconds left": [
+    4,
+    2028545,
+    41595
+   ]
+  },
+  "color": {
+   "keep an eye on the weak side a winger can disappear over there": [
+    4,
+    2073340,
+    93687
+   ],
+   "the first pass out of the zone tells you a lot about a forecheck": [
+    4,
+    2170227,
+    80425
+   ],
+   "i'm watching the centers tonight a clean draw buys a lot of space": [
+    4,
+    2253852,
+    89924
+   ],
+   "watch how high the defenders step up when the play turns": [
+    4,
+    2346976,
+    63252
+   ],
+   "in that tight you have to get the pads down in a hurry": [
+    4,
+    2413428,
+    63744
+   ],
+   "that's where a goalie needs a little help right on the doorstep": [
+    4,
+    2480372,
+    81966
+   ],
+   "from there you hardly have time to pick a corner": [
+    4,
+    2565538,
+    53988
+   ],
+   "from that range you're reading the blade not the puck": [
+    5,
+    1600,
+    60668
+   ],
+   "every inch you come out cuts down the angle": [
+    5,
+    65468,
+    54370
+   ],
+   "watch the feet you've got to set those edges before the shot": [
+    5,
+    123038,
+    80771
+   ],
+   "for a shooter a quick release can be worth more than raw power": [
+    5,
+    207009,
+    80263
+   ],
+   "at this level the second shot is often the one that hurts you": [
+    5,
+    290472,
+    65128
+   ],
+   "the tricky part is picking up the release through all those bodies": [
+    5,
+    358800,
+    77010
+   ],
+   "a goalie wants to steer that puck wide of the slot": [
+    5,
+    439010,
+    67458
+   ],
+   "that's a busy night in goal thirty saves already": [
+    5,
+    509668,
+    67328
+   ],
+   "thirty stops and counting some workload": [
+    5,
+    580196,
+    66818
+   ],
+   "take the draw much safer than leaving a rebound": [
+    5,
+    650214,
+    59865
+   ],
+   "that's one way to take the scramble out of the crease": [
+    5,
+    713279,
+    62424
+   ],
+   "no second chance there good time to get a breather": [
+    5,
+    778903,
+    71997
+   ],
+   "now it's on the center to get that puck out of danger": [
+    5,
+    854100,
+    63616
+   ],
+   "now watch the next shift that's when a team can get caught celebrating": [
+    5,
+    920916,
+    95081
+   ],
+   "if you're on the bench you want to get right back on the ice": [
+    5,
+    1019197,
+    69060
+   ],
+   "i want to see what the coaches do with the matchups now": [
+    5,
+    1091457,
+    58649
+   ],
+   "tough moment for a goalie you have to let that one go": [
+    5,
+    1153306,
+    75118
+   ],
+   "when a goal goes in the whole building feels different": [
+    5,
+    1231624,
+    57548
+   ],
+   "what a night three goals by one player": [
+    5,
+    1292372,
+    62640
+   ],
+   "three in one game that's a special performance": [
+    5,
+    1358212,
+    69229
+   ],
+   "two goals now one more for the hat trick": [
+    5,
+    1430641,
+    65500
+   ],
+   "that's two on the night i'd keep a close eye on that stick": [
+    5,
+    1499341,
+    78753
+   ],
+   "they've pulled even now both benches have a decision to make": [
+    5,
+    1581294,
+    78269
+   ],
+   "all that work and we're right back where we started": [
+    5,
+    1662763,
+    44940
+   ],
+   "down two and now they're even quite a comeback": [
+    5,
+    1710903,
+    50677
+   ],
+   "think how far they've come two goals down earlier": [
+    5,
+    1764780,
+    68731
+   ],
+   "with a one goal lead it's easy to sit back too far": [
+    5,
+    1836711,
+    69225
+   ],
+   "the lead changes the pressure on the next faceoff": [
+    5,
+    1909136,
+    58309
+   ],
+   "time is the problem you've got to get that puck to the net": [
+    5,
+    1970645,
+    80717
+   ],
+   "one goal either way now when do you risk the extra attacker": [
+    5,
+    2054562,
+    96794
+   ],
+   "that extra passing lane makes such a difference": [
+    5,
+    2154556,
+    61371
+   ],
+   "give up time and space on a kill and you pay for it": [
+    5,
+    2219127,
+    60036
+   ],
+   "a goal against your own power play that's a tough one to swallow": [
+    5,
+    2282363,
+    92537
+   ],
+   "you need the nerve to get into that shooting lane": [
+    5,
+    2378100,
+    49202
+   ],
+   "that's a shot the goalie never has to handle": [
+    5,
+    2430502,
+    46954
+   ],
+   "you can take away the net with good stick position": [
+    5,
+    2480656,
+    64753
+   ],
+   "now check the matchups who do you want out for this draw": [
+    5,
+    2548609,
+    74371
+   ],
+   "time in the box means extra work for the rest of that bench": [
+    6,
+    1600,
+    79669
+   ],
+   "the penalty killers need short shifts here": [
+    6,
+    84469,
+    52079
+   ],
+   "on the power play move the puck before the box can set": [
+    6,
+    139748,
+    57904
+   ],
+   "you want to pull a defender out of the middle make that seam open up": [
+    6,
+    200852,
+    91161
+   ],
+   "that's a long way back for a defensive zone draw": [
+    6,
+    295213,
+    55119
+   ],
+   "no free change after that icing tough on tired legs": [
+    6,
+    353532,
+    76244
+   ],
+   "it's the timing at the blue line let the puck get there first": [
+    6,
+    432976,
+    83326
+   ],
+   "a little patience on the entry and you can keep the rush alive": [
+    6,
+    519502,
+    70629
+   ],
+   "look at that gap in shots the other bench needs more time in the offensive zone": [
+    6,
+    593331,
+    109896
+   ],
+   "still level neither side has much margin for error": [
+    6,
+    706427,
+    80784
+   ],
+   "a tie game makes the next line change really interesting": [
+    6,
+    790411,
+    78609
+   ],
+   "that's when you get the whiteboard out a few adjustments before the next draw": [
+    6,
+    872220,
+    98766
+   ],
+   "a chance to get those legs back under you": [
+    6,
+    974186,
+    55478
+   ],
+   "plenty of open ice with three a side possession is everything": [
+    6,
+    1032864,
+    93104
+   ],
+   "three against three lose your check and there's nobody behind you": [
+    6,
+    1129168,
+    89520
+   ],
+   "in the playoffs it takes a goal to end this no shootout coming": [
+    6,
+    1221888,
+    99313
+   ],
+   "overtime with a penalty on the board every pass matters": [
+    6,
+    1324401,
+    91264
+   ],
+   "you can see the whole net on the way in then the goalie takes it away": [
+    6,
+    1418865,
+    80645
+   ],
+   "a shutout that's the kind of night every goalie wants": [
+    6,
+    1502710,
+    81063
+   ],
+   "that's a game the winning bench will be happy to take home": [
+    6,
+    1586973,
+    62764
+   ],
+   "the coaches will have plenty to look at on video": [
+    6,
+    1652937,
+    50513
+   ]
+  },
+  "pa": {
+   "welcome hockey fans": [
+    6,
+    1706650,
+    44431
+   ],
+   "home team goal": [
+    6,
+    1754281,
+    33467
+   ],
+   "fans please stay clear of the glass": [
+    6,
+    1790948,
+    61854
+   ],
+   "please stay in your seats for overtime": [
+    6,
+    1856002,
+    68792
+   ],
+   "thank you for joining us have a safe trip home": [
+    6,
+    1927994,
+    78894
+   ]
+  }
+ },
+ "banks": [
+  "c9d54a4c066646c5.mp3",
+  "251ae956bfae89eb.mp3",
+  "e28ec092e4d30d4c.mp3",
+  "84917c0d1015dcc7.mp3",
+  "ac8dcf48f9a2101c.mp3",
+  "18d56ed4a599526b.mp3",
+  "0357012223a3307b.mp3"
+ ]
+}
