@@ -12,6 +12,7 @@ import { makeLeague } from "@blipit/league";
 import { skating, type Stride } from "./skate";
 import { uniform, hands } from "./athlete/cloth";
 import { gloves } from "./athlete/gloves";
+import { skaterGloves } from "./athlete/skaterGlove";
 import { legs } from "./athlete/skates";
 import { shaft } from "./athlete/stick";
 import type { Suit } from "./athlete/shape";
@@ -38,10 +39,13 @@ function fit(near: boolean, goalie = false, official = false, build = 0, muscle 
   uniform(suit);
   hair(suit);
   legs(suit);
-  if (!official) gloves(suit);
+  if (goalie) gloves(suit);
+  const grips = !goalie && !official ? skaterGloves(suit) : undefined;
   if (!goalie) hands(suit);
   const rig = new CharacterRig();
-  return { rig, body: w.dress(rig) };
+  const body = w.dress(rig);
+  grips?.bind(body);
+  return { rig, body, grips };
 }
 const stride: Stride = {
   t: 0,
@@ -63,7 +67,8 @@ for (const near of [false, true])
       () => {
         const goalie = role === "goalie",
           official = role === "official";
-        const { rig, body } = fit(near, goalie, official);
+        const { rig, body, grips } = fit(near, goalie, official);
+        expect(body.skeleton.bones).toHaveLength(BONES.length + (grips ? 4 : 0));
         const g = body.geometry;
         const { position, skinWeight, skinIndex } = g.attributes;
         let invalid = 0,
@@ -76,7 +81,8 @@ for (const near of [false, true])
           let sum = 0;
           for (let k = 0; k < 4; k++) {
             const slot = skinIndex.getComponent(j, k);
-            if (slot < 0 || slot >= BONES.length || !Number.isInteger(slot)) invalid++;
+            if (slot < 0 || slot >= body.skeleton.bones.length || !Number.isInteger(slot))
+              invalid++;
             sum += skinWeight.getComponent(j, k);
           }
           if (Math.abs(sum - 1) > 1e-5) invalid++;
@@ -92,10 +98,11 @@ for (const near of [false, true])
           { pose: true, pace: 0 },
           { seated: true, pace: 0 },
         ]) {
-          const { body: pose } = skating({ ...stride, goalie, official, ...action });
+          const { body: pose, crown, toe } = skating({ ...stride, goalie, official, ...action });
           rig.apply(pose);
+          grips?.pose(body, crown, toe, !!action.seated);
           body.updateMatrixWorld(true);
-          rig.skeleton.update();
+          body.skeleton.update();
           let low = Infinity,
             high = -Infinity,
             spread = 0;
@@ -112,7 +119,7 @@ for (const near of [false, true])
         }
         body.geometry.dispose();
         body.material.dispose();
-        rig.skeleton.dispose();
+        body.skeleton.dispose();
       },
     );
   }
@@ -145,11 +152,17 @@ it("keeps both palms on the shaft through skating, carrying and a full swing", (
                 const joints = jointsOf(body);
                 const stick = new Line3(new Vector3(...crown), new Vector3(...toe));
                 for (const side of ["l", "r"] as const) {
-                  const grip = new Vector3(...joints[side === "l" ? "hand_l" : "hand_r"]).add(
-                    new Vector3(side === "l" ? -0.02 : 0.02, -0.063, 0.057),
-                  );
+                  const wrist = new Vector3(...joints[side === "l" ? "hand_l" : "hand_r"]);
+                  const palm = stick.closestPointToPoint(wrist, true, new Vector3());
+                  // Measure both clearance and slip along the shaft from
+                  // the solved skeleton, independent of the wrist target.
+                  const lower = (side === "l") === (hand === "L");
+                  const length = stick.distance();
+                  const grip = lower
+                    ? Math.max(0.168 * length, Math.min(0.363, 0.267 * length))
+                    : 0.026 * length;
                   distances.push(
-                    grip.distanceTo(stick.closestPointToPoint(grip, true, new Vector3())),
+                    Math.hypot(wrist.distanceTo(palm) - 0.086, palm.distanceTo(stick.start) - grip),
                   );
                 }
               }

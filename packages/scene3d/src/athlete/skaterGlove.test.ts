@@ -1,0 +1,131 @@
+import { expect, it } from "vitest";
+import { Color, Group, Ray, Vector3 } from "three";
+import { makeLeague } from "@blipit/league";
+import { BONES, CharacterRig, Wardrobe } from "@blipit/sports-core/stage";
+import { skating, type Stride } from "../skate";
+import { skaterGloves } from "./skaterGlove";
+
+const [team] = makeLeague("glove-fit");
+const custom = "#dc8422";
+
+function fitting(hand: "L" | "R", near: boolean) {
+  const w = new Wardrobe();
+  const rig = new CharacterRig();
+  const gloves = skaterGloves({
+    w,
+    team,
+    near,
+    p: { ...team.players[0], hand, gloves: custom },
+    base: team.home,
+    trim: team.secondary,
+    accent: "#ffffff",
+    trousers: "#000000",
+    goalie: false,
+    official: false,
+    line: false,
+    build: 0,
+    muscle: 0,
+  });
+  const body = w.dress(rig);
+  gloves.bind(body);
+  const { position, skinIndex } = body.geometry.attributes;
+  const vertices = Array.from({ length: position.count }, () => new Vector3());
+  function move(changes: Partial<Stride>, equipment?: Group) {
+    const {
+      body: pose,
+      crown,
+      toe,
+    } = skating({
+      hand,
+      t: 0.35,
+      pace: 0.82,
+      aim: 0,
+      yaw: 0,
+      edge: 0,
+      swing: 0,
+      check: 0,
+      goalie: false,
+      official: false,
+      butterfly: 0,
+      ...changes,
+    });
+    rig.apply(pose);
+    gloves.pose(body, crown, toe, !!changes.seated, equipment);
+    body.updateMatrixWorld(true);
+    body.skeleton.update();
+    vertices.forEach((v, i) => body.applyBoneTransform(i, v.fromBufferAttribute(position, i)));
+    return { crown: new Vector3(...crown), toe: new Vector3(...toe) };
+  }
+  return { move, body, vertices, left: (i: number) => skinIndex.getX(i) === BONES.length };
+}
+
+for (const near of [false, true])
+  for (const hand of ["L", "R"] as const)
+    it(`keeps an open shaft channel in each ${hand}-shot ${near ? "editor" : "rink"} glove`, () => {
+      const { move, body, vertices, left } = fitting(hand, near);
+      const index = body.geometry.index!.array;
+      for (const action of [
+        { pose: true, pace: 0 },
+        { swing: 1 },
+        { blade: [-0.5, 0.04, 0.94] as const },
+        { blade: [1, 0.04, 1] as const },
+        { edge: 0.46, t: 2 },
+      ]) {
+        const { crown, toe } = move(action);
+        const direction = toe.sub(crown).normalize();
+        const line = new Ray(crown.clone().addScaledVector(direction, -0.26), direction);
+        const hit = new Vector3();
+        let intersections = 0;
+        for (let i = 0; i < index.length; i += 3) {
+          if (
+            line.intersectTriangle(
+              vertices[index[i]],
+              vertices[index[i + 1]],
+              vertices[index[i + 2]],
+              false,
+              hit,
+            )
+          )
+            intersections++;
+        }
+        // Testing the triangles catches solid palms even when every vertex
+        // appears to clear the shaft. The inner leather should just touch it.
+        expect(intersections).toBe(0);
+        for (const side of [true, false]) {
+          const cloud = vertices.filter((_, i) => left(i) === side);
+          const clearance = Math.min(...cloud.map((v) => line.distanceToPoint(v)));
+          expect(clearance).toBeGreaterThan(0.013);
+          expect(clearance).toBeLessThan(0.019);
+          const along = cloud.map((v) => direction.dot(v.clone().sub(crown)));
+          if (side === (hand === "L")) expect(Math.min(...along)).toBeGreaterThan(0.085);
+          else expect(Math.min(...along)).toBeLessThan(0);
+        }
+      }
+      const { color } = body.geometry.attributes;
+      const paint = new Color(custom);
+      const sample = new Color();
+      expect(
+        vertices.some((_, i) => sample.fromBufferAttribute(color, i).getHex() === paint.getHex()),
+      ).toBe(true);
+    });
+
+it("drops the same pair onto the ice and brings them back for bench and live shifts", () => {
+  const { move, vertices } = fitting("L", false);
+  const equipment = new Group();
+  move({ fight: 0.2 }, equipment);
+  const down = vertices.map((v) => v.clone());
+  const low = Math.min(...down.map((v) => v.y));
+  expect(low).toBeGreaterThanOrEqual(0);
+  expect(low).toBeLessThan(0.005);
+  equipment.rotation.y = 0.52;
+  equipment.position.set(0.12, 0, -0.06);
+  move({ fight: 0.76 }, equipment);
+  const drift = down.map((v, i) =>
+    v.applyQuaternion(equipment.quaternion).add(equipment.position).distanceTo(vertices[i]),
+  );
+  expect(Math.max(...drift)).toBeLessThan(0.00001);
+  move({ seated: true, pace: 0 });
+  expect(Math.min(...vertices.map((v) => v.y))).toBeGreaterThan(0.55);
+  move({ pace: 0, pose: true });
+  expect(Math.min(...vertices.map((v) => v.y))).toBeGreaterThan(0.7);
+});

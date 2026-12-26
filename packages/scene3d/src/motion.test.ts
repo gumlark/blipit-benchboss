@@ -8,6 +8,19 @@ import { helmet } from "./athlete/helmet";
 const [a, b] = makeLeague("feet");
 const game = start(a, b, "feet");
 for (let n = 0; n < 20; n++) step(game);
+it("keeps the puck on the forehand without turning the whole skater sideways", () => {
+  const f = frame(game);
+  const a = { ...f.players[0], side: 0 as const, x: 0, y: 0, vx: 18, vy: 0, action: "carry" };
+  for (const lateral of [-1.4, 1.4]) {
+    f.puck = { ...f.puck, x: 1.35, y: lateral, owner: a.i };
+    const m = strideState(a.i);
+    const head = orient(m, a, f, 0, true);
+    expect(Math.abs(angle(m.yaw - Math.PI / 2))).toBeLessThan(0.24);
+    expect(Math.abs(head)).toBeGreaterThan(0.5);
+    expect(Math.sign(head)).toBe(-Math.sign(lateral));
+    expect(m.backward).toBe(0);
+  }
+});
 it("keeps the chest facing play on a backward cut and limits abrupt yaw", () => {
   const f = frame(game);
   const d = {
