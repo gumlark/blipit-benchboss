@@ -46,7 +46,8 @@ test(
     await expect(season).toHaveValue("repeat-season");
     await expect(clubs).toHaveValue(draw);
     await page.getByRole("button", { name: "Back", exact: true }).press("Enter");
-    await expect(page.getByRole("list", { name: /step 1 of 4, Format/ })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Start a league · 1 of 4" })).toBeFocused();
+    await expect(page.getByRole("list", { name: /step 1 of 4, Format/ })).toBeVisible();
     await next.click();
     await advanced.press("Enter");
     await season.fill("another-schedule");

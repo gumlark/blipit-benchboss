@@ -94,7 +94,10 @@ test("@accessibility draw supports keyboard traversal, cancelling and redrawing 
 }) => {
   await openDraw(page);
   const clubs = page.locator(".alignment-club");
-  await expect(page.getByRole("list", { name: /step 3 of 4, Divisions/ })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Start a league · 3 of 4" })).toBeFocused();
+  await expect(page.getByRole("list", { name: /step 3 of 4, Divisions/ })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Discard draft")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(button(page, "Format")).toBeFocused();
   await page.keyboard.press("Tab");
