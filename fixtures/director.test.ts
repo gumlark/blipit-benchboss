@@ -144,6 +144,29 @@ describe("shared director for a relay broadcast", () => {
     expect(invalidate).not.toHaveBeenCalled();
     director.dispose();
   });
+  it("preserves new host labels and enables keyboard zoom on a free camera", () => {
+    const { show, canvas, key, camera, director } = rig();
+    show("North");
+    canvas.setAttribute("aria-label", "Relay · Orbit");
+    show("Orbit");
+    expect(canvas.getAttribute("aria-label")).toBe("Relay · Orbit");
+    expect(canvas.getAttribute("aria-description")).toContain("Arrow keys");
+    const radius = camera.position.length();
+    key("=");
+    expect(camera.position.length()).toBeCloseTo(radius * 0.8);
+    key("-");
+    expect(camera.position.length()).toBeCloseTo(radius);
+    key("+");
+    key("Home");
+    expect(camera.position.length()).toBeCloseTo(radius);
+    show("South");
+    expect(canvas.getAttribute("aria-description")).toBeNull();
+    canvas.setAttribute("aria-label", "Relay · Finish");
+    show("Finish");
+    expect(canvas.getAttribute("aria-label")).toBe("Relay · Finish");
+    expect(canvas.tabIndex).toBe(-1);
+    director.dispose();
+  });
   it("releases orbit input and keeps independent views isolated", () => {
     const a = rig(),
       b = rig();

@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+
+test(
+  "keyboard camera controls release names and focus on a paused broadcast",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    test.setTimeout(170000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+    const activate = async (name: string) => {
+      const control = button(name);
+      await control.focus();
+      await page.keyboard.press("Enter");
+    };
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/exhibition/new");
+    await page.getByLabel("Game seed").fill("skate110");
+    await activate("Drop the puck");
+    await activate("Pause");
+    await expect(button("Resume")).toBeVisible();
+    const clock = await page.locator(".time b").innerText();
+    await expect(page.getByRole("img", { name: /Live rink/ })).toBeVisible();
+
+    await activate("3D");
+    const canvas = page.locator(".arena canvas");
+    const station = page.getByRole("combobox", { name: "Camera", exact: true });
+    await expect(canvas).toHaveAccessibleName("Rink · Director", { timeout: 40000 });
+    await station.selectOption("Seat · center");
+    await expect(canvas).toHaveAccessibleName(/Stands.*arrow keys.*plus or minus.*Home/, {
+      timeout: 40000,
+    });
+    await canvas.focus();
+    await expect(canvas).toBeFocused();
+    for (const key of ["ArrowLeft", "=", "-", "Home"]) await page.keyboard.press(key);
+    await page.keyboard.press("Tab");
+    await expect(canvas).not.toBeFocused();
+
+    await station.selectOption("Free");
+    await expect(canvas).toHaveAccessibleDescription(/Arrow keys pan.*Shift.*zoom.*Home/);
+    await expect(canvas).toHaveAccessibleName("Rink · Free");
+    await canvas.focus();
+    for (const key of ["ArrowDown", "Shift+ArrowRight", "=", "-", "Home"])
+      await page.keyboard.press(key);
+    await station.selectOption("Seat · goal");
+    await expect(canvas).toHaveAccessibleName(/Stands.*arrow keys/);
+    await expect(canvas).not.toHaveAttribute("aria-description");
+    await station.selectOption("Wide");
+    await expect(canvas).toHaveJSProperty("tabIndex", -1);
+    await expect(canvas).toHaveAccessibleName("Rink · Wide");
+    await activate("Classic");
+    await expect(page.locator(".time b")).toHaveText(clock);
+    await expect(button("Resume")).toBeVisible();
+    expect(errors).toEqual([]);
+  },
+);

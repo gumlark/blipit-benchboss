@@ -7,6 +7,7 @@ import {
   SphereGeometry,
   CylinderGeometry,
   type BufferGeometry,
+  type PerspectiveCamera,
 } from "three";
 import { fillSeats, loadFans } from "./spectators";
 import { choose, pick } from "./scenery";
@@ -117,9 +118,9 @@ export function spectators(
         /* Retain lightweight spectators if the optional download is unavailable. */
       });
   return {
-    detail(preferRich: boolean, eye: { x: number; y: number; z: number }) {
+    detail(preferRich: boolean, camera: PerspectiveCamera) {
       if (detailed) {
-        detailed.detail(preferRich, eye);
+        detailed.detail(preferRich, camera);
       }
     },
     dispose() {

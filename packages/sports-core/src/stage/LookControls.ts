@@ -32,7 +32,7 @@ export class LookControls {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    label: string,
+    private readonly label: string,
     private readonly handlers: Handlers,
   ) {
     this.before = {
@@ -128,8 +128,11 @@ export class LookControls {
     canvas.style.touchAction = before.touch;
     if (before.role !== null) canvas.setAttribute("role", before.role);
     else canvas.removeAttribute("role");
-    if (before.label !== null) canvas.setAttribute("aria-label", before.label);
-    else canvas.removeAttribute("aria-label");
+    // The host may have already named the next view while this seat was active.
+    if (canvas.getAttribute("aria-label") === this.label) {
+      if (before.label !== null) canvas.setAttribute("aria-label", before.label);
+      else canvas.removeAttribute("aria-label");
+    }
     if (before.hidden !== null) canvas.setAttribute("aria-hidden", before.hidden);
     canvas.removeEventListener("pointerdown", this.handleDown);
     canvas.removeEventListener("pointermove", this.handleMove);

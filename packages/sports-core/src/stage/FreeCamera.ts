@@ -8,12 +8,15 @@ export interface FreeView {
   radius: number;
   floor: number;
 }
+const HELP =
+  "Arrow keys pan. Hold Shift with an arrow key to orbit. Plus and minus zoom. Press Home to reset.";
 const DOUBLE_TAP = { ms: 320, px: 28 };
 
 /** The camera a viewer flies by hand, by mouse, touch or keyboard, kept inside the venue. */
 export class FreeCamera {
   private readonly controls: OrbitControls;
   private readonly tabIndex: number;
+  private readonly description: string | null;
   private readonly touchAction: string;
   private press: { t: number; x: number; y: number } | null = null;
   private lastTap: { t: number; x: number; y: number } | null = null;
@@ -29,6 +32,9 @@ export class FreeCamera {
     this.controls.minDistance = 3;
     this.controls.maxDistance = home.radius * 2;
     this.controls.keyPanSpeed = 24;
+    this.controls.keyRotateSpeed = 6;
+    this.description = canvas.getAttribute("aria-description");
+    canvas.setAttribute("aria-description", HELP);
     this.tabIndex = canvas.tabIndex;
     canvas.tabIndex = 0;
     this.controls.listenToKeyEvents(canvas);
@@ -72,16 +78,21 @@ export class FreeCamera {
   };
 
   private handleKey = (event: KeyboardEvent): void => {
-    // Not a letter: those belong to the whole broadcast, R to replays.
-    if (event.key !== "Home") return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Home") this.reset();
+    else if (event.key === "+" || event.key === "=") this.controls.dollyIn(0.8);
+    else if (event.key === "-") this.controls.dollyOut(0.8);
+    else return;
     event.preventDefault();
-    this.reset();
   };
 
   dispose(): void {
     this.controls.dispose();
     this.canvas.tabIndex = this.tabIndex;
+    if (this.canvas.getAttribute("aria-description") === HELP) {
+      if (this.description === null) this.canvas.removeAttribute("aria-description");
+      else this.canvas.setAttribute("aria-description", this.description);
+    }
     this.canvas.style.touchAction = this.touchAction;
     this.canvas.removeEventListener("pointerdown", this.handleDown);
     this.canvas.removeEventListener("pointerup", this.handleUp);

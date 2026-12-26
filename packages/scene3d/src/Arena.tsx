@@ -304,7 +304,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       camera.updateProjectionMatrix();
       locator.visible = ring.visible = false;
     }
-    crowd.detail(!simple || mode.startsWith("Seat"), camera.position);
+    crowd.detail(!simple || mode.startsWith("Seat"), camera);
     if (locator.visible) {
       locator.material.color.set(hot ? 0xdb402f : 0x00618d);
       locator.quaternion.copy(camera.quaternion);

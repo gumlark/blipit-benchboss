@@ -8,7 +8,11 @@ import {
   SRGBColorSpace,
   LinearFilter,
   LinearMipmapLinearFilter,
-  type Vector3,
+  Frustum,
+  Matrix4,
+  Quaternion,
+  Sphere,
+  type PerspectiveCamera,
   Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
@@ -239,6 +243,8 @@ export function fillSeats(
       geo.setAttribute("energy", energy);
       const mesh = new InstancedMesh(geo, material, people.length);
       mesh.count = 0;
+      // Visibility is decided per seat below, including raised hands and jumps.
+      mesh.frustumCulled = false;
       crowd.add(mesh);
       return { mesh, energy };
     });
@@ -248,14 +254,36 @@ export function fillSeats(
     y = Infinity,
     z = Infinity,
     quality = false;
-  const detail = (rich: boolean, eye: Pick<Vector3, "x" | "y" | "z">) => {
-    if (quality === rich && Math.hypot(eye.x - x, eye.y - y, eye.z - z) < 4) return;
+  // Reject whole spectators before they reach the GPU, including fans close
+  // behind a seat camera. The spare margin covers a standing fan and the
+  // camera motion allowed between rebuckets. Distances are in arena feet.
+  const view = new Frustum();
+  const clip = new Matrix4();
+  const rotation = new Quaternion();
+  const projection = new Matrix4();
+  const bounds = new Sphere();
+  const detail = (rich: boolean, camera: PerspectiveCamera) => {
+    const eye = camera.position;
+    if (
+      quality === rich &&
+      Math.hypot(eye.x - x, eye.y - y, eye.z - z) < 2 &&
+      rotation.angleTo(camera.quaternion) < 0.024 &&
+      projection.equals(camera.projectionMatrix)
+    )
+      return;
     ({ x, y, z } = eye);
+    rotation.copy(camera.quaternion);
+    projection.copy(camera.projectionMatrix);
+    camera.updateMatrixWorld();
+    view.setFromProjectionMatrix(clip.multiplyMatrices(projection, camera.matrixWorldInverse));
     quality = rich;
     for (const { people, meshes } of batches) {
       for (const { mesh } of meshes) mesh.count = 0;
       for (const f of people) {
         const d = (f.seat.x - x) ** 2 + (f.seat.y - y) ** 2 + (f.seat.z - z) ** 2;
+        bounds.center.set(f.seat.x, f.seat.y + f.h, f.seat.z);
+        bounds.radius = 1.7 * f.h + 2.2 + 0.025 * Math.sqrt(d);
+        if (!view.intersectsSphere(bounds)) continue;
         const level =
           d < (rich ? 28 : 16) ** 2
             ? 0
@@ -276,12 +304,10 @@ export function fillSeats(
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         energy.needsUpdate = true;
-        mesh.computeBoundingSphere();
-        if (mesh.boundingSphere) mesh.boundingSphere.radius += 4;
       }
     }
   };
-  detail(true, { x: 0, y: 15, z: 0 });
+
   return {
     crowd,
     detail,

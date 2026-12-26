@@ -91,7 +91,8 @@ export function hockeyCameras(teams: readonly Team[]): DirectorAdapter<Frame, nu
     outside: new Set(["Free", "Wide", "Overhead"]),
     seats,
     subjects,
-    seatLabel: "Stands. Drag to turn, pinch or scroll to zoom. Home to follow.",
+    seatLabel:
+      "Stands. Drag or use the arrow keys to turn. Pinch, scroll or press plus or minus to zoom. Press Home to follow the puck.",
     free: {
       name: "Free",
       home: { position: [-10, 36, 64], target: [0, 1, 0], fov: 48, radius: 112, floor: 2 },
