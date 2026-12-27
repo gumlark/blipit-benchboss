@@ -70,11 +70,12 @@ export function Alignment({ clubs, editor, managed, manage, conferences, divisio
     const bar = tools.current;
     const grid = board.current;
     if (!bar || !grid) return;
+    const scroller = scrollPanel(grid);
     // Swap messages can take several lines at large text sizes. Reserve the
     // actual height, and let the bar scroll away if little space remains.
     const measure = () => {
       const height = bar.offsetHeight;
-      const tooTall = height > window.innerHeight / 3;
+      const tooTall = height > (scroller?.clientHeight || window.innerHeight) / 3;
       bar.toggleAttribute("data-too-tall", tooTall);
       grid.style.setProperty("--draw-height", tooTall ? "0px" : height + "px");
       if (document.activeElement instanceof HTMLElement && grid.contains(document.activeElement)) {
@@ -84,6 +85,7 @@ export function Alignment({ clubs, editor, managed, manage, conferences, divisio
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
+    if (scroller) observer.observe(scroller);
     window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
@@ -235,17 +237,31 @@ export function Alignment({ clubs, editor, managed, manage, conferences, divisio
   );
 }
 
+// Core keeps the actions outside the wizard scroller. Measure the available
+// room there, including when the footer wraps at a larger text size.
+function scrollPanel(element: HTMLElement) {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return node;
+  }
+}
+
 function reveal(control: HTMLElement) {
   control.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-  // Nearest can leave part of a focused control under a sticky ancestor.
+  const scroller = scrollPanel(control);
+  const bounds = scroller?.getBoundingClientRect();
   const panel = control.closest(".alignment");
-  const header = document.querySelector(".sports-header");
   const bar = panel?.querySelector(".alignment-tools:not([data-too-tall])");
-  const top =
-    Math.max(
-      header?.getBoundingClientRect().bottom ?? 0,
-      bar?.getBoundingClientRect().bottom ?? 0,
-    ) + 5;
-  const missing = top - control.getBoundingClientRect().top;
+  const top = Math.max(bounds?.top ?? 0, bar?.getBoundingClientRect().bottom ?? 0) + 5;
+  const bottom = Math.min(bounds?.bottom ?? window.innerHeight, window.innerHeight) - 5;
+  const rect = control.getBoundingClientRect();
+  const delta =
+    rect.top < top ? Math.floor(rect.top - top) : Math.max(0, Math.ceil(rect.bottom - bottom));
+  if (delta) (scroller ?? window).scrollBy({ top: delta, behavior: "instant" });
+
+  // Only the site header scrolls with the document.
+  const header = document.querySelector(".sports-header");
+  const missing =
+    (header?.getBoundingClientRect().bottom ?? 0) + 5 - control.getBoundingClientRect().top;
   if (missing > 0) window.scrollBy({ top: -Math.ceil(missing), behavior: "instant" });
 }
