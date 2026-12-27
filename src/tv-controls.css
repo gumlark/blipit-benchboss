@@ -209,7 +209,7 @@
     padding: 0;
   }
 }
-@container (max-width: 710px), (max-height:430px) {
+@container (max-width: 710px) or (max-height:430px) {
   .view-and-play {
     width: 100%;
   }
