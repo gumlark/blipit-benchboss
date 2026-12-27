@@ -1,5 +1,5 @@
 import { altercation, infraction, awayFromPuck, creaseInterference } from "./discipline";
-import type { Game, Brain, Side } from "./types";
+import type { Game, Brain, Puck, Side } from "./types";
 import { sides, side, opp, roll, info, name, dir, dist, emit, clamp } from "./base";
 import { restrict, lane, isScreen } from "./brains";
 import { whistle, assess, score } from "./rules";
@@ -411,7 +411,7 @@ function atNet(g: Game, sign: number, all: Brain[]) {
     }
     g.icing = -1;
   }
-  if (Math.abs(p.y) > 3.2 || p.z > 4.2) return;
+  if (Math.abs(p.y) > 3.2 || p.z > 4.2) return "miss";
   if (Math.abs(p.y) > 2.88 || p.z > 3.88) {
     brokenPass(g);
     // The iron redirects part of the incoming motion. A slow puck cannot
@@ -509,33 +509,56 @@ function atNet(g: Game, sign: number, all: Brain[]) {
   }
   score(g, shooter);
 }
+const iceRestitution = 0.23;
+function advanceHeight(p: Puck, dt: number) {
+  if (dt === 0 || (p.z === 0 && p.vz === 0)) return;
+  const height = p.z + p.vz * dt - 16 * dt * dt;
+  if (height > 0) {
+    p.z = height;
+    p.vz -= 32 * dt;
+    return;
+  }
+  // Solve z + vz*t - 16*t² = 0. Use the conjugate on descent to
+  // avoid subtracting nearly equal speeds for a low, fast impact.
+  const impact = Math.sqrt(p.vz * p.vz + 64 * p.z);
+  const hit = p.vz < 0 ? (2 * p.z) / (impact - p.vz) : (p.vz + impact) / 32;
+  let remaining = Math.max(0, dt - hit);
+  let lift = impact * iceRestitution;
+  // A bounce returns to the ice in lift/16 seconds. The later bounces
+  // form a geometric series with a finite settling time.
+  if (remaining >= lift / 16 / (1 - iceRestitution)) {
+    p.z = p.vz = 0;
+    return;
+  }
+  while (lift > 0 && remaining >= lift / 16) {
+    remaining -= lift / 16;
+    lift *= iceRestitution;
+  }
+  p.z = remaining * (lift - 16 * remaining);
+  p.vz = lift - 32 * remaining;
+}
 function flight(g: Game, all: Brain[]) {
   const p = g.puck;
   g.loose++;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 9)),
     dt = 0.2 / steps;
   for (let k = 0; k < steps; k++) {
-    const old = p.x;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.z += p.vz * dt - 16 * dt * dt;
-    p.vz -= 32 * dt;
-    if (p.z <= 0) {
-      p.z = 0;
-      p.vz = Math.abs(p.vz) * 0.23;
-    }
+    const old = p.x,
+      next = old + p.vx * dt,
+      crossing = Math.abs(old) < 89.125 && Math.abs(next) >= 89.125;
+    p.x = crossing ? Math.sign(next) * 89.125 : next;
+    // Sample the crossing before any later ice impact in this substep.
+    const elapsed = crossing ? Math.min(dt, (p.x - old) / p.vx) : dt;
+    p.y += p.vy * elapsed;
+    advanceHeight(p, elapsed);
     checkBlue(g, old);
     if (g.phase !== "play") return;
-    if (Math.abs(old) < 89.125 && Math.abs(p.x) >= 89.125) {
-      // Interpolate to the actual goal plane so a crossing between
-      // substeps is judged at the line even on angled shots.
-      const overshoot = (p.x - Math.sign(p.x) * 89.125) / p.vx;
-      p.x = Math.sign(p.x) * 89.125;
-      p.y -= overshoot * p.vy;
-      p.z = Math.max(0, p.z - overshoot * p.vz - 16 * overshoot * overshoot);
-      p.vz += 32 * overshoot;
-      atNet(g, Math.sign(p.x), all);
-      if (g.phase !== "play" || g.flight === "rebound" || p.owner >= 0) return;
+    if (crossing) {
+      if (atNet(g, Math.sign(p.x), all) === "miss") {
+        p.x = next;
+        p.y += p.vy * (dt - elapsed);
+        advanceHeight(p, dt - elapsed);
+      } else if (g.phase !== "play" || g.flight === "rebound" || p.owner >= 0) return;
     }
     if (
       Math.abs(p.x) > 89 &&

@@ -273,8 +273,10 @@ it("credits the keeper's on-target clearance from the original realism-1363 flig
 });
 
 // Retain the original regulation clocks and seeds from the overtime and
-// shootout regressions even as different saves change their endings. Pair
-// 54 uses swapped venues.
+// shootout regressions even as different saves change their endings. Restoring
+// missed shots' travel time moved three behind-net collections to the reverse
+// fixtures. Keep their original venues in the live-save checks below.
+const reverseVenue = new Set(["realism-54", "rush-0", "realism-122", "realism-1363"]);
 it.each([
   "rush-44",
   "rush-87",
@@ -289,7 +291,7 @@ it.each([
   const [a, b] = seed.startsWith("rush-")
     ? makeLeague()
     : makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80);
-  const g = seed === "realism-54" ? start(b, a, seed) : start(a, b, seed);
+  const g = reverseVenue.has(seed) ? start(b, a, seed) : start(a, b, seed);
   const behind = () => g.puck.owner % 20 >= 18 && g.puck.x * dir(g, side(g.puck.owner)) < -89;
   while (g.phase !== "final" && g.tick < 22000 && !behind()) step(g);
   expect(behind()).toBe(true);
@@ -304,6 +306,9 @@ it.each([
 // The earlier penalty shot, shootout and goal-line clearance seeds no
 // longer produce a behind-goal release after spacing and gap changes.
 it.each([
+  "rush-0",
+  "realism-122",
+  "realism-1363",
   "rush-31",
   "rush-3",
   "rush-361",
