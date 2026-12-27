@@ -1,5 +1,9 @@
 # Hockey Dynasty swarm
 
+## Release 0.2.0 · December 26
+
+The owner authorized the production release after the beta label merged. The install auditor reviewed version selection, the production workflow and save continuity. The lead owns [release PR 8](https://github.com/gumlark/blipit-dynasty/pull/8), exact-source CI and live verification. The [beta checks](https://github.com/gumlark/blipit-dynasty/actions/runs/52041114816) passed on desktop and phone. The [prior main checks](https://github.com/gumlark/blipit-dynasty/actions/runs/52039853417) also passed. The remaining physics work stays paused.
+
 ## Beta wording only · December 26
 
 The owner requested a game-wide beta marker while feature work remains paused. The install auditor (/root/install_audit) covered page and launcher names, with three tests for production, staging and an unrelated hostname. The interface reviewer (/root/forms_review) checked small-header constraints and the launch button. The independent auditor (/root/sound_qa) located standalone surfaces and save contracts. The lead integrated the badge, explanatory text, browser tests and review. No changes to rules, storage, app IDs, install paths or view names. See the PR for final browser results. Continue to wait for baseball physics validation.
