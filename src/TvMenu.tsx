@@ -1,3 +1,4 @@
+import { canFloat } from "./floating";
 import * as React from "react";
 import {
   ChartNoAxesColumn,
@@ -299,21 +300,6 @@ export function TvMenu(props: TvControls & { locked: boolean }) {
       icon: <ChartNoAxesColumn />,
       onPress: () => setPanel("report"),
     },
-    {
-      kind: "action",
-      id: "fullscreen",
-      label: fullscreen ? "Exit full screen" : "Full screen",
-      icon: fullscreen ? <Minimize2 /> : <Maximize2 />,
-      onPress: full,
-    },
-    {
-      kind: "action",
-      id: "pip",
-      label: "Picture in Picture",
-      icon: <PictureInPicture2 />,
-      pressed: pip,
-      onPress: float,
-    },
   ];
   if (save)
     more.push({ kind: "action", id: "save", label: "Save game", icon: <Save />, onPress: save });
@@ -435,29 +421,56 @@ export function TvMenu(props: TvControls & { locked: boolean }) {
             Return to Director
           </button>
         )}
-        <Controls.Provider value={{ replay, panelId, showQuick: panel !== "settings" }}>
-          <TransportBar
-            slots={slots}
-            playback={{
-              paused,
-              onPausedChange: pause,
-              onSkip: skip,
-              onReplay: canReplay || replay ? playReplay : null,
-              pregame,
-            }}
-            settings={{ watching: "tv", pacing: p.pace, camera }}
-            pacingOptions={paces}
-            cameraOptions={cameras.map((value) => ({ value, label: value }))}
-            onSettingsChange={({ pacing, camera: next }) => {
-              if (pacing) update({ pace: pacing });
-              if (next) choose(next);
-            }}
-            canManage={g.managed >= 0}
-            gameOver={finished}
-            openPanel={panel === "report" ? null : panel}
-            onTogglePanel={(name) => setPanel(panel === name ? null : name)}
-          />
-        </Controls.Provider>
+        <div className="view-and-play">
+          <Controls.Provider value={{ replay, panelId, showQuick: panel !== "settings" }}>
+            <TransportBar
+              slots={slots}
+              playback={{
+                paused,
+                onPausedChange: pause,
+                onSkip: skip,
+                onReplay: canReplay || replay ? playReplay : null,
+                pregame,
+              }}
+              settings={{ watching: "tv", pacing: p.pace, camera }}
+              pacingOptions={paces}
+              cameraOptions={cameras.map((value) => ({ value, label: value }))}
+              onSettingsChange={({ pacing, camera: next }) => {
+                if (pacing) update({ pace: pacing });
+                if (next) choose(next);
+              }}
+              canManage={g.managed >= 0}
+              gameOver={finished}
+              openPanel={panel === "report" ? null : panel}
+              onTogglePanel={(name) => setPanel(panel === name ? null : name)}
+            />
+          </Controls.Provider>
+          {!panel && !replay && (
+            <div className="view-actions" role="group" aria-label="View">
+              {(pip || canFloat()) && (
+                <button
+                  type="button"
+                  onClick={float}
+                  aria-label="Pop out"
+                  title="Pop out"
+                  aria-pressed={pip}
+                >
+                  <PictureInPicture2 aria-hidden="true" />
+                  <span>Pop out</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={full}
+                aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+                title={fullscreen ? "Exit full screen" : "Full screen"}
+              >
+                {fullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+                <span>{fullscreen ? "Exit full screen" : "Full screen"}</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </>
   );

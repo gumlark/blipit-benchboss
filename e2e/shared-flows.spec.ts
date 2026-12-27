@@ -82,23 +82,32 @@ test(
   async ({ page }) => {
     test.setTimeout(120000);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.addInitScript(() =>
-      Object.defineProperty(document, "fullscreenEnabled", { value: false }),
-    );
+    await page.addInitScript(() => {
+      Object.defineProperty(document, "fullscreenEnabled", { value: false });
+      Object.defineProperty(document, "pictureInPictureEnabled", { value: false });
+    });
     await page.goto("/exhibition/new");
     await page.getByRole("button", { name: "Drop the puck" }).click();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "3D", exact: true }).click();
     const arena = page.locator(".picture.arena");
     await expect(arena.locator("canvas")).toBeVisible({ timeout: 45000 });
-    await arena.getByRole("button", { name: "More", exact: true }).click();
+    const view = arena.getByRole("group", { name: "View", exact: true });
+    await expect(view).toBeVisible();
+    await expect(view.getByRole("button", { name: "Pop out" })).toHaveCount(0);
+    const more = arena.getByRole("button", { name: "More", exact: true });
+    await more.click();
+    await expect(view).toBeHidden();
     if (page.viewportSize()!.width <= 710) {
       const rink = await arena.locator("canvas").boundingBox();
       const drawer = await arena.locator(".ice-drawer").boundingBox();
       expect(rink!.height).toBeGreaterThanOrEqual(170);
       expect(rink!.y + rink!.height).toBeLessThanOrEqual(drawer!.y + 1);
     }
-    await arena.getByRole("button", { name: "Full screen", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await view.getByRole("button", { name: "Full screen", exact: true }).click();
+    await expect(view.getByRole("button", { name: "Exit full screen" })).toBeInViewport();
     await expect(arena).toHaveAttribute("data-fill", "true");
     await expect(arena.locator(".score-dial")).toBeInViewport();
     await expect(arena.getByRole("toolbar")).toBeInViewport();

@@ -21,3 +21,6 @@ level: minor
 - See the puck approach the blocker in the new home photos and see shared sponsor signs around the rink.
 - Check a duplicate division name before scheduling and confirm before discarding a league draft.
 - Compare both starting goalies and swap home and away from one exhibition screen.
+- Adjust live commentary, speed and camera together. Find the full mix, picture and download options in their own tabs.
+- Pop out a scored TV picture on supported browsers or enter full screen directly from the rink.
+- Find the team logo under Logo in the uniform editor.

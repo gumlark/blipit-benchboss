@@ -1,4 +1,5 @@
 import * as React from "react";
+import { tabId, useTabs } from "@gumlark/blipit-components/game";
 import { AudioMixer } from "@gumlark/blipit-tv";
 import { Pick, Toggle } from "@blipit/sports-core/ui";
 import { lightingOptions, type Prefs } from "./store";
@@ -78,6 +79,38 @@ const shortcuts = (view: Prefs["view"]) => [
   ...(view === "3D" ? [["C", "Change camera or look at the arena screen from a seat"]] : []),
   ["F", "Enter or exit full screen"],
 ];
+const groups = [{ id: "Live" }, { id: "Sound" }, { id: "Picture" }, { id: "Options" }] as const;
+type Group = (typeof groups)[number]["id"];
+function OnAirSettings({ sections }: { sections: Record<Group, React.ReactNode> }) {
+  const [open, setOpen] = React.useState<Group>("Live");
+  const panelId = React.useId();
+  const getTabProps = useTabs({ tabs: groups, open, panelId, onOpen: setOpen });
+  return (
+    <>
+      <div className="live-settings-tabs" role="tablist" aria-label="Broadcast settings">
+        {groups.map(({ id }) => (
+          <button key={id} {...getTabProps(id)}>
+            {id}
+          </button>
+        ))}
+      </div>
+      <div
+        className="ice-settings live-settings"
+        data-testid="broadcast-settings"
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={tabId(panelId, open)}
+      >
+        {groups.map(({ id }) => (
+          <div className="live-section" key={id} hidden={open !== id} data-section={id}>
+            {sections[id]}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function Settings({
   backups,
   prefs: p,
@@ -91,35 +124,40 @@ export function Settings({
 }) {
   const a = p.audio,
     [note, set] = React.useState("");
-  return (
-    <div className="stack ice-settings" data-testid="broadcast-settings">
-      <h3>Sound</h3>
-      <SoundControls audio={a} change={(audio) => update({ audio })} />
-      <h3>Commentary</h3>
-      <p className="muted">Jules &amp; Mara · Two synthetic voices.</p>
-      <Pick
-        label="Announcers"
-        values={["TV", "Radio", "Off"] as const}
-        value={a.mode}
-        change={(mode) => update({ audio: { ...a, mode } })}
-      />
-      {a.mode === "Radio" && (
-        <p className="muted">Radio describes every play, so you can look away.</p>
-      )}
-      <Toggle
-        label="Use recorded voices"
-        value={a.pack}
-        change={(pack) => update({ audio: { ...a, pack } })}
-      />
-      <Toggle label="Captions" value={p.captions} change={(captions) => update({ captions })} />
-      <h3>Broadcast</h3>
-      {transport}
+
+  const mix = <SoundControls audio={a} change={(audio) => update({ audio })} />;
+  const announcers = (
+    <Pick
+      label="Announcers"
+      values={["TV", "Radio", "Off"] as const}
+      value={a.mode}
+      change={(mode) => update({ audio: { ...a, mode } })}
+    />
+  );
+  const voices = (
+    <Toggle
+      label="Use recorded voices"
+      value={a.pack}
+      change={(pack) => update({ audio: { ...a, pack } })}
+    />
+  );
+  const captions = (
+    <Toggle label="Captions" value={p.captions} change={(captions) => update({ captions })} />
+  );
+  const playback = (
+    <>
+      {" "}
       <Toggle label="Reduce motion" value={p.reduced} change={(reduced) => update({ reduced })} />
       <Toggle
         label="Automatic goal replays"
         value={p.replays}
         change={(replays) => update({ replays })}
       />
+    </>
+  );
+  const controls = (
+    <>
+      {" "}
       <Toggle label="Keyboard shortcuts" value={p.keys} change={(keys) => update({ keys })} />
       {p.keys && (
         <details>
@@ -161,14 +199,18 @@ export function Settings({
       >
         {p.alerts ? "Disable" : "Enable"} decision alerts
       </button>
-      <h3>Picture</h3>
+      {note && <p role="status">{note}</p>}
+    </>
+  );
+  const picture = (
+    <>
+      {" "}
       <Pick
         label="Graphics quality"
         values={qualities}
         value={p.quality}
         change={(quality) => update({ quality })}
       />
-
       <PictureInfo quality={p.quality} />
       <Pick
         label="3D arena lighting"
@@ -176,13 +218,68 @@ export function Settings({
         value={p.lighting}
         change={(lighting) => update({ lighting })}
       />
+    </>
+  );
+  const booth = <p className="muted">Jules &amp; Mara · Two synthetic voices.</p>;
+  const radio = a.mode === "Radio" && (
+    <p className="muted">Radio describes every play, so you can look away.</p>
+  );
+  if (transport)
+    return (
+      <OnAirSettings
+        sections={{
+          Live: (
+            <>
+              {announcers}
+              {transport}
+              {captions}
+            </>
+          ),
+          Sound: mix,
+          Picture: (
+            <>
+              {picture}
+              {playback}
+            </>
+          ),
+          Options: (
+            <>
+              <details>
+                <summary>Voices and offline downloads</summary>
+                <div className="stack">
+                  {booth}
+                  {radio}
+                  {voices}
+                  <Downloads />
+                </div>
+              </details>
+              {controls}
+            </>
+          ),
+        }}
+      />
+    );
+  return (
+    <div className="stack ice-settings" data-testid="broadcast-settings">
+      <h3>Sound</h3>
+      {mix}
+      <h3>Commentary</h3>
+      {booth}
+      {announcers}
+      {radio}
+      {voices}
+      {captions}
+      <h3>Broadcast</h3>
+      {playback}
+      {controls}
+      <h3>Picture</h3>
+      {picture}
       <Downloads />
       {backups && (
         <a className="backup-link" href="/recover.html">
           Back up or restore
         </a>
       )}
-      <p role="status">{note}</p>
     </div>
   );
 }

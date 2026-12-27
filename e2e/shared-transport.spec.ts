@@ -40,10 +40,7 @@ test(
     else await more.press("Enter");
     const extras = page.getByRole("region", { name: "More", exact: true });
     await expect(extras.getByRole("list")).toHaveClass(/blipit-more/);
-    await expect(extras.getByRole("button", { name: "Picture in Picture" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    await expect(extras.getByRole("button", { name: "Pop out" })).toHaveCount(0);
     await extras.getByRole("button", { name: "Announcers and sound" }).press("Enter");
     const settings = page.getByRole("region", { name: "Broadcast settings" });
     await expect(settings.getByRole("button", { name: "Close broadcast settings" })).toBeFocused();
@@ -51,6 +48,8 @@ test(
     await expect(prompt).toBeHidden();
     await expect(page.getByRole("combobox", { name: "Game speed", exact: true })).toHaveCount(1);
     await expect(page.getByRole("combobox", { name: "Camera", exact: true })).toHaveCount(1);
+    const sound = settings.getByRole("tab", { name: "Sound" });
+    await sound.press("Enter");
     const mixer = settings.locator(".blipit-mixer");
     await expect(mixer.getByRole("slider")).toHaveCount(6);
     const crowd = mixer.getByRole("slider", { name: /Crowd/ });
@@ -64,6 +63,7 @@ test(
     await expect(more).toBeFocused();
     const show = bar.getByRole("button", { name: "Broadcast settings" });
     await show.press("Enter");
+    await sound.press("Enter");
     await expect(mute).toHaveAttribute("aria-pressed", "true");
     await mute.press("Space");
     await expect(mute).toHaveAttribute("aria-pressed", "false");
