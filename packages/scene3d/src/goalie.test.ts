@@ -258,7 +258,8 @@ it("reads the incoming puck, reacts to a changed angle and folds over a covered 
   expect(keeperRead({ ...saved, saveContact: undefined }, actor, "L", 1)?.contact).toBe(1);
 });
 it("replays real frozen shots, pad deflections and glove outlets without moving the simulation", () => {
-  const g = start(away, home, "winter0"),
+  // Includes a glove outlet as well as a freeze and a rebound.
+  const g = start(away, home, "winter1"),
     pieces = new Set(),
     outcomes = new Set();
   let before = frame(g);

@@ -78,3 +78,64 @@ it.each([1, -1])("lets successive bounces settle after a miss at end %i", (d) =>
   expect(g.puck.x).toBeCloseTo(d * 90.6, 10);
   expect(g.puck).toMatchObject({ z: 0, vz: 0 });
 });
+
+it.each([1, -1])(
+  "turns a wide pass away from either side mesh in the crossing substep at end %i",
+  (d) => {
+    for (const k of [1, -1]) {
+      const g = flight(d, { x: d * 89, y: k * 3.3, vx: d * 8, vy: -k * 5 });
+      g.flight = "pass";
+      g.intended = 1;
+      g.shotBy = -1;
+      g.lastPass = g.tick;
+      g.releasePoint = { x: g.puck.x, y: g.puck.y };
+      const saved = JSON.parse(JSON.stringify(g));
+      play(g);
+      play(saved);
+      expect(saved.puck).toEqual(g.puck);
+      // Miss at 0.015625 s, then hit the side at 0.02 s with 0.18 s left.
+      expect(g.puck.x).toBeCloseTo(d * 90.6, 10);
+      expect(g.puck.y).toBeCloseTo(k * (3.2 + 0.18 * 5 * 0.45), 10);
+      expect(g.puck.vy).toBeCloseTo(k * 5 * 0.45 * 0.984, 10);
+      expect(g.flight).toBe("loose");
+      expect(g.intended).toBe(-1);
+      expect(g.lastPass).toBe(0);
+      expect(g.releasePoint).toBeUndefined();
+      expect(g.shots).toEqual([0, 0]);
+      expect(g.phase).toBe("play");
+    }
+  },
+);
+
+it.each([1, -1])("lands a high miss on the roof after crossing at end %i", (d) => {
+  const g = flight(d, { x: d * 89, z: 4.6, vx: d * 8, vz: -10 });
+  play(g);
+  const impact = Math.sqrt(100 + 64 * 0.6),
+    left = 0.2 - (impact - 10) / 32;
+  expect(g.puck.x).toBeCloseTo(d * 90.6, 10);
+  expect(g.puck.y).toBe(0);
+  expect(g.puck.z).toBeCloseTo(4 + impact * 0.45 * left - 16 * left ** 2, 10);
+  expect(g.puck.vz).toBeCloseTo(impact * 0.45 - 32 * left, 10);
+  expect(g.flight).toBe("loose");
+  expect(g.shotBy).toBe(-1);
+  expect(g.shots).toEqual([0, 0]);
+});
+
+it.each([1, -1])(
+  "rebounds off the rear without moving sideways and clears the roof edge at end %i",
+  (d) => {
+    const g = flight(d, { x: d * 95, vx: -d * 8 });
+    g.flight = "loose";
+    g.shotBy = -1;
+    play(g);
+    expect(g.puck.x).toBeCloseTo(d * (94 + 0.075 * 8 * 0.45), 10);
+    expect(g.puck.vx).toBeCloseTo(d * 8 * 0.45 * 0.984, 10);
+    expect(g.puck.y).toBe(0);
+    expect(g.shots).toEqual([0, 0]);
+    const high = flight(d, { x: d * 93.75, z: 4.2, vx: d * 8, vz: -2 });
+    play(high);
+    expect(high.puck.x).toBeCloseTo(d * 95.35, 10);
+    expect(high.puck.z).toBeCloseTo(3.16, 10);
+    expect(high.puck.vz).toBeCloseTo(-8.4, 10);
+  },
+);
