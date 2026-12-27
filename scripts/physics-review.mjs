@@ -181,3 +181,375 @@ for (const test of tests) {
     trialCpuUsWithSetup: (user + system) / (repeats * 10),
   });
 }
+
+// The second fixture isolates grazing contacts in local coordinates, with
+// gravity disabled. Hit geometry is independent of the Rapier step rates.
+const shotSpeed = 150,
+  postRadius = 1 / 12,
+  halfHeight = 1 / 24;
+const rates = [120, 400],
+  phases = 8;
+const centre = (phase) => 0.025 + phase / phases / rates[0];
+const halfWidth = 0.5,
+  padSpeed = 18,
+  bladeDepth = 0.035;
+const tilt = (angle) => ({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) });
+
+function* aims(test) {
+  const edge =
+    test === "post"
+      ? radius + postRadius
+      : test === "bar"
+        ? halfHeight + postRadius
+        : halfWidth + radius;
+  // Offset signs describe the nominal distance outside (+) or inside (−)
+  // an edge at the reference instant. The surface can move during passage.
+  // At ±0.5 mm a blade can come within 0.02 mm of a tangent, below integration precision.
+  const fine = test === "blade" ? 1.25 : 0.5;
+  const margins = [-20, -8, -2, -fine, fine, 2, 8, 20];
+  if (test !== "blade") {
+    for (const sign of [-1, 1])
+      for (const mm of margins) yield { test, offset: sign * (edge + mm / 304.8), x: 0, mm };
+    return;
+  }
+  for (const angle of [-0.45, 0, 0.45])
+    for (const omega of [-24, 24])
+      for (const end of [0, 1])
+        for (const mm of margins) {
+          const tip = end * Math.cos(angle);
+          const span = radius + bladeDepth * Math.abs(Math.sin(angle));
+          yield {
+            test,
+            angle,
+            omega,
+            mm,
+            x: end * Math.sin(angle),
+            offset: tip + (end ? 1 : -1) * (span + mm / 304.8),
+          };
+        }
+}
+
+// Signed horizontal clearance of a circular puck from the moving rectangle.
+// Time is relative to arrival at the aimed feature. Both bodies extend across
+// the same height and remain upright, reducing this check to a plan view.
+function clearance(aim, t) {
+  const x = aim.x + shotSpeed * t;
+  let dx, dz;
+  if (aim.test === "pad") {
+    dx = Math.abs(x) - 0.15;
+    dz = Math.abs(aim.offset - padSpeed * t) - halfWidth;
+  } else {
+    const angle = aim.angle + aim.omega * t;
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    dx = Math.abs(x * c - aim.offset * s) - bladeDepth;
+    dz = Math.abs(x * s + aim.offset * c - halfWidth) - halfWidth;
+  }
+  return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) - radius;
+}
+
+function entryTime(aim) {
+  const lateral = Math.abs(aim.offset);
+  if (aim.test === "post") {
+    const r = radius + postRadius;
+    return lateral >= r ? null : -Math.sqrt(r * r - lateral * lateral) / shotSpeed;
+  }
+  if (aim.test === "bar") {
+    // The perpendicular section of an upright puck is a rectangle.
+    const h = Math.max(0, lateral - halfHeight);
+    return h >= postRadius ? null : -(radius + Math.sqrt(postRadius ** 2 - h ** 2)) / shotSpeed;
+  }
+  // At ±12 ms the puck is beyond the full reach of either moving shape.
+  // The puck and any point on the equipment close at < 175 ft/s. Refuse
+  // to classify a miss if contact could hide between 2 µs samples. Keep a
+  // further 0.0006 ft margin for the position and angle checks in observe.
+  const dt = 2e-6;
+  let closest = Infinity,
+    first = null;
+  for (let i = -6000; i <= 6000; i++) {
+    const distance = clearance(aim, i * dt);
+    if (distance <= 0 && first === null) first = i * dt;
+    closest = Math.min(closest, distance);
+  }
+  assert(Math.abs(closest) > (175 * dt) / 2 + 0.0006, "Ambiguous geometric reference");
+  return first;
+}
+
+function contactWorld(aim, phase, rate) {
+  const world = new R.World({ x: 0, y: 0, z: 0 });
+  world.timestep = 1 / rate;
+  world.maxCcdSubsteps = 4;
+  const t = centre(phase);
+  const D = R.RigidBodyDesc,
+    C = R.ColliderDesc;
+  const { test, offset } = aim;
+  const round = test === "post" || test === "bar";
+  let moving;
+  if (round) {
+    const iron = C.cylinder(2 * ft, postRadius * ft);
+    if (test === "bar") iron.setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 });
+    world.createCollider(iron.setFriction(0).setRestitution(0.66));
+  } else {
+    const pad = test === "pad";
+    const motion = D.kinematicVelocityBased();
+    if (pad) motion.setTranslation(0, 0, -padSpeed * t * ft).setLinvel(0, 0, padSpeed * ft);
+    else
+      motion.setRotation(tilt(aim.angle - aim.omega * t)).setAngvel({ x: 0, y: aim.omega, z: 0 });
+    const gear = C.cuboid((pad ? 0.15 : bladeDepth) * ft, (pad ? 1 : 0.1) * ft, halfWidth * ft)
+      .setTranslation(0, 0, pad ? 0 : halfWidth * ft)
+      // Keep the rotation pivot at the heel instead of the box centre of mass.
+      .setMassProperties(
+        1,
+        { x: 0, y: 0, z: pad ? 0 : -halfWidth * ft },
+        { x: 1, y: 1, z: 1 },
+        tilt(0),
+      )
+      .setFriction(0)
+      .setRestitution(0.3);
+    moving = world.createRigidBody(motion);
+    assert(moving.isKinematic());
+    world.createCollider(gear, moving);
+    assert.equal(moving.localCom().z, 0);
+  }
+  const puck = world.createRigidBody(
+    D.dynamic()
+      .setTranslation(
+        (aim.x - shotSpeed * t) * ft,
+        test === "bar" ? offset * ft : 0,
+        test === "bar" ? 0 : offset * ft,
+      )
+      .setLinvel(shotSpeed * ft, 0, 0)
+      .setCcdEnabled(true)
+      .lockRotations(),
+  );
+  world.createCollider(
+    C.cylinder(halfHeight * ft, radius * ft)
+      .setMass(0.17)
+      .setRestitution(0)
+      .setRestitutionCombineRule(R.CoefficientCombineRule.Max)
+      .setFriction(0)
+      .setActiveEvents(R.ActiveEvents.COLLISION_EVENTS),
+    puck,
+  );
+  return { world, handle: puck.handle, gear: moving?.handle };
+}
+
+function observe(world, inputs, start, end) {
+  const { handle, gear, aim, rate, phase } = inputs;
+  const moving = gear === undefined ? null : world.getRigidBody(gear);
+  const queue = new R.EventQueue(true);
+  const pose = world.getRigidBody(handle);
+  const trace = [];
+  try {
+    for (let step = start; step < end; step++) {
+      world.step(queue);
+      if (moving) {
+        const t = (step + 1) / rate - centre(phase),
+          pos = moving.translation(),
+          q = moving.rotation();
+        const z = aim.test === "pad" ? t * padSpeed : 0;
+        const angle = aim.test === "blade" ? aim.angle + aim.omega * t : 0;
+        // Verify the trajectory against the reference, not just its final pose.
+        assert(Math.hypot(pos.x / ft, pos.z / ft - z) < 1e-5);
+        assert(Math.abs(2 * Math.atan2(q.y, q.w) - angle) < 0.0003);
+      }
+      const events = [];
+      queue.drainCollisionEvents((_a, _b, started) => events.push(started));
+      const p = pose.translation(),
+        v = pose.linvel();
+      const velocity = [v.x / ft, v.y / ft, v.z / ft];
+      assert([p.x, p.y, p.z, ...velocity].every(Number.isFinite));
+      trace.push({ position: [p.x, p.y, p.z], velocity, events });
+    }
+  } finally {
+    queue.free();
+  }
+  return trace;
+}
+
+function contactTrial(aim, phase, rate) {
+  const { world, handle, gear } = contactWorld(aim, phase, rate);
+  const inputs = { aim, phase, rate, handle, gear };
+  const n = rate / 20;
+  try {
+    // Restore a pre-passage snapshot in phase zero and a post-centre one halfway through the phase grid.
+    const split =
+      phase === 0
+        ? Math.floor((centre(phase) - 0.01) * rate)
+        : phase === phases / 2
+          ? Math.ceil((centre(phase) + 0.003) * rate)
+          : 0;
+    const before = split ? observe(world, inputs, 0, split) : [];
+    const checkpoint = split ? world.takeSnapshot() : null;
+    const after = observe(world, inputs, split, n);
+    if (checkpoint) {
+      const resumed = R.World.restoreSnapshot(checkpoint);
+      try {
+        assert.deepEqual(observe(resumed, inputs, split, n), after);
+      } finally {
+        resumed.free();
+      }
+    }
+    const trace = before.concat(after);
+    const event = trace.findIndex((s) => s.events.includes(true));
+    const change = trace.map(({ velocity: [x, y, z] }) => Math.hypot(x - shotSpeed, y, z));
+    const response = change.findIndex((delta) => delta > 0.1);
+    return {
+      event: event < 0 ? null : (event + 1) / rate,
+      response: response < 0 ? null : (response + 1) / rate,
+      restored: !!checkpoint,
+      peakChange: Math.max(...change),
+      velocity: trace.at(-1).velocity,
+    };
+  } finally {
+    world.free();
+  }
+}
+
+function distribution(values) {
+  assert(values.length);
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = (q) => Number(sorted[Math.max(0, Math.ceil(q * sorted.length) - 1)].toFixed(3));
+  return { min: at(0), p50: at(0.5), p95: at(0.95), max: at(1) };
+}
+
+// Independent of world stepping: cast the upright puck along each interval.
+// For a rotating blade, interpolate the centre along the chord of its arc
+// and freeze the blade at the midpoint orientation within each subdivision.
+const id = tilt(0);
+const origin = { x: 0, y: 0, z: 0 };
+const shot = { x: shotSpeed * ft, y: 0, z: 0 };
+const disc = new R.Cylinder(halfHeight * ft, radius * ft);
+const solids = {
+  post: new R.Cylinder(2 * ft, postRadius * ft),
+  bar: new R.Cylinder(2 * ft, postRadius * ft),
+  pad: new R.Cuboid(0.15 * ft, ft, halfWidth * ft),
+  blade: new R.Cuboid(bladeDepth * ft, 0.1 * ft, halfWidth * ft),
+};
+const horizontal = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
+function castTrial(aim, phase, rate, subdivisions) {
+  const { test, offset } = aim;
+  const dt = 1 / (rate * subdivisions);
+  const time = centre(phase);
+  const bar = test === "bar";
+  const point = { x: 0, y: bar ? offset * ft : 0, z: bar ? 0 : offset * ft };
+  for (let i = 0; i < (rate * subdivisions) / 20; i++) {
+    const t = i * dt - time;
+    const x = aim.x + shotSpeed * t;
+    // Every collider, including the blade tip and the puck radius,
+    // is inside this conservative slab along the shot direction.
+    if (x + shotSpeed * dt < -1.2) continue;
+    if (x > 1.2) break;
+    point.x = x * ft;
+    let pos = origin,
+      rot = bar ? horizontal : id,
+      vel = origin;
+    if (test === "pad") {
+      pos = { x: 0, y: 0, z: t * padSpeed * ft };
+      vel = { x: 0, y: 0, z: padSpeed * ft };
+    } else if (test === "blade") {
+      const a = aim.angle + aim.omega * t,
+        b = a + aim.omega * dt;
+      rot = tilt((a + b) / 2);
+      const arm = halfWidth * ft;
+      pos = { x: arm * Math.sin(a), y: 0, z: arm * Math.cos(a) };
+      vel = { x: (arm * Math.sin(b) - pos.x) / dt, y: 0, z: (arm * Math.cos(b) - pos.z) / dt };
+    }
+    const result = disc.castShape(point, id, shot, solids[test], pos, rot, vel, 0, dt, true);
+    if (result) {
+      assert(result.time_of_impact >= 0 && result.time_of_impact <= dt + 1e-8);
+      return i * dt + result.time_of_impact;
+    }
+  }
+  return null;
+}
+
+function castReport(test, cases) {
+  for (const rate of rates)
+    for (const subdivisions of test === "blade" ? [1, 4, 16, 64] : [1]) {
+      let missed = 0,
+        falsePositives = 0;
+      const errors = [];
+      for (const c of cases) {
+        const time = castTrial(c.aim, c.phase, rate, subdivisions);
+        if (c.expected === null) {
+          if (time !== null) falsePositives++;
+        } else if (time === null) missed++;
+        else errors.push((time - c.expected) * 1e6);
+      }
+      if (test !== "blade") {
+        assert.equal(missed + falsePositives, 0, "Check translational casts against geometry");
+      }
+      console.log(
+        "Cast",
+        rate,
+        subdivisions,
+        JSON.stringify({
+          matched: errors.length,
+          missed,
+          falsePositives,
+          absUs: distribution(errors.map(Math.abs)),
+          signedUs: distribution(errors),
+        }),
+      );
+    }
+}
+
+for (const test of ["post", "bar", "pad", "blade"]) {
+  const cases = [];
+  for (const aim of aims(test)) {
+    const first = entryTime(aim);
+    for (let phase = 0; phase < phases; phase++) {
+      const expected = first === null ? null : centre(phase) + first;
+      const results = rates.map((rate) => contactTrial(aim, phase, rate));
+      cases.push({ aim, expected, results, phase });
+    }
+  }
+  const hits = cases.filter((c) => c.expected !== null);
+  const misses = cases.filter((c) => c.expected === null);
+  const restored = cases.flatMap((c) => c.results).filter((r) => r.restored).length;
+  assert.equal(restored, (cases.length / phases) * 2 * rates.length);
+  console.log(test, { hits: hits.length, misses: misses.length, restored });
+  castReport(test, cases);
+  for (const [i, rate] of rates.entries()) {
+    const stats = {};
+    for (const field of ["event", "response"]) {
+      const correct = hits.filter((c) => c.results[i][field] !== null);
+      const falsePositives = misses.filter((c) => c.results[i][field] !== null);
+      const distances = new Set(cases.map((c) => Math.abs(c.aim.mm)));
+      stats[field] = {
+        missed: hits.length - correct.length,
+        falsePositives: falsePositives.length,
+        falseByNominalMm: Object.fromEntries(
+          [...distances].map((mm) => [
+            mm,
+            falsePositives.filter((c) => Math.abs(c.aim.mm) === mm).length,
+          ]),
+        ),
+        delayMs: distribution(correct.map((c) => 1000 * (c.results[i][field] - c.expected))),
+      };
+    }
+    stats.falseAboveOneFtPerSec = misses.filter((c) => c.results[i].peakChange > 1).length;
+    console.log(rate, JSON.stringify(stats));
+  }
+
+  // Velocity differences on hits with a response at both step rates.
+  // Neither solver run is the geometric reference.
+  const shared = hits.filter((c) => c.results.every((r) => r.response !== null));
+  const speed = [],
+    angle = [];
+  for (const c of shared) {
+    const [a, b] = c.results.map((r) => r.velocity);
+    const s = Math.hypot(...a),
+      t = Math.hypot(...b);
+    speed.push(Math.abs(s - t));
+    const dot = a.reduce((v, x, i) => v + x * b[i], 0);
+    if (s * t > 0)
+      angle.push((Math.acos(Math.max(-1, Math.min(1, dot / (s * t)))) * 180) / Math.PI);
+  }
+  console.log({
+    matched: shared.length,
+    speedGapFtPerSec: distribution(speed),
+    angleGapDegrees: distribution(angle),
+  });
+}
