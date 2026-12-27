@@ -375,7 +375,7 @@ const topics: Topic[] = [
       ],
       [
         "Pick a uniform",
-        "In Look, choose colors, crest, jersey front, sleeves and stripes. Use Home or Road to check each kit. A new club’s crest follows its name until you pick one. Renaming a saved club keeps its crest. Open Crest and select Use the crest from the name to refresh it. If the teams’ colors clash, the visitors may wear an alternate jersey for that game.",
+        "In Look, choose colors, logo, jersey front, sleeves and stripes. Use Home or Road to check each kit. A new club’s logo follows its name until you pick one. Renaming a saved club keeps its logo. Open Logo and select Use the logo from the name to refresh it. If the teams’ colors clash, the visitors may wear an alternate jersey for that game.",
       ],
       [
         "Fill just the openings",

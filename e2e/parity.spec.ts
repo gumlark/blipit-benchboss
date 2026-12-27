@@ -450,7 +450,7 @@ test("a short roster can be filled from the list without disturbing the dressed 
   expect(await starters()).toEqual(before);
 });
 
-test("active clubs protect the roster, retain a changed crest and unlock after a final", async ({
+test("active clubs protect the roster, retain a changed logo and unlock after a final", async ({
   page,
 }) => {
   test.setTimeout(270000);
@@ -474,7 +474,7 @@ test("active clubs protect the roster, retain a changed crest and unlock after a
   await expect(page.getByText(/In season. You can update/)).toBeVisible();
   await expect(page.getByLabel("Team name", { exact: true })).toHaveCount(0);
   await expect(button(page, "Next")).toHaveCount(0);
-  const crestTab = page.getByRole("tab", { name: "Crest" });
+  const crestTab = page.getByRole("tab", { name: "Logo" });
   await crestTab.click();
   const choice = page.locator(".crest-picks").getByRole("button", { pressed: false }).first();
   const crest = await choice.innerText();

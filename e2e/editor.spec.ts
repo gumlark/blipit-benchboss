@@ -1,17 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const pageButton = (page: Page, name: string) =>
-  [
-    "Jersey",
-    "Crest",
-    "Face",
-    "Body",
-    "Gear",
-    "Ratings",
-    "Info",
-    "Lineup",
-    "Special units",
-  ].includes(name)
+  ["Jersey", "Logo", "Face", "Body", "Gear", "Ratings", "Info", "Lineup", "Special units"].includes(
+    name,
+  )
     ? page.getByRole("tab", { name, exact: true })
     : page.getByRole("button", { name, exact: true });
 const swatch = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
@@ -40,7 +32,7 @@ test("custom skater, missing spots only, swappable lines, frozen ratings and ass
   await swatch(page, "Main color Violet #8948ae").check();
   await click("Jersey");
   await click("Stripes Single");
-  await click("Crest");
+  await click("Logo");
   await click("Pine");
   await fits(page);
   await click("Next");
@@ -227,8 +219,8 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await click("Next");
   await tab("Colors").click();
   await tab("Colors").press("End");
-  await expect(tab("Crest")).toBeFocused();
-  await tab("Crest").press("ArrowRight");
+  await expect(tab("Logo")).toBeFocused();
+  await tab("Logo").press("ArrowRight");
   await expect(tab("Colors")).toHaveAttribute("aria-selected", "true");
   await tab("Colors").press("ArrowRight");
   await click("Front Number");
@@ -236,7 +228,7 @@ test("custom kits, keyboard tabs and manual changes survive reload and undo", as
   await click("Stripes Plain");
   await expect(tab("Jersey")).toHaveAttribute("aria-description", "Changed");
   await click("Use automatic jersey");
-  await expect(pageButton(page, "Front Crest")).toHaveAttribute("aria-pressed", "true");
+  await expect(pageButton(page, "Front Logo")).toHaveAttribute("aria-pressed", "true");
   await click("Undo");
   await expect(pageButton(page, "Front Number")).toHaveAttribute("aria-pressed", "true");
   await click("Next");

@@ -67,7 +67,7 @@ test(
   },
 );
 
-test("a saved automatic crest survives rename until reset, and TV uses the edited identity", async ({
+test("a saved automatic logo survives rename until reset, and TV uses the edited identity", async ({
   page,
 }) => {
   const click = (name: string) => button(page, name).click();
@@ -78,9 +78,9 @@ test("a saved automatic crest survives rename until reset, and TV uses the edite
   await field(page, "Team name").fill("Victory Wave");
   await expect(field(page, "Short name")).toHaveValue("PNX");
   await click("Look");
-  await tab(page, "Crest").click();
+  await tab(page, "Logo").click();
   await expect(button(page, "Moon")).toHaveAttribute("aria-pressed", "true");
-  await click("Use the crest from the name");
+  await click("Use the logo from the name");
   await expect(button(page, "Wave")).toHaveAttribute("aria-pressed", "true");
   await tab(page, "Colors").click();
   await field(page, "Main color, another color").fill("#422480");

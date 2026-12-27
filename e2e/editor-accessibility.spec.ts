@@ -92,7 +92,7 @@ test.describe("Editor accessibility", { tag: "@accessibility" }, () => {
     await button(page, "Front Number").press("Space");
     await expect(button(page, "Front Number")).toHaveAttribute("aria-pressed", "true");
     await audit(page, "jersey");
-    await selectTab(page, "Jersey", "Crest", "End");
+    await selectTab(page, "Jersey", "Logo", "End");
     await button(page, "Pine").press("Space");
     await audit(page, "crest");
     await button(page, "Next").press("Enter");

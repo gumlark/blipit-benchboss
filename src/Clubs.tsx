@@ -109,7 +109,7 @@ const unitName: Record<keyof Units, string> = {
   so: "Shootout",
 };
 const playerTabs = ["Info", "Face", "Body", "Gear", "Ratings"];
-const lookTabs = ["Colors", "Jersey", "Crest"];
+const lookTabs = ["Colors", "Jersey", "Logo"];
 const stepNames = ["Name", "Look", "Players"];
 const identityField = (error: string) =>
   error.includes("team name")
@@ -857,7 +857,7 @@ function Look({ t, edit }: { t: Team; edit: Edit }) {
                 <button
                   key={name}
                   aria-pressed={t.crest === name}
-                  onClick={() => edit({ crest: name }, "the crest", { manualCrest: true })}
+                  onClick={() => edit({ crest: name }, "the logo", { manualCrest: true })}
                 >
                   <Crest name={name} primary={t.primary} secondary={t.secondary} size={50} />
                   {name}
@@ -866,10 +866,10 @@ function Look({ t, edit }: { t: Team; edit: Edit }) {
             </div>
             <button
               onClick={() =>
-                edit({ crest: crestFor(t.name) }, "the automatic crest", { manualCrest: false })
+                edit({ crest: crestFor(t.name) }, "the automatic logo", { manualCrest: false })
               }
             >
-              Use the crest from the name
+              Use the logo from the name
             </button>
           </>
         )}
@@ -2146,7 +2146,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
       </div>
       {locked ? (
         <div className="club-hint">
-          <LockKeyhole size={16} /> In season. You can update colors, crest and uniforms. Names and
+          <LockKeyhole size={16} /> In season. You can update colors, logo and uniforms. Names and
           players unlock when the season ends.
         </div>
       ) : (
