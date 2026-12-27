@@ -1,22 +1,17 @@
+import { followThrough, type Stroke } from "./followThrough";
 import * as React from "react";
-import {
-  CylinderGeometry,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  RingGeometry,
-  Vector3,
-} from "three";
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, Vector3 } from "three";
 import type { Team } from "@blipit/league";
 import type { Frame } from "@blipit/engine";
 import { stageDetail, type Quality } from "@blipit/sports-core/quality";
 import { artwork, CameraDirector, Faces, Venue, type Vec3 } from "@blipit/sports-core/stage";
 import { arenaLighting, type Lighting } from "./lighting";
 import { coverage, cameraEnd, resetShot } from "./coverage";
+import { puckModel, puckRestHeight } from "./puckModel";
 import { puckDrop } from "./puckDrop";
 import { goalPuck, heldByGoalie } from "./goalPuck";
 import { iceEffects } from "./iceEffects";
+import { skaterHeel } from "./bladeContact";
 import { athlete } from "./kit";
 import { keeperRead } from "./athlete/goalie";
 import { benchStaff } from "./benchStaff";
@@ -62,10 +57,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
   const lens = warmupLens();
   const director = new CameraDirector(camera, canvas, view.adapter, stage.invalidate);
   const group = new Group();
-  const puck = new Mesh(
-    new CylinderGeometry(0.125, 0.125, 1 / 12, 24),
-    new MeshBasicMaterial({ color: 0x07111b }),
-  );
+  const { puck, updatePuck } = puckModel();
   const ring = new Mesh(
     new RingGeometry(0.57, 0.81, 32),
     new MeshBasicMaterial({ color: 0x004b7a, transparent: true, opacity: 0.82, depthTest: false }),
@@ -119,7 +111,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       p,
       shade,
       ...strideState(i),
-      swing: 0,
+      stroke: undefined as Stroke | undefined,
       check: 0,
       bench: false,
       box: false,
@@ -232,7 +224,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       saveSide,
       reduced ? 0 : p.x / 100,
     );
-    group.position.set(p.x, 0.049 + Math.max(0, p.z), p.y);
+    group.position.set(p.x, puckRestHeight + Math.max(0, p.z), p.y);
     ring.scale.setScalar(
       mode === "Wide" || mode === "Overhead" ? 2 : mode === "Director" ? 1.45 : 1.12,
     );
@@ -295,22 +287,43 @@ function broadcast(stage: Venue, preferences: () => Props) {
       model.bench = isBench;
       model.box = Boolean(boxed);
       if (!isBench || first || snap || (changed && (i + Math.floor(f.tick)) % 5 === 0)) {
-        if (changed) {
-          if (a.action === "pass" || a.action === "shoot")
-            model.swing = a.action === "pass" ? 0.56 : 1;
-          if (a.action === "check") model.check = 1;
-        }
-        model.swing = Math.max(0, model.swing - simdt * 2.1);
+        if (snap || p.owner === i || f.tick < (model.stroke?.tick ?? -1) - 1)
+          model.stroke = undefined;
+        if (changed && a.action === "check") model.check = 1;
         model.check = Math.max(0, model.check - simdt * 2);
         let blade: Vec3 | undefined;
+        // sample() already interpolates the release frame from the carry.
+        // Use that moving contact until the puck leaves, then keep its last
+        // local offset while the hands continue independently of the puck.
+        const releasing =
+          !goalie &&
+          !isBench &&
+          i < 40 &&
+          p.owner === -1 &&
+          (a.action === "pass" || a.action === "shoot") &&
+          (snap || previous.puck.owner === i || current.tick === previous.tick);
+        if (releasing) {
+          const dist = (Math.hypot(p.x - a.x, p.y - a.y) * 0.3048) / model.height;
+          const heel = skaterHeel(
+            model.p.hand,
+            Math.sin(bearing) * dist,
+            Math.cos(bearing) * dist,
+            model.height,
+          );
+          model.stroke = { tick: current.tick, shot: a.action === "shoot", heel };
+        }
+        const release = followThrough(model.stroke, f.tick);
         if (p.owner === i) {
           const dist = (Math.hypot(p.x - a.x, p.y - a.y) * 0.3048) / model.height;
-          const sign = model.p.hand === "L" ? 1 : -1;
-          blade = [
-            limit(Math.sin(bearing) * dist + sign * 0.13, -1, 1),
-            0.039,
-            limit(Math.cos(bearing) * dist - 0.071, 0.28, 1.49),
-          ];
+          const x = Math.sin(bearing) * dist,
+            z = Math.cos(bearing) * dist;
+          blade = goalie
+            ? [
+                limit(x + (model.p.hand === "L" ? 0.13 : -0.13), -1, 1),
+                0.039,
+                limit(z - 0.071, 0.28, 1.49),
+              ]
+            : skaterHeel(model.p.hand, x, z, model.height);
         }
         const hit = model.pose({
           drop: dropping ? drop : undefined,
@@ -324,7 +337,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
           edge: model.edge,
           yaw: model.yaw,
           aim: isBench ? bearing * 0.57 : bearing,
-          swing: model.swing,
+          swing: release?.swing ?? 0,
+          release,
           goalie,
           official: i >= 40,
           butterfly: save?.drop ?? 0,
@@ -388,10 +402,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       camera.updateProjectionMatrix();
       locator.visible = ring.visible = false;
     }
-    // Preserve the silhouette on wide cameras without oversizing a close-up save.
-    puck.scale.setScalar(
-      override ? 1 : limit(camera.position.distanceTo(group.position) / 42, 1, 1.85),
-    );
+    updatePuck(f, group.position, camera, canvas.clientHeight, reduced, !override && !covered);
     crowd.detail(detail.richCrowd, camera);
     if (locator.visible) {
       locator.material.color.set(hot ? 0xdb402f : 0x00618d);

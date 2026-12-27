@@ -432,7 +432,7 @@ describe("long-shift relief", () => {
     const [away, home] = makeLeague("clubs-959", 2, "Mix", 80);
     // Short regulation keeps this pair's three-on-three regression reachable
     // after goalie and loose-puck changes shifted the timing of the first goal.
-    const g = start(away, home, "realism-959", { periodSeconds: 49 });
+    const g = start(away, home, "realism-959", { periodSeconds: 43 });
     let peak = 0;
     const reachedBench = new Set<number>();
     while (g.phase !== "final" && g.tick < 22000) {

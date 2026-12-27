@@ -47,7 +47,8 @@ it("shows each coaching staff in the break while keeping the start and end wide"
 it("finds a clear line past a foreground skater at a real delayed hooking call", () => {
   const [a, b] = makeLeague("approach");
   const game = start(a, b, "winter0");
-  while (game.tick < 880) step(game);
+  while (game.tick < 857) step(game);
+  expect(game.events.at(-1)?.text).toContain("Hooking");
   const f = frame(game);
   const offender = f.players.find((p) => p.i === f.infraction)!;
   expect(offender.i).toBe(32);

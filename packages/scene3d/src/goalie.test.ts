@@ -58,7 +58,7 @@ for (const hand of ["L", "R"] as const) {
         const read = keeperRead(f, actor, hand, 1)!;
         const catching = side === gloved;
         expect(read.piece).toBe(catching ? "glove" : "blocker");
-        const { hit, crown, joints } = stance(hand, read);
+        const { hit, crown, toe, joints, body } = stance(hand, read);
         const wrist = side > 0 ? joints.hand_l : joints.hand_r;
         const grip = gloved === 1 ? joints.hand_r : joints.hand_l;
         expect(Math.hypot(hit[0] - wrist[0], hit[1] - wrist[1], hit[2] - wrist[2])).toBeLessThan(
@@ -66,11 +66,136 @@ for (const hand of ["L", "R"] as const) {
         );
         expect(Math.abs(hit[0] - side * 0.61)).toBeLessThan(0.04);
         expect(Math.abs(hit[1] - h)).toBeLessThan(0.04);
-        expect(new Vector3(...grip).distanceTo(new Vector3(...crown))).toBeLessThan(0.076);
+        // The paddle shoulder is below all four fingers. Check the midpoint
+        // of the 96 mm grip against the solved wrist rather than fitting
+        // the paddle shoulder inside the forearm.
+        const handle = new Vector3(...crown);
+        const direction = new Vector3(...toe).sub(handle).normalize();
+        const distance = new Vector3(...grip).distanceTo(handle.addScaledVector(direction, -0.048));
+        expect(distance).toBeGreaterThan(0.08);
+        expect(distance).toBeLessThan(0.15);
         expect(Math.sign(hit[0])).toBe(side);
+        if (!catching) {
+          const axis = new Vector3(...(side > 0 ? body.handDirL : body.handDirR)).normalize();
+          const across = new Vector3(...(side > 0 ? body.palmL : body.palmR))
+            .cross(axis)
+            .normalize();
+          const board = across.clone().cross(axis);
+          const offset = new Vector3(...hit).sub(new Vector3(...wrist));
+          expect(Math.abs(offset.dot(across))).toBeLessThan(0.01);
+          expect(offset.dot(axis)).toBeCloseTo(0.087, 2);
+          expect(offset.dot(board)).toBeCloseTo(0.167, 2);
+        }
       }
   });
+  it("holds the puck in the " + hand + " web through wrist rotation and cover", () => {
+    for (const [width, h] of [
+      [0.15, 0.31],
+      [0.25, 0.35],
+      [0.15, 0.67],
+      [0.61, 0.64],
+      [0.61, 0.94],
+      [0.88, 1.12],
+      [1, 0.31],
+    ]) {
+      let previous: Vector3 | undefined;
+      for (let frame = 0; frame <= 18; frame++) {
+        const read = keeperRead(contact(gloved * width, h, frame / 6, true), actor, hand, 1)!;
+        expect(read.piece).toBe("glove");
+        const { body, joints, hit } = stance(hand, read);
+        const left = gloved === 1;
+        const axis = new Vector3(...(left ? body.handDirL : body.handDirR)).normalize();
+        const across = new Vector3(...(left ? body.palmL : body.palmR)).cross(axis).normalize();
+        const facing = axis.clone().cross(across);
+        const wrist = new Vector3(...(left ? joints.hand_l : joints.hand_r));
+        const elbow = new Vector3(...(left ? joints.lowerarm_l : joints.lowerarm_r));
+        const offset = new Vector3(...hit).sub(wrist);
+        expect(offset.dot(across)).toBeCloseTo(0, 5);
+        expect(offset.dot(axis)).toBeCloseTo(0.18, 5);
+        expect(offset.dot(facing)).toBeCloseTo(0.055, 5);
+        expect(wrist.clone().sub(elbow).normalize().dot(axis)).toBeGreaterThan(0);
+        // The thumb should sweep continuously even on a short, low cover.
+        if (previous) expect(across.angleTo(previous)).toBeLessThan(Math.PI / 6);
+        previous = across;
+        if (frame === 0) {
+          expect(Math.hypot(hit[0] - gloved * width, hit[1] - h)).toBeLessThan(0.04);
+          expect(facing.z).toBeGreaterThan(0.6);
+          if (h >= 0.94) expect(across.x).toBeLessThan(0);
+        }
+        if (frame === 18) {
+          expect(facing.y).toBeLessThan(-0.9);
+          expect(across.x).toBeLessThan(-0.8);
+          expect(hit[1]).toBeLessThan(0.09);
+          expect(wrist.z).toBeGreaterThan(0.5);
+        }
+      }
+    }
+  });
 }
+it("closes only on secured catches, reopening the web on an outlet", () => {
+  const incoming = contact(0.61, 0.94);
+  delete incoming.saveContact;
+  incoming.puck = { ...incoming.puck, x: -68, vx: -100, z: 2.6 };
+  const projection = keeperRead(incoming, { ...actor, action: "track" }, "L", 1)!;
+  expect(projection.piece).toBe("glove");
+  expect(projection.close).toBeUndefined();
+  expect(keeperRead(contact(0.61, 0.94, 1), actor, "L", 1)?.close).toBeUndefined();
+  expect(keeperRead(contact(-0.61, 0.94, 1, true), actor, "L", 1)?.close).toBeUndefined();
+  const freeze = (age: number) => keeperRead(contact(0.61, 0.94, age, true), actor, "L", 1)!.close;
+  expect(freeze(-1)).toBe(0);
+  expect(freeze(0)).toBeCloseTo(0.112, 2);
+  expect(freeze(1)).toBe(1);
+  expect(freeze(3)).toBe(1);
+  const outlet = (age: number) => {
+    const f = contact(0.61, 0.94, age);
+    f.saveContact!.response = "outlet";
+    return keeperRead(f, actor, "L", 1)!.close;
+  };
+  expect(outlet(0.5)).toBeGreaterThan(0.9);
+  expect(outlet(1)).toBeLessThan(outlet(0.5)!);
+  expect(outlet(3)).toBe(0);
+});
+
+it("lands the knee, shin and toe edges together on Xu's glove and blocker saves", () => {
+  // Contact coordinates from save168 tick 174 and goalie72 tick 67.
+  // Checking the lowest point alone missed the lifted knee edge on the first save.
+  const pads = keeperPads({ p: away.players[18], team: away, trim: away.secondary, near: true });
+  for (const [x, h] of [
+    [0.787, 0.86],
+    [-0.889, 0.929],
+  ]) {
+    for (const age of [0, 3]) {
+      const read = keeperRead(contact(x, h, age, true), actor, "L", 1)!;
+      const { body, joints, hit } = stance("L", read);
+      if (age === 0) expect(Math.hypot(hit[0] - x, hit[1] - h)).toBeLessThan(0.04);
+      pads.align(body, read.drop);
+      for (const [index, mesh] of pads.meshes.entries()) {
+        const sign = index === 1 ? 1 : -1;
+        const knee = index === 1 ? joints.calf_l : joints.calf_r;
+        const ankle = index === 1 ? joints.foot_l : joints.foot_r;
+        const toe = index === 1 ? joints.ball_l : joints.ball_r;
+        expect(sign * (knee[0] - body.pelvis[0])).toBeLessThan(0.16);
+        expect(knee[1]).toBeGreaterThan(0.09);
+        expect(knee[1]).toBeLessThan(0.16);
+        expect(sign * (toe[0] - ankle[0])).toBeGreaterThan(0.1);
+        expect(toe[2]).toBeLessThan(0);
+        mesh.updateMatrix();
+        const vertices = mesh.geometry.attributes.position;
+        const low = [Infinity, Infinity, Infinity];
+        const p = new Vector3();
+        for (let i = 0; i < vertices.count; i++) {
+          p.fromBufferAttribute(vertices, i);
+          const zone = p.y < 0.15 ? 0 : p.y < 0.54 ? 1 : 2;
+          p.applyMatrix4(mesh.matrix);
+          low[zone] = Math.min(low[zone], p.y);
+        }
+        expect(Math.min(...low)).toBeGreaterThan(-0.004);
+        expect(Math.max(...low)).toBeLessThan(0.01);
+      }
+    }
+  }
+});
+
 it("seals the five-hole with the stick and pads on the ice, then recovers from a rebound", () => {
   const pads = keeperPads({ p: away.players[18], team: away, trim: away.secondary, near: false });
   for (const x of [0, 0.51, -0.58]) {
@@ -99,6 +224,14 @@ it("seals the five-hole with the stick and pads on the ice, then recovers from a
       expect(low).toBeLessThan(0.01);
       expect(top).toBeLessThan(0.305);
       expect(middle).toBeLessThan(0.013);
+      if (x && Math.sign(x) === Math.sign(mesh.position.x - body.pelvis[0])) {
+        const localHit = new Vector3(...hit).applyMatrix4(mesh.matrix.clone().invert());
+        expect(Math.abs(localHit.x)).toBeLessThan(0.14);
+        expect(localHit.y).toBeGreaterThan(0);
+        expect(localHit.y).toBeLessThan(0.665);
+        expect(localHit.z).toBeGreaterThan(0.09);
+        expect(localHit.z).toBeLessThan(0.145);
+      }
     }
     const recover = keeperRead(contact(x, 0.084, 2), actor, "L", 1)!;
     expect(recover.contact).toBe(0);
@@ -211,6 +344,7 @@ it("keeps the pad faces apart through the entire butterfly descent", () => {
       }
       expect(nearest).toBeGreaterThanOrEqual(-0.002);
       expect(bottom).toBeGreaterThan(-0.005);
+      expect(bottom).toBeLessThan(0.002);
     }
   }
 });

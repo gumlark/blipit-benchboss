@@ -11,9 +11,10 @@ import { uniform, hands } from "./athlete/cloth";
 import { gloves } from "./athlete/gloves";
 import { skaterGloves } from "./athlete/skaterGlove";
 import { legs, keeperPads } from "./athlete/skates";
+import { skaterBladeYaw } from "./bladeContact";
 import { shaft } from "./athlete/stick";
 import { sweater } from "./athlete/weave";
-import { black, white, type Suit } from "./athlete/shape";
+import { black, smooth, white, type Suit } from "./athlete/shape";
 
 const up = new Vector3(0, 1, 0);
 const fittedHeads = new WeakSet<object>();
@@ -22,7 +23,9 @@ const fittedHeads = new WeakSet<object>();
 export function fitNeck(geometry: import("three").BufferGeometry) {
   if (fittedHeads.has(geometry)) return;
   fittedHeads.add(geometry);
-  const a = geometry.attributes.position;
+  const { position: a, normal } = geometry.attributes;
+  const direction = new Vector3(),
+    throat = new Vector3();
   for (let n = 0; n < a.count; n++) {
     const y = a.getY(n);
     // Tuck the original scan's hair inside the padded shell at every
@@ -39,16 +42,24 @@ export function fitNeck(geometry: import("three").BufferGeometry) {
       a.setXYZ(n, x / ratio, h, (z + 0.004) / ratio - 0.004);
       continue;
     }
-    const lower = Math.min(1, Math.max(0, (-y - 0.095) / 0.058));
-    if (lower > 0)
-      a.setXYZ(
-        n,
-        a.getX(n) * (1 - 0.57 * lower),
-        Math.max(y, -0.157),
-        a.getZ(n) * (1 - 0.66 * lower) - 0.023 * lower,
-      );
+    const lower = smooth((-y - 0.095) / 0.04);
+    if (!lower) continue;
+    const side = x * (1 - 0.57 * lower);
+    const front = z * (1 - 0.66 * lower) - 0.023 * lower;
+    a.setXYZ(n, side, Math.max(y, -0.157), front);
+    // The scan still has the original chest normals. Turn them towards
+    // the throat's elliptical surface where the two meshes meet.
+    if (normal) {
+      throat.set(side * 1.17, 0.003, front + 0.031).normalize();
+      direction
+        .fromBufferAttribute(normal, n)
+        .lerp(throat, smooth((-y - 0.095) / 0.022))
+        .normalize();
+      normal.setXYZ(n, direction.x, direction.y, direction.z);
+    }
   }
   a.needsUpdate = true;
+  if (normal) normal.needsUpdate = true;
 }
 export function athlete(
   team: Team,
@@ -86,12 +97,13 @@ export function athlete(
   legs(suit);
   const pads = goalie ? keeperPads(suit) : undefined;
   if (pads) root.add(...pads.meshes);
-  if (goalie) gloves(suit);
+  const bindCatcher = goalie ? gloves(suit) : undefined;
   const grips = !goalie && !official ? skaterGloves(suit) : undefined;
   const gloved = w.indexCount;
   if (official || !goalie) hands(suit);
   const body = w.dress(rig, sweater(suit));
   grips?.bind(body);
+  const foldCatcher = bindCatcher?.(body);
   body.name = "Hockey uniform";
   const complete = body.geometry.index!;
   if (!official) body.geometry.setDrawRange(0, gloved);
@@ -118,10 +130,21 @@ export function athlete(
     portrait,
   );
   const [name, tone] = faces[p.face] ?? faces[0];
+  // A portrait can be replaced before its shared scan finishes loading.
+  // A retired rig must not receive a new material or invalidate the new pose.
+  let retired = false;
+  const retire = () => {
+    retired = true;
+  };
+  root.addEventListener("removed", retire);
   void facesCache
     .make("/people/" + name, p.skin, tone, portrait ? "near" : "mid")
     .then((mesh) => {
       if (!mesh) return;
+      if (retired && !root.parent) {
+        mesh.material.dispose();
+        return;
+      }
       fitNeck(mesh.geometry);
       head.remove(fallback);
       fallback.material.dispose();
@@ -131,7 +154,8 @@ export function athlete(
     })
     .catch(() => {
       /* Missing optional art keeps a locally shaded head. */
-    });
+    })
+    .finally(() => root.removeEventListener("removed", retire));
   const height = p.height / 72;
   root.scale.setScalar(height / 0.3048);
   const a = new Vector3(),
@@ -145,8 +169,16 @@ export function athlete(
     feet[0].fromArray(stance.footL);
     feet[1].fromArray(stance.footR);
     rig.apply(stance);
+    foldCatcher?.(params.save?.close ?? 0);
     if (grips) {
-      grips.pose(body, crown, toe, !!params.seated, fighting ? equipment : undefined);
+      grips.pose(
+        body,
+        crown,
+        toe,
+        poseResult.grip,
+        !!params.seated,
+        fighting ? equipment : undefined,
+      );
       body.geometry.setDrawRange(0, fighting ? complete.count : gloved);
     }
     pads?.align(stance, params.butterfly);
@@ -157,7 +189,8 @@ export function athlete(
     stick.group.scale.y = delta.subVectors(b, a).length();
     stick.group.quaternion.setFromUnitVectors(up, delta.normalize());
     stick.blade.position.copy(b);
-    stick.blade.rotation.y = (p.hand === "L" ? -1 : 1) * (goalie ? -1.406 : 1.025);
+    stick.blade.rotation.y = goalie ? (p.hand === "L" ? 1.406 : -1.406) : skaterBladeYaw(p.hand);
+    stick.poseGrip?.(delta);
     return "hit" in poseResult ? poseResult.hit : undefined;
   };
   return { root, pose, head, height, stick, equipment, feet };

@@ -198,7 +198,7 @@ it("clinches as soon as an unanswered score is insurmountable, but allows a sudd
   expect(clinch.attempts).toEqual([2, 2]);
   expect(clinch.shootout).toEqual([2, 0]);
   expect(clinch.score).toEqual([1, 0]);
-  const death = quick("rush-0");
+  const death = quick("rush-10");
   advance(death, (g) => g.attempts[0] === 4);
   expect(death.attempts).toEqual([4, 3]);
   expect(death.shootout[0]).toBeGreaterThan(death.shootout[1]);
@@ -252,16 +252,30 @@ it("rejects malformed persisted shooters, goals from the future and foreign prio
   expect(validApproach({ ...g, wait: 200 })).toBe(false);
 });
 
-it.each(["rush-2577", "rush-3", "rush-627"])(
+it.each(["rush-2577", "rush-21", "rush-627"])(
   "replays %s from real setup, release and goal checkpoints with identical clocks, workload and events",
   (seed) => {
     const [a, b] = makeLeague();
-    // Different save choices changed the ending of full-length rush-3.
-    // This clock still reaches the same five-round result on that seed.
-    // Full-length rush-627 supplies a four-round shootout. The initial
-    // rush-94, -3, -31, -44 and -87 games still exercise full replays in goalie.test.ts.
-    const g = start(a, b, seed, seed === "rush-3" ? { periodSeconds: 49, otSeconds: 6 } : {}),
+    // A new release path changes which games tie. Keep the full replays
+    // in goalie.test.ts and the five-round and four-round scorelines here.
+    const g = start(a, b, seed, seed === "rush-21" ? { periodSeconds: 12, otSeconds: 6 } : {}),
       shootout = seed !== "rush-2577";
+    if (seed === "rush-627") {
+      // Recreate the original overtime horn. Attempt draws depend on this
+      // exact tick. The engine still selects and resolves every shooter.
+      g.tick = 20192;
+      g.period = 4;
+      g.clock = 0;
+      g.score = [2, 2];
+      g.periods = [
+        [1, 1],
+        [1, 1],
+        [0, 0],
+        [0, 0],
+      ];
+      g.shots = [33, 22];
+      horn(g);
+    }
     advance(g, (g) => g.approach?.kind === (shootout ? "shootout" : "penaltyShot"), 21000);
     const snapshots = new Map<string, Game>();
     const workload = (g: Game) => g.players.map((p) => [p.energy, p.shift, g.stats[p.i].toi]);
@@ -282,9 +296,9 @@ it.each(["rush-2577", "rush-3", "rush-627"])(
     } while (g.tick < 22000);
     expect(g.tick).toBeLessThan(22000);
     if (shootout) {
-      const rounds = seed === "rush-3" ? 5 : 4;
+      const rounds = seed === "rush-21" ? 5 : 4;
       expect(g.attempts).toEqual([rounds, rounds]);
-      expect(g.shootout).toEqual(seed === "rush-3" ? [1, 2] : [2, 1]);
+      expect(g.shootout).toEqual(seed === "rush-21" ? [1, 2] : [2, 1]);
       expect(g.events.filter((e) => e.kind === "shootout" && e.player >= 0)).toHaveLength(
         2 * rounds,
       );

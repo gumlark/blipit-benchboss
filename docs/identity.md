@@ -8,10 +8,10 @@ The Gumlark family wordmark outlines in scripts/brand/wordmark.svg and curled mo
 
 ## Camera still
 
-The Summit and Bolts game uses seed `Game` (case sensitive). The photograph is tick 2208, one step before the blocker-side rebound. It shows a puck in flight in front of the goalie and the studio signs painted by Core. Use the development server. Capture the canvas at JPEG quality 95 once the crowd and faces have loaded and the title reads Frame 2208. Gameplay changes can move the shot to another tick.
+The game uses seed `cover150` at tick 31. Replay from tick 25 so Xu sets the glove and the shooter follows through. The puck is airborne, just in front of the open web. Use the development server. Capture the canvas at JPEG quality 95 once the crowd and faces have loaded and the title reads Frame 31. Gameplay changes can move the shot to another tick.
 
-- [Desktop and tablet](http://localhost:5173/scripts/cover.html?tick=2208&eye=76.3,5.55,11.9&target=79.5,1.55,-3.6&fov=30.5&seed=Game) at 1220 × 510 with device scale 1.6 produces public/rush.jpg.
-- [Portrait phone](http://localhost:5173/scripts/cover.html?tick=2208&eye=77.8,5.7,11&target=83.55,.95,-1&fov=35.5&seed=Game) at 490 × 390 with device scale 2 produces public/rush-phone.jpg.
+- [Desktop and tablet](http://localhost:5173/scripts/cover.html?from=25&tick=31&eye=-93.8,5,-7.85&target=-83.8,2.6,-5.83&fov=36&seed=cover150) at 1220 × 510 with device scale 1.6 produces public/rush.jpg.
+- [Portrait phone](http://localhost:5173/scripts/cover.html?from=25&tick=31&eye=-93.8,5,-7.85&target=-83.8,1.48,-3.3&fov=40&seed=cover150) at 490 × 390 with device scale 2 produces public/rush-phone.jpg.
 
 The live wordmark, contrast, saturation and gradients are in src/app.css. The picture source in src/main.tsx selects the lens for each layout. No stock or generated player is composited into either frame.
 

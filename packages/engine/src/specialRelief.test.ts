@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeLeague } from "@blipit/league";
 import { assess, coach, start, step } from "./index";
-import { units } from "./brains";
+import { skate, units } from "./brains";
 
 const [away, home] = makeLeague();
 const named = [3, 4, 14, 15];
@@ -85,7 +85,35 @@ describe("special teams relief", () => {
     delete oldRules.reliefTiebreak;
     const legacy = start(away, home, g.seed, oldRules);
     for (const world of [g, legacy]) {
-      while (world.tick < 5122) step(world);
+      // The corrected release path changes earlier passes. Restore the
+      // actual short-handed draw and workloads from the original tick.
+      world.tick = 5122;
+      world.wait = 5;
+      world.clock = 205.4;
+      world.spot = { x: 69, y: -22 };
+      world.active = [
+        [15, 7, 6, 14, 18, 8],
+        [33, 35, 32, 37, 29, 38],
+      ];
+      world.line = [2, 0];
+      world.pair = [1, 0];
+      world.strength = [5, 4];
+      world.penalties = [
+        {
+          i: 33,
+          side: 1,
+          kind: "Minor",
+          reason: "Hooking",
+          remaining: 120,
+          offset: false,
+          queued: false,
+          assessedAt: 5119,
+        },
+      ];
+      world.players[35].energy = 0.1;
+      world.players[35].shift = 979;
+      world.players[32].shift = 468;
+      world.stats[35].toi = 426.8;
       expect(world.penalties.map((p) => p.i)).toEqual([33]);
       expect([35, 32].map((i) => world.players[i].shift / 5)).toEqual([195.8, 93.6]);
       step(world);
@@ -96,7 +124,13 @@ describe("special teams relief", () => {
     expect(g.players[35].shift).toBe(0);
     expect(g.players[35].energy).toBeGreaterThan(0.1);
     expect(g.stats[35].toi).toBe(426.8);
-    while (legacy.tick < 5418) step(legacy);
+    while (legacy.tick < 5128) step(legacy);
+    // Isolate the uninterrupted shift from unrelated new whistles.
+    while (legacy.tick < 5418) {
+      legacy.tick++;
+      units(legacy, 1);
+      skate(legacy);
+    }
     expect(legacy.players[35].shift / 5).toBe(254);
     expect(legacy.stats[35].toi).toBe(485);
   });

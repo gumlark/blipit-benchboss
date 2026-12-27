@@ -250,9 +250,31 @@ it("keeps the goalie on the ice until an outlet has been released and honors a d
   expect(next.g.penalties[0].i).toBe(12);
 });
 
+it("credits the keeper's on-target clearance from the original realism-1363 flight", () => {
+  const [a, b] = makeLeague("clubs-1363", 2, "Mix", 80);
+  const g = start(a, b, "realism-1363");
+  // One tick before this rink-length rim reached the other crease.
+  g.phase = "play";
+  g.tick = 129;
+  g.active = [[18], [38]];
+  g.last = 38;
+  g.flight = "dump";
+  g.icing = 1;
+  Object.assign(g.players[18], { x: -84, y: 1.5 });
+  Object.assign(g.puck, { x: -86.89047, y: 2.75808, vx: -36.44516, vy: -9.93271, vz: 0.23935 });
+  const resumed = JSON.parse(JSON.stringify(g));
+  for (const game of [g, resumed]) {
+    play(game);
+    expect(game.stats[38].shots).toBe(1);
+    expect(game.shots).toEqual([0, 1]);
+  }
+  expect(resumed.stats).toEqual(g.stats);
+  expect(eventHash(resumed)).toEqual(eventHash(g));
+});
+
 // Retain the original regulation clocks and seeds from the overtime and
 // shootout regressions even as different saves change their endings. Pair
-// 54 uses swapped venues. Pair 1363 exercises a goalie clearance on target.
+// 54 uses swapped venues.
 it.each([
   "rush-44",
   "rush-87",
@@ -276,26 +298,30 @@ it.each([
   expect(g.phase).toBe("final");
   expect(eventHash(resumed)).toBe(eventHash(g));
   expect(box(resumed)).toEqual(box(g));
-  if (seed === "realism-1363")
-    expect(g.stats.some((s, i) => i % 20 >= 18 && s.shots > 0)).toBe(true);
   expect(g.stats.reduce((n, s) => n + s.shots, 0)).toBe(g.shots[0] + g.shots[1]);
 });
 
 // The earlier penalty shot, shootout and goal-line clearance seeds no
 // longer produce a behind-goal release after spacing and gap changes.
-it.each(["rush-31", "rush-3", "rush-361", "rush-94", "rush-8", "realism-16", "realism-19"])(
-  "resumes the historical %s full game on a live save",
-  (seed) => {
-    const [a, b] = seed.startsWith("realism-")
-      ? makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80)
-      : makeLeague();
-    const g = start(a, b, seed);
-    while (!g.saveContact && g.phase !== "final" && g.tick < 22000) step(g);
-    expect(g.saveContact).toBeDefined();
-    const resumed = simulate(JSON.parse(JSON.stringify(g)));
-    simulate(g);
-    expect(g.phase).toBe("final");
-    expect(eventHash(resumed)).toBe(eventHash(g));
-    expect(box(resumed)).toEqual(box(g));
-  },
-);
+it.each([
+  "rush-31",
+  "rush-3",
+  "rush-361",
+  "rush-94",
+  "rush-8",
+  "rush-627",
+  "realism-16",
+  "realism-19",
+])("resumes the historical %s full game on a live save", (seed) => {
+  const [a, b] = seed.startsWith("realism-")
+    ? makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80)
+    : makeLeague();
+  const g = start(a, b, seed);
+  while (!g.saveContact && g.phase !== "final" && g.tick < 22000) step(g);
+  expect(g.saveContact).toBeDefined();
+  const resumed = simulate(JSON.parse(JSON.stringify(g)));
+  simulate(g);
+  expect(g.phase).toBe("final");
+  expect(eventHash(resumed)).toBe(eventHash(g));
+  expect(box(resumed)).toEqual(box(g));
+});

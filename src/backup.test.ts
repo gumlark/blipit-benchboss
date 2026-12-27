@@ -190,7 +190,7 @@ const inconsistent: [string, (game: Game) => void, RegExp][] = [
 
 it.each(inconsistent)("rejects a newly encoded backup with %s", async (_, damage, issue) => {
   const teams = makeLeague();
-  const game = start(teams[0], teams[1], "winter0", { id: "normal" });
+  const game = start(teams[0], teams[1], "winter5", { id: "normal" });
   while (!game.goals.length && game.phase !== "final") step(game);
   expect(game.score).toEqual([0, 1]);
   expect(coach(game, 0, { strategy: "Protect" })).toBe(true);

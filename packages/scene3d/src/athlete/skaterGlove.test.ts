@@ -35,6 +35,7 @@ function fitting(hand: "L" | "R", near: boolean) {
       body: pose,
       crown,
       toe,
+      grip,
     } = skating({
       hand,
       t: 0.35,
@@ -50,7 +51,7 @@ function fitting(hand: "L" | "R", near: boolean) {
       ...changes,
     });
     rig.apply(pose);
-    gloves.pose(body, crown, toe, !!changes.seated, equipment);
+    gloves.pose(body, crown, toe, grip, !!changes.seated, equipment);
     body.updateMatrixWorld(true);
     body.skeleton.update();
     vertices.forEach((v, i) => body.applyBoneTransform(i, v.fromBufferAttribute(position, i)));

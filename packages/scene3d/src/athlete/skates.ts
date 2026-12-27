@@ -1,6 +1,7 @@
 import { Color, Mesh, MeshPhongMaterial, Vector3, Matrix4, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { jointsOf, type BodyPose, type BoneName, type Vec3 } from "@blipit/sports-core/stage";
+import { butterflyPad } from "./goalie";
 import {
   black,
   white,
@@ -395,9 +396,18 @@ export function keeperPads(s: Pick<Suit, "p" | "team" | "trim" | "near">) {
     );
     const face = mergeGeometries(shapes);
     for (const g of shapes) g.dispose();
+    // Only the toe kick and the long binding can land first. Retain their
+    // local coordinates once so every pose uses the actual contact surface.
+    const edge: number[] = [];
+    const vertices = face.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const x = vertices.getX(i),
+        y = vertices.getY(i);
+      if (y < 0.18 || Math.abs(x) >= 0.135) edge.push(x, y, vertices.getZ(i));
+    }
     const mesh = new Mesh(face, material);
     mesh.name = k === 1 ? "Left goalie pad" : "Right goalie pad";
-    return { k, mesh };
+    return { k, mesh, edge };
   });
   const across = new Vector3(),
     length = new Vector3(),
@@ -406,32 +416,33 @@ export function keeperPads(s: Pick<Suit, "p" | "team" | "trim" | "near">) {
   function align(pose: BodyPose, d: number) {
     const j = jointsOf(pose),
       roll = smooth((d - 0.43) / 0.51);
-    for (const { k, mesh } of pieces) {
+    for (const { k, mesh, edge } of pieces) {
       const knee = k === 1 ? j.calf_l : j.calf_r,
         foot = k === 1 ? j.foot_l : j.foot_r;
       length.fromArray(knee).sub(front.fromArray(foot)).normalize();
       length.x += (-k - length.x) * roll;
       length.y = Math.max(0, length.y * (1 - roll));
-      length.z = Math.min(0.48, Math.max(-0.21, length.z)) * (1 - roll) + 0.061 * roll;
+      length.z = Math.min(0.48, Math.max(-0.21, length.z)) * (1 - roll) + butterflyPad.slope * roll;
       length.normalize();
       across.set(length.y, -length.x, 0).normalize();
       front.crossVectors(across, length);
       mesh.quaternion.setFromRotationMatrix(basis.makeBasis(across, length, front));
       const ankle = mesh.position;
-      ankle.set(
-        foot[0] + k * 0.02,
-        Math.max(0.081, foot[1] - 0.084, 0.137 * Math.abs(across.y) + 0.082 * Math.abs(front.y)),
-        foot[2] + 0.149,
-      );
-      ankle.x += (pose.pelvis[0] + k * 0.66 - ankle.x) * roll;
+      let lowest = 0;
+      for (let i = 0; i < edge.length; i += 3)
+        lowest = Math.min(
+          lowest,
+          edge[i] * across.y + edge[i + 1] * length.y + edge[i + 2] * front.y,
+        );
+      ankle.set(foot[0] + k * 0.02, -lowest, foot[2] + 0.149);
+      ankle.x += (pose.pelvis[0] + k * butterflyPad.toe - ankle.x) * roll;
       const gap = k * (ankle.x + length.x * 0.664 - pose.pelvis[0]);
       // The inside corner of the thigh rise sweeps through the centre
       // before the pad is flat. Separate the two faces throughout that
       // arc, allowing just the small seam once the inner edges land.
-      const inside = 0.14 * Math.abs(across.x) + 0.08 * Math.abs(front.x);
+      const inside = 0.14 * Math.abs(across.x) + (0.08 - 0.017 * roll) * Math.abs(front.x);
       ankle.x += k * Math.max(0, 0.002 + inside - gap);
-      ankle.y += (0.141 - ankle.y) * roll;
-      ankle.z += (0.171 - ankle.z) * roll;
+      ankle.z += (butterflyPad.depth - ankle.z) * roll;
     }
   }
   return { align, meshes: pieces.map((v) => v.mesh) };

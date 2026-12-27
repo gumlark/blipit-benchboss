@@ -1,5 +1,11 @@
 # Blipit Ice progress
 
+## Current checkpoint
+
+Shared UI and broadcast [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) merged at 7866e6b after all five checks. [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) includes wrist and puck contact, a folding goalie glove, pad seal, complexion fixes and two [new game photographs](identity.md). 678 tests passed locally. [PR 5](https://github.com/gumlark/blipit-dynasty/pull/5) enables 3D and captions by default without overriding explicit choices. See [swarm status](swarm-status.md).
+
+Next, coordinate baseball-first Rapier adoption with Core. The [puck audit](puck-contact-audit.md) has reproducible defects. Test against [moving blades](blade-motion.md), [equipment mass and recoil](equipment-physics.md), [air and ice](rink-environment.md) and [contact tolerances](physics-evaluation.md). Do not use kinematic sticks alone as evidence of mass response. Resume from a valid score and clock, allowing new plays to differ across physics versions. The existing game still uses its own engine.
+
 ## December 26 · protected shared UI branch
 
 Draft PR 3 uses the five official Core 0.6.1 packages. At 69cb58a the full GitHub matrix passed. The signed-in preview uses a separate origin from permanent staging. See [swarm status](swarm-status.md) for follow-up results and [deployments](deployments.md) for access and revision history. Portable .blipit restore verifies and opens a separate library, keeping the original. App upgrades preserve the origin, manifest id and existing database selection.

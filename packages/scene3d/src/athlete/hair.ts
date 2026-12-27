@@ -14,12 +14,16 @@ export function hair(s: Suit) {
   const seed = s.p.face * 1.72;
   for (let r = 0; r <= rows; r++) {
     const t = r / rows;
+    // The ear guard opens to 34 mm behind the head joint. Sweep the
+    // temple ends back as the cap narrows, leaving the scanned ears bare.
+    const arc = 1.18 - 0.21 * t;
     for (let k = 0; k <= n; k++) {
-      const a = (k / n - 0.5) * 3.64;
+      const span = (2 * k) / n - 1;
+      const a = span * arc;
       const sweep = Math.sin(12 * a + seed + 1.6 * t);
       const curl = Math.cos(27 * a + seed - 1.15 * t);
-      const center = Math.cos(a * 0.864);
-      // The helmet's lower rim falls to -18 mm at the rear. At that
+      const center = Math.cos(span * 1.3);
+      // The helmet's lower rim falls to -27 mm at the rear. At that
       // height the locks sit inside its 136 mm shell and turn in toward
       // the neck, exposing a stretch of skin above the shirt collar.
       const length = 0.053 + center * (0.05 + 0.006 * Math.sin(seed));

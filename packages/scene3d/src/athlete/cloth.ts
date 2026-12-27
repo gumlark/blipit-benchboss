@@ -153,18 +153,29 @@ export function uniform(s: Suit) {
   w.add(garment(s, official ? "pants" : "pants_high"), "pelvis", s.trousers);
   w.add(garment(s, "jersey"), "spine_03", 0xffffff, { mapped: true });
   w.add(garment(s, "collar"), "neck_01", official ? black : trim);
-  // The back of the neck remains visible when the skater looks down.
-  // Span it between the collar and jaw so a head turn never opens a gap.
+  // The collar sits below the jaw. Keep the upper rings inside the scan
+  // even on narrow faces, so a turn cannot expose a patch on the cheek.
   const neck = loft(
     [
-      [1.519, 0.076, 0.071, 0.018, 0, 0.54],
-      [1.554, 0.078, 0.076, 0.017, 0, 0.75],
-      [1.59, 0.071, 0.074, 0.021, 0, 0.82],
-      [1.621, 0.076, 0.076, 0.025, 0, 0.88],
-      [1.657, 0.078, 0.076, 0.032, 0, 0.92],
+      [1.519, 0.076, 0.071, 0.018, 0, 0.5],
+      [1.554, 0.074, 0.074, 0.018, 0, 0.62],
+      [1.57, 0.066, 0.072, 0.019, 0, 0.66],
+      [1.59, 0.055, 0.07, 0.021, 0, 0.71],
+      [1.621, 0.051, 0.067, 0.025, 0, 0.74],
+      [1.657, 0.05, 0.065, 0.032, 0, 0.76],
     ],
     s.near ? 24 : 12,
   );
+  // The taper above the throat is hidden. Smooth its upward normals into
+  // the visible neck to keep the overhead light from drawing a bright ring.
+  const normals = neck.attributes.normal;
+  const n = new Vector3();
+  for (let i = 0; i < normals.count; i++) {
+    n.fromBufferAttribute(normals, i);
+    n.y *= 0.12;
+    n.normalize();
+    normals.setXYZ(i, n.x, n.y, n.z);
+  }
   joints(neck, "neck_01", "head", (v) => smooth((v.y - 1.548) / 0.108));
   w.add(neck, "neck_01", s.p.skin);
   // Conceal the underlayer between the cut neck, the collar and the scanned face.
@@ -206,11 +217,18 @@ export function uniform(s: Suit) {
       [0.745, 0.086, 0.084, base, 1],
       [0.84, 0.081, 0.083, base, 0.84],
       skater ? [0.89, 0.061, 0.063, base, 1] : [0.92, 0.068, 0.071, base, 1],
-      skater ? [0.934, 0.047, 0.049, base, 0.7] : [1, 0.059, 0.062, base, 0.7],
+      !official ? [0.934, 0.047, 0.049, base, 0.7] : [1, 0.059, 0.062, base, 0.7],
     ];
     const flat = (team.sleeves ?? "Bands") !== "Bands" || team.stripes === "Plain";
     const sleeve = loft(
-      panels.map(([t, w, d]) => [t, w * size, d * size]),
+      panels.map(([t, w, d]) => {
+        // Keep the padded elbow full, then gather the sweater inside the
+        // goalie's fixed-size wrist guard, even on the heaviest builds.
+        const tuck = s.goalie ? smooth((t - 0.56) / 0.19) : 0;
+        const cuff = tuck * (0.044 - 0.009 * smooth((t - 0.735) / 0.2));
+        const loose = size * (1 - tuck);
+        return [t, w * loose + cuff, d * loose + cuff];
+      }),
       ends,
       0.93,
       (v, r, angle) => {
@@ -258,7 +276,7 @@ export function uniform(s: Suit) {
     w.add(sleeve, upper, 0xffffff);
     if (!official) {
       // A fitted dark undersleeve continues beyond the jersey into the
-      // skater's glove. Separate end planes avoid flicker at a bent wrist.
+      // glove. Separate end planes avoid flicker at a bent wrist.
       const taper = along(
         loft(
           skater
@@ -267,8 +285,8 @@ export function uniform(s: Suit) {
                 [1, 0.033, 0.035],
               ]
             : [
-                [0, 0.063, 0.065],
-                [1, 0.06, 0.061],
+                [0, 0.037, 0.038],
+                [1, 0.031, 0.032],
               ],
           10,
         ),
