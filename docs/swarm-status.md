@@ -1,5 +1,19 @@
 # Hockey Dynasty swarm
 
+## Staging and hockey review · December 26, 2026
+
+[PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) is ready for review. [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) isolates new gameplay on feature/hockey-realism. Retarget #4 to main once #3 lands. The lead handles both pushes and merges. Only four agents can run at once including the lead.
+
+| Agent               | Assignment and ownership                                                                     | Deliverables and verification                                                                                                                                                | Status and issues                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| /root               | Integration, staging and PR review, Arena, skate, kit, goalie gloves, photography            | Pushed 9ff4b0c for the three phone CI cases. All four targeted phone checks passed. 951026c brings wrist and glove contact together, tested in both orientations.            | Reviewing the new glove opening, rendered saves, CI and shared physics options. Protected staging only. |
+| /root/install_audit | PWA, TV spacing, engine release and keeper pose in play.ts and athlete/goalie.ts             | Staging auth expiry, compact settings, 40 paired matches and three save windows. 9ba2789 removes origin resets and phantom passes. Nine goalie tests and 152 contact frames. | Refining butterfly transitions and pad clearance on low saves.                                          |
+| /root/forms_review  | Editor controls, floating*.ts, TV view, bladeContact, puckModel, skinned cuff tests          | Verified 22 editor cases, 7 floating unit tests, 12 real blade, stride and puck checks including game camera scaling. Compared Rapier, Jolt, Ammo and Cannon.                | Measuring wrist entry through the lined catcher on both hands.                                          |
+| /root/sound_qa      | Independent audio, View tests, division focus, shot selection and scripts/physics-review.mjs | Six View checks, independent mixer output and critical listening. Four repeatable Rapier scenes in fb561b1. Identified shot and save candidates.                             | Testing moving and oblique contacts. Booth phrasing and voice recording are a separate task.            |
+| /root/wizard_audit  | Wizard and recovery tests                                                                    | 28 setup and four draft cases passed.                                                                                                                                        | Delivered in earlier rotation.                                                                          |
+
+The earlier sections below are historical checkpoints. Current issues include mobile and offline verification of physics candidates, natural low saves, occasional long radio phrases and physical-device screen reader coverage. The other session owns Legends and Core.
+
 ## Shared UI, hockey and audio · December 26, 2026
 
 [Draft PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) tracks feat/shared-core. Four concurrent slots include the lead. The sibling session owns Legends PR 587 and Core. Both staging sites and both PR previews require Vercel sign-in. No DNS, app transfer or production release is part of this branch.

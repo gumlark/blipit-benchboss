@@ -1,5 +1,11 @@
 # Blipit Ice progress
 
+## Current checkpoint
+
+The shared UI and broadcast work is in [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3). The initial CI matrix passed all except three phone accessibility cases. Four targeted phone cases passed locally after 9ff4b0c. Production remains release-only.
+
+[PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) covers the puck, grip, goalie and photographs. After a 655/660 run, the delayed hooking and backup seed fixtures were corrected and all 13 tests in those files passed. Typecheck passed. See [swarm status](swarm-status.md), [footage](hockey-footage.md) and [physics measurements](physics-evaluation.md) for active work.
+
 ## December 26 · protected shared UI branch
 
 Draft PR 3 uses the five official Core 0.6.1 packages. At 69cb58a the full GitHub matrix passed. The signed-in preview uses a separate origin from permanent staging. See [swarm status](swarm-status.md) for follow-up results and [deployments](deployments.md) for access and revision history. Portable .blipit restore verifies and opens a separate library, keeping the original. App upgrades preserve the origin, manifest id and existing database selection.

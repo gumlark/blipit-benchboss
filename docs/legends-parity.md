@@ -1,5 +1,11 @@
 # BlipIt Hockey Dynasty parity matrix
 
+## Current review
+
+[Shared UI PR](https://github.com/gumlark/blipit-dynasty/pull/3) pins Core 0.7.0, including WizardPage, optional AdvancedSeed, native team choice, tab controls, swatches and shared TV. The Live and Sound sections fit separately on phones. Studio links, music and alert separation, backup review and same-origin volume updates are covered. Hockey keeps its lines, shift choices, ice camera and split-period scoring. Screen reader, physical Safari and cross-origin audio settings remain open.
+
+[Hockey review](hockey-footage.md) records actual clips, save frames and equipment checks. The separate [physics experiment](physics-evaluation.md) does not change release rules or deploy a new game.
+
 ## Shared UI checkpoint · December 26
 
 The [screen comparison](shared-interface.md) and [swarm checks](swarm-status.md) supplement the older reference below. Core 0.6.1 supplies components, TV, saves, config and the sport directory. Verified the shared help reader, editor look controls and backup review on desktop and phone. Both sides of the rink use Core house artwork and sponsors. Music and decision alerts have separate saved levels. See the [wizard](wizard-parity.md), [editor](forms-parity.md) and [voice](booth-identity.md) comparisons. Shared wizard and editor controls, recorded booth identity and physical PWA testing remain open. The hockey adaptation retains team generation before the division draw, origin-specific saves, its own rink coordinates, coverage, bench actions and points rules.
