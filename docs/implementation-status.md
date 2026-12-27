@@ -2,9 +2,9 @@
 
 ## Current checkpoint
 
-The shared UI and broadcast work is in [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3). The initial CI matrix passed all except three phone accessibility cases. Four targeted phone cases passed locally after 9ff4b0c. Production remains release-only.
+Shared UI and broadcast [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) merged at 7866e6b after all five checks. [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) includes wrist and puck contact, a folding goalie glove, pad seal, complexion fixes and two [new game photographs](identity.md). 678 tests passed locally. [PR 5](https://github.com/gumlark/blipit-dynasty/pull/5) enables 3D and captions by default without overriding explicit choices. See [swarm status](swarm-status.md).
 
-[PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) covers the puck, grip, goalie and photographs. After a 655/660 run, the delayed hooking and backup seed fixtures were corrected and all 13 tests in those files passed. Typecheck passed. See [swarm status](swarm-status.md), [footage](hockey-footage.md) and [physics measurements](physics-evaluation.md) for active work.
+Next, coordinate baseball-first Rapier adoption with Core. The [puck audit](puck-contact-audit.md) has reproducible defects. Test against [moving blades](blade-motion.md), [equipment mass and recoil](equipment-physics.md), [air and ice](rink-environment.md) and [contact tolerances](physics-evaluation.md). Do not use kinematic sticks alone as evidence of mass response. Resume from a valid score and clock, allowing new plays to differ across physics versions. The existing game still uses its own engine.
 
 ## December 26 · protected shared UI branch
 

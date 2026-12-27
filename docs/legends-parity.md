@@ -1,5 +1,13 @@
 # BlipIt Hockey Dynasty parity matrix
 
+## Broadcast and physics integration
+
+- [x] Shared TV and compact controls passed the required matrix in #3, merged at 7866e6b. Legends staging 1102e53 includes the baseball catch review.
+- [x] #4 derives face, fallback and exposed skin from one tone. Retain independent hair and skin choices. Legends did not reproduce the old Dynasty seam. The fitted neck and separate helmet are specific to hockey.
+- [ ] #5 sets first-use 3D and captions, with independent saved opt-outs. Test fallback and accessibility in hosted CI.
+- [ ] Baseball first, then hockey, for the shared Rapier loader. A cylinder's rim, shaft motion, pressure on a pad and ice contact differ from a sphere against a barrel. Keep validation fixtures in each game.
+- [ ] Enable the reviewed chooser analytics policy at launch only. No tracking provider enabled by these changes. Keep apex and www on Legends pending the owner's launch decision.
+
 ## Current review
 
 [Shared UI PR](https://github.com/gumlark/blipit-dynasty/pull/3) pins Core 0.7.0, including WizardPage, optional AdvancedSeed, native team choice, tab controls, swatches and shared TV. The Live and Sound sections fit separately on phones. Studio links, music and alert separation, backup review and same-origin volume updates are covered. Hockey keeps its lines, shift choices, ice camera and split-period scoring. Screen reader, physical Safari and cross-origin audio settings remain open.

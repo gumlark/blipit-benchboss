@@ -1,5 +1,9 @@
 # Production history
 
+## 2026-12-26 · protected staging merge
+
+[PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) merged as 7866e6b. Verified [authenticated staging](https://staging.dynasty.blipit.net/) at 7866e6b. The 390 × 844 and 1360 × 910 profiles found Full screen in bounds, four selectable panels, six Sound sliders, Escape dismissal and no page errors. Staging follows main. The [private realism preview](https://blipit-ice-git-preview-pr-4-maniator.vercel.app/) served 3e8e178. Authenticated Chrome loaded the 980 and 1952 px game photos on phone and desktop and changed Face 6 from Amber to Light ivory without runtime errors. Anonymous requests redirected to Vercel SSO. No production promotion.
+
 ## 2026-12-26 · signed-in review builds
 
 The [preview for PR 3](https://blipit-ice-git-preview-pr-3-maniator.vercel.app/) follows the preview label. Source 69cb58a was confirmed with authenticated Vercel CLI and all five GitHub CI jobs passed. [Staging](https://staging.dynasty.blipit.net/) still served 4d625d3 from main at that check. Anonymous requests to both game previews and both permanent staging sites redirected to Vercel sign-in. Do not make staging public. Install the permanent staging origin after signing in. Previously cached local copies may open offline even after sign-out. Protect the device and use a separate profile for test saves.
