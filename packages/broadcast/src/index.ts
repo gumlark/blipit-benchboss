@@ -17,6 +17,8 @@ export interface AudioSettings {
   pack: boolean;
   fast: boolean;
   amongCrowd?: boolean;
+  /** Presentation speed, supplied by the running match. */
+  speed?: number;
 }
 
 export const defaultAudio: AudioSettings = {
@@ -60,7 +62,8 @@ export function createBooth(onCaption: (text: string) => void) {
     const lines = pregameCues(game, step, changed, brief);
     if (!lines.length) return;
     introducing = true;
-    if (step === "welcome" && game.events[0]?.kind === "start") arena?.play(game.events[0], false);
+    if (step === "welcome" && game.events[0]?.kind === "start")
+      arena?.play(game.events[0], false, game);
     narrator.say(lines);
   }
   const unlock = () => {
@@ -91,11 +94,14 @@ export function createBooth(onCaption: (text: string) => void) {
       arena?.configure(settings);
     },
     pregame,
+    skip() {
+      arena?.skip();
+    },
     play(event: GameEvent, game: Game) {
       if (disposed || paused) return;
       if (introducing && event.kind === "start") return;
       cancelPregame();
-      arena?.play(event, settings.fast);
+      arena?.play(event, settings.fast, game);
       writer(event, game, settings.mode, settings.fast);
     },
     chime() {

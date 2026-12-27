@@ -1,6 +1,6 @@
 # BlipIt Hockey Dynasty
 
-Watch a fictional hockey league, coach a team, or start an exhibition. The app runs on your device, with a common simulation for Classic, 3D, Radio and season play. The repository and Vercel project retain the blipit-ice name.
+Watch a fictional hockey league, coach a team, or start an exhibition. The app runs on your device, with a common simulation for Classic, 3D, Radio and season play. The GitHub repository is gumlark/blipit-dynasty. The Vercel project retains the blipit-ice name.
 
 ## Run it
 

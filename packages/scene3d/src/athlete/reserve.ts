@@ -1,14 +1,12 @@
 import {
   BufferGeometry,
-  Color,
   DataTexture,
   Float32BufferAttribute,
   LinearFilter,
-  MeshPhongMaterial,
   Mesh,
   SRGBColorSpace,
 } from "three";
-import { REST_SKELETON } from "@blipit/sports-core/stage";
+import { REST_SKELETON, faceMaterial } from "@blipit/sports-core/stage";
 import neutral from "./reserve.json";
 
 function decode() {
@@ -52,13 +50,7 @@ let pack: ReturnType<typeof decode> | undefined;
 /** A single Rocketbox scan bundled with the rink for loading and offline use. */
 export function reserveHead(complexion: string) {
   const { geometry, map } = (pack ??= decode());
-  const color = new Color(complexion);
-  for (const [i, k] of (["r", "g", "b"] as const).entries())
-    color[k] = Math.max(0.15, Math.min(3, color[k] / neutral.tone[i])) ** 0.78;
-  const mesh = new Mesh(
-    geometry,
-    new MeshPhongMaterial({ map, color, shininess: 14, specular: 0x15161b }),
-  );
+  const mesh = new Mesh(geometry, faceMaterial(map, complexion, neutral.tone));
   mesh.name = "Bundled head";
   return mesh;
 }

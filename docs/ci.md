@@ -23,4 +23,34 @@ Run the last command in the matching Playwright environment with the built dist 
 
 ## Pull request description
 
-For a human-authored pull request ready for review, fill in each second-level heading in the template. Summary, Changes, Testing and Risks each require descriptive text. HTML comments and checklist items alone do not count. The validator reads the body as data and runs without checking out any code. Drafts and bot-authored pull requests skip this check.
+For a human-authored pull request ready for review, fill in each second-level heading in the template. Summary, Changes, Testing, Accessibility and Risks each require descriptive text. HTML comments and checklist items alone do not count. The validator reads the body as data and runs without checking out any code. Drafts and bot-authored pull requests skip this check.
+
+## Branch and deployment policy
+
+Ice follows the [Legends release workflow](https://github.com/gumlark/blipit-legends/tree/40d6f30/.github/workflows). The branches and the project are specific to hockey.
+
+| Event                                                           | Result                                                                                                                       |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Ordinary feature branch or unlabeled PR                         | No Vercel build                                                                                                              |
+| Open same-repository PR targeting main with the `preview` label | The Preview workflow builds the current PR head, refreshes one bot comment and repeats on each push                          |
+| Remove `preview` or close the PR                                | Remove the generated branch and the marked bot comment. Historical Vercel deployment URLs remain subject to Vercel retention |
+| Push to `main`                                                  | Update [permanent staging](https://staging.dynasty.blipit.net). The Release workflow checks for a version increase           |
+| Merge a valid release and pass CI                               | Tag the tested source, publish a GitHub release and advance `production` for [Hockey Dynasty](https://dynasty.blipit.net)    |
+
+Two active GitHub rulesets on main block deletion and force pushes for everyone and require PRs with checks for normal changes. The latter has the same organization administrator exception as Legends. No approval count or strict up-to-date requirement is set. Required GitHub Actions checks are `check`, `accessibility on desktop`, `accessibility on phone`, `gameplay on desktop` and `gameplay on phone`. The description, change note and preview jobs are separate. Auto-merge is available and merged branches are cleaned up. The production branch also blocks deletion and force pushes.
+
+### Preview operations
+
+The preview job checks out only deployment tooling from main and re-reads the PR state and exact head. It uses the GitHub token and never executes the PR checkout in the deployment job. Consider same-repository writers trusted. Forks cannot get a preview. A scheduled sweep removes stale preview refs missed by events, for example after a skipped CI run. To retry, run **Preview** on main with the PR number. Without a number it only cleans up. With a number the current label is still required.
+
+The original vercel.json allows only main. Synthetic commits made by GitHub Actions preserve the app, install and build commands and rewrites, omit .github, stamp the original source and enable just the intended branch. The exact branch is `preview/pr-N` or `production`. Each update appends to that branch without rewriting history. Only generated preview branches belong under this prefix. No Vercel access token is stored in GitHub. Keep Vercel connected to gumlark/blipit-dynasty with production tracking **production** and staging tracking **main**.
+
+### Production
+
+1. Add [a change note](../.changes/README.md) for player-facing changes. Leave the app version alone. No release occurs on an unchanged version.
+2. When the milestone passes staging review, the repository owner runs **Cut release** from main. The optional version must meet the bump from the pending notes. The workflow opens a `release/<version>` PR. Keep GitHub Actions permission to create pull requests enabled. If GitHub suppresses checks on a bot-created PR, start them in GitHub or close and reopen the PR as a maintainer.
+3. Inspect the changelog and run the desktop and mobile game checks. Merge using a merge commit under an account recognized by Vercel. The **Release** workflow waits for a successful CI run on that exact push. It validates the changelog, pending notes and tag history, publishes the tag and GitHub release, then advances production. It checks the source SHA and version at [the stable Ice alias](https://blipit-ice.vercel.app/version.json). Compare that stamp with the custom domain after DNS is active. Record the result in [deployment history](deployments.md).
+4. For a time-critical fix, start a trusted `release/` branch from the live tag. Apply only the fix and its note, cut the version, run **CI** manually on that branch, then run **Release** on the same branch and commit, leaving the tag input blank. Merge the fix back. Retain other pending notes.
+5. For rollback, first verify saved-data compatibility. Run **Release** from main with a previously published stable tag such as `v1.2.0`. Confirm the live source and check gameplay again. Never move the tag or force-push the branch. Releases before this workflow have no managed tag or stamp. Keep the corresponding Vercel deployment available for recovery.
+
+Run `node --test .github/scripts/deploy.test.mjs`, `yarn test fixtures/release.test.ts` and `actionlint` after any workflow changes. Verify real preview creation and cleanup on a same-repo test PR. Never create a production release for an infrastructure test.

@@ -17,7 +17,57 @@ test.beforeEach(async ({ page }) => {
   await field(page, "City (optional)").fill("Everest");
 });
 
-test("a saved automatic crest survives rename until reset, and TV uses the edited identity", async ({
+test(
+  "creation flags incomplete steps and the saved editor names changes without renaming Undo",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    const press = (name: string) => button(page, name).press("Enter");
+    const undo = button(page, "Undo");
+    const redo = button(page, "Redo");
+    const guide = page.getByRole("navigation", { name: "Steps", exact: true });
+    await expect(guide).toBeVisible();
+    await expect(button(page, "Name")).toHaveAttribute("aria-current", "step");
+    await expect(button(page, "Look")).toHaveText("2. Look");
+    await field(page, "Short name").fill("P");
+    await press("Next");
+    const name = button(page, "Name");
+    await expect(name).toHaveAccessibleDescription(
+      "Use two or three letters for the abbreviation.",
+    );
+    await expect(name.locator("svg")).toBeVisible();
+    await expect(undo).toHaveAccessibleDescription("the short name");
+    await press("Undo");
+    await expect(name.locator("svg")).toHaveCount(0);
+    await expect(redo).toHaveAccessibleDescription("the short name");
+    await press("Back");
+    await expect(field(page, "Short name")).toHaveValue("PN");
+    await press("Make the whole team for me");
+    await expect(undo).toHaveAccessibleDescription("the new team");
+    await expect(redo).toBeDisabled();
+    await press("Save team");
+    await press("Open Everest Polar Night");
+    await expect(page.getByRole("navigation", { name: "Parts of the team" })).toBeVisible();
+    await expect(name).toHaveAttribute("aria-current", "page");
+    await expect(button(page, "Look")).toHaveText("Look");
+    await expect(button(page, "Next")).toHaveCount(0);
+    const city = field(page, "City (optional)");
+    await city.press("End");
+    await city.pressSequentially(" Park");
+    await expect(undo).toHaveAccessibleDescription("the team city");
+    await press("Undo");
+    await expect(city).toHaveValue("Everest");
+    await expect(redo).toBeFocused();
+    await expect(redo).toHaveAccessibleDescription("the team city");
+    await page.keyboard.press("Space");
+    await expect(city).toHaveValue("Everest Park");
+    await expect(undo).toBeFocused();
+    await press("Players");
+    await expect(button(page, "Players")).toHaveAttribute("aria-current", "page");
+    await expect(lineup(page)).toHaveCount(23);
+  },
+);
+
+test("a saved automatic logo survives rename until reset, and TV uses the edited identity", async ({
   page,
 }) => {
   const click = (name: string) => button(page, name).click();
@@ -27,24 +77,24 @@ test("a saved automatic crest survives rename until reset, and TV uses the edite
   await click("Open Everest Polar Night");
   await field(page, "Team name").fill("Victory Wave");
   await expect(field(page, "Short name")).toHaveValue("PNX");
-  await click("Next");
-  await tab(page, "Crest").click();
+  await click("Look");
+  await tab(page, "Logo").click();
   await expect(button(page, "Moon")).toHaveAttribute("aria-pressed", "true");
-  await click("Use the crest from the name");
+  await click("Use the logo from the name");
   await expect(button(page, "Wave")).toHaveAttribute("aria-pressed", "true");
   await tab(page, "Colors").click();
-  await field(page, "Main color").fill("#422480");
-  await field(page, "Accent color").fill("#f3b933");
+  await field(page, "Main color, another color").fill("#422480");
+  await field(page, "Accent color, another color").fill("#f3b933");
   await tab(page, "Jersey").click();
-  await field(page, "Home uniform").fill("#35ef74");
-  await field(page, "Road uniform").fill("#fb24bf");
+  await field(page, "Home uniform, another color").fill("#35ef74");
+  await field(page, "Road uniform, another color").fill("#fb24bf");
   await click("Save team");
   await expect(button(page, "Open Everest Victory Wave")).toBeVisible();
   await page.goto("/exhibition/new");
   const picker = (name: string) => page.getByRole("combobox", { name, exact: true });
   await picker("Away club").selectOption({ label: "Stonehaven Summit" });
   await picker("Home club").selectOption({ label: "Everest Victory Wave" });
-  await picker("How do you want to watch?").selectOption("3D");
+  await page.getByRole("radio", { name: "3D", exact: true }).check();
   await picker("Announcers").selectOption("Off");
   await click("Drop the puck");
   await expect(page.locator(".arena canvas[data-shot]")).toBeVisible({ timeout: 60000 });
@@ -67,10 +117,12 @@ test("partial fill undo keeps players, and correcting goalie ratings keeps custo
   }
   const before = await identities(page);
   await click("Fill them for me");
+  await expect(button(page, "Undo")).toHaveAccessibleDescription("the new players");
   await expect(lineup(page)).toHaveCount(23);
   const filled = await identities(page);
   expect(filled.slice(0, 2)).toEqual(before);
   await click("Undo");
+  await expect(button(page, "Redo")).toHaveAccessibleDescription("the new players");
   await expect(lineup(page)).toHaveCount(2);
   expect(await identities(page)).toEqual(before);
   await expect(lineup(page).nth(1)).toContainText("Elm Cedar");
@@ -82,9 +134,9 @@ test("partial fill undo keeps players, and correcting goalie ratings keeps custo
   const keeper = await field(page, "Player name").inputValue();
   await tab(page, "Gear").click();
   await expect(field(page, "Helmet visor")).toHaveCount(0);
-  await field(page, "Mask color").fill("#099788");
+  await field(page, "Mask color, another color").fill("#099788");
   await click("Pads");
-  await field(page, "Pads color").fill("#8948ae");
+  await field(page, "Pads color, another color").fill("#8948ae");
   await tab(page, "Ratings").click();
   const ratings = ["reflexes", "awareness", "passing", "skating"];
   for (const name of ratings) await slider(page, name).press("End");
@@ -108,9 +160,9 @@ test("partial fill undo keeps players, and correcting goalie ratings keeps custo
   await expect(slider(page, "passing")).toHaveValue("1");
   await expect(slider(page, "stamina")).toBeEnabled();
   await tab(page, "Gear").click();
-  await expect(field(page, "Mask color")).toHaveValue("#099788");
+  await expect(field(page, "Mask color, another color")).toHaveValue("#099788");
   await click("Pads");
-  await expect(field(page, "Pads color")).toHaveValue("#8948ae");
+  await expect(field(page, "Pads color, another color")).toHaveValue("#8948ae");
 });
 
 test(

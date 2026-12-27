@@ -1,0 +1,314 @@
+/* Core controls share the frame with the score, man advantage strip and
+   telestration. The hockey shell supplies each panel's outer bounds. */
+.telecast .blipit-transport,
+.telecast .blipit-quick {
+  flex-wrap: nowrap;
+}
+.telecast .blipit-quick {
+  display: none;
+}
+@container (min-width: 900px) and (min-height: 431px) {
+  .telecast .blipit-quick {
+    display: flex;
+  }
+}
+.telecast .tv-panel.ice-drawer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+.telecast .ice-drawer .blipit-panel {
+  min-height: 0;
+  max-height: none;
+  padding: 0 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 60px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.telecast .blipit-panel > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-wrap: nowrap;
+  margin: 0 -6px 10px;
+  padding: 3px 0 3px 6px;
+  background: #081d32;
+  border-bottom: 1px solid var(--edge);
+}
+.telecast .blipit-panel > header h2 {
+  font-size: 1.06rem;
+}
+.telecast .blipit-panel > header button {
+  flex: none;
+}
+.telecast .blipit-more {
+  margin: 0;
+}
+.telecast .blipit-more li > * {
+  gap: 12px;
+  padding: 9px 6px;
+}
+.telecast .blipit-more label:has(select) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.telecast .blipit-more select {
+  max-width: none;
+  grid-column: 1/-1;
+}
+.telecast .blipit-more small {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 0.77rem;
+  font-weight: 450;
+  color: #c4dbee;
+  margin-top: 3px;
+}
+.telecast .blipit-more svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* The settings grid owns the rounded clip. A second clip on its flex
+   wrapper can trim the last fractional pixel of the three mixer rows. */
+.telecast .tv-panel.ice-drawer[data-panel="settings"] {
+  overflow: visible;
+}
+/* Keep the close action beside the tabs. Only the chosen section scrolls. */
+.telecast .ice-drawer[data-panel="settings"] .blipit-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.telecast .ice-drawer[data-panel="settings"] .blipit-panel > header {
+  grid-area: 1/2;
+  position: static;
+  margin: 0;
+  padding: 0 3px;
+  background: transparent;
+}
+.telecast .ice-drawer[data-panel="settings"] header h2 {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.telecast .ice-drawer[data-panel="settings"] header button {
+  padding: 0 3px;
+}
+.live-settings-tabs {
+  grid-area: 1/1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--edge);
+}
+.telecast .live-settings-tabs button {
+  font-weight: 650;
+  font-size: 0.87rem;
+  border-radius: 0;
+  padding: 0 2px;
+  overflow-wrap: anywhere;
+}
+.telecast .live-settings-tabs button[aria-selected="true"] {
+  box-shadow: inset 0 -3px var(--accent);
+  background: #123956;
+  color: var(--accent);
+}
+.telecast .ice-drawer[data-panel="settings"] :focus-visible {
+  outline-offset: -3px;
+}
+.telecast .ice-drawer .live-settings {
+  grid-area: 2/1/3/-1;
+  padding: 5px 10px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: block;
+}
+.live-section:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 2px;
+}
+.live-section > label:has(select) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 6px;
+  align-items: center;
+}
+.live-section label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.telecast .live-section input[type="checkbox"] {
+  min-height: 0;
+  min-width: 0;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0;
+}
+.live-section summary {
+  padding-block: 0.8rem;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--accent);
+}
+.view-and-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  gap: 8px;
+}
+.telecast .view-actions {
+  display: flex;
+  flex: none;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 2px;
+  pointer-events: auto;
+}
+.telecast .view-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  color: white;
+  padding: 0 10px;
+}
+.view-actions svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.telecast[data-idle="true"] .view-actions {
+  pointer-events: none;
+}
+@container (max-width:1140px) {
+  .telecast .view-actions span {
+    display: none;
+  }
+  .telecast .view-actions button {
+    padding: 0;
+  }
+}
+@container (max-width: 710px) or (max-height:430px) {
+  .view-and-play {
+    width: 100%;
+  }
+  /* Anchor View to the actual TV picture. The transport may wrap or
+     change height when the browser supplies different fullscreen controls. */
+  .telecast .broadcast-controls:has(.view-actions) {
+    top: var(--inset);
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+  .telecast .view-actions {
+    position: absolute;
+    top: env(safe-area-inset-top);
+    right: env(safe-area-inset-right);
+    padding: 0;
+  }
+  .telecast:has(.view-actions):not([data-idle="true"]) .watermark {
+    visibility: hidden;
+  }
+  /* On compact pictures View occupies the upper-right corner during warmup.
+     Keep Skip in its own row, even when the opening slate itself scrolls. */
+  .telecast:has(.view-actions) .opening-stage .pregame-card button {
+    margin-block-start: calc(54px + env(safe-area-inset-top));
+  }
+  .telecast[data-attempt] .view-actions {
+    top: calc(54px + env(safe-area-inset-top));
+  }
+}
+
+/* On short portrait stages take room from the tables below, never from the
+   score. The game canvas keeps its own area above the control sheet. */
+@media (max-width: 710px) and (orientation: portrait) {
+  .watch.tv .arena:not(:fullscreen, [data-fill="true"]):has(.ice-drawer[data-panel="settings"]) {
+    min-height: min(554px, calc(100dvh - 136px));
+    max-height: calc(100dvh - 136px);
+  }
+}
+.telecast .live-section .blipit-mixer > div {
+  padding: 0;
+}
+.telecast .live-section .blipit-mixer button {
+  padding: 0 0.25rem;
+}
+.telecast .live-section .blipit-mixer label {
+  justify-content: space-between;
+}
+@container (max-height: 610px) and (min-width: 18rem) {
+  .telecast .live-section .blipit-mixer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 10px;
+  }
+  .telecast .live-section .blipit-mixer > div {
+    align-items: end;
+    gap: 3px;
+  }
+  .telecast .live-section .blipit-mixer label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    line-height: 1.15;
+    gap: 0;
+    justify-items: start;
+  }
+  .telecast .live-section .blipit-mixer input {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+}
+@container (max-width: 18rem) {
+  .telecast .live-settings-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .telecast .live-settings-tabs button {
+    font-size: clamp(14px, 0.82rem, 19px);
+  }
+  .telecast .ice-drawer[data-panel="settings"] header button {
+    font-size: clamp(14px, 0.85rem, 20px);
+  }
+  .telecast .live-section > label:has(select) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .telecast .live-section .blipit-mixer > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px;
+  }
+  .telecast .live-section .blipit-mixer label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .telecast .live-section .blipit-mixer input {
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
+}
+
+@container (min-width:711px) and (max-height:430px) {
+  .telecast:has(.bench-choice:not([hidden])) .view-actions {
+    right: min(357px, calc(45% + 12px));
+  }
+}

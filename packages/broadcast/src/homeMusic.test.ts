@@ -101,7 +101,7 @@ it("arranges continuous stereo music with a quieter bridge, headroom, and overla
 
 it("keeps a gesture during the logo but waits for the studio's fade", async () => {
   const { playHomeMusic } = await import("./homeMusic");
-  const { setIntroPlaying } = await import("../../sports-core/src/studio/turn");
+  const { setIntroPlaying } = await import("@blipit/sports-core/studio");
   const { devices, page, activation } = environment(false);
   setIntroPlaying(true);
   const music = playHomeMusic(0.48);
@@ -184,7 +184,7 @@ it("resumes from the saved position and reuses the score on home remount", async
 
 it("cancels queued starts and unfinished synthesis when leaving home", async () => {
   const { playHomeMusic } = await import("./homeMusic");
-  const { setIntroPlaying } = await import("../../sports-core/src/studio/turn");
+  const { setIntroPlaying } = await import("@blipit/sports-core/studio");
   const { devices, tab, page } = environment();
   setIntroPlaying(true);
   playHomeMusic(0.5).dispose();
@@ -242,4 +242,113 @@ it("retries an interrupted context on a fresh gesture, even if the initial resum
   expect(devices[0].state).toBe("running");
   expect(devices[0].source.start).toHaveBeenCalledOnce();
   music.dispose();
+});
+
+it("keeps the Legends tune on the right beats and preserves the lift back to the rink organ", async () => {
+  const { score, theme } = await import("./homeScore");
+  expect(theme.map(([, , pitch]) => pitch)).toEqual([
+    72, 76, 79, 81, 79, 76, 74, 72, 76, 76, 79, 81, 79, 76, 74, 72, 67,
+  ]);
+  expect(theme.map(([beat]) => beat)).toEqual([
+    0, 1, 2, 3, 4, 4.5, 5, 6, 8, 9, 9.5, 10, 11, 12, 13, 13.5, 14,
+  ]);
+  const notes = score();
+  for (const at of [0, 16, 88, 104]) {
+    for (const [beat, length, n] of theme) {
+      expect(
+        notes.some(
+          (x) =>
+            x.part === "organ" &&
+            x.beat === at + beat &&
+            x.pitch === n - 12 + (at === 104 ? 2 : 0) &&
+            x.length === length,
+        ),
+      ).toBe(true);
+    }
+  }
+  expect(notes.filter((x) => x.part === "organ" && x.beat >= 56 && x.beat < 88)).toHaveLength(0);
+});
+
+function recording(decodeAudioData: () => Promise<AudioBuffer>) {
+  const env = environment();
+  const fetchScore = vi.fn<typeof fetch>(async () => new Response(new Uint8Array([1, 2])));
+  vi.stubGlobal("fetch", fetchScore);
+  Object.assign(env.tab, {
+    AudioContext: class extends Player {
+      decodeAudioData = decodeAudioData;
+      constructor() {
+        super();
+        env.devices.push(this);
+      }
+    },
+  });
+  return { ...env, fetchScore };
+}
+
+it("unlocks one recording on demand, respecting mute or a hidden page during decoding", async () => {
+  const { playHomeMusic } = await import("./homeMusic");
+  const decoded = Promise.withResolvers<AudioBuffer>();
+  const { devices, fetchScore, page, tab } = recording(() => decoded.promise);
+  const music = playHomeMusic(0);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(fetchScore).not.toHaveBeenCalled();
+  music.setVolume(0.4);
+  await vi.advanceTimersByTimeAsync(1);
+  const [player] = devices;
+  expect(fetchScore).toHaveBeenCalledOnce();
+  music.setVolume(0);
+  tab.dispatchEvent(new Event("pagehide"));
+  const buffer = { duration: 64, numberOfChannels: 2 } as AudioBuffer;
+  decoded.resolve(buffer);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(player.source.start).not.toHaveBeenCalled();
+  music.setVolume(0.75);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(player.source.start).not.toHaveBeenCalled();
+  tab.dispatchEvent(new Event("pageshow"));
+  page.dispatchEvent(new Event("keydown"));
+  await vi.runAllTimersAsync();
+  expect(player.source.start).toHaveBeenCalledOnce();
+  expect(player.source.buffer).toBe(buffer);
+  expect(player.param.setTargetAtTime).toHaveBeenCalledWith(0.75, 0, expect.any(Number));
+  expect(player.createBuffer).not.toHaveBeenCalled();
+  music.dispose();
+});
+
+it("uses the local score if decoding stalls and ignores a late result", async () => {
+  const { playHomeMusic } = await import("./homeMusic");
+  const decoded = Promise.withResolvers<AudioBuffer>();
+  const { devices, fetchScore } = recording(() => decoded.promise);
+  const music = playHomeMusic(0.6);
+  await vi.advanceTimersByTimeAsync(2499);
+  const [player] = devices;
+  expect(player.source.start).not.toHaveBeenCalled();
+  await vi.runAllTimersAsync();
+  expect(fetchScore.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  const synth = player.source.buffer;
+  expect(synth?.duration).toBe(64);
+  decoded.resolve({ duration: 64, numberOfChannels: 2 } as AudioBuffer);
+  await vi.runAllTimersAsync();
+  expect(player.source.start).toHaveBeenCalledOnce();
+  music.dispose();
+  const resumed = playHomeMusic(0.4);
+  await vi.runAllTimersAsync();
+  expect(devices[1].source.buffer).toBe(synth);
+  resumed.dispose();
+});
+
+it("aborts a pending download on disposal and rejects a truncated master", async () => {
+  const { playHomeMusic } = await import("./homeMusic");
+  const { devices, fetchScore } = recording(
+    async () => ({ duration: 3, numberOfChannels: 2 }) as AudioBuffer,
+  );
+  const music = playHomeMusic(0.48);
+  vi.advanceTimersByTime(0);
+  music.dispose();
+  expect(fetchScore.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  const next = playHomeMusic(0.3);
+  await vi.runAllTimersAsync();
+  expect(devices[0].source.start).not.toHaveBeenCalled();
+  expect(devices[1].source.buffer?.duration).toBe(64);
+  next.dispose();
 });

@@ -9,7 +9,8 @@ import {
   silence,
   type Mixer,
 } from "@blipit/sports-core/sound";
-import type { GameEvent, Kind } from "@blipit/engine";
+import { createRinkOrgan } from "./organ";
+import type { Game, GameEvent, Kind } from "@blipit/engine";
 import type { AudioSettings } from "./index";
 
 const duration = {
@@ -24,7 +25,6 @@ const duration = {
   horn: 2.7,
   buzzer: 0.91,
   chime: 0.49,
-  music: 2.4,
 };
 type Sound = keyof typeof duration;
 const effects: Partial<Record<Kind, Sound>> = {
@@ -109,13 +109,6 @@ export function foley(sound: Sound, take: number) {
       burst(0, 800, 7800, 0.047, 1);
       for (const n of [1140, 1640, 2880, 4340]) ring(0, n, 0.82, 0.6);
       return finish(out, hz, 0.31);
-    case "music":
-      for (const [j, n] of [0, 4, 7, 12, 7, 9, 11, 12].entries()) {
-        const note = 261.63 * 2 ** (n / 12);
-        for (const harmonic of [1, 2, 3, 4])
-          ring(j * 0.205, note * harmonic, j === 7 ? 1.2 : 0.72, 0.39 / harmonic);
-      }
-      return finish(out, hz, 0.22);
     case "chime":
       ring(0, 740, 0.35, 1);
       ring(0.11, 1110, 0.43, 0.82);
@@ -181,6 +174,10 @@ function sample(ctx: BaseAudioContext, sound: Sound, take: number) {
 
 export function createArena(ctx: AudioContext) {
   const mixer: Mixer = createMixer(ctx, 1.5);
+  const organ = createRinkOrgan(ctx, mixer.organInput);
+  let speed = 1,
+    radio = false,
+    music = true;
   const buffers = new Map<string, AudioBuffer>();
   const audience = createBed(ctx, buffers, mixer.inputs.crowd);
   const lifespan = new AbortController();
@@ -222,19 +219,23 @@ export function createArena(ctx: AudioContext) {
     const take = indexFrom(String(event.tick), 3),
       id = sound + take;
     if (!buffers.has(id)) buffers.set(id, sample(ctx, sound, take));
-    if (sound === "music") play(buffers.get(id), mixer.organInput, 0.84);
-    else
-      play(
-        buffers.get(id),
-        mixer.inputs.effects,
-        1,
-        event.x * 0.005,
-        sound === "horn" ? 1 : 0.95 + take * 0.05,
-      );
+    play(
+      buffers.get(id),
+      mixer.inputs.effects,
+      1,
+      event.x * 0.005,
+      sound === "horn" ? 1 : 0.95 + take * 0.05,
+    );
   };
   return {
     mixer,
+    skip: organ.stop,
     configure(settings: AudioSettings) {
+      const nextSpeed = settings.speed ?? 1;
+      music = settings.music > 0 && !settings.fast;
+      if (!music || speed !== nextSpeed || radio !== (settings.mode === "Radio")) organ.stop();
+      speed = nextSpeed;
+      radio = settings.mode === "Radio";
       mixer.setAmongCrowd(!!settings.amongCrowd);
       mixer.setVolume("booth", settings.mode === "Off" ? 0 : settings.voice);
       for (const channel of ["crowd", "effects", "music", "pa"] as const)
@@ -249,12 +250,13 @@ export function createArena(ctx: AudioContext) {
       paused = value;
       mixer.setMasterOpen(!paused, 0.06);
       if (paused) {
+        organ.stop();
         audience.calm();
         running.forEach((source) => source.stop());
       }
       audience.setRunning(!paused);
     },
-    play(event: GameEvent, fast: boolean) {
+    play(event: GameEvent, fast: boolean, game: Game) {
       const { kind, side, score, tick } = event;
       if (paused || ctx.state !== "running") return;
       if (
@@ -265,8 +267,7 @@ export function createArena(ctx: AudioContext) {
       if (effects[kind]) effect(effects[kind], event);
       const big = kind === "goal" || (kind === "shootout" && event.text.includes("scores!"));
       if (big && side === 1) effect("horn", event);
-      if (!fast && (kind === "intermission" || kind === "start" || kind === "final"))
-        effect("music", event);
+      if (!fast && music) organ.play(event, game, speed, radio);
       const close = event.period >= 3 && Math.abs(score[0] - score[1]) < 2;
       audience.setExcitement(close ? 0.52 : 0.25);
       const sound = big
@@ -290,6 +291,7 @@ export function createArena(ctx: AudioContext) {
       if (kind === "final") audience.setRunning(false);
     },
     dispose() {
+      organ.stop();
       lifespan.abort();
       audience.setRunning(false);
       running.forEach((node) => node.stop());

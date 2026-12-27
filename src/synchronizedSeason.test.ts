@@ -37,6 +37,108 @@ function play(s: Season, f: Fixture) {
   return finalize(s, box(simulate(match)));
 }
 
+it("serializes new enrollments by active team ID and leaves disjoint clubs available", async () => {
+  const store = await openStore("iceenrollment");
+  const items = store.db.items;
+  const first = opening();
+  const independent = makeLeague("other", 8);
+  const second = createSeason({
+    ...first,
+    id: "second",
+    name: "Second Cup",
+    franchise: "second",
+    seed: "other",
+    teams: [first.teams[0], ...independent.slice(1)],
+  });
+  try {
+    await store.put("teams", first.teams);
+    const roster = await items.findOne("teams").exec(true);
+    const contenders = [first, second];
+    const attempts = await Promise.allSettled(
+      contenders.map((s) => syncSeason(items, undefined, s, read)),
+    );
+    expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
+    const win = attempts[0].status === "fulfilled" ? 0 : 1;
+    const winner = contenders[win],
+      blocked = contenders[1 - win];
+    expect(attempts[1 - win]).toMatchObject({
+      status: "rejected",
+      reason: {
+        name: "SeasonConflict",
+        message:
+          first.teams[0].name +
+          " already plays in " +
+          winner.name +
+          ". Reload to see the saved season.",
+      },
+    });
+    expect(await items.findOne("season:" + blocked.id).exec()).toBeNull();
+    expect(read(await items.findOne("season:" + winner.id).exec(true))).toEqual(winner);
+    expect((await items.findOne("teams").exec(true)).revision).toBe(roster.revision);
+    // Same names are allowed across leagues when the club identities differ.
+    const disjoint = createSeason({
+      ...first,
+      id: "different",
+      franchise: "different",
+      teams: makeLeague("unrelated", 8),
+    });
+    await expect(syncSeason(items, undefined, disjoint, read)).resolves.toEqual(disjoint);
+    await store.put("season:" + winner.id);
+    await expect(syncSeason(items, undefined, blocked, read)).resolves.toEqual(blocked);
+  } finally {
+    await store.db.remove();
+  }
+});
+
+it("queues local callers without Web Locks and leaves incompatible rows untouched", async () => {
+  const store = await openStore("icelocalenrollment");
+  const items = store.db.items;
+  const future = { id: "season:future", v: 2, value: "unreadable" };
+  try {
+    await items.insert(future);
+    vi.stubGlobal("navigator", {});
+    const base = opening();
+    const enroll = (s: Season) => syncSeason(items, undefined, s, read);
+    const attempts = await Promise.allSettled([
+      enroll(base),
+      enroll(createSeason({ ...base, id: "alternate" })),
+      enroll(createSeason({ ...base, id: "free", teams: makeLeague("free", 8) })),
+    ]);
+    expect(
+      attempts
+        .slice(0, 2)
+        .map((attempt) => attempt.status)
+        .sort(),
+    ).toEqual(["fulfilled", "rejected"]);
+    expect(attempts[2].status).toBe("fulfilled");
+    expect((await items.findOne(future.id).exec(true)).toJSON()).toEqual(future);
+  } finally {
+    vi.unstubAllGlobals();
+    await store.db.remove();
+  }
+});
+
+it("continues both sides of a legacy overlap without allowing another enrollment", async () => {
+  const first = await openStore("icelegacyoverlap");
+  const base = opening();
+  const legacy = [base, createSeason({ ...base, id: "legacy", name: "Legacy" })];
+  for (const s of legacy)
+    await first.db.items.insert({ id: "season:" + s.id, v: 1, value: JSON.stringify(s) });
+  await first.db.close();
+  const store = await openStore("icelegacyoverlap");
+  try {
+    expect(store.data.seasons).toHaveLength(2);
+    for (const s of store.data.seasons) {
+      const updated = play(s, s.games[0]);
+      await expect(store.put("season:" + s.id, updated)).resolves.toEqual(updated);
+    }
+    const extra = createSeason({ ...base, id: "extra" });
+    await expect(store.put("season:extra", extra)).rejects.toThrow(/already plays in/);
+  } finally {
+    await store.db.remove();
+  }
+});
+
 it("preserves concurrent edits to names and managers without allowing stale changes to the frozen roster", () => {
   const s = opening();
   const other = { ...s, name: "Winter", managed: 3 };
@@ -144,29 +246,47 @@ it("rejects incompatible database rows without attempting to repair them", async
   }
 });
 
+function finish(s: Season) {
+  const f = pending(s)[0];
+  const b: Box = {
+    id: f.id,
+    seed: f.seed,
+    teams: [s.teams[f.away].id, s.teams[f.home].id],
+    period: 3,
+    periods: [
+      [1, 0],
+      [0, 0],
+      [0, 0],
+    ],
+    score: [1, 0],
+    shootout: [0, 0],
+    shots: [1, 0],
+    forfeit: -1,
+    goals: [],
+    stats: Array.from({ length: 40 }, newStats),
+  };
+  return finalize(s, b);
+}
+
+it("releases all clubs when the title is decided and keeps the old season available", async () => {
+  const store = await openStore("icecompletedclubs");
+  let old = opening();
+  const next = createSeason({ ...old, id: "sequel", year: 2, seed: "second" });
+  try {
+    await store.put("season:stale", old);
+    await expect(store.put("season:sequel", next)).rejects.toThrow(/already plays in/);
+    while (!old.champion) old = finish(old);
+    await store.put("season:stale", old);
+    await expect(store.put("season:sequel", next)).resolves.toEqual(next);
+    const renamed = { ...old, name: "Past winners" };
+    await expect(store.put("season:stale", renamed)).resolves.toEqual(renamed);
+  } finally {
+    await store.db.remove();
+  }
+});
+
 it("reconstructs postseason rounds from completed fixtures and ignores a supplied bracket, day and champion", () => {
   const base = opening();
-  function finish(s: Season) {
-    const f = pending(s)[0];
-    const b: Box = {
-      id: f.id,
-      seed: f.seed,
-      teams: [s.teams[f.away].id, s.teams[f.home].id],
-      period: 3,
-      periods: [
-        [1, 0],
-        [0, 0],
-        [0, 0],
-      ],
-      score: [1, 0],
-      shootout: [0, 0],
-      shots: [1, 0],
-      forfeit: -1,
-      goals: [],
-      stats: Array.from({ length: 40 }, newStats),
-    };
-    return finalize(s, b);
-  }
   let current = base;
   while (current.day < 14) current = finish(current);
   let proposed = current;

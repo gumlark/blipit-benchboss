@@ -1,6 +1,6 @@
 # BlipIt Hockey Dynasty
 
-The browser title, TV presentation, app icon and announcers use BlipIt Hockey Dynasty. The repository, existing Vercel project, URLs and on-device save keys remain blipit-ice. This preserves previously saved games and settings.
+The browser title, TV presentation, app icon and announcers use BlipIt Hockey Dynasty. The repository is gumlark/blipit-dynasty. The existing Vercel project, original URL and on-device save keys retain blipit-ice. This preserves previously saved games and settings.
 
 ## Brand code and provenance
 
@@ -8,10 +8,10 @@ The Gumlark family wordmark outlines in scripts/brand/wordmark.svg and curled mo
 
 ## Camera still
 
-Both homepage images show the same real blocker rebound. Run the development server and capture the canvas at JPEG quality 95 after the arena and crowd finish loading. The current replay is winter0, tick 573, with the synchronized skating update in 80b54f6, curved goal in b85351e and rebuilt crowd in aca1cd0. Changes to gameplay may move the save to a different tick.
+The game uses seed `cover150` at tick 31. Replay from tick 25 so Xu sets the glove and the shooter follows through. The puck is airborne, just in front of the open web. Use the development server. Capture the canvas at JPEG quality 95 once the crowd and faces have loaded and the title reads Frame 31. Gameplay changes can move the shot to another tick.
 
-- [Desktop and tablet](http://localhost:5173/scripts/cover.html?tick=573&eye=68,2.45,11&target=83.65,2.65,-4.1&fov=22&seed=winter0) at 1220 × 510 with device scale 1.6 produces public/rush.jpg.
-- [Portrait phone](http://localhost:5173/scripts/cover.html?tick=573&eye=70,2.4,10&target=83.8,2.48,1.0&fov=24&seed=winter0) at 490 × 390 with device scale 2 produces public/rush-phone.jpg.
+- [Desktop and tablet](http://localhost:5173/scripts/cover.html?from=25&tick=31&eye=-93.8,5,-7.85&target=-83.8,2.6,-5.83&fov=36&seed=cover150) at 1220 × 510 with device scale 1.6 produces public/rush.jpg.
+- [Portrait phone](http://localhost:5173/scripts/cover.html?from=25&tick=31&eye=-93.8,5,-7.85&target=-83.8,1.48,-3.3&fov=40&seed=cover150) at 490 × 390 with device scale 2 produces public/rush-phone.jpg.
 
 The live wordmark, contrast, saturation and gradients are in src/app.css. The picture source in src/main.tsx selects the lens for each layout. No stock or generated player is composited into either frame.
 

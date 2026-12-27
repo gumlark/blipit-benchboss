@@ -9,6 +9,7 @@ export const strideState = (i: number) => ({
   drive: 0,
   speed: 0,
   edge: 0,
+  draw: 0,
   gait: i * 1.43,
 });
 type Motion = ReturnType<typeof strideState>;
@@ -22,6 +23,8 @@ export function orient(
   snap: boolean,
   lockYaw?: number,
 ) {
+  // A cut must not depend on the frame we sought from.
+  if (snap) Object.assign(m, strideState(a.i));
   const p = f.puck,
     dx = p.x - a.x,
     dz = p.y - a.y,
@@ -31,8 +34,17 @@ export function orient(
     speed = Math.hypot(a.vx, a.vy);
   const goalie = a.slot >= 18 && a.i < 40,
     official = a.i >= 40;
+  // sample() interpolates the last carry into a frame that already has
+  // no owner. Keep the releasing skater facing the stick until lift-off.
+  const releasing =
+    !goalie &&
+    !official &&
+    p.owner === -1 &&
+    p.z === 0 &&
+    range < 3 &&
+    (a.action === "shoot" || a.action === "pass");
   const bench = a.action === "bench",
-    possession = p.owner === a.i,
+    possession = p.owner === a.i || releasing,
     front = (end(a, f) * Math.PI) / 2;
   const defending = p.owner < 0 || p.owner >= 20 !== (a.side === 1);
   const backwards =
@@ -52,11 +64,16 @@ export function orient(
   )
     face = front;
   else if (goalie && a.action === "track") face = front + limit(angle(bearing - front), -1, 1);
-  else if (speed < 1.6 || (possession && range < 3) || backwards) face = bearing;
+  else if (possession && !goalie && range < 3) {
+    // The puck sits on the forehand. Pointing the chest straight at it
+    // makes a rushing skater travel diagonally with a vertical shaft.
+    const ahead = speed < 1.6 ? front : travel;
+    face = bearing + limit(angle(ahead - bearing), -0.62, 0.62);
+  } else if (speed < 1.6 || backwards) face = bearing;
   else if (!possession && speed < 16)
     face += limit(angle(bearing - travel), -0.58, 0.58) * (1 - speed / 24);
   if (lockYaw !== undefined) face = lockYaw;
-  const change = angle(face - m.yaw);
+  const change = snap ? 0 : angle(face - m.yaw);
   const adapt = (v: number, target: number, rate: number) =>
     snap ? target : v + (target - v) * (1 - Math.exp(-seconds * rate));
   // A hard cut takes longer than a glance. Hold the same lead foot through a turn.
@@ -65,16 +82,48 @@ export function orient(
     ? face
     : angle(m.yaw + limit(change * (1 - Math.exp(-seconds * 13)), -cap * seconds, cap * seconds));
   m.backward = adapt(m.backward, Number(backwards), 9);
+  // Only the two skaters facing each other at the dot take the low draw
+  // stance. Line substitutions can put any dressed skater in that role.
+  const atDot = a.action === "faceoff" && !goalie && !official && range < 2.5;
+  m.draw = adapt(m.draw, Number(atDot), 14);
   m.edge = adapt(m.edge, limit(change, -1, 1) * limit(speed / 16, 0, 1), 8);
   const acceleration = seconds > 0 ? (speed - m.speed) / seconds : 0;
-  const drive =
-    a.action === "glide" || acceleration < -5
-      ? 0.09
-      : speed < 1
-        ? 0.04
-        : limit(0.62 + acceleration * 0.046 + 0.17 * Math.sin(m.gait * 0.37), 0.28, 1);
-  m.drive = adapt(m.drive, drive, 7);
-  if (!bench && !snap) m.gait += seconds * (m.speed + speed) * 0.228 * (0.43 + 0.57 * m.drive);
+  if (!goalie && !official && !bench) {
+    // "glide" also marks tiny steering corrections. Reserve the two-foot
+    // coast for a real deceleration or a committed carve. A skater holding
+    // speed still has to alternate pushes and recover the unloaded foot.
+    const speedWeight = limit((speed - 0.8) / 4.5, 0, 1);
+    const braking = limit((-acceleration - 3) / 15, 0, 1);
+    const hardEdge = limit((Math.abs(m.edge) - 0.44) * 2, 0, 1);
+    const drive =
+      speedWeight *
+      (0.8 + 0.08 * Math.sin(m.gait * 0.37) + 0.12 * limit(acceleration / 15, 0, 1)) *
+      (1 - 0.85 * Math.max(braking, hardEdge));
+    const beforeDrive = m.drive;
+    m.drive = adapt(m.drive, drive, braking > 0.5 ? 7 : 10);
+    if (!snap) {
+      // Advance through a full left/right cycle per 2π. Quick opening
+      // steps lengthen as the player reaches cruising speed.
+      const average = (m.speed + speed) * 0.5;
+      const cadence =
+        limit(average / 5, 0, 1) *
+        (5.65 +
+          Math.min(average, 26) * 0.16 +
+          2.55 * limit(acceleration / 14, 0, 1) * limit(1 - average / 25, 0, 1));
+      // Use the mean thrust over this interval, including the start of
+      // a push when rendering one sample per simulation tick.
+      m.gait += seconds * cadence * (0.5 + 0.31 * (beforeDrive + m.drive));
+    }
+  } else {
+    const drive =
+      a.action === "glide" || acceleration < -5
+        ? 0.09
+        : speed < 1
+          ? 0.04
+          : limit(0.62 + acceleration * 0.046 + 0.17 * Math.sin(m.gait * 0.37), 0.28, 1);
+    m.drive = adapt(m.drive, drive, 7);
+    if (!bench && !snap) m.gait += seconds * (m.speed + speed) * 0.228 * (0.43 + 0.57 * m.drive);
+  }
   m.speed = speed;
   return angle(bearing - m.yaw);
 }

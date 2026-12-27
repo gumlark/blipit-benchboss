@@ -7,10 +7,17 @@ import {
 import { registerRoute, NavigationRoute } from "workbox-routing";
 import { CacheFirst } from "workbox-strategies";
 import { handleDecisionOwner, handleNotificationClick } from "./decisionAlerts";
+import { staging } from "./installIdentity";
 declare const self: ServiceWorkerGlobalScope;
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
-registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html")));
+// Allow a tester to reach Vercel's sign-in even when an installed shell
+// owns every other navigation. The return page never opens a second game.
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL("index.html"), {
+    denylist: staging ? [/^\/staging-sign-in\.html(?:\?|$)/] : [],
+  }),
+);
 registerRoute(
   ({ url }) =>
     url.origin === self.location.origin &&

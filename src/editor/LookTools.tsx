@@ -1,5 +1,7 @@
 import * as React from "react";
 import { Check, Dice5, Copy, RotateCcw } from "lucide-react";
+import { SwatchesRow } from "@gumlark/blipit-components/game";
+import { Toggle, ToggleTrack } from "@gumlark/blipit-components/game/TeamEditor/controlStyles";
 import { Dialog } from "@blipit/sports-core/ui";
 import { faceOptions, type Player } from "@blipit/league";
 import {
@@ -213,30 +215,18 @@ export function Swatches({
 }) {
   return (
     <div className="club-color">
-      <label>
-        {label}
-        <input
-          type="color"
-          aria-label={label}
-          value={value ?? "#161b27"}
-          onChange={(e) => change(e.target.value)}
-        />
-        <small>{value?.toUpperCase() ?? "Automatic"}</small>
-      </label>
-      <div>
-        {list.map((hex) => (
-          <button
-            type="button"
-            key={hex}
-            aria-label={label + " " + colorName(hex) + " " + hex}
-            title={colorName(hex)}
-            aria-pressed={hex === value}
-            onClick={() => change(hex)}
-          >
-            <span style={{ background: hex }} />
-          </button>
-        ))}
-      </div>
+      <SwatchesRow
+        label={label}
+        value={value?.toLowerCase() ?? "#000000"}
+        options={list.map((color) => ({
+          color,
+          value: color,
+          label: label + " " + colorName(color) + " " + color,
+        }))}
+        anyColor
+        onChange={change}
+      />
+      <small>{value?.toUpperCase() ?? "Automatic"}</small>
     </div>
   );
 }
@@ -267,9 +257,10 @@ export function Gear({
   return (
     <>
       {!goalie && (
-        <label className="club-toggle">
+        <Toggle className="club-visor">
           <input
             type="checkbox"
+            role="switch"
             checked={player.visor}
             onChange={(e) => {
               change({ visor: e.target.checked });
@@ -277,7 +268,8 @@ export function Gear({
             }}
           />
           Helmet visor
-        </label>
+          <ToggleTrack />
+        </Toggle>
       )}
       <div className="club-kit" role="group" aria-label="Equipment">
         {choices.map(([k, title, frame]) => (

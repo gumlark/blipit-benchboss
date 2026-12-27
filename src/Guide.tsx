@@ -1,7 +1,180 @@
+import { BetaNote } from "./BetaNote";
+import { pageTitle } from "./installIdentity";
+import { dynasty } from "./identity";
+import {
+  ContactPage,
+  CreditsPage,
+  HelpReader,
+  Icon,
+  type HelpTopic,
+  type IconName,
+} from "@gumlark/blipit-components/game";
 import * as React from "react";
-import { ArrowRight, ChevronRight, Search } from "lucide-react";
+import "@gumlark/blipit-components/help.css";
+import { ArrowRight, Goal } from "lucide-react";
 import "./guide.css";
+
+declare const __ICE_RELEASES__: { version: string; notes: string[] }[];
+const repository = "https://github.com/gumlark/blipit-dynasty";
+const email = "hello@gumlark.com";
+const reportPrompt =
+  "What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n";
+const emailUrl = `mailto:${email}?subject=${encodeURIComponent(dynasty.name)}&body=${encodeURIComponent(reportPrompt)}`;
+const issue = (body: string) => repository + "/issues/new?body=" + encodeURIComponent(body);
+const forms = [
+  {
+    label: "Something is broken",
+    hint: "Describe a crash, missing data or a problem with the picture, sound or controls.",
+    href: issue(reportPrompt),
+    testId: "contact-page-issue-link",
+  },
+  {
+    label: "A play or call looks wrong",
+    hint: "Describe the play and include the game seed, period and clock if you know them.",
+    href: issue(
+      "What happened on the ice?\n\n\nWhat did you expect?\n\n\nGame seed, period and clock\n\n\nViewing mode and manager decisions\n",
+    ),
+    testId: "contact-page-wrong-play-link",
+  },
+  {
+    label: "Suggest an idea",
+    hint: "Tell us what you would like to do in Hockey Dynasty and how it would help.",
+    href: issue("What would you like to do?\n\n\nHow would it improve the game?\n"),
+    testId: "contact-page-idea-link",
+  },
+];
+const openFont = {
+  license: "SIL Open Font License 1.1",
+  licenseUrl: "https://openfontlicense.org",
+};
+const gpl = { license: "GPL-3.0-only", licenseUrl: repository + "/blob/main/LICENSE" };
+const rocketbox = {
+  source: "https://github.com/microsoft/Microsoft-Rocketbox",
+  license: "MIT License",
+};
+const creditCopy =
+  "By gumlark and contributors. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.";
+const credits = [
+  {
+    title: "The game",
+    items: [
+      {
+        what: dynasty.name,
+        by: "Hockey simulation, presentation, equipment and music by Gumlark.",
+        source: repository,
+        ...gpl,
+      },
+      {
+        what: "BlipIt Core",
+        by: "Shared game controls, navigation and the Gumlark studio opening.",
+        source: "https://github.com/gumlark/blipit-core",
+        ...gpl,
+      },
+      {
+        what: "BlipIt Baseball Legends",
+        by: "Audio, scheduling, camera tools and character rigs adapted for hockey.",
+        source: "https://github.com/gumlark/blipit-legends",
+        ...gpl,
+      },
+    ],
+  },
+  {
+    title: "Characters and rink",
+    items: [
+      {
+        what: "Rocketbox player faces",
+        by: "Adapted from the Microsoft Rocketbox Avatar Library. Copyright 2020 Microsoft.",
+        ...rocketbox,
+        licenseUrl: "/people/LICENSE-rocketbox.txt",
+      },
+      {
+        what: "Spectators",
+        by: "Microsoft Rocketbox avatars, adapted for the stands. Copyright 2020 Microsoft.",
+        ...rocketbox,
+        licenseUrl: "/people/fans/LICENSE.txt",
+      },
+      {
+        what: "Three.js",
+        by: "The Three.js authors. Renders the 3D rink.",
+        source: "https://github.com/mrdoob/three.js",
+        license: "MIT License",
+        licenseUrl: "https://github.com/mrdoob/three.js/blob/dev/LICENSE",
+      },
+    ],
+  },
+  {
+    title: "Voices and arena",
+    items: [
+      {
+        what: "First Shift",
+        by: "Gumlark’s hockey arrangement of the BlipIt theme uses recordings from the Versilian Studios Chamber Orchestra 2 Community Edition.",
+        source: "https://github.com/sgossner/VSCO-2-CE/tree/6dd651d5",
+        license: "CC0",
+        licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+      },
+      {
+        what: "Rink boards",
+        by: "Verticopolis and Gumlark artwork from BlipIt. For ad space, contact hello@gumlark.com. The other sponsors are fictional.",
+        source: "https://github.com/gumlark/blipit-core/blob/v0.6.1/docs/boards.md",
+        ...gpl,
+      },
+      {
+        what: "Synthetic commentary",
+        by: "Jules, Mara and the public-address voice use synthetic performances generated with KittenML Kitten TTS Nano.",
+        source: "https://huggingface.co/KittenML/kitten-tts-nano-0.8-int8",
+        license: "Apache License 2.0",
+        licenseUrl: "https://www.apache.org/licenses/LICENSE-2.0",
+      },
+      {
+        what: "Crowd recordings",
+        by: "Freesound contributors include eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion. BlipIt Baseball Legends mixes their recordings with generated voices.",
+        source: "https://freesound.org",
+        license: "CC0",
+        licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+      },
+    ],
+  },
+  {
+    title: "Design",
+    items: [
+      {
+        what: "Inter",
+        by: "The Inter Project Authors.",
+        source: "https://github.com/rsms/inter",
+        ...openFont,
+      },
+      {
+        what: "Barlow Condensed",
+        by: "The Barlow Project Authors.",
+        source: "https://github.com/jpt/barlow",
+        ...openFont,
+      },
+      {
+        what: "BlipIt wordmark",
+        by: "Custom lettering based on Caprasimo by the Caprasimo Project Authors.",
+        source: "https://github.com/docrepair-fonts/caprasimo-fonts",
+        ...openFont,
+      },
+      {
+        what: "Studio lettering",
+        by: "Bricolage Grotesque by Mathieu Triay.",
+        source: "https://fonts.google.com/specimen/Bricolage+Grotesque",
+        ...openFont,
+      },
+      {
+        what: "Lucide icons",
+        by: "Lucide contributors with portions by Cole Bemis from Feather.",
+        source: "https://github.com/lucide-icons/lucide",
+        license: "ISC and MIT",
+        licenseUrl: "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+      },
+    ],
+  },
+];
+
 type Topic = {
+  category: string;
+  icon: IconName | "rink";
   key: string;
   title: string;
   summary: string;
@@ -11,17 +184,19 @@ type Topic = {
 const topics: Topic[] = [
   {
     key: "getting-started",
+    category: "Start here",
+    icon: "play",
     title: "Your first game",
     summary: "Watch a faceoff in a few clicks, then try the bench.",
     route: ["New exhibition game", "/exhibition/new"],
     sections: [
       [
         "1. Pick a matchup",
-        "Choose two different clubs for an exhibition. The first team plays away, the second at home. Stay in watch mode for a hands-off game. The skaters, goalies and coaches make their own decisions.",
+        "Choose two different clubs and a starting goalie for each. The first club plays away, the second at home. Use Swap home and away to reverse them. Choose Watch to let both benches run themselves, or Away or Home to coach that side.",
       ],
       [
         "2. Choose a view",
-        "Classic keeps the score, rink and play-by-play together. Try 3D to follow the puck from the seats. Radio describes where the action is while you listen. Start in Classic if you have a slow connection.",
+        "Classic keeps the score, rink and play-by-play together and works well on a slow connection. Try 3D to follow the puck from the seats. Choose Radio for a listening view. Check Announcers separately, then choose Drop the puck.",
       ],
       [
         "3. Follow the first shift",
@@ -29,7 +204,7 @@ const topics: Topic[] = [
       ],
       [
         "4. Take the bench",
-        "Pick a team to manage. A good first experiment is changing the breakout. Try Stretch for longer passes up ice or Chip to send the puck past the defense.",
+        "Open your bench and choose Game plan. Try changing the breakout. Carry favors skating the puck out, Stretch looks for longer passes up ice and Chip sends the puck past the defense.",
       ],
       [
         "Play it again",
@@ -39,6 +214,8 @@ const topics: Topic[] = [
   },
   {
     key: "hockey-basics",
+    category: "Watch a game",
+    icon: "rink",
     title: "Read the rink",
     summary: "Find the blue lines, goal line, crease and slot.",
     sections: [
@@ -48,7 +225,7 @@ const topics: Topic[] = [
       ],
       [
         "Where shots become dangerous",
-        "The blue paint in front of the goal is the crease. The slot is the space between the faceoff circles in front of the net. A screen there can hide a shot from the goalie. The puck can travel behind the net.",
+        "The blue paint in front of the goal is the crease. The slot is the space between the faceoff circles in front of the net. A screen there can hide a shot from the goalie. Behind the goal line, the goalie can play the puck inside the marked trapezoid.",
       ],
       [
         "What the five skaters do",
@@ -62,6 +239,8 @@ const topics: Topic[] = [
   },
   {
     key: "game-screen",
+    category: "Watch a game",
+    icon: "watch",
     title: "Scoreboard and controls",
     summary: "Read the clock, strength, shots and live tables.",
     route: ["Start watching", "/exhibition/new"],
@@ -72,7 +251,7 @@ const topics: Topic[] = [
       ],
       [
         "Read the strength",
-        "Five on five means five skaters on each side, usually with a goalie apiece. A 5-on-4 gives the first club an extra skater. A pulled goalie leaves an empty net. Check the penalty clocks to see when a skater can return.",
+        "Five on five means five skaters on each side, usually with a goalie apiece. A 5-on-4 gives the first club an extra skater. EN beside a club’s short name means its net is empty. Check the penalty clocks to see when a skater can return.",
       ],
       [
         "Follow a player",
@@ -80,26 +259,28 @@ const topics: Topic[] = [
       ],
       [
         "Control the pace",
-        "Pause for a closer look. Slow, Normal and Fast change how quickly Classic advances. Instant runs ahead without waiting for the booth. Broadcast pace is separate.",
+        "Classic and Radio share Slow, Normal and Fast. In 3D, Realistic runs at game speed and Brisk doubles the pace. Fast runs at six times normal speed. Instant runs ahead without waiting for the booth. A manager decision can still pause play.",
       ],
       [
         "Keyboard shortcuts",
-        "Press K to pause or resume, N to skip ahead, R to replay or return to live action and Esc to exit a replay. Use C to change camera and F to toggle fullscreen. Shortcuts stay out of the way when you edit a field.",
+        "Press K to pause or resume, N to skip the intro or advance to the next play, and R to replay. During a replay, N or R returns to live action. Esc also ends a replay outside fullscreen. Use F to toggle fullscreen and C to change cameras in 3D. Shortcuts stay out of the way when you edit a field.",
       ],
     ],
   },
   {
     key: "3d-broadcast",
+    category: "Watch a game",
+    icon: "float",
     title: "TV, radio and replays",
     summary: "Change cameras, listen to the booth or go back to a play.",
     sections: [
       [
         "Pick your angle",
-        "Start a new game in 3D or Radio for the warmup, starting goalies and opening lines. Choose Skip intro or press N to go to the faceoff. Instant goes straight to the result. For the team comparison and play log without leaving fullscreen, open More and choose Stats and play-by-play. During a replay it shows the score, shots and events up to the frame you are watching. Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. You can also pick a goalie or another dressed player by name.",
+        "Your first game opens in 3D with captions on. Change captions in Broadcast settings under Live. Your view and caption choices carry over to the next game. Both 3D and Radio include the warmup, starting goalies and opening lines. Choose Skip intro or press N to go to the faceoff. Instant skips the introductions. In 3D, open More and choose Stats and play-by-play for the score, shots and events up to the frame you are watching. Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. Open Whose eyes to pick a goalie or another dressed player by name.",
       ],
       [
         "Take a seat",
-        "Pick a section, row and seat. Drag to look around. Pinch, scroll or press + and − to zoom. Zoom past 1.4× to raise binoculars, up to 8×. Press Home or choose Watch the play to reset. In Free view, drag to orbit and double-tap to reset.",
+        "In 3D, open More, then Choose a seat. Pick a section, row and seat. Drag or use the arrow keys to look around. Pinch, scroll or press + and − to zoom. Zoom past 1.4× to raise binoculars, up to 8×. Choose Big screen to face the arena display. Press Home or choose Watch the play to follow the puck again. In Free view, use arrows to pan, Shift and arrows to orbit, and Home to reset.",
       ],
       [
         "Replay",
@@ -107,11 +288,11 @@ const topics: Topic[] = [
       ],
       [
         "Hear the game",
-        "Jules calls the play. Mara explains the chances. Television leaves room for the picture. Radio adds the direction of play, location and game situation. Use captions if speech is unavailable. Fast skips routine calls.",
+        "Jules calls the play. Mara explains the chances. Television leaves room for the picture. Radio adds the direction of play, location and game situation. Seats and first-person views start with the announcers off. Open More, then Announcers and sound to change them. Use captions if speech is unavailable. Fast skips routine calls.",
       ],
       [
         "Where the sound comes from",
-        "The two voices use locally generated recordings. Custom names may use a voice installed on your device. Without a suitable voice you may hear a shorter call. The event log keeps player names. Adjust voices, crowd, effects, arena music, public address and decision chime separately.",
+        "The two voices use locally generated recordings. Custom names may use a voice installed on your device. Without a suitable voice you may hear a shorter call. The event log keeps player names. Music controls both the menu theme and the rink organ. The theme continues in Help and stops when a game starts. Alerts controls the decision chime separately. Adjust voices, crowd, ice sounds and arena PA independently.",
       ],
       [
         "Trouble with 3D",
@@ -121,16 +302,18 @@ const topics: Topic[] = [
   },
   {
     key: "manager-mode",
+    category: "Take charge",
+    icon: "manager",
     title: "Manage a team",
     summary: "Change tactics, handle special teams and know when to pull the goalie.",
     sections: [
       [
         "Read the bench",
-        "Choose the club you want to coach. Decisions pause play. A ten-second countdown lets the game move on if you leave the choice alone. The computer continues to run the other bench.",
+        "Choose the club you want to coach. A decision pauses play for up to ten seconds. Open your bench to pause the countdown while you check tactics or player energy. Help also holds the clock and decision until you close it. Close the panel to answer. If time runs out, your current setup stays in place.",
       ],
       [
         "Make a change",
-        "Switch the forward line or defensive pair. Changes wait for a safe opportunity. Watch for tired skaters heading to the bench in waves, with the carrier staying on the ice. A team called for icing must keep its unit for the next draw.",
+        "Open Lines to select a forward line, defense pair or goaltender. Changes wait for a safe opportunity. Watch for tired skaters heading to the bench in waves, with the puck carrier staying on the ice. Choose Rotate automatically to release a line or pair. After icing, the offending team must keep its skaters for the next draw.",
       ],
       [
         "Stop a rush",
@@ -146,22 +329,24 @@ const topics: Topic[] = [
       ],
       [
         "A goal down late",
-        "Getting the puck deep is a safer time to pull your goalie. An extra attacker helps keep the puck in, but an interception can lead to an empty-net goal. Recall the goalie after you tie the score. In regular-season overtime a voluntary pull can cost the losing point.",
+        "Once you have the puck deep, open Lines and choose Pull goalie for an extra attacker. An interception can lead to an empty-net goal. Use Return goalie after tying the score. In regular-season overtime, you must wait for a stoppage to bring the goalie back. An empty-net loss costs the overtime point unless a delayed penalty is pending against the opponent.",
       ],
       [
         "Shootout",
-        "Set the order before the first attempt. Eligible skaters take turns. A player still serving a penalty cannot shoot.",
+        "In Lines, choose your goaltender before the first attempt. The goalie stays in for the whole shootout. Expand Shootout order to rank your first five skaters. The visitors shoot first. Ejected players and skaters still serving a misconduct are ineligible. A minor alone does not rule a shooter out. If the shootout continues, other eligible skaters take turns until the shorter list runs out and both teams can reuse shooters.",
       ],
     ],
   },
   {
     key: "decision-tuning",
+    category: "Take charge",
+    icon: "settings",
     title: "Decision tuning",
     summary: "Choose the questions you want and trade risk for possession.",
     sections: [
       [
         "A quieter bench",
-        "Use decision preferences to turn off questions you prefer to leave alone. A skipped question keeps play moving. In an exhibition, open your bench during a question and choose Keep current and hand both benches to AI to leave Manager Mode. Closing the bench by itself preserves the question. The notification option needs browser permission.",
+        "In Decision tuning, uncheck situations under Ask before changing to keep your current tactics without a prompt. Raise Minimum energy loss for matchup prompts to wait until someone on the ice is tired. To stop coaching during an exhibition question, open your bench and choose Keep current and hand both benches to AI. Notifications need browser permission.",
       ],
       [
         "Protect a lead",
@@ -169,7 +354,7 @@ const topics: Topic[] = [
       ],
       [
         "Chase a tie",
-        "Try Attack, more pressure and Stretch. Watch for defenders pinching and a center rotating back to cover. The trailing club already takes more risks in the last five minutes.",
+        "Try Attack, more pressure and Stretch. Watch for defenders pinching and a center rotating back to cover. In the last five minutes of the third period, a trailing computer coach on Balanced switches to Attack.",
       ],
       [
         "Play the matchup",
@@ -179,25 +364,27 @@ const topics: Topic[] = [
   },
   {
     key: "teams",
+    category: "Take charge",
+    icon: "teams",
     title: "Teams and players",
     summary: "Build a club, edit a player and set every line.",
     route: ["Manage teams", "/teams"],
     sections: [
       [
         "Name your club",
-        "Choose Create new team. Give the team a unique name and optionally add a city. The short name takes two or three letters. Make the whole team for me preserves what you typed. You can save immediately or keep editing.",
+        "Choose Create new team. Give the team a unique name and optionally add a city. The short name takes two or three letters. Make the whole team for me keeps what you typed and fills the openings. For a saved club, go straight to Name, Look or Players. A warning icon points to a section worth checking.",
       ],
       [
         "Pick a uniform",
-        "Look lets you choose the main and accent colors, crest, home and road colors, and jersey stripes. Use Home or Road to check each kit. Turn the model, zoom in on the face or use the drawn jersey if 3D is unavailable. Undo and Redo reverse recent edits.",
+        "In Look, choose colors, logo, jersey front, sleeves and stripes. Use Home or Road to check each kit. A new club’s logo follows its name until you pick one. Renaming a saved club keeps its logo. Open Logo and select Use the logo from the name to refresh it. If the teams’ colors clash, the visitors may wear an alternate jersey for that game.",
       ],
       [
         "Fill just the openings",
-        "Add player creates one player for the first missing position. Edit the name, number from 0 to 99, position, shooting or catching hand, appearance and equipment. Choose Done, then Fill them for me. Your own players stay on the roster.",
+        "Add player fills the first missing position. Give each player a unique number from 0 to 99. Edit the name, position, shooting or catching hand, appearance and equipment. Turn the 3D model or zoom in on the face to check your choices. Choose Done, then Fill them for me. Your players stay on the roster. Undo removes the generated additions in one step.",
       ],
       [
         "Dress twenty",
-        "Dress four lines of center, left wing and right wing, three defense pairs and two goalies. Additional players are scratches. Use Auto-arrange if assignments need work. On a complete roster, drag a grip onto another player or tap two grips. With a keyboard, press Space on a grip, move with the arrows, then press Space again.",
+        "Dress four lines of center, left wing and right wing, three defense pairs and two goalies. A generated roster has 23 players. Anyone beyond the first 20 is a scratch. Use Auto-arrange if assignments need work. On a complete roster, drag a grip onto another player or tap two grips. With a keyboard, press Space on a grip, move with the arrows, then press Space again.",
       ],
       [
         "Manage the units",
@@ -209,12 +396,14 @@ const topics: Topic[] = [
       ],
       [
         "Keep or discard",
-        "Done returns from a player to the roster. Save team commits the club. A draft can survive a reload in the same tab. Cancel lets you discard changes. During a season, names and players are locked. Past results keep the roster from game time.",
+        "Done returns to the roster. Undo and Redo step through recent edits. Save team commits the club. A draft can survive a reload in the same tab, but its undo history ends when you leave. Cancel lets you discard changes. During a season you can still edit the club’s look. Names and players stay locked. Past results keep the roster from game time.",
       ],
     ],
   },
   {
     key: "leagues",
+    category: "Take charge",
+    icon: "trophy",
     title: "Run a league",
     summary: "Build the schedule and follow the standings through the final.",
     route: ["Leagues", "/leagues"],
@@ -225,7 +414,7 @@ const topics: Topic[] = [
       ],
       [
         "Make the clubs",
-        "All autogen builds the entire field. Mixed combines your clubs with generated opponents. Hand-pick fills every slot from saved teams. A club can play in one active league at a time. Choose Classic, Sci-fi, Whimsical or Mix. Higher parity brings generated ratings closer together. Keep the seed to repeat a draw.",
+        "All autogen builds the entire field. Mixed combines your clubs with generated opponents. Hand-pick fills every slot from saved teams. A club can play in one active league at a time. Choose Classic, Sci-fi, Whimsical or Mix. Higher parity brings generated ratings closer together. Each season gets a fresh draw automatically. To replay a setup, open Advanced options under Clubs and enter the master seed with the same clubs and settings.",
       ],
       [
         "Review the draw",
@@ -251,6 +440,8 @@ const topics: Topic[] = [
   },
   {
     key: "rules",
+    category: "Look something up",
+    icon: "random",
     title: "Rules and whistles",
     summary: "Offside, icing, delayed penalties, overtime and shootouts.",
     sections: [
@@ -260,7 +451,7 @@ const topics: Topic[] = [
       ],
       [
         "Icing",
-        "Sending the puck from behind center beyond the other goal line can bring the draw back to your end. Ice judges a retrieval race. A shorthanded team is allowed to clear the puck the length of the rink.",
+        "Sending the puck from behind center beyond the other goal line can bring the draw back to your end. The game estimates who would reach the puck first. An attacking skater can beat the icing call by winning that race. A shorthanded team may clear the puck the length of the rink.",
       ],
       [
         "Other whistles",
@@ -268,28 +459,30 @@ const topics: Topic[] = [
       ],
       [
         "Delayed call",
-        "The non-offending side can keep playing until the offending side gains possession or another whistle ends play. A goalie may head off for an extra attacker during the delay.",
+        "The non-offending side can keep playing until the offending side gains possession or another whistle ends play. Its goalie may head off for an extra attacker during the delay. If the attacking team scores, an eligible minor already on the clock ends first. Otherwise the goal can cancel a pending minor.",
       ],
       [
         "Time in the box",
-        "A minor lasts two minutes. A double minor is two consecutive minors. A power-play goal can end a minor. A shorthanded goal does not. A major lasts five minutes even if a goal is scored. A ten-minute misconduct removes the player without reducing the number of skaters.",
+        "A minor lasts two minutes. A double minor is two consecutive minors. A power-play goal can end one minor. A shorthanded goal does not. A major lasts five minutes even if a goal is scored. Fighting majors offset each other, but an instigator can also get a minor. A ten-minute misconduct removes the player without reducing team strength. An ejected player cannot return.",
       ],
       [
         "Strength",
-        "A team cannot drop below three skaters because of penalties. Extra penalties can wait in a queue. Offsetting calls can keep both clubs at equal strength. In regular overtime the advantage comes from adding skaters. After a penalty expires, even numbers can stay on the ice until a whistle.",
+        "Penalties cannot reduce a team below three skaters. A third penalty can wait in a queue. When it starts, a player whose clock just expired may have to stay in the box until a whistle or another opening. In regular-season overtime a penalty usually adds a skater to the other side. After it expires, play can continue four on four until the next whistle.",
       ],
       [
         "Extra time",
-        "Regular-season overtime lasts up to five minutes, normally three on three. The first goal wins. If still tied, each club gets up to three shootout attempts, then paired rounds until a winner emerges. Playoff overtime repeats full twenty-minute periods until a goal.",
+        "Regular-season overtime lasts up to five minutes, normally three on three. The first goal wins. If still tied, each club gets up to three shootout attempts, then paired rounds until a winner emerges. Playoff overtime repeats full twenty-minute periods until a goal. Turn on Playoff overtime in an exhibition to use that format instead of a shootout.",
       ],
       [
         "Simulation limits",
-        "Ice uses simplified on-ice judgments. The game estimates the icing race, checks for traffic in the crease and resolves penalty shots as individual attempts. There is no separate referee review desk.",
+        "The game estimates the icing race and checks for traffic in the crease. A foul from behind on a clear breakaway can give the puck carrier a penalty shot or an awarded goal against an empty net. During the approach, the clock stops and the defending goalie stays in. A penalty-shot goal counts in the scorer’s totals and leaves penalty clocks intact. There is no separate referee review desk.",
       ],
     ],
   },
   {
     key: "stats",
+    category: "Look something up",
+    icon: "stats",
     title: "Read the records",
     summary: "Decode skater totals, goalie rates and standings points.",
     route: ["Career stats", "/stats"],
@@ -318,6 +511,8 @@ const topics: Topic[] = [
   },
   {
     key: "saves",
+    category: "Keep your games safe",
+    icon: "saves",
     title: "Saves and privacy",
     summary: "Resume a game and keep local records safe.",
     route: ["Saved games", "/saves"],
@@ -328,20 +523,26 @@ const topics: Topic[] = [
       ],
       [
         "Keep three exhibitions",
-        "Each exhibition uses one slot. Before a fourth game starts, Ice asks whether to replace the one you played least recently. Cancel to keep it. Deleting a slot removes that save. Completed career records are separate.",
+        "Each exhibition uses one slot. Before a fourth game starts, you’ll be asked whether to replace the one you played least recently. Cancel to keep it. Deleting a slot removes that save. Completed career records are separate.",
       ],
       [
         "Where your data lives",
-        "This browser stores your clubs, seasons, games and records on this device. Settings stay local and unfinished team drafts belong to the current tab. Clearing site data or closing a private session can erase your work. There is no account, cloud sync or file transfer.",
+        "This browser stores your clubs, seasons, games and records on this device. Settings stay local and unfinished team drafts belong to the current tab. Clearing site data or closing a private session can erase your work. Nothing is synced to a cloud account.",
+      ],
+      [
+        "Back up or restore",
+        "Save your changes first. In Saved games, choose Back up or restore, then Prepare backup and Download backup. Keep the .blipit file private. To restore your teams, leagues, saves and career records, open the file on the same screen, check the summary and choose Use this copy. You can switch back with Open original library. Your settings and unfinished edits stay on the device.",
       ],
       [
         "Recover safely",
-        "If an older save cannot open, leave the site data in place. Use the app version that created it. For a newer save, update Ice first. If the browser cannot write, make room on the device and allow site storage.",
+        "If an older save cannot open, leave the site data in place. Use the app version that created it. For a newer save, update the game first. If the browser cannot write, make room on the device and allow site storage.",
       ],
     ],
   },
   {
     key: "glossary",
+    category: "Look something up",
+    icon: "help",
     title: "Hockey glossary",
     summary: "Look up the language of the bench and the booth.",
     sections: [
@@ -378,8 +579,10 @@ const topics: Topic[] = [
   },
   {
     key: "troubleshooting",
+    category: "Keep your games safe",
+    icon: "warning",
     title: "Fix a problem",
-    summary: "Restore sound, find a save, install Ice or recover from a graphics error.",
+    summary: "Restore sound, find a save, install the game or recover from a graphics error.",
     sections: [
       [
         "The game will not start",
@@ -387,7 +590,7 @@ const topics: Topic[] = [
       ],
       [
         "A player cannot swap",
-        "Make sure all twenty places are filled. Goalies trade places with goalies. Swap skaters in the same group, or open an individual player to change position. Check the number is unique.",
+        "Make sure all twenty places are filled. Goalies trade places only with goalies. Among dressed skaters, swap forwards with forwards and defenders with defenders. A scratched skater can take either kind of slot. Open a player to change position. After saving, a skater cannot become a goalie or vice versa.",
       ],
       [
         "The booth is silent",
@@ -407,7 +610,7 @@ const topics: Topic[] = [
       ],
       [
         "Install or use offline",
-        "While connected, open Ice and let it finish loading. Choose Install from the browser menu when available. On iPhone or iPad use Share, then Add to Home Screen. Open Settings and check Offline broadcast. You can stop, resume or remove the voices and arena sounds. If data saving is on or the connection is limited, choose Download now or wait until you reconnect. For 3D, choose Download 3D for offline play. A retry keeps files already saved. Wait for the saved messages and test offline before traveling.",
+        "While connected, open BlipIt Hockey Dynasty and let it finish loading. Choose Install from the browser menu when available. On iPhone or iPad use Share, then Add to Home Screen. Open Settings and check Offline broadcast. You can stop, resume or remove the voices and arena sounds. If data saving is on or the connection is limited, choose Download now or wait until you reconnect. For 3D, choose Download 3D for offline play. A retry keeps files already saved. Wait for the saved messages and test offline before traveling.",
       ],
       [
         "A save is missing",
@@ -417,9 +620,15 @@ const topics: Topic[] = [
   },
   {
     key: "whats-new",
+    category: "About the game",
+    icon: "star",
     title: "What’s new",
-    summary: "Follow a league, flip through player cards and watch the new goalies.",
+    summary: "See what’s changing in the beta and how to report a play.",
     sections: [
+      [
+        "Playing the Hockey Dynasty beta",
+        "Hockey Dynasty is a work in progress. We’re tuning skating, puck movement and goaltending across the game. Classic, 3D and Radio all use the same simulation. If a play looks wrong, note the game seed, period, clock and view, then choose “Report a bug or idea” at the bottom of the page. Back up a league you want to keep from Settings.",
+      ],
       [
         "Build a league",
         "The home screen opens your active league or helps you start one. Pick two clubs in the division grid to swap places. Open a club from the standings, then choose a name for its player card. Select a season row to see the games behind it.",
@@ -440,33 +649,22 @@ const topics: Topic[] = [
   },
   {
     key: "credits",
+    category: "About the game",
+    icon: "teams",
     title: "Credits",
     summary: "Game, artwork, voices, music and licenses.",
     sections: [
-      [
-        "BlipIt Hockey Dynasty",
-        "By gumlark and contributors. Hockey Dynasty adapts components, audio, camera tools and scheduling from Blipit Legends. Both projects are licensed under GPL-3.0-only. All clubs and players are fictional. The cover is a still from the live 3D rink, photographed during the Summit and Bolts game.",
-      ],
-      [
-        "Characters and rink",
-        "Faces adapted from the Microsoft Rocketbox Avatar Library, copyright 2020 Microsoft, under the MIT license. The rink runs on Three.js.",
-      ],
-      [
-        "Voices and arena",
-        "Jules, Mara and the public-address voice use synthetic performances created with KittenML Kitten TTS Nano. Crowd mixes from Blipit Legends combine generated voices and CC0 recordings. The studio opening sound comes from Gumlark.",
-      ],
-      [
-        "Crowd recordings",
-        "Freesound contributors include eeease, FoolBoyMedia, cognito perceptu, phillyfan972, AlaskaRobotics, jayfrosting, jentlemen, HowardV, phmiller42, meisterleise and lafashion.",
-      ],
-      [
-        "Design",
-        "Inter and Barlow Condensed use the SIL Open Font License. Controls use Lucide icons. The studio lettering adapts Bricolage Grotesque by Mathieu Triay.",
-      ],
+      [dynasty.name, creditCopy],
+      ...credits.map(({ title, items }): [string, string] => [
+        title,
+        items.map(({ what, by, license }) => [what, by, license].join(" ")).join(" "),
+      ]),
     ],
   },
   {
     key: "contact",
+    category: "About the game",
+    icon: "contact",
     title: "Report a bug or idea",
     summary: "Prepare a useful report without sending private data.",
     sections: [
@@ -489,43 +687,41 @@ function Rink() {
       <svg
         viewBox="0 0 220 96"
         role="img"
-        aria-label="Overhead rink, attacking to the right. The area between the two blue lines is the neutral zone."
+        aria-label="Overhead rink, attacking to the right. The area between the two blue lines is the neutral zone. Red lines mark the trapezoid behind each goal."
       >
         <rect x="10" y="5" width="200" height="85" rx="28" fill="#ebf7ff" />
-        {[35, 185].map((x) =>
-          [26, 69].map((y) => (
-            <circle
-              key={x + "-" + y}
-              cx={x}
-              cy={y}
-              r="14"
-              fill="none"
-              stroke="#d16578"
-              strokeWidth=".7"
-            />
-          )),
-        )}
-        {[21, 199].map((x) => (
-          <g key={x}>
-            <path d={"M" + x + " 11 V84"} stroke="#c33b55" strokeWidth=".85" />
-            <path
-              d={
-                "M" +
-                x +
-                " 39 h" +
-                (x === 21 ? "8" : "-8") +
-                " v17 h" +
-                (x === 21 ? "-8" : "8") +
-                "Z"
-              }
-              fill="#86d3f5"
-            />
+        {[false, true].map((mirror) => (
+          <g
+            key={String(mirror)}
+            transform={mirror ? "translate(220 0) scale(-1 1)" : undefined}
+            stroke="#ba435b"
+            strokeWidth=".72"
+            fill="none"
+          >
+            <path d="M21 11 V84 M10 33.5L21 36.5 M10 61.5L21 58.5" />
+            <path d="M21 44.5H18Q17.5 47.5 18 50.5H21Z" fill="#f7feff" strokeWidth="1.1" />
+            <path d="M21 43.5h4.5Q28.5 47.5 25.5 51.5H21Z" fill="#9cdafa" />
+            {[25.5, 69.5].map((y) => (
+              <g key={y}>
+                <circle cx="41" cy={y} r="15" />
+                <circle cx="41" cy={y} r="1.25" fill="#ba435b" />
+                <circle cx="90" cy={y} r=".9" fill="#ba435b" />
+              </g>
+            ))}
           </g>
         ))}
         <path d="M85 5V90 M135 5V90" stroke="#2667b5" strokeWidth="1.8" />
         <path d="M110 5V90" stroke="#cc3452" strokeWidth="1.4" />
         <circle r="13" cx="110" cy="47" fill="none" stroke="#4686b4" strokeWidth=".75" />
-        <g fill="#071a37" fontWeight="700" textAnchor="middle" fontSize="6.4">
+        <g
+          fill="#071a37"
+          stroke="#ebf7ff"
+          strokeWidth="1.8"
+          paintOrder="stroke"
+          fontWeight="700"
+          textAnchor="middle"
+          fontSize="6.4"
+        >
           <text x="56" y="49">
             Defending
           </text>
@@ -538,27 +734,75 @@ function Rink() {
         </g>
         <path d="M93 71H127L122 66M127 71L122 76" stroke="#0d2445" strokeWidth="2" fill="none" />
       </svg>
-      <figcaption>For the team attacking to the right</figcaption>
+      <figcaption>
+        The arrow shows the direction of play. Each net sits behind the blue crease.
+      </figcaption>
     </figure>
   );
 }
-type Props = { path: string; go: (path: string) => void };
-export function Guide({ path, go }: Props) {
+// Keep routes, hockey terms, diagrams and release notes here. Core owns
+// grouping, search, topic and section links, focus and the responsive reader.
+const index: HelpTopic[] = topics.map(({ key, title, category, icon, summary, sections }) => {
+  const content: HelpTopic["sections"][number][] = sections.map(([name, body], i) => ({
+    id: name
+      .toLowerCase()
+      .replace(/[’']/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, ""),
+    title: name,
+    searchText: body,
+    content: (
+      <>
+        {key === "hockey-basics" && i === 0 && <Rink />}
+        <p>{body}</p>
+      </>
+    ),
+  }));
+  if (key === "whats-new") {
+    for (const { version, notes } of __ICE_RELEASES__) {
+      content.push({
+        id: "version-" + version.replaceAll(".", "-"),
+        title: "Version " + version,
+        searchText: notes.join(" "),
+        content: (
+          <ul>
+            {notes.map((note, i) => (
+              <li key={i}>{note}</li>
+            ))}
+          </ul>
+        ),
+      });
+    }
+  }
+  return {
+    id: key,
+    href: topicRoute(key),
+    title,
+    category,
+    icon: icon === "rink" ? <Goal size={26} /> : <Icon name={icon} size={26} />,
+    description: summary,
+    sections: content,
+  };
+});
+
+type Props = { path: string; go: (path: string) => void; onClose?: () => void };
+export function Guide({ path, go, onClose }: Props) {
   const [query, setQuery] = React.useState("");
-  const slug = path.split("/").filter(Boolean).at(-1);
-  const topic = topics.find((t) => t.key === slug);
-  const search = query.trim().toLowerCase();
-  const results = topics.filter((t) =>
-    [t.title, t.summary, ...t.sections.flat()].some((s) => s.toLowerCase().includes(search)),
-  );
-  const heading = topic?.title ?? "How to play";
+  const topic = topics.find((t) => t.key === path.split("/").filter(Boolean).at(-1));
+  const heading = topic?.title ?? "How to Play";
+  const support = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const old = document.title;
-    document.title = heading + " · BlipIt Hockey Dynasty";
+    if (!onClose) document.title = pageTitle(heading + " · " + dynasty.name);
+    const title = support.current?.querySelector("h1");
+    if (title) {
+      title.tabIndex = -1;
+      title.focus();
+    }
     return () => {
-      document.title = old;
+      if (!onClose) document.title = old;
     };
-  }, [heading]);
+  }, [heading, onClose]);
   const replay = () => {
     try {
       localStorage.removeItem("blipit-ice:studioIntroSeen");
@@ -567,86 +811,82 @@ export function Guide({ path, go }: Props) {
       go("/");
     }
   };
-  return (
-    <section className="guide stack">
-      <div className="row between">
-        <button className="subtle" onClick={() => (history.length > 1 ? history.back() : go("/"))}>
-          ← Back
-        </button>
-        {topic && <button onClick={() => go("/help")}>All topics</button>}
-      </div>
-      <h1>{heading}</h1>
-      {topic ? (
-        <article className="stack">
-          <p className="muted">{topic.summary}</p>
-          {topic.key === "hockey-basics" && <Rink />}
-          {topic.sections.map(([title, body]) => (
-            <section key={title}>
-              <h2>{title}</h2>
-              <p>{body}</p>
-            </section>
-          ))}
-          {topic.key === "whats-new" && <button onClick={replay}>Replay studio intro</button>}
-          {topic.key === "credits" && (
-            <div className="row">
-              <a href="/people/LICENSE-rocketbox.txt">Rocketbox license</a>
-              <a href="https://github.com/gumlark/blipit-legends">Blipit Legends</a>
-              <a href="https://github.com/gumlark/blipit-ice/blob/main/LICENSE">Game license</a>
-            </div>
-          )}
-          {topic.key === "contact" && (
-            <div className="row">
-              <a
-                href={`mailto:hello@gumlark.com?subject=${encodeURIComponent("BlipIt Hockey Dynasty")}&body=${encodeURIComponent("What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n")}`}
-              >
-                Email me · hello@gumlark.com
+  const directory = () => go("/help");
+  if (topic?.key === "contact" || topic?.key === "credits") {
+    return (
+      <div className="guide guide-support" ref={support}>
+        {topic.key === "contact" ? (
+          <>
+            <ContactPage onBack={directory} forms={forms} email={email} emailUrl={emailUrl} />
+            <section className="card stack">
+              {topic.sections.map(([title, body]) => (
+                <div key={title}>
+                  <h2>{title}</h2>
+                  <p>{body}</p>
+                </div>
+              ))}
+              <a href={repository} target="_blank" rel="noopener noreferrer">
+                Game repository
               </a>
-              <a href="https://github.com/gumlark/blipit-ice/issues/new">Open a GitHub issue</a>
-              <a href="https://github.com/gumlark/blipit-ice">Game repository</a>
-            </div>
-          )}
-          {topic.key === "rules" && (
-            <a href="https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf">
-              Rules reference · NHL 2025–26 rulebook (PDF)
-            </a>
-          )}
-          <div className="row">
-            {topic.route && (
-              <button className="primary" onClick={() => go(topic.route![1])}>
-                {topic.route[0]} <ArrowRight size={16} />
-              </button>
-            )}
-            <button onClick={() => go("/help")}>More topics</button>
-          </div>
-        </article>
-      ) : (
-        <>
-          <div className="guide-search">
-            <Search size={19} />
-            <input
-              type="search"
-              aria-label="Search help"
-              placeholder="Search the guide"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          {!results.length && (
-            <p role="status">No topics match that search. Try “goalie”, “offside” or “save”.</p>
-          )}
-          <div className="grid guide-directory">
-            {results.map((t) => (
-              <button className="card" key={t.key} onClick={() => go(topicRoute(t.key))}>
-                <span>
-                  <b>{t.title}</b>
-                  <span>{t.summary}</span>
-                </span>
-                <ChevronRight size={17} />
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </section>
+            </section>
+          </>
+        ) : (
+          <CreditsPage onBack={directory} credits={credits} copy={creditCopy} />
+        )}
+        <a
+          href="/help"
+          onClick={(e) => {
+            if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            directory();
+          }}
+        >
+          All topics
+        </a>
+      </div>
+    );
+  }
+  const action = topic?.route;
+  return (
+    <div className="guide">
+      <HelpReader
+        topics={index}
+        embedded={!!onClose}
+        homeHref="/help"
+        title={onClose ? "Hockey guide" : "How to Play"}
+        currentId={topic?.key ?? null}
+        query={query}
+        onQueryChange={setQuery}
+        onNavigate={(id) => go(id ? topicRoute(id) : "/help")}
+        onBack={onClose ?? (() => go("/"))}
+        backLabel={onClose ? "Back to game" : "Home"}
+      >
+        {!topic && !query.trim() && (
+          <BetaNote>Search for “beta” to learn what’s changing and how to send feedback.</BetaNote>
+        )}
+        {topic?.key === "rules" && (
+          <a
+            href="https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Rules reference · NHL 2025–26 rulebook (PDF)
+          </a>
+        )}
+        {topic?.key === "whats-new" && !onClose && (
+          <button onClick={replay}>Replay studio intro</button>
+        )}
+        {topic && onClose && (
+          <button type="button" onClick={onClose}>
+            Back to game
+          </button>
+        )}
+        {action && !onClose && (
+          <button className="primary" onClick={() => go(action[1])}>
+            {action[0]} <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        )}
+      </HelpReader>
+    </div>
   );
 }

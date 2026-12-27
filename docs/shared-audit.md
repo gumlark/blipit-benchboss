@@ -1,5 +1,13 @@
 # Shared platform audit
 
+## Core 0.5.0 follow-up
+
+The [updated consumer inventory](shared-interface.md) supersedes the original UI import counts below. The published components supply the game theme, navigation, career card, dialogs, controls and studio intro. The game imports TV behavior from the TV package. The former local idle and shortcut implementations have been removed.
+
+`fixtures/core-consumer.test.ts` enforces declared React, Three.js and `@gumlark/blipit-components` imports in the local workspace. It exercises a second host's nested routes and baseball rows. The [relay example](../fixtures/relay.tsx) continues to supply separate timing data. No hockey engine or club references are required by either consumer.
+
+## Original local workspace audit
+
 The reference is `gumlark/blipit-legends` at `1c3832f0ce59842c7b61b225787442f6e1cbc9e8`. This review compared local source and asset files, compiled the package and exercised it in a second consumer. No changes were made to Legends.
 
 ## Verification and consumers

@@ -9,6 +9,23 @@ import { it, expect } from "vitest";
 import { openStore, remember, decode } from "./store";
 import { makeLeague } from "@blipit/league";
 import { simulate, start, box } from "@blipit/engine";
+it("starts in 3D with captions and keeps explicit viewing preferences", () => {
+  let raw: string | null = null;
+  vi.stubGlobal("localStorage", {
+    getItem: () => raw,
+    setItem: (_: string, value: string) => {
+      raw = value;
+    },
+  });
+  expect(readPrefs()).toMatchObject({ view: "3D", captions: true });
+  raw = JSON.stringify({ speed: "Slow" });
+  expect(readPrefs()).toMatchObject({ speed: "Slow", view: "3D", captions: true });
+  for (const view of ["Classic", "3D", "Radio"] as const) {
+    expect(writePrefs({ ...defaults, view, captions: false })).toBe(true);
+    expect(readPrefs()).toMatchObject({ view, captions: false });
+  }
+});
+
 it.each(["Matinee", "Evening", "Night"] as const)(
   "retains %s arena lighting through reload",
   (lighting) => {
@@ -36,7 +53,7 @@ it.each(qualities)("persists the %s graphics tier without changing the view", (q
 });
 it("survives IndexedDB close and checks versions before reading data", async () => {
   const [a, b] = makeLeague("vault");
-  const game = start(a, b, "night", { periodSeconds: 30, otSeconds: 10 });
+  const game = start(a, b, "night", { id: "night", periodSeconds: 30, otSeconds: 10 });
   const db = await openStore("icevaulttest");
   await db.put("slot:night", { game, label: "night", time: 1, seasonId: "" });
   await db.db.close();
@@ -203,6 +220,7 @@ it("keeps valid records available and unreadable records untouched, including af
 
 const damaged: [string, (g: Game) => void][] = [
   ["future rules", (g) => Object.assign(g.rules, { version: 2 })],
+  ["unknown relief behavior", (g) => Object.assign(g.rules, { reliefTiebreak: "true" })],
   ["unknown phase", (g) => Object.assign(g, { phase: "office" })],
   [
     "invalid prompt",
@@ -378,7 +396,7 @@ it("preserves new appearance fields and resumes earlier checkpoints without chan
   p.helmet = "unsafe";
   expect(() => decode(row("teams", teams))).toThrow();
   delete p.helmet;
-  const g = start(teams[0], teams[1], "return");
+  const g = start(teams[0], teams[1], "return", { id: "demo" });
   for (let i = 0; i < 40; i++) step(g);
   g.version = 1;
   const loaded = (

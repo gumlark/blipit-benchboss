@@ -21,11 +21,12 @@ test(
     await network.send("Network.enable");
     await network.send("Network.setCacheDisabled", { cacheDisabled: true });
     await page.goto("/exhibition/new");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await expect(drop).toBeVisible();
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
-    if (await button("More sections").isVisible()) await enter("More sections");
+    if (await button("More pages and settings").isVisible()) await enter("More pages and settings");
     await enter("Settings");
     await download.press("Enter");
     const saved = page.getByText("Arena saved for offline play.", { exact: true });

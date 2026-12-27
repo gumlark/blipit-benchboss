@@ -1,3 +1,4 @@
+import { releasesIn } from "./scripts/release";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 import { VitePWA } from "vite-plugin-pwa";
@@ -8,10 +9,16 @@ import { arenaFiles } from "./src/arenaOffline";
 
 // Read final Rollup filenames, including their content hashes. Write this
 // build's list over the public development inventory in the output only.
+const releases = releasesIn(readFileSync("CHANGELOG.md", "utf8"));
 const arenaManifest: Plugin = {
   name: "ice-arena-files",
   apply: "build",
   generateBundle(_, bundle) {
+    this.emitFile({
+      type: "asset",
+      fileName: "release-notes.json",
+      source: JSON.stringify(releases),
+    });
     const chunks = Object.keys(bundle)
       .filter((path) => /^assets\/(arena|three)-.*\.js$/.test(path))
       .map((path) => "/" + path);
@@ -35,7 +42,7 @@ const audio = readdirSync("public/voices")
     return { path, bytes: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") };
   });
 export default defineConfig({
-  define: { __ICE_AUDIO__: JSON.stringify(audio) },
+  define: { __ICE_AUDIO__: JSON.stringify(audio), __ICE_RELEASES__: JSON.stringify(releases) },
   plugins: [
     react(),
     arenaManifest,
@@ -49,15 +56,17 @@ export default defineConfig({
         globPatterns: [
           "**/*.{js,css,html,svg,webmanifest,woff2,png,jpg,webp}",
           "big-chew.mp3",
+          "assets/homeScore-*.mp3",
           "arena-files.json",
         ],
-        globIgnores: ["people/**", "assets/arena-*", "assets/three-*"],
+        globIgnores: ["people/**", "assets/arena-*", "assets/three-*", "staging-sign-in.html"],
         maximumFileSizeToCacheInBytes: 6000000,
       },
     }),
   ],
   build: {
     rollupOptions: {
+      input: { index: "index.html", recover: "recover.html" },
       output: {
         onlyExplicitManualChunks: true,
         manualChunks(id) {

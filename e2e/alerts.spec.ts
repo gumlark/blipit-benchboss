@@ -26,8 +26,9 @@ async function launch(p: Page, enable = false) {
   await p.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
+  await hide(p, false);
   if (enable) {
-    const more = button(p, "More sections");
+    const more = button(p, "More pages and settings");
     if (await more.isVisible()) await more.click();
     await button(p, "Settings").click();
     await button(p, "Enable decision alerts").click();
@@ -35,9 +36,12 @@ async function launch(p: Page, enable = false) {
     await button(p, "Close").click();
   }
   await p.getByLabel("Game seed").fill("winter0");
-  await p.getByLabel("Manager Mode").selectOption("0");
+  await p.getByRole("radio", { name: /^Away \(/ }).check();
+  await p.getByRole("radio", { name: "Classic", exact: true }).check();
   await button(p, "Drop the puck").click();
   await expect(button(p, "Press high")).toBeVisible();
+  expect((await state(p)).sent).toHaveLength(0);
+  expect((await state(p)).local).toBe(0);
   await hide(p, true);
 }
 
@@ -91,17 +95,24 @@ test("@accessibility two hidden games can answer the same decision independently
   expect(await state(page)).toEqual({ grants: 0, local: 0, sent: [], retired: [] });
 
   await launch(page, true);
+  await expect.poll(async () => (await state(page)).sent.length).toBe(1);
+  const retired = (await state(page)).sent[0];
+  await hide(page, false);
+  await expect.poll(async () => (await state(page)).retired).toEqual([retired.tag]);
+  await expect(button(page, "Press high")).toBeVisible();
+  await hide(page, true);
+  await expect.poll(async () => (await state(page)).sent.length).toBe(2);
   const other = await context.newPage();
   await launch(other);
-  for (const p of [page, other])
-    await expect.poll(async () => (await state(p)).sent.length).toBe(1);
+  await expect.poll(async () => (await state(other)).sent.length).toBe(1);
   const first = await state(page),
     second = await state(other);
   expect(first.grants).toBe(1);
   expect(second.grants).toBe(0);
   expect(first.local + second.local).toBe(0);
-  const a = first.sent[0],
+  const a = first.sent[1],
     b = second.sent[0];
+  expect(a.tag).not.toBe(retired.tag);
   expect(a.data.owner).not.toBe(b.data.owner);
   expect(a.tag).not.toBe(b.tag);
   expect(a.body).toContain("Press high");
@@ -122,6 +133,8 @@ test("@accessibility two hidden games can answer the same decision independently
       },
       { notice, action },
     );
+  await reply(retired, "keep");
+  await expect(button(page, "Press high")).toBeVisible();
   await reply(a, "accept");
   await expect(button(page, "Press high")).toBeHidden();
   await reply(a, "keep");
@@ -132,7 +145,9 @@ test("@accessibility two hidden games can answer the same decision independently
     [page, a, "3"],
     [other, b, "2"],
   ] as const) {
-    await expect.poll(async () => (await state(p)).retired).toEqual([notice.tag]);
+    await expect
+      .poll(async () => (await state(p)).retired)
+      .toEqual(p === page ? [retired.tag, notice.tag] : [notice.tag]);
     await hide(p, false);
     await button(p, "STS bench").click();
     await expect(p.getByLabel("Forecheck")).toHaveValue(forecheck);

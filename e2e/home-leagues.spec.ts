@@ -4,11 +4,14 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const games = (page: Page) =>
   page.getByRole("region", { name: "Games in progress" }).getByRole("button");
 const shortcuts = (page: Page) =>
-  page.getByRole("region", { name: "Your leagues" }).getByRole("button");
+  page.getByRole("list", { name: "Your leagues" }).getByRole("button");
 
 async function home(page: Page) {
-  await page.getByRole("banner").getByRole("button", { name: "Home", exact: true }).click();
-  await expect(button(page, "New exhibition game")).toBeVisible();
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: "BlipIt Hockey Dynasty Home · Beta", exact: true })
+    .click();
+  await expect(button(page, "New Exhibition Game")).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
   ).toBeLessThanOrEqual(1);
@@ -16,7 +19,8 @@ async function home(page: Page) {
 
 async function createLeague(page: Page, name: string) {
   await button(page, "Next").click();
-  await page.getByLabel("Season seed").fill("home-" + name);
+  await page.getByText("Advanced options", { exact: true }).click();
+  await page.getByLabel("Master seed", { exact: true }).fill("home-" + name);
   await button(page, "Next").click();
   await page.getByLabel("League name").fill(name);
   await button(page, "Create League").click();
@@ -26,6 +30,7 @@ async function createLeague(page: Page, name: string) {
 
 async function pause(page: Page, label?: string) {
   await button(page, "Drop the puck").click();
+  await button(page, "Classic").click();
   await button(page, "Pause").click();
   await expect(button(page, "Resume")).toBeVisible();
   if (label) {
@@ -42,7 +47,7 @@ async function pause(page: Page, label?: string) {
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(button(page, "Start a league")).toBeVisible();
+  await expect(button(page, "Start a League")).toBeVisible();
 });
 
 test("one new league takes priority and remains reachable after an offline reload", async ({
@@ -51,17 +56,17 @@ test("one new league takes priority and remains reachable after an offline reloa
 }) => {
   await expect(shortcuts(page)).toHaveCount(0);
   await expect(games(page)).toHaveCount(0);
-  const start = button(page, "Start a league");
+  const start = button(page, "Start a League");
   await start.focus();
   await page.keyboard.press("Tab");
-  await expect(button(page, "New exhibition game")).toBeFocused();
+  await expect(button(page, "New Exhibition Game")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(start).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/leagues\/new$/);
   const url = await createLeague(page, "Frostline");
   await home(page);
-  const solo = button(page, "Continue Frostline");
+  const solo = page.getByRole("button", { name: /^Continue Frostline\b/ });
   await expect(start).toHaveCount(0);
   await expect(solo).toContainText("Day 1 of 14");
   await expect(shortcuts(page)).toHaveCount(0);
@@ -77,7 +82,7 @@ test("one new league takes priority and remains reachable after an offline reloa
     await expect(page).toHaveURL(url);
     await expect(button(page, "Watch").first()).toBeVisible();
     await home(page);
-    await button(page, "New exhibition game").click();
+    await button(page, "New Exhibition Game").click();
     await expect(page).toHaveURL(/\/exhibition\/new$/);
     await expect(button(page, "Drop the puck")).toBeVisible();
   } finally {
@@ -88,17 +93,17 @@ test("one new league takes priority and remains reachable after an offline reloa
 test("multiple leagues keep the full index and up to three individual shortcuts", async ({
   page,
 }) => {
-  await button(page, "Start a league").click();
+  await button(page, "Start a League").click();
   const leagues = new Map<string, string>();
   for (const name of ["Harbour", "Glacier", "Copper", "Hilltop"]) {
     if (leagues.size) {
-      await button(page, "Leagues").click();
+      await page.getByRole("banner").getByRole("link", { name: "Leagues" }).click();
       await button(page, "Start a new league").click();
     }
     leagues.set(name, await createLeague(page, name));
     await home(page);
     if (leagues.size > 1) {
-      await expect(button(page, "Your leagues (" + leagues.size + ")")).toBeVisible();
+      await expect(button(page, "Your Leagues (" + leagues.size + ")")).toBeVisible();
       await expect(shortcuts(page)).toHaveCount(Math.min(leagues.size, 3));
     }
   }
@@ -110,7 +115,7 @@ test("multiple leagues keep the full index and up to three individual shortcuts"
   await link.click();
   await expect(page).toHaveURL(leagues.get(chosen!)!);
   await home(page);
-  await button(page, "Your leagues (4)").click();
+  await button(page, "Your Leagues (4)").click();
   await expect(page).toHaveURL(/\/leagues$/);
   for (const league of leagues.keys())
     await expect(page.getByText(league, { exact: true })).toBeVisible();
@@ -121,11 +126,11 @@ test("two live leagues and the newest exhibition open their own saves and scores
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await button(page, "Start a league").click();
+  await button(page, "Start a League").click();
   const urls = new Map<string, string>();
   for (const name of ["Coastal", "Prairie"]) {
     if (urls.size) {
-      await button(page, "Leagues").click();
+      await page.getByRole("banner").getByRole("link", { name: "Leagues" }).click();
       await button(page, "Start a new league").click();
     }
     await createLeague(page, name);
@@ -134,7 +139,7 @@ test("two live leagues and the newest exhibition open their own saves and scores
   }
   await expect(shortcuts(page).first()).toContainText("Continue Prairie");
   for (const seed of ["first", "second"]) {
-    await button(page, "New exhibition game").click();
+    await button(page, "New Exhibition Game").click();
     await page.getByLabel("Game seed").fill(seed);
     urls.set("Exhibition", await pause(page, "Friendly " + seed));
   }
@@ -145,7 +150,7 @@ test("two live leagues and the newest exhibition open their own saves and scores
   for (const [league, url] of urls) {
     const game = games(page).filter({ hasText: league + " ·" });
     await expect(game).toHaveCount(1);
-    await expect(game).toContainText("Resume ·");
+    await expect(game).toHaveAccessibleName(/\bResume$/);
     const score = await game.locator("b").innerText();
     expect(score).toMatch(/\d+ – \d+/);
     await game.click();

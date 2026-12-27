@@ -295,7 +295,7 @@ Shots, scoring by the tested center, goalie reflexes, aggression-related hits, p
 
 ### Separation at the ends of live ticks
 
-I replayed pairs 1000–1039 in both venues with `packages/engine/src/play.ts` from `80b54f6`, then again with the new contact and pass logic. All other modules were the same for both passes. The control reproduced the earlier held-out goal and shot totals in all 80 games. This comparison uses a subset of the main sweep. It contributes no extra independent matches.
+I replayed pairs 1000–1039 in both venues with `packages/engine/src/play.ts` from `a34f559`, then again with the new contact and pass logic. All other modules were the same for both passes. The control reproduced the earlier held-out goal and shot totals in all 80 games. This comparison uses a subset of the main sweep. It contributes no extra independent matches.
 
 For each step that began and ended in live play, I recorded the minimum horizontal center distance among all active skaters, excluding goalies. I classified the tick by possession **before** the step. A distance below 1.6 feet is half the current 3.2-foot contact distance. The audit counts at most one such incident per tick, even in a cluster. It measures simulation centers every 0.2 seconds. It cannot detect contact between samples or certify mesh clearance.
 
@@ -365,7 +365,7 @@ The 5th–95th percentiles stayed at 2–11 goals, 50–77 shots and 5–17 pena
 
 With 60 matched worlds per comparison, a stronger shot added 1.62 shots for the tested center. Higher goalie reflexes added 0.127 to the save fraction. Aggression added 0.87 hits, creativity added 3.93 passes, and starting energy added 75.13 feet and 1.50 seconds on the puck early in the game. Switching from Protect to Attack added 466.68 pinching skater-seconds, 9.65 shots and 0.70 team goals. Each of these differences exceeded two paired standard errors. The tested center’s own goals and penalty minutes changed by less than that margin. The sign of the scoring effects was consistent with the last run, but which effect cleared the two-error threshold changed.
 
-After the sweep, a frame gained the newly assessed skater’s ID and the replay code gained an exported helper for the result tick. This changed the source fingerprint to `0040c64a`. Substituting the previous `base.ts`, `types.ts`, `breakaway.ts` and `index.ts` from `4dc0bf4` reproduced `06881dcd` exactly. Reviewing those diffs found no change to simulation decisions. Serializing the complete final game under each source version produced identical bytes for `winter0`, `critic4`, `rush-627`, `rush-2577` and `scope-26`.
+After the sweep, a frame gained the newly assessed skater’s ID and the replay code gained an exported helper for the result tick. This changed the source fingerprint to `0040c64a`. Substituting the previous `base.ts`, `types.ts`, `breakaway.ts` and `index.ts` from `d043d88` reproduced `06881dcd` exactly. Reviewing those diffs found no change to simulation decisions. Serializing the complete final game under each source version produced identical bytes for `winter0`, `critic4`, `rush-627`, `rush-2577` and `scope-26`.
 
 ### Reproduction of the spacing measurement
 
@@ -441,3 +441,61 @@ An independent listener caught opening commentary covering the draw, a shot with
 ## Limits
 
 These are measurements of the game. No external hockey tracking dataset was used for this audit. The speed and height distributions, deke success rate and reach limits are simulation measurements without independent calibration to professional event data. Puck and skater coordinates, logged decisions and event counts are observable proxies. An intent to defend the slot does not guarantee a prevented goal. Visual observations cover sampled sequences only. League fatigue over a season, human coaching and endless playoff overtime are outside the regular season sweep.
+
+## Independent release sample, December 26
+
+At 639eef5, run `node --import tsx scripts/realism.ts 1000 60 "" 45000` under Node 24.24.0. This omits the raw dump. The three workers reported source fingerprint 2083e941 and finished in 229.657 seconds. None of the simulation assertions failed. Pairs 45000–45999 switched venues for 2,000 regulation-format games. Matched seeds 145000–145059 contributed another 720 games. Both the seed range and fingerprint differ from the prior sample, so differences across the two sweeps cannot establish causality.
+
+| Per game                                 |    Mean | 5th–95th percentile |
+| ---------------------------------------- | ------: | ------------------: |
+| Goals in play, excluding shootout awards |   6.116 |                2–11 |
+| Shots on goal                            |  62.852 |               50–77 |
+| Attempts                                 | 113.765 |              97–130 |
+| Frozen pucks                             |  25.164 |               17–35 |
+| Hits                                     |  46.534 |               36–59 |
+| Penalty events                           |  10.437 |                5–17 |
+| Distinct fight sequences                 |   0.327 |                 0–1 |
+| Mean shift, seconds                      |  43.361 |         41.28–45.34 |
+| Longest shift, seconds                   | 121.819 |         100.4–154.0 |
+
+The 125,704 shots reconcile in two ways. Goalies made 113,472 saves and the teams scored 12,232 times. Goalies faced 125,225 shots and 479 shots scored into empty nets. The pooled save fraction was .9061. Home clubs won 1,017 times, 317 games reached overtime and 115 reached a shootout. Of 14,525,610 team observations, 173,981 (1.20%) had multiple skaters intent on pressure or retrieval. In 222,865 observations (1.53%), at least three were within eight feet of the puck. In 510,554 of 520,167 shorthanded observations (98.15%) at least two skaters intended to protect the slot. These measure assignments, not their success. The simulation still produces outliers, including an 18-goal game and a separate game with 89 shots.
+
+### Matched worlds
+
+Each contrast uses the same 60 starting worlds on both sides of the change. Values below are the paired difference and twice its paired standard error, rounded. These are exploratory simulation measurements.
+
+| Input change       | Outcome                         | Difference | Twice SE |
+| ------------------ | ------------------------------- | ---------: | -------: |
+| Center shot rating | Shots on goal                   |     +1.867 |    0.593 |
+| Center shot rating | Goals                           |     +0.417 |    0.239 |
+| Goalie reflexes    | Save fraction                   |    +0.1355 |   0.0301 |
+| Center aggression  | Hits                            |     +0.733 |    0.572 |
+| Center aggression  | Penalty minutes                 |     +0.067 |    0.554 |
+| Center creativity  | Passes                          |     +4.483 |    3.517 |
+| Fresh vs tired     | Early movement in feet          |    +94.481 |   26.694 |
+| Fresh vs tired     | Early time with puck in seconds |     +1.827 |    0.991 |
+| Attack vs Protect  | Pinching skater-seconds         |    +461.35 |   21.406 |
+| Attack vs Protect  | Team shots                      |     +5.617 |    2.292 |
+| Attack vs Protect  | Team goals                      |     −0.150 |    0.684 |
+
+Coaching changed how often skaters pinched and how often the club shot. The team scoring difference changed sign across the independent samples. Neither a scoring benefit from Attack nor a penalty-minute effect from aggression was established in this sample.
+
+### Final display coverage
+
+Running `node --import tsx scripts/camera-audit.ts SEED` with winter0, winter1, critic4, onair9 and broadcast-night produced 11,880,000 projections with zero out-of-frame puck samples and zero unexpected flashes. This checks mathematical framing. It cannot detect temporary occlusion from players, equipment, glass or the dasher in a low seat. [In-game review](arena-review.md) describes the independent motion checks.
+
+### What the extreme shift revealed
+
+The one-second monitor last sampled the longest shift at 253.4 seconds. A tick-by-tick check of clubs-45203 with the venues reversed measured 254.0 seconds. Oskar Rios skated 1,270 live ticks and did not accrue ice time on eight stopped ticks. He spent much of the sequence defending. A change started at tick 4946 and was called back at 4962 after a dump-in. He was still more than 25 feet from the gate. At the next whistle both legal penalty kills would have kept one overdue player. The coach kept Rios at 195.8 seconds instead of the player at 93.6 seconds. This extended the shift by 58.2 seconds.
+
+The new selection compares the number of overdue players first and then the sum of their time beyond 90 seconds. An exact tie retains the planned unit. Coaching constraints and the icing restriction remain in force. The same fixture now benches Rios at tick 5123. Older snapshots without the rule flag keep their original decision. The regression test in packages/engine/src/specialRelief.test.ts plays both branches.
+
+### Special teams accounting
+
+A separate check reconstructed active penalties on 756 goals in the first 120 games. All player credits matched. Across 240 games, 261 power-play and 110 short-handed goals earned player credit, while the single goal label counted only 257 and 104. The remaining four and six respectively were also empty-net goals. The audit now sums player credits. The score and player records needed no correction. In these games a higher proportion of the short-handed attempts came on the rush. A high short-handed scoring rate remains a calibration question.
+
+### Matched rerun after the relief change
+
+At d023423, the same 2,000 games and 720 interventions completed in 252.571 seconds under fingerprint d10faef6 with zero invariant failures. The largest one-second shift sample fell from 253.4 to 225.6 seconds, now in pair 45769, flip 1. There is no artificial hard cap. A legal opportunity to change can take time. The 95th percentile of the longest shift in a game stayed at 154 seconds. Mean shift length was 43.359 seconds.
+
+Scoring stayed at 6.116 per game. Shots averaged 62.8495, pooled save fraction was .90613, 317 games reached overtime and 115 reached shootouts. Correctly including simultaneous empty-net and special-team credit gave 1.1015 power-play and 0.450 short-handed goals per game. Since this changed the measurement, comparing these means to the old display-label counts would mix two effects. The paired creativity effect became +4.217 passes (twice SE 3.560). The other ten paired differences and their twice-SE values were unchanged to the displayed precision. The same nine effects exceeded the two-error margin.

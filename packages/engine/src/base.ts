@@ -77,6 +77,9 @@ export function start(
   options: {
     id?: string;
     periodSeconds?: number;
+    /** Passing a stored rules object also restores its original substitution policy. */
+    version?: 1;
+    reliefTiebreak?: boolean;
     otSeconds?: number;
     playoff?: boolean;
     managed?: number;
@@ -120,6 +123,9 @@ export function start(
       periodSeconds,
       otSeconds: options.otSeconds ?? 300,
       playoff: !!options.playoff,
+      ...(options.version === 1 && options.reliefTiebreak === undefined
+        ? {}
+        : { reliefTiebreak: options.reliefTiebreak ?? true }),
     },
     teams,
     score: [0, 0],

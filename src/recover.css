@@ -1,0 +1,54 @@
+.recovery {
+  --blipit-deep: var(--panel);
+  --blipit-accent: var(--accent);
+  --blipit-focus: var(--gold);
+  --blipit-cream: #f5faff;
+  --blipit-ink: #031825;
+  --blipit-backup-heading: var(--heading);
+  --blipit-backup-control: #10263f;
+  --blipit-backup-border: #2a4057;
+  --blipit-backup-control-border: #567b98;
+  --blipit-backup-text: #d9eaff;
+  width: min(92%, 39rem);
+  margin: 0 auto;
+  padding-block: 1rem 3rem;
+  overflow-wrap: anywhere;
+}
+.recovery header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.75rem;
+}
+.recovery a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+.recovery h1 {
+  font-size: clamp(2rem, 6vw, 3.25rem);
+}
+.recovery p:not(:empty) {
+  margin-block: 0.7rem;
+}
+.recovery [role="alert"] {
+  color: var(--gold);
+}
+.recovery .blipit-backup input[type="file"] {
+  padding: 0.25rem;
+}
+.recovery .blipit-backup input::file-selector-button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.recovery .blipit-backup .backup-primary:hover {
+  color: var(--blipit-ink);
+  background: var(--blipit-accent);
+}
+.recovery .blipit-backup {
+  padding: clamp(14px, 4vw, 28px);
+}

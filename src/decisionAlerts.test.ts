@@ -65,11 +65,17 @@ function setup() {
   const service = Object.assign(new EventTarget(), {
     getRegistration: vi.fn(async () => registration),
   });
+  const tab = Object.assign(new EventTarget(), { hidden: true });
+  const hide = (hidden: boolean) => {
+    tab.hidden = hidden;
+    tab.dispatchEvent(new Event("visibilitychange"));
+  };
   function deliver(data: unknown, source: object = worker) {
     const event = Object.assign(new Event("message"), { data, source });
     service.dispatchEvent(event);
   }
   vi.stubGlobal("navigator", { serviceWorker: service });
+  vi.stubGlobal("document", tab);
   vi.stubGlobal("window", { focus });
   vi.stubGlobal("Notification", Alert);
   vi.stubGlobal("clients", { get });
@@ -87,6 +93,8 @@ function setup() {
     get,
     page,
     service,
+    hide,
+    tab,
     Alert,
     local,
     answer,
@@ -95,6 +103,67 @@ function setup() {
     show,
   };
 }
+
+it("alerts only while hidden and rejects a retired ticket for the same prompt", async () => {
+  const { game, hide, service, show, close, answer, local } = setup();
+  hide(false);
+  const stop = requestDecisionAlert(game, "Penalty kill", answer);
+  hide(false);
+  expect(service.getRegistration).not.toHaveBeenCalled();
+  expect(local).toHaveLength(0);
+  hide(true);
+  hide(true);
+  await vi.waitFor(() => expect(show).toHaveBeenCalledOnce(), { interval: 5 });
+  const first = show.mock.calls[0][1];
+  hide(false);
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce(), { interval: 5 });
+  hide(true);
+  await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(2), { interval: 5 });
+  const second = show.mock.calls[1][1];
+  expect(first.tag).not.toBe(second.tag);
+  await click(first, "accept");
+  expect(answer).not.toHaveBeenCalled();
+  await click(second, "keep");
+  expect(answer).toHaveBeenCalledWith(false);
+  hide(false);
+  hide(true);
+  expect(service.getRegistration).toHaveBeenCalledTimes(2);
+  expect(close).toHaveBeenCalledTimes(2);
+  stop();
+});
+
+it("cancels registration, worker identification and desktop fallback on return", async () => {
+  const { game, hide, show, worker, local, answer, service } = setup();
+  const stop = requestDecisionAlert(game, "Late", answer);
+  hide(false);
+  await Promise.resolve();
+  const post = vi.spyOn(worker, "postMessage").mockImplementationOnce(() => {});
+  hide(true);
+  await vi.waitFor(() => expect(post).toHaveBeenCalledOnce(), { interval: 5 });
+  hide(false);
+  await Promise.resolve();
+  expect(show).not.toHaveBeenCalled();
+  expect(local).toHaveLength(0);
+  service.getRegistration.mockRejectedValueOnce(Error("Offline"));
+  hide(true);
+  await vi.waitFor(() => expect(local).toHaveLength(1), { interval: 5 });
+  hide(false);
+  expect(local[0].close).toHaveBeenCalledOnce();
+  game.tick++;
+  hide(true);
+  expect(service.getRegistration).toHaveBeenCalledTimes(3);
+  stop();
+});
+
+it("unregisters on unmount before a foreground decision is hidden", () => {
+  const { game, hide, tab, answer, service } = setup();
+  hide(false);
+  const remove = vi.spyOn(tab, "removeEventListener");
+  requestDecisionAlert(game, "Visible", answer)();
+  expect(remove).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+  hide(true);
+  expect(service.getRegistration).not.toHaveBeenCalled();
+});
 
 async function click(options: Notice, action: string) {
   let resolving: Promise<unknown> | undefined;

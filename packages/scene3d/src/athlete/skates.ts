@@ -1,6 +1,7 @@
 import { Color, Mesh, MeshPhongMaterial, Vector3, Matrix4, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { jointsOf, type BodyPose, type BoneName, type Vec3 } from "@blipit/sports-core/stage";
+import { butterflyPad } from "./goalie";
 import {
   black,
   white,
@@ -15,6 +16,40 @@ import {
   type Suit,
   type Ring,
 } from "./shape";
+
+// Longitudinal profile in metres. The two running edges reach 67 mm
+// below the sole under the ankle, then turn up towards the toe and heel.
+const rocker = [
+  [-0.105, 0.034, 0.038],
+  [-0.096, 0.035, 0.051],
+  [-0.078, 0.038, 0.061],
+  [-0.05, 0.038, 0.065],
+  [0, 0.038, 0.067],
+  [0.075, 0.038, 0.067],
+  [0.124, 0.038, 0.065],
+  [0.15, 0.038, 0.061],
+  [0.173, 0.038, 0.053],
+  [0.19, 0.033, 0.042],
+  [0.196, 0.031, 0.034],
+] as const;
+
+function runner() {
+  // A hollow grind leaves two parallel edges 3 mm apart. The darker
+  // steel below the white holder stays distinct against bright ice.
+  const rings: Ring[] = rocker.map(([along]) => [along, 0, 0]);
+  const blade = loft(rings, 7, 1, (v, row, angle) => {
+    const [, top, edge] = rocker[row];
+    const i = Math.round((angle * 7) / (2 * Math.PI));
+    v.x = i === 0 ? 0 : i <= 3 ? 0.0015 : -0.0015;
+    v.z = [edge - 0.00009, edge, edge - 0.002, top, top, edge - 0.002, edge][i];
+  });
+  const bevel = new Color("#90a2b0"),
+    side = new Color("#243544"),
+    socket = new Color("#101b27");
+  const colors = [bevel, bevel, side, socket, socket, side, bevel];
+  tint(blade, (i) => colors[i % colors.length]);
+  return blade.rotateX(Math.PI / 2);
+}
 
 export function legs(s: Suit) {
   for (const k of [-1, 1]) {
@@ -111,8 +146,8 @@ export function legs(s: Suit) {
       w.add(shape, calf, 0xffffff);
     }
     // A skate wraps the lower shin, with a rigid toe box and a high tendon guard.
-    const boot = (rings: Ring[], c: string, exp = 0.68) =>
-      w.add(loft(rings, near ? 16 : 10, exp).translate(x, 0, z), ankle, c);
+    const boot = (rings: Ring[], c: string, sides = near ? 16 : 10) =>
+      w.add(loft(rings, sides, 0.68).translate(x, 0, z), ankle, c);
     boot(
       [
         [-0.007, 0.06, 0.146, 0.047],
@@ -194,13 +229,28 @@ export function legs(s: Suit) {
     for (const fore of [-0.055, 0.119]) {
       boot(
         [
-          [-0.047, 0.013, 0.031, fore],
-          [-0.026, 0.024, 0.032, fore],
+          [-0.047, 0.013, 0.031, fore, 0, s.goalie ? 1 : 0.25],
+          [-0.026, 0.024, 0.032, fore, 0, s.goalie ? 1 : 0.8],
           [-0.004, 0.051, 0.049, fore],
           [0.007, 0.056, 0.051, fore],
         ],
         white,
+        s.goalie ? undefined : near ? 12 : 8,
       );
+    }
+    if (!s.goalie) {
+      boot(
+        [
+          [-0.047, 0.009, 0.133, 0.043, 0, 0.06],
+          [-0.043, 0.014, 0.14, 0.043, 0, 0.16],
+          [-0.04, 0.016, 0.141, 0.043, 0, 0.7],
+          [-0.032, 0.014, 0.136, 0.043],
+        ],
+        white,
+        8,
+      );
+      w.add(runner().translate(x, 0, z), ankle, 0xffffff);
+      continue;
     }
     boot(
       [
@@ -255,62 +305,158 @@ export function keeperPads(s: Pick<Suit, "p" | "team" | "trim" | "near">) {
       ],
       outer,
     );
-    // A dark rolled binding and embossed ridges trace the padded front.
+    // Rear landing block, knee cradle and calf wrap. The wider inner
+    // landing edge folds down to the ice as the leg rotates out.
     join(
       [
-        [0.067, 0.011, 0.018, 0.094, -0.114 * k],
-        [0.12, 0.011, 0.014, 0.065, -0.123 * k],
-        [0.41, 0.012, 0.014, 0.056, -0.125 * k],
-        [0.51, 0.012, 0.014, 0.074, -0.123 * k],
-        [0.639, 0.011, 0.015, 0.055, -0.12 * k],
+        [0.327, 0.05, 0.026, -0.071, -k * 0.074, 0.68],
+        [0.369, 0.064, 0.059, -0.096, -k * 0.071],
+        [0.485, 0.063, 0.066, -0.095, -k * 0.071],
+        [0.51, 0.049, 0.04, -0.074, -k * 0.071, 0.82],
       ],
-      navy,
-      0.66,
+      outer,
+      0.38,
     );
     join(
       [
-        [0.047, 0.022, 0.011, 0.124, k * 0.075],
-        [0.14, 0.028, 0.009, 0.079, k * 0.087],
-        [0.404, 0.023, 0.01, 0.074, k * 0.079],
-        [0.51, 0.021, 0.014, 0.087, k * 0.081],
-        [0.633, 0.026, 0.009, 0.065, k * 0.092],
+        [0.098, 0.041, 0.016, -0.034, k * 0.085, 0.64],
+        [0.132, 0.054, 0.053, -0.065, k * 0.076],
+        [0.318, 0.05, 0.065, -0.09, k * 0.081],
+        [0.368, 0.039, 0.038, -0.065, k * 0.084, 0.72],
+      ],
+      navy,
+      0.48,
+    );
+    for (const y of [0.165, 0.296, 0.444]) {
+      join(
+        [
+          [y, 0.123, 0.047, -0.101, 0, 0.61],
+          [y + 0.005, 0.126, 0.05, -0.101],
+          [y + 0.028, 0.122, 0.049, -0.099],
+          [y + 0.032, 0.117, 0.046, -0.098, 0, 0.7],
+        ],
+        navy,
+        0.44,
+      );
+    }
+    // Continuous outer roll. Its raised binding follows the kick at
+    // the toe and the bend above the knee.
+    join(
+      [
+        [0.016, 0.011, 0.011, 0.109, k * 0.096],
+        [0.049, 0.021, 0.022, 0.108, k * 0.105],
+        [0.139, 0.019, 0.024, 0.068, k * 0.114],
+        [0.294, 0.017, 0.022, 0.064, k * 0.116],
+        [0.395, 0.019, 0.022, 0.063, k * 0.116],
+        [0.514, 0.02, 0.023, 0.081, k * 0.115],
+        [0.618, 0.019, 0.022, 0.061, k * 0.111],
+        [0.65, 0.013, 0.013, 0.055, k * 0.105],
+      ],
+      outer,
+      0.52,
+    );
+    join(
+      [
+        [0.014, 0.009, 0.012, 0.124, k * 0.091],
+        [0.055, 0.012, 0.011, 0.12, k * 0.101],
+        [0.142, 0.013, 0.012, 0.081, k * 0.111],
+        [0.396, 0.011, 0.013, 0.076, k * 0.116],
+        [0.512, 0.013, 0.012, 0.092, k * 0.114],
+        [0.646, 0.011, 0.012, 0.061, k * 0.104],
+      ],
+      s.trim,
+      0.51,
+    );
+    // Swept team-colour leather inlays, tapered as the face folds over
+    // the boot. Leave a broad unbroken rebound surface on the shin.
+    join(
+      [
+        [0.018, 0.103, 0.006, 0.135, -0.004 * k, 0.65],
+        [0.04, 0.113, 0.009, 0.129, -0.003 * k],
+        [0.065, 0.067, 0.007, 0.115, k * 0.037],
+        [0.126, 0.018, 0.006, 0.081, k * 0.084],
+        [0.2, 0.006, 0.005, 0.07, k * 0.091],
       ],
       s.team.primary,
     );
-    for (const [y, forward] of [
-      [0.087, 0.098],
-      [0.156, 0.074],
-      [0.284, 0.068],
-      [0.409, 0.074],
-      [0.563, 0.08],
-      [0.634, 0.064],
+    join(
+      [
+        [0.058, 0.088, 0.005, 0.119, -k * 0.029],
+        [0.067, 0.077, 0.005, 0.116, -k * 0.039],
+        [0.105, 0.01, 0.004, 0.093, -k * 0.105],
+      ],
+      s.trim,
+    );
+    join(
+      [
+        [0.201, 0.006, 0.005, 0.07, k * 0.087],
+        [0.314, 0.023, 0.005, 0.069, k * 0.07],
+        [0.385, 0.078, 0.007, 0.07, k * 0.017],
+        [0.435, 0.103, 0.007, 0.078, -k * 0.008],
+        [0.466, 0.052, 0.006, 0.082, -k * 0.058],
+        [0.526, 0.006, 0.005, 0.085, -k * 0.105],
+      ],
+      s.team.primary,
+      0.3,
+    );
+    join(
+      [
+        [0.333, 0.004, 0.005, 0.069, k * 0.089],
+        [0.405, 0.037, 0.007, 0.072, k * 0.055],
+        [0.445, 0.074, 0.006, 0.08, k * 0.021],
+        [0.48, 0.029, 0.006, 0.085, -k * 0.036],
+        [0.502, 0.003, 0.005, 0.088, -k * 0.065],
+      ],
+      s.trim,
+    );
+    // Rounded knee rolls lie flush at their seams. No dark bars run
+    // across the shin. Binding turns over the thigh rise at the top.
+    for (const [y, depth] of [
+      [0.488, 0.086],
+      [0.539, 0.081],
+      [0.59, 0.073],
     ]) {
       join(
         [
-          [y - 0.01, 0.105, 0.006, forward],
-          [y, 0.112, 0.009, forward],
-          [y + 0.01, 0.107, 0.006, forward],
+          [y - 0.025, 0.098, 0.004, depth - 0.002, -k * 0.009, 0.84],
+          [y - 0.016, 0.103, 0.009, depth + 0.001, -k * 0.009],
+          [y + 0.013, 0.103, 0.009, depth - 0.002, -k * 0.009],
+          [y + 0.024, 0.098, 0.004, depth - 0.003, -k * 0.009, 0.89],
         ],
-        y > 0.6 ? s.trim : steel,
-        0.58,
+        outer,
+        0.44,
       );
     }
     join(
       [
-        [0.111, 0.019, 0.021, 0.068, k * 0.112],
-        [0.159, 0.017, 0.018, 0.06, k * 0.112],
-        [0.41, 0.016, 0.018, 0.06, k * 0.119],
-        [0.56, 0.016, 0.017, 0.063, k * 0.117],
-        [0.635, 0.02, 0.015, 0.05, k * 0.108],
+        [0.614, 0.104, 0.005, 0.071, -k * 0.011],
+        [0.63, 0.11, 0.007, 0.067, -k * 0.012],
+        [0.645, 0.105, 0.006, 0.06, -k * 0.01],
+      ],
+      s.team.primary,
+    );
+    join(
+      [
+        [0.65, 0.119, 0.05, 0.007, 0, 0.76],
+        [0.66, 0.12, 0.05, 0.005],
+        [0.665, 0.109, 0.04, 0.005],
       ],
       s.trim,
-      0.52,
     );
     const face = mergeGeometries(shapes);
     for (const g of shapes) g.dispose();
+    // Only the toe kick and the long binding can land first. Retain their
+    // local coordinates once so every pose uses the actual contact surface.
+    const edge: number[] = [];
+    const vertices = face.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const x = vertices.getX(i),
+        y = vertices.getY(i);
+      if (y < 0.18 || Math.abs(x) >= 0.135) edge.push(x, y, vertices.getZ(i));
+    }
     const mesh = new Mesh(face, material);
     mesh.name = k === 1 ? "Left goalie pad" : "Right goalie pad";
-    return { k, mesh };
+    return { k, mesh, edge };
   });
   const across = new Vector3(),
     length = new Vector3(),
@@ -319,28 +465,33 @@ export function keeperPads(s: Pick<Suit, "p" | "team" | "trim" | "near">) {
   function align(pose: BodyPose, d: number) {
     const j = jointsOf(pose),
       roll = smooth((d - 0.43) / 0.51);
-    for (const { k, mesh } of pieces) {
+    for (const { k, mesh, edge } of pieces) {
       const knee = k === 1 ? j.calf_l : j.calf_r,
         foot = k === 1 ? j.foot_l : j.foot_r;
       length.fromArray(knee).sub(front.fromArray(foot)).normalize();
       length.x += (-k - length.x) * roll;
       length.y = Math.max(0, length.y * (1 - roll));
-      length.z = Math.min(0.48, Math.max(-0.21, length.z)) * (1 - roll) + 0.061 * roll;
+      length.z = Math.min(0.48, Math.max(-0.21, length.z)) * (1 - roll) + butterflyPad.slope * roll;
       length.normalize();
       across.set(length.y, -length.x, 0).normalize();
       front.crossVectors(across, length);
       mesh.quaternion.setFromRotationMatrix(basis.makeBasis(across, length, front));
       const ankle = mesh.position;
-      ankle.set(
-        foot[0] + k * 0.02,
-        Math.max(0.081, foot[1] - 0.084, 0.137 * Math.abs(across.y) + 0.082 * Math.abs(front.y)),
-        foot[2] + 0.149,
-      );
-      ankle.x += (pose.pelvis[0] + k * 0.66 - ankle.x) * roll;
+      let lowest = 0;
+      for (let i = 0; i < edge.length; i += 3)
+        lowest = Math.min(
+          lowest,
+          edge[i] * across.y + edge[i + 1] * length.y + edge[i + 2] * front.y,
+        );
+      ankle.set(foot[0] + k * 0.02, -lowest, foot[2] + 0.149);
+      ankle.x += (pose.pelvis[0] + k * butterflyPad.toe - ankle.x) * roll;
       const gap = k * (ankle.x + length.x * 0.664 - pose.pelvis[0]);
-      ankle.x += k * Math.max(0, 0.002 - gap);
-      ankle.y += (0.141 - ankle.y) * roll;
-      ankle.z += (0.171 - ankle.z) * roll;
+      // The inside corner of the thigh rise sweeps through the centre
+      // before the pad is flat. Separate the two faces throughout that
+      // arc, allowing just the small seam once the inner edges land.
+      const inside = 0.14 * Math.abs(across.x) + (0.08 - 0.017 * roll) * Math.abs(front.x);
+      ankle.x += k * Math.max(0, 0.002 + inside - gap);
+      ankle.z += (butterflyPad.depth - ankle.z) * roll;
     }
   }
   return { align, meshes: pieces.map((v) => v.mesh) };

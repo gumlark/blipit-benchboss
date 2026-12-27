@@ -7,8 +7,8 @@ const button = (page: Page, name: string) =>
 async function open(page: Page, view: "Radio" | "3D", manageAway = false) {
   await page.goto("/exhibition/new");
   await page.getByLabel("Game seed").fill("winter0");
-  if (manageAway) await page.getByLabel("Manager Mode").selectOption("0");
-  await page.getByLabel("How do you want to watch?").selectOption(view);
+  if (manageAway) await page.getByRole("radio", { name: /^Away \(/ }).check();
+  await page.getByRole("radio", { name: view, exact: true }).check();
   await button(page, "Drop the puck").press("Enter");
   const card = page.locator(".pregame-card");
   await expect(card).toHaveAttribute("data-chapter", "welcome");

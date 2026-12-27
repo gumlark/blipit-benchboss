@@ -67,6 +67,7 @@ export class Venue {
   private readonly limit: BufferLimit;
   private observer: ResizeObserver;
   private request = 0;
+  private backgroundFrame?: () => void;
   private last = 0;
   private failed = false;
   private stale = true;
@@ -132,6 +133,8 @@ export class Venue {
         const fresh = draw(now, Math.min(0.1, delta), this.stale);
         if (fresh || this.stale) {
           this.renderer.render(this.scene, this.camera);
+          if (this.canvas.hasAttribute("data-floating"))
+            this.canvas.dispatchEvent(new Event("floating-frame"));
           this.stale = false;
           this.governor?.sample(delta);
         }
@@ -141,9 +144,19 @@ export class Venue {
       }
       this.request = requestAnimationFrame(step);
     };
+    // A hidden tab can suspend RAF while the floating video is still visible.
+    // Reuse the match's capture requests instead of starting a background timer.
+    this.backgroundFrame = () => {
+      if (!document.hidden || !this.canvas.hasAttribute("data-floating")) return;
+      cancelAnimationFrame(this.request);
+      step(performance.now());
+    };
+    this.canvas.addEventListener("capture-frame", this.backgroundFrame);
     this.request = requestAnimationFrame(step);
   }
   dispose() {
+    if (this.backgroundFrame)
+      this.canvas.removeEventListener("capture-frame", this.backgroundFrame);
     cancelAnimationFrame(this.request);
     this.canvas.removeEventListener("webglcontextlost", this.lost);
     this.observer.disconnect();

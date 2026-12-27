@@ -1,0 +1,167 @@
+.exhibition-setup {
+  container: exhibition / inline-size;
+  overflow-wrap: anywhere;
+}
+.exhibition-setup :is(h1, .exhibition-header) {
+  margin: 0;
+}
+.exhibition-header {
+  flex-wrap: wrap;
+}
+.exhibition-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  gap: 8px;
+}
+.exhibition-swap {
+  align-self: center;
+  padding: 0;
+  height: 44px;
+  border-radius: 50%;
+}
+.card.exhibition-club {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 0.75rem;
+}
+.exhibition-side {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.exhibition-club .team-badge {
+  justify-content: center;
+}
+.exhibition-club label:not(.exhibition-side) {
+  width: 100%;
+  text-align: left;
+}
+.exhibition-club select {
+  text-overflow: ellipsis;
+}
+.exhibition-club .customize-club {
+  padding: 0.3rem 0.5rem;
+  min-height: 44px;
+}
+.exhibition-setup .exhibition-options {
+  gap: 0.8rem 1.25rem;
+  padding: 1rem;
+}
+.exhibition-options > div {
+  gap: 0.25rem;
+}
+.exhibition-options [role="radiogroup"] > span {
+  margin-bottom: 0;
+}
+.exhibition-options .exhibition-seed > label {
+  margin-bottom: 0.25rem;
+}
+.exhibition-options > .row {
+  align-self: end;
+}
+.exhibition-options .exhibition-call > label {
+  gap: 0.25rem;
+}
+.exhibition-setup .exhibition-actions button {
+  min-height: 44px;
+}
+.exhibition-identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: center;
+}
+.exhibition-setup h1 {
+  font-size: clamp(1.6rem, 2.7vw, 2.4rem);
+}
+@container exhibition (width < 36rem) {
+  .exhibition-club .customize-club {
+    font-size: 0.9rem;
+    color: var(--accent);
+    padding-inline: 0;
+  }
+  .customize-club svg {
+    display: none;
+  }
+  .exhibition-setup .exhibition-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+  }
+  .exhibition-pair {
+    gap: 4px;
+  }
+  .card.exhibition-club {
+    padding: 0.45rem 0.35rem;
+    gap: 0.3rem;
+  }
+  .exhibition-club select {
+    padding-inline: 0.3rem;
+  }
+  .exhibition-setup .exhibition-options {
+    padding: 0.55rem;
+    gap: 0.4rem;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  }
+  .exhibition-options > :is([role="radiogroup"], .row) {
+    grid-column: 1/-1;
+  }
+  .exhibition-setup .exhibition-actions button[type] {
+    width: 100%;
+    padding: 0.4rem;
+    font-size: 0.88rem;
+    min-width: 0;
+    gap: 0.35rem;
+  }
+}
+
+/* Keep the selected club name next to the crest when the native selector
+   only has room for the city. At larger text sizes use the full card. */
+@container exhibition (22rem <= width < 36rem) {
+  .exhibition-identity {
+    display: grid;
+    width: 100%;
+    grid-template-columns: clamp(36px, 13cqi, 52px) minmax(0, 1fr);
+    gap: 0 0.3rem;
+  }
+  .exhibition-club .team-badge {
+    display: contents;
+  }
+  .exhibition-club .team-badge > svg {
+    width: 100%;
+    grid-row: span 2;
+  }
+  .exhibition-club .team-badge small {
+    display: none;
+  }
+  .exhibition-club .team-badge strong {
+    font-size: 1.3rem;
+  }
+  .exhibition-club select {
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+  }
+}
+@container exhibition (width < 22rem) {
+  .exhibition-pair,
+  .exhibition-setup .exhibition-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .exhibition-swap {
+    width: 44px;
+    justify-self: center;
+  }
+  .exhibition-setup .exhibition-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

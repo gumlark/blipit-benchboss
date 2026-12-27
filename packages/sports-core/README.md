@@ -1,6 +1,6 @@
 # @blipit/sports-core
 
-Reusable presentation, playback, animation and audio for BlipIt games. This is a private, GPL-3.0-only Yarn workspace. Its public entry points resolve to TypeScript and CSS source. A consumer needs a TypeScript-aware bundler and compatible React 19 and Three.js dependencies. The build emits JavaScript and declarations for verification. A standalone copy of `dist/` lacks the source entry points.
+Reusable presentation, playback, animation and audio for BlipIt games. This is a private, GPL-3.0-only Yarn workspace. Its public entry points resolve to TypeScript and CSS source. A consumer needs a TypeScript-aware bundler and React 19, styled-components 6 and Three.js. The workspace pins the shared BlipIt Components release. Wrap interface controls in `GameThemeProvider` and load `@gumlark/blipit-components/theme.css` when using the shared theme. The build emits JavaScript and declarations for verification. A standalone copy of `dist/` lacks the source entry points.
 
 ## Start a consumer
 
@@ -12,7 +12,7 @@ Use [the relay meet](../../fixtures/relay.tsx) for a complete example with indep
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `/ui`       | `AppHeader`, `SaveName`, `VolumeRow`, `Dialog`, `Steps`, `Order`, `TeamBadge`, `Crest`, `Pick`, `Segments`, `Toggle`, `Table`, `inkOn`, `useMediaQuery` | Routes, data, actions, icons and branding                           |
 | `/style`    | Theme, responsive navigation, forms and layout classes                                                                                                  | Fonts, theme overrides and game-specific layout                     |
-| `/playback` | `Tape`, `clock`, `keyAction`, `useIdleControls`, `useOutOfSight`                                                                                        | Immutable frames, highlight policy, canvas and controls             |
+| `/playback` | `Tape`, `clock`, `useOutOfSight`                                                                                                                        | Immutable frames, highlight policy, canvas and controls             |
 | `/stage`    | Venue, rigs, wardrobe, crowd, lighting, director and camera inputs                                                                                      | WebGL 2 canvas, scene, assets, poses, subjects and shot definitions |
 | `/sound`    | Mixer, crowd bed, noise and effects, clip lookup, narration and captions                                                                                | User-activated audio, levels, voice catalog, event writer and cues  |
 | `/studio`   | Default `StudioIntro` React component                                                                                                                   | Home path, storage key, sound URL, volume and motion preference     |
@@ -22,7 +22,7 @@ Use [the relay meet](../../fixtures/relay.tsx) for a complete example with indep
 
 ```tsx
 import * as React from "react";
-import { AppHeader, SaveName, VolumeRow } from "@blipit/sports-core/ui";
+import { AppHeader, SaveName, VolumeRow, GameThemeProvider } from "@blipit/sports-core/ui";
 import "@blipit/sports-core/style";
 
 function Flag({ size }: { size: number }) {
@@ -47,25 +47,31 @@ export function MeetControls({
   const [name, rename] = React.useState("");
   const [volume, setVolume] = React.useState(0.5);
   return (
-    <>
+    <GameThemeProvider>
       <AppHeader brand={<img src="/relay.svg" alt="" />} items={routes} path={path} go={go} />
-      <VolumeRow label="Announcer" value={volume} change={setVolume} />
+      <VolumeRow
+        sliderLabel="Announcer volume"
+        muteLabel="Announcer"
+        volume={volume}
+        onChange={(e) => setVolume(+e.target.value)}
+        onToggle={() => setVolume(volume ? 0 : 0.5)}
+      />
       <SaveName value={name} change={rename} save={save} load={() => go("/saves")} />
-    </>
+    </GameThemeProvider>
   );
 }
 ```
 
-- The brand button navigates to `/`. Pass a pathname and unique `[route, label, Icon]` tuples. The longest matching route at a path boundary gets `aria-current="page"`. Optional `settings={{ icon, open }}` supplies a separate action. As space shrinks, labels collapse, then actions move into **More sections** to retain 40px controls. Escape closes the disclosure and restores focus.
+- The brand button navigates to `/`. Pass a pathname and unique `[route, label, Icon]` tuples. The longest matching route at a path boundary gets `aria-current="page"`. Pass the settings content as a React node. The compact header keeps the first two items and moves the others into More. Escape closes the disclosure and restores focus.
 - `SaveName` owns a form. Place it outside other forms. It trims the submitted name, rejects empty input and defaults to `maxLength={60}`. Omitting `load` hides the load action. The host handles storage, collisions, capacity and error reporting.
-- `VolumeRow` emits levels from 0 to 1 in 0.01 steps. Its optional `sliderLabel` names the range control. Mute remembers the most recent positive level for the life of the component, falling back to 0.75. Persist preferences and forward changes to the mixer in the host.
+- `VolumeRow` exposes a range from 0 to 1 in 0.05 steps. Supply the slider and mute labels and both event handlers. Keep mute and restore levels in the host.
 - Mount `Dialog` conditionally and unmount it on `onClose`. `Order` emits source and destination indices from drag, two clicks or arrow keys. Check eligibility and update the collection in the caller.
 
 ## Playback and pictures
 
 `new Tape<Frame>(45)` retains 45 frames. `capture(frame, true)` adds a highlight containing a shallow copy of the rolling array. At most 18 highlights are kept. Pass fresh immutable frames. Mutating a captured object changes all highlights that reference it. Keep live state and replay position separate.
 
-Pass the overlay ref to `useIdleControls(ref, { held, locked, tapEndsReplay })`. Its parent is the stage and canvas taps control visibility. `held` disables the timeout, `locked` keeps controls visible and `tapEndsReplay` prevents a return-to-live gesture from also hiding controls. The hook returns `idle` and `dismissed`. `useOutOfSight(ref, active)` samples the element's center every 250ms while active. The host decides when to pause a decision or notify the user.
+Import `useIdleControls` and `useShortcuts` directly from `@gumlark/blipit-tv`. Pass the overlay ref to `useIdleControls(ref, { held, locked, tapEndsReplay })`. Its parent is the stage and canvas taps control visibility. `held` disables the timeout, `locked` keeps controls visible and `tapEndsReplay` prevents a return-to-live gesture from also hiding controls. The hook returns `idle` and `dismissed`. `useOutOfSight(ref, active)` samples the element's center every 250ms while active. The host decides when to pause a decision or notify the user.
 
 For a live scene, dynamically import `/stage` and create a `Venue(canvas, onError)`. Supply a `DirectorAdapter<Frame, ID, Subject>` with an automatic station, a 0–1 emphasis function and a shot function returning world-space eye, target and field of view in degrees. Optional stations support free flight, fixed shots, seats and subject tracking. `selectCamera` chooses among them before considering an insert and finally the automatic view.
 
@@ -75,7 +81,7 @@ Create one `CameraDirector(camera, canvas, adapter, invalidate)` per canvas. Cal
 
 Use `createMixer(context, hallSeconds)` after an audio gesture. It exposes booth, crowd, effects, music and PA inputs. Connect `createNarrator(voiceURL, onCaption)` with `narrator.connect(mixer.inputs)`. Configure voice and PA levels and whether the recorded pack is enabled. The game supplies prioritized cues to `say`. Pause with the presentation and dispose both resources on teardown. [Relay's commentator](../../fixtures/relay.tsx) demonstrates caption-only delivery.
 
-`StudioIntro` takes `storageKey`, `soundUrl` and `volume`. Optional `home` defaults to `/` and `reduced` defaults to false. The built-in Gumlark animation skips deep links, reduced motion, prior visits and unavailable local storage. Give each game its own storage key and serve its sound asset at the supplied URL.
+`StudioIntro` takes `storageKey`, `soundUrl` and `volume`. Optional `home` defaults to `/` and `reduced` defaults to false. The shared hockey variant of the gumlark intro skips deep links, reduced motion, prior visits and unavailable local storage. Give each game its own storage key and serve its sound asset at the supplied URL.
 
 ## Verify
 

@@ -5,10 +5,61 @@ const heading = (page: Page, name: string) => page.getByRole("heading", { name, 
 const fixture = (page: Page, i: number) => page.locator(".season-fixture").nth(i);
 const initial = "December Cup";
 
+test("two new leagues cannot enroll the same active clubs from stale setup screens @accessibility", async ({
+  page,
+}) => {
+  // Generate a full field through setup. Abandoning releases its clubs but
+  // keeps them in the library so both forms can hand-pick the same rosters.
+  await page.goto("/leagues/new");
+  await button(page, "Next").click();
+  await page.getByText("Advanced options", { exact: true }).click();
+  await page.getByLabel("Master seed", { exact: true }).fill("eligible");
+  await button(page, "Next").click();
+  await page.getByLabel("League name").fill("Practice Cup");
+  await button(page, "Create League").click();
+  await expect(heading(page, "Practice Cup")).toBeVisible();
+  await page.goto("/leagues");
+  await button(page, "Abandon season").click();
+  await button(page, "Abandon permanently").press("Enter");
+  await expect(heading(page, "Who takes the Cup?")).toBeVisible();
+
+  const tabs = [page, await page.context().newPage()];
+  const names = ["Northern Cup", "Southern Cup"];
+  await Promise.all(
+    tabs.map(async (tab, i) => {
+      await tab.goto("/leagues/new");
+      await button(tab, "Next").click();
+      await button(tab, "Hand-pick").click();
+      const choices = tab.locator(".season-club");
+      for (let j = 0; j < 8; j++) await choices.nth(j).click();
+      await button(tab, "Next").click();
+      await tab.getByLabel("League name").fill(names[i]);
+    }),
+  );
+  await Promise.all(tabs.map((tab) => button(tab, "Create League").press("Enter")));
+  await Promise.all(
+    tabs.map((tab, i) => expect(heading(tab, names[i]).or(tab.getByRole("alert"))).toBeVisible()),
+  );
+  const win = (await heading(page, names[0]).isVisible()) ? 0 : 1;
+  const blocked = tabs[1 - win];
+  await expect(blocked.getByRole("alert")).toContainText(
+    "already plays in " + names[win] + ". Reload to see the saved season.",
+  );
+  await expect(blocked.getByLabel("League name")).toHaveValue(names[1 - win]);
+  await expect(button(blocked, "Create League")).toBeEnabled();
+  for (const tab of tabs) {
+    await tab.goto("/leagues");
+    await expect(heading(tab, names[win])).toBeVisible();
+    await expect(heading(tab, names[1 - win])).toHaveCount(0);
+    await expect(button(tab, "Abandon season")).toHaveCount(1);
+  }
+});
+
 async function openInTwoTabs(page: Page) {
   await page.goto("/leagues/new");
   await button(page, "Next").click();
-  await page.getByLabel("Season seed").fill("multi-tab");
+  await page.getByText("Advanced options", { exact: true }).click();
+  await page.getByLabel("Master seed", { exact: true }).fill("multi-tab");
   await button(page, "Next").click();
   await page.getByLabel("League name").fill(initial);
   await button(page, "Create League").click();
@@ -71,7 +122,7 @@ test("a stale rename cannot restore a season abandoned in another tab @accessibi
   await rename(peer, "Late change");
   await page.goto("/leagues");
   await button(page, "Abandon season").click();
-  await button(page, "Abandon permanently").click();
+  await button(page, "Abandon permanently").press("Enter");
   await expect(heading(page, "Who takes the Cup?")).toBeVisible();
   // Confirm the deletion reached storage before submitting the old form.
   await page.reload();
@@ -104,7 +155,7 @@ test("a whole day of queued results cannot undo a rename saved in another tab", 
     await expect(heading(tab, "Pacific Cup")).toBeVisible({ timeout: 5000 });
     await expect(heading(tab, "Today · Day 2")).toBeVisible();
     await button(tab, "Schedule").click();
-    await button(tab, "Previous day").click();
+    await button(tab, "Yesterday").click();
     await expect(tab.getByRole("button", { name: /Box score/ })).toHaveCount(4);
   }
 });
@@ -126,6 +177,7 @@ test("a late watched final with a different goalie cannot replace a completed fi
   await expect(page.locator("table")).toHaveCount(3);
   const original = await page.locator("table").allTextContents();
   await button(peer, "Drop the puck").click();
+  await button(peer, "Classic").click();
   await peer.getByLabel("Game speed").selectOption("Instant");
   await expect(heading(peer, "Final recap")).toBeVisible({ timeout: 30000 });
   await expect(peer.getByRole("alert")).toContainText(/reload|different result/i);

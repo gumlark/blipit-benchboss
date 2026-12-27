@@ -1,3 +1,4 @@
+import { openFloating } from "./floating";
 import type { Panel } from "./TvMenu";
 import * as React from "react";
 import { matchUniforms } from "@blipit/league";
@@ -42,7 +43,11 @@ import {
 import { createBooth } from "@blipit/broadcast";
 import { restoreCamera, switchCamera, switchView, replayView } from "./viewing";
 import { cameraChoices, replayAngle } from "@blipit/scene3d/cameras";
-import { clock, keyAction, useOutOfSight } from "@blipit/sports-core/playback";
+import { toggleVoice } from "./channelLevels";
+import { useUpdateMoment } from "./Updates";
+import { ReplayBar, useFullscreen, useShortcuts } from "@gumlark/blipit-tv";
+import { SeatBinoculars } from "./SeatPicker";
+import { clock, useOutOfSight } from "@blipit/sports-core/playback";
 import { Crest, SaveName, Dialog, Segments, useMediaQuery } from "@blipit/sports-core/ui";
 import { Rink } from "./Board";
 import { period, Scoring, Score } from "./Records";
@@ -111,7 +116,7 @@ type Props = {
   prefs: Prefs;
   update: (p: Partial<Prefs>) => void;
   go: (path: string) => void;
-  save: (slot: Slot, explicit?: boolean) => Promise<boolean>;
+  save: (slot: Slot, explicit?: boolean, conflict?: (message: string) => void) => Promise<boolean>;
   done: (b: Box) => void;
   rematch: () => void;
   records: RecordGame[];
@@ -140,6 +145,9 @@ function trigger(g: Game, p: Prefs) {
   return true;
 }
 const where = (slot: Slot) => (slot.seasonId ? "/leagues/" + slot.seasonId : "/");
+const canAdvance = (g: Game) => g.phase !== "final" && !g.prompt;
+const rates = [2, 1, 0.5, 0.25].map((value) => ({ value, label: value + "x" }));
+
 export function Match({
   slot,
   prefs: p,
@@ -208,16 +216,32 @@ export function Match({
   const unseen = useOutOfSight(decision, !!g.prompt && !replay);
   const automatic = React.useRef(false);
   const pendingGoal = React.useRef<number | null>(null);
+  const gamePage = React.useRef<HTMLDivElement>(null);
+  const { active: expanded, fillsViewport, toggle: full } = useFullscreen(tv ? screen : gamePage);
+  const updating = useUpdateMoment(
+    settings || popup || panel || expanded || replay
+      ? "hidden"
+      : g.prompt
+        ? "decision"
+        : over
+          ? "over"
+          : !g.tick && !paused
+            ? "opening"
+            : paused || g.phase !== "play"
+              ? "break"
+              : "play",
+  );
   const blocked =
+    updating ||
     paused ||
     (tv && !!panel && (!!g.prompt || panel === "manager")) ||
     !!popup ||
     settings ||
     (hidden && !radio && !pip);
-  const change = () => {
+  const change = React.useCallback(() => {
     setFrame(frame(g));
-    save(slot);
-  };
+    last.current.save(slot);
+  }, [g, slot]);
   const pausedBeforeReplay = React.useRef(false);
   const highlightsButton = React.useRef<HTMLButtonElement>(null);
   const selectChapter = (i: number) => {
@@ -269,72 +293,54 @@ export function Match({
     },
     [update],
   );
-  const full = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else
-      (tv ? screen.current : document.documentElement)
-        ?.requestFullscreen?.()
-        .catch(() => warn("Fullscreen is unavailable on this device."));
-  };
-  const floatingVideo = React.useRef<HTMLVideoElement | null>(null);
-  const releaseVideo = React.useCallback(() => {
-    const video = floatingVideo.current;
-    if (!video) return;
-    floatingVideo.current = null;
-    video.onleavepictureinpicture = null;
-    if (document.pictureInPictureElement === video)
-      void document.exitPictureInPicture().catch(() => {});
-    const stream = video.srcObject as MediaStream | null;
-    stream?.getTracks().forEach((t) => t.stop());
-    video.srcObject = null;
-  }, []);
+  const previousView = React.useRef(tv);
   React.useEffect(() => {
-    if (!tv) {
-      releaseVideo();
-      pop(false);
+    if (previousView.current !== tv) {
+      const leaving = previousView.current ? screen.current : gamePage.current;
+      if (fillsViewport) full();
+      else if (leaving && document.fullscreenElement === leaving)
+        void document.exitFullscreen().catch(() => warn("Exit full screen to see the new view."));
     }
-    return releaseVideo;
-  }, [tv, releaseVideo]);
-  const float = async () => {
-    let timeout: number | undefined;
-    let opening: HTMLVideoElement | undefined;
+    previousView.current = tv;
+  }, [tv, fillsViewport, full]);
+  const floatingVideo = React.useRef<ReturnType<typeof openFloating> | null>(null);
+  const floatingInfo = {
+    teams: g.teams,
+    frame: graphic,
+    period: period(graphic.period),
+    over: over && graphic === f,
+    paused: blocked,
+    replay,
+    prompt: g.prompt,
+  };
+  React.useLayoutEffect(() => {
+    if (tv) floatingVideo.current?.update(floatingInfo);
+  });
+  React.useEffect(() => {
+    if (!tv) pop(false);
+    return () => {
+      floatingVideo.current?.dispose();
+      floatingVideo.current = null;
+    };
+  }, [tv]);
+  const float = () => {
+    if (floatingVideo.current) {
+      floatingVideo.current.dispose();
+      floatingVideo.current = null;
+      pop(false);
+      return;
+    }
+    const ended = (failed: boolean) => {
+      floatingVideo.current = null;
+      pop(false);
+      if (failed) warn("Picture-in-Picture needs a supported browser and an active 3D picture.");
+    };
+    const source = screen.current?.querySelector("canvas");
+    if (!source) return ended(true);
     try {
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture();
-        return;
-      }
-      const canvas = screen.current?.querySelector("canvas");
-      if (!canvas || !document.pictureInPictureEnabled) throw Error();
-      if (floatingVideo.current) return;
-      const video = document.createElement("video"),
-        stream = canvas.captureStream(30);
-      opening = video;
-      floatingVideo.current = video;
-      video.srcObject = stream;
-      video.muted = true;
-      video.playsInline = true;
-      video.onleavepictureinpicture = () => {
-        pop(false);
-        releaseVideo();
-      };
-      // An idle WebGL canvas has no new frame to deliver until invalidated.
-      video.playsInline = true;
-      const ready = video.play();
-      (stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined)?.requestFrame?.();
-      canvas.dispatchEvent(new Event("capture-frame"));
-      const deadline = new Promise<never>((_, reject) => {
-        timeout = window.setTimeout(() => reject(new Error("No video frame")), 4200);
-      });
-      await Promise.race([ready, deadline]);
-      if (video !== floatingVideo.current) return;
-      await Promise.race([video.requestPictureInPicture(), deadline]);
-      if (floatingVideo.current === video) pop(true);
+      floatingVideo.current = openFloating(source, floatingInfo, () => pop(true), ended);
     } catch {
-      if (opening && floatingVideo.current !== opening) return;
-      releaseVideo();
-      warn("Picture-in-Picture needs a supported browser and an active 3D picture.");
-    } finally {
-      window.clearTimeout(timeout);
+      ended(true);
     }
   };
   const savedAt = React.useRef(g.tick);
@@ -345,6 +351,9 @@ export function Match({
     }
   }, [paused, replay, g, slot]);
   const run = (n: number, skip = false) => {
+    // A queued shortcut can still hold the previous render's callback.
+    if (!canAdvance(g)) return;
+    if (skip) booth.skip();
     let replayGoal = false;
     const eligible = tv && p.replays && !instant && !skip && mode !== "Fast" && !reduced;
     if (!eligible) pendingGoal.current = null;
@@ -383,17 +392,15 @@ export function Match({
       replayFrames(tape.frames);
     }
   };
-  const skip = () => {
-    if (opening.active) {
-      opening.skip();
-      return;
+  // Start the booth once. Changing speeds later must not replay the first call.
+  const startBooth = React.useEffectEvent(() => {
+    if (g.phase === "final") return;
+    booth.unlock();
+    if (!g.tick) {
+      booth.configure({ ...p.audio, speed: speedMap[mode], fast: mode === "Fast" });
+      if (!instant && !eligible(g, p.view, mode)) booth.play(g.events[0], g);
     }
-    if (replay) {
-      live();
-      return;
-    }
-    if (!over && !g.prompt) run(225, true);
-  };
+  });
   React.useEffect(() => {
     const visibility = () => {
       hide(document.hidden);
@@ -403,16 +410,7 @@ export function Match({
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pagehide", visibility);
     window.addEventListener("pointerdown", unlock);
-    if (g.phase !== "final") {
-      booth.unlock();
-      if (!g.tick) {
-        booth.configure({
-          ...last.current.prefs.audio,
-          mode: last.current.prefs.audio.mode,
-        });
-        if (!instant && !eligible(g, p.view, mode)) booth.play(g.events[0], g);
-      }
-    }
+    startBooth();
     return () => {
       if (g.phase !== "final") last.current.save(slot);
       booth.dispose();
@@ -421,14 +419,18 @@ export function Match({
       window.removeEventListener("pointerdown", unlock);
     };
   }, [g, slot, booth]);
+  const beforePuckDrop = !g.tick;
   React.useEffect(() => {
     booth.configure({
       ...p.audio,
       amongCrowd: tv && !replay && camera.startsWith("Seat "),
       fast: mode === "Fast",
+      speed: speedMap[mode],
     });
-    booth.pause(blocked || instant || (replay && !automatic.current) || (!g.tick && tv && !!panel));
-  }, [p, booth, tv, camera, mode, blocked, instant, replay, panel, !!g.tick]);
+    booth.pause(
+      blocked || instant || (replay && !automatic.current) || (beforePuckDrop && tv && !!panel),
+    );
+  }, [p, booth, tv, camera, mode, blocked, instant, replay, panel, beforePuckDrop]);
   const opening = useOpening({
     game: g,
     frame: view,
@@ -441,6 +443,15 @@ export function Match({
     booth,
     screen,
   });
+  // Leaving a replay never advances the game underneath it. A pending
+  // decision or a final score only blocks skipping through live play.
+  const skip = opening.active
+    ? opening.skip
+    : replay
+      ? live
+      : canAdvance(g)
+        ? () => run(225, true)
+        : null;
   React.useEffect(() => {
     if (g.prompt) booth.chime();
   }, [booth, g.prompt]);
@@ -453,22 +464,24 @@ export function Match({
         change();
       } else if (g.prompt === prompt) warn("The bench changed. Answer this decision in the game.");
     });
-  }, [g, g.prompt, g.managed, p.alerts]);
-  const next = React.useRef(run);
-  next.current = run;
+  }, [g, g.prompt, g.managed, p.alerts, change]);
+  const advance = React.useEffectEvent(run);
+  const replayStart = React.useEffectEvent(() => pos);
+  const endClip = React.useEffectEvent(() => {
+    if (chapter !== null && chapter + 1 < tape.highlights.length) selectChapter(chapter + 1);
+    else live();
+  });
   React.useEffect(() => {
     if (blocked || opening.active) return;
     if (replay) {
       // Restart the time origin after a scrub, pause, chapter or rate change.
       // Advancing the displayed frame alone must not restart the clock.
       const pace = playbackRate(rate, chapter);
-      const cursor = replayCursor(pos, clips.length, pace, performance.now());
+      const cursor = replayCursor(replayStart(), clips.length, pace, performance.now());
       const id = setInterval(() => {
         const frame = cursor(performance.now());
         if (frame < clips.length) seek(frame);
-        else if (chapter !== null && chapter + 1 < tape.highlights.length)
-          selectChapter(chapter + 1);
-        else live();
+        else endClip();
       }, 200 / pace);
       return () => clearInterval(id);
     }
@@ -501,15 +514,18 @@ export function Match({
         owed += (Math.min(5000, now - before) * (readingCall ? 2 : fps)) / 1000;
         before = now;
         const n = instant ? 750 : Math.floor(owed);
-        if (n > 0 && g.phase !== "final" && !g.prompt) {
+        if (n > 0 && canAdvance(g)) {
           owed -= n;
-          next.current(n);
+          advance(n);
         }
       },
       instant ? 8 : Math.min(100, 1000 / fps),
     );
     return () => clearInterval(id);
   }, [
+    g,
+    instant,
+    change,
     unseen,
     blocked,
     replay,
@@ -529,36 +545,13 @@ export function Match({
     opening.active,
     chapter,
   ]);
-  React.useEffect(() => {
-    const fn = (e: KeyboardEvent) => {
-      if (!p.keys || popup || settings || (panel && e.key === "Escape")) return;
-      switch (keyAction(e)) {
-        case "k":
-          pause((x) => !x);
-          break;
-        case "n":
-          skip();
-          break;
-        case "r":
-          if (replay) live();
-          else replayFrames(tape.frames);
-          break;
-        case "c":
-          nextCamera();
-          break;
-        case "f":
-          full();
-          break;
-        case "escape":
-          live();
-          break;
-        default:
-          return;
-      }
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", fn);
-    return () => window.removeEventListener("keydown", fn);
+  useShortcuts(p.keys && !panel && !updating && !popup && !settings, {
+    k: over && !replay ? null : () => pause((x) => !x),
+    n: skip,
+    r: replay ? live : tape.frames.length ? () => replayFrames(tape.frames) : null,
+    c: tv ? nextCamera : null,
+    f: full,
+    escape: panel || expanded || !replay ? null : live,
   });
   React.useEffect(() => {
     if (!tv) return;
@@ -572,7 +565,7 @@ export function Match({
         const element = screen.current;
         if (
           !element ||
-          document.fullscreenElement ||
+          expanded ||
           !matchMedia("(orientation: landscape) and (max-height:760px)").matches
         )
           return;
@@ -591,7 +584,7 @@ export function Match({
       window.removeEventListener("resize", align);
       document.removeEventListener("fullscreenchange", align);
     };
-  }, [tv]);
+  }, [tv, expanded]);
   const strength = scoreContext(f, g, over && !replay);
   const all = g.events;
   const filtered = (replay ? all.filter((e) => e.tick <= f.tick) : all)
@@ -621,7 +614,11 @@ export function Match({
       >
         {paused ? <Play size={18} /> : <Pause size={18} />}
       </button>
-      <button onClick={skip} aria-label="Next play" disabled={over && !replay}>
+      <button
+        onClick={skip ?? undefined}
+        aria-label={opening.active ? "Skip the introductions" : replay ? "End replay" : "Next play"}
+        disabled={!skip}
+      >
         <SkipForward size={18} />
       </button>
       <select
@@ -646,13 +643,14 @@ export function Match({
         <span>{replay ? "Return to live" : "Replay"}</span>
       </button>
       {!tv && (
-        <button aria-label="Full screen" onClick={full}>
+        <button aria-label={expanded ? "Exit full screen" : "Full screen"} onClick={full}>
           <Maximize2 size={17} />
         </button>
       )}
       <button
         aria-label="Mute voices"
-        onClick={() => update({ audio: { ...p.audio, voice: p.audio.voice ? 0 : 0.88 } })}
+        aria-pressed={p.audio.voice === 0}
+        onClick={() => update({ audio: toggleVoice(p.audio) })}
       >
         {p.audio.voice ? <Volume2 size={18} /> : <VolumeX size={18} />}
       </button>
@@ -680,26 +678,19 @@ export function Match({
       />
     ) : (
       replay && (
-        <div className="row">
-          <input
-            style={{ flex: 1 }}
-            aria-label="Replay position"
-            type="range"
-            min="0"
-            max={clips.length - 1}
-            value={pos}
-            onChange={(e) => {
-              seek(+e.target.value);
+        <ReplayBar
+          replay={{
+            position: pos / Math.max(1, clips.length - 1),
+            onSeek: (fraction) => {
+              seek(Math.round(fraction * (clips.length - 1)));
               resetCursor();
-            }}
-          />
-          <Segments
-            label="Replay speed"
-            values={["0.25×", "0.5×", "1×", "2×"]}
-            value={rate}
-            change={speed}
-          />
-        </div>
+            },
+            rate: parseFloat(rate),
+            onRateChange: (next) => speed(next + "×"),
+            onExit: live,
+          }}
+          rates={rates}
+        />
       )
     );
   const decisionUi = prompt && !replay && (
@@ -713,7 +704,7 @@ export function Match({
     />
   );
   return (
-    <div className="stack game">
+    <div ref={gamePage} className="stack game" data-fill={!tv && fillsViewport}>
       <div className="row between">
         <button
           className="subtle"
@@ -794,7 +785,11 @@ export function Match({
       )}
       <div className={"watch " + (tv ? "tv" : "")}>
         <section className="stack">
-          <div ref={screen} className={"picture " + (tv ? "arena" : "")}>
+          <div
+            ref={screen}
+            data-fill={tv && fillsViewport}
+            className={"picture " + (tv ? "arena" : "")}
+          >
             {tv ? (
               <Arena
                 frame={opening.active ? opening.frame : f}
@@ -818,6 +813,7 @@ export function Match({
             ) : (
               <Rink f={f} teams={uniforms} />
             )}
+            {tv && <SeatBinoculars arena={screen} />}
             {tv && (
               <Telecast
                 {...{ g, camera, paused, replay, live }}
@@ -831,6 +827,7 @@ export function Match({
                   replay,
                   pause: () => pause(!paused),
                   skip,
+                  pregame: opening.active,
                   playReplay: () => (replay ? live() : replayFrames(tape.frames)),
                   canReplay: tape.frames.length > 0,
                   prefs: p,
@@ -850,6 +847,7 @@ export function Match({
                   ),
                   panel,
                   setPanel,
+                  fullscreen: expanded,
                   full,
                   float,
                   pip,
@@ -1042,12 +1040,16 @@ export function Match({
                   setSaveError("");
                   warn("");
                   setSaving(true);
-                  const written = await save(slot, true);
+                  let conflict = "";
+                  const written = await save(slot, true, (message) => {
+                    conflict = message;
+                  });
                   setSaving(false);
                   if (!written) {
                     slot.label = previous;
                     setSaveError(
-                      "Save failed. Free some space and try again. Your name is still here.",
+                      conflict ||
+                        "Save failed. Free some space and try again. Your name is still here.",
                     );
                     return;
                   }

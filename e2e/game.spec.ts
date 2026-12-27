@@ -4,7 +4,8 @@ const button = (p: Page, name: string) => p.getByRole("button", { name, exact: t
 async function start(p: Page, manage = false) {
   await p.goto("/exhibition/new");
   await p.getByLabel("Game seed").fill("winter0");
-  if (manage) await p.getByLabel("Manager Mode").selectOption("0");
+  if (manage) await p.getByRole("radio", { name: /^Away \(/ }).check();
+  await p.getByRole("radio", { name: "Classic", exact: true }).check();
   await button(p, "Drop the puck").click();
   await expect(p.locator(".bug")).toBeVisible();
 }
@@ -15,7 +16,7 @@ test("studio intro, live bench decisions, named save, reload, replay and career"
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto("/");
   await button(p, "Skip intro").click();
-  await expect(button(p, "New exhibition game")).toBeVisible();
+  await expect(button(p, "New Exhibition Game")).toBeVisible();
   await start(p, true);
   await expect(button(p, "Press high")).toBeVisible();
   await button(p, "Press high").click();
@@ -27,8 +28,8 @@ test("studio intro, live bench decisions, named save, reload, replay and career"
   await p.getByLabel("Save name").fill("Winter derby");
   await button(p, "Save").click();
   await expect(p.getByText("Saved on this device.")).toBeVisible();
-  if (await button(p, "More sections").isVisible()) await button(p, "More sections").click();
-  await button(p, "Saves").click();
+  const header = p.getByRole("banner");
+  await header.getByRole("link", { name: "Saves", exact: true }).click();
   await expect(p.getByText("Winter derby")).toBeVisible();
   await p.reload();
   await button(p, "Resume").click();
@@ -46,8 +47,9 @@ test("studio intro, live bench decisions, named save, reload, replay and career"
   await expect(p.getByText("Final recap")).toBeVisible();
   await button(p, "Box score").click();
   await expect(p.getByText("Scoring summary")).toBeVisible();
-  if (await button(p, "More sections").isVisible()) await button(p, "More sections").click();
-  await button(p, "Career stats").click();
+  const more = button(p, "More pages and settings");
+  if (await more.isVisible()) await more.click();
+  await header.getByRole("link", { name: /^Career Stats$/i }).click();
   await expect(p.locator("table").first().locator("tbody tr")).toHaveCount(2);
   await p.reload();
   await expect(p.locator("table").first().locator("tbody tr")).toHaveCount(2);
@@ -134,13 +136,14 @@ test(
     test.setTimeout(240000);
     await p.goto("/leagues/new");
     await button(p, "Next").click();
-    await p.getByLabel("Season seed").fill("league-audit");
+    await p.getByText("Advanced options", { exact: true }).click();
+    await p.getByLabel("Master seed", { exact: true }).fill("league-audit");
     await p.getByLabel("Club theme").selectOption("Sci-fi");
     await p.getByRole("slider").press("End");
     await button(p, "Next").click();
     await button(p, "Create League").click();
     await button(p, "Simulate all the games left").click();
-    await button(p, "Start simulation").click();
+    await button(p, "Start simulation").press("Enter");
     await expect(button(p, "Schedule and box scores")).toBeVisible({ timeout: 180000 });
     await p.reload();
     await expect(button(p, "Schedule and box scores")).toBeVisible();

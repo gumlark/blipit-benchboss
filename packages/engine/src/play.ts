@@ -1,5 +1,5 @@
 import { altercation, infraction, awayFromPuck, creaseInterference } from "./discipline";
-import type { Game, Brain, Side } from "./types";
+import type { Game, Brain, Puck, Side } from "./types";
 import { sides, side, opp, roll, info, name, dir, dist, emit, clamp } from "./base";
 import { restrict, lane, isScreen } from "./brains";
 import { whistle, assess, score } from "./rules";
@@ -49,21 +49,21 @@ function gain(g: Game, i: number) {
   g.icing = g.intended = g.shotBy = -1;
 }
 function launch(g: Game, b: Brain, x: number, y: number, speed: number, kind: string, lift = 0) {
+  // play() has already positioned the puck at the blade and checked the
+  // blue line. Keep that same point for the release, aim and rule checks.
   const p = g.puck,
-    from = b.slot >= 18 ? p : b,
-    length = Math.max(0.01, dist(from, { x, y }));
+    length = Math.max(0.01, dist(p, { x, y }));
   p.owner = -1;
   g.loose = 0;
   g.flight = kind;
-  p.vx = (speed * (x - from.x)) / length;
-  p.vy = (speed * (y - from.y)) / length;
+  p.vx = (speed * (x - p.x)) / length;
+  p.vy = (speed * (y - p.y)) / length;
   p.vz = lift;
   g.last = b.i;
-  p.x = from.x;
-  p.y = from.y;
   g.releaseAt = g.tick;
   g.releasePoint = { x: p.x, y: p.y };
-  b.action = kind === "shot" ? "shoot" : "pass";
+  // A check knocks the puck free without a passing motion by the victim.
+  if (kind !== "loose") b.action = kind === "shot" ? "shoot" : "pass";
   b.trace = kind + " · " + b.trace;
 }
 function choose(g: Game, b: Brain) {
@@ -98,7 +98,7 @@ function choose(g: Game, b: Brain) {
     const error =
       (roll(g, 32, b.i) - 0.5) *
       (5.3 + (96 - a.shot) * 0.05 + range * 0.023 + Number(pressed) * 1.1);
-    const distance = Math.hypot(net.x - b.x, error - b.y);
+    const distance = Math.hypot(net.x - g.puck.x, error - g.puck.y);
     const elevation = roll(g, 72, b.i);
     // Pick a spot on the net. A short release can only get so much lift.
     const target =
@@ -182,12 +182,12 @@ function choose(g: Game, b: Brain) {
     roll(g, 64) < 0.52
   ) {
     launch(g, b, d * 98, (b.y >= 0 ? 1 : -1) * 27, 82, "dump", roll(g, 39) < 0.035 ? 34 : 12);
-    if (u < 0 && g.strength[s] >= g.strength[other]) g.icing = s;
+    if (g.puck.x * d < 0 && g.strength[s] >= g.strength[other]) g.icing = s;
     emit(g, "dump", name(g, b.i) + " chips it deep", b.i);
     return;
   }
   if (target && (best > 4 || g.held > 15 || u > 83)) {
-    const delay = dist(target, b) / 76,
+    const delay = dist(target, g.puck) / 76,
       scatter = (100 - a.passing) * 0.12;
     launch(
       g,
@@ -308,6 +308,14 @@ function brokenPass(g: Game) {
   g.releasePoint = undefined;
   g.lastPass = 0;
 }
+function deflected(g: Game) {
+  if (g.flight === "shot") {
+    g.shotBy = -1;
+    g.flight = "loose";
+  }
+  brokenPass(g);
+  g.releasePoint = undefined;
+}
 function contact(g: Game, all: Brain[]) {
   if (creaseInterference(g)) return;
   for (let k = 0; k < all.length; k++) {
@@ -354,7 +362,7 @@ function contact(g: Game, all: Brain[]) {
         q.action = "check";
         emit(g, "hit", name(g, q.i) + " finishes the check", q.i, carrier.i);
         if (altercation(g, q.i, carrier.i)) return;
-        launch(g, carrier, carrier.x + carrier.vx, carrier.y + carrier.vy, 17, "loose");
+        launch(g, carrier, g.puck.x + carrier.vx, g.puck.y + carrier.vy, 17, "loose");
         return;
       }
       const behind = (q.x - carrier.x) * carrier.vx + (q.y - carrier.y) * carrier.vy < 0;
@@ -411,7 +419,7 @@ function atNet(g: Game, sign: number, all: Brain[]) {
     }
     g.icing = -1;
   }
-  if (Math.abs(p.y) > 3.2 || p.z > 4.2) return;
+  if (Math.abs(p.y) > 3.2 || p.z > 4.2) return "miss";
   if (Math.abs(p.y) > 2.88 || p.z > 3.88) {
     brokenPass(g);
     // The iron redirects part of the incoming motion. A slow puck cannot
@@ -509,44 +517,101 @@ function atNet(g: Game, sign: number, all: Brain[]) {
   }
   score(g, shooter);
 }
+const netRestitution = 0.45;
+function advanceHeight(p: Puck, dt: number, restitution = 0.23) {
+  if (dt === 0 || (p.z === 0 && p.vz === 0)) return;
+  const height = p.z + p.vz * dt - 16 * dt * dt;
+  if (height > 0) {
+    p.z = height;
+    p.vz -= 32 * dt;
+    return;
+  }
+  // Solve z + vz*t - 16*t² = 0. Use the conjugate on descent to
+  // avoid subtracting nearly equal speeds for a low, fast impact.
+  const impact = Math.sqrt(p.vz * p.vz + 64 * p.z);
+  const hit = p.vz < 0 ? (2 * p.z) / (impact - p.vz) : (p.vz + impact) / 32;
+  let remaining = Math.max(0, dt - hit);
+  let lift = impact * restitution;
+  // A bounce returns to the ice in lift/16 seconds. The later bounces
+  // form a geometric series with a finite settling time.
+  if (remaining >= lift / 16 / (1 - restitution)) {
+    p.z = p.vz = 0;
+    return;
+  }
+  while (lift > 0 && remaining >= lift / 16) {
+    remaining -= lift / 16;
+    lift *= restitution;
+  }
+  p.z = remaining * (lift - 16 * remaining);
+  p.vz = lift - 32 * remaining;
+}
+function travel(p: Puck, dt: number, restitution?: number) {
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  advanceHeight(p, dt, restitution);
+}
+
+// Clip the horizontal path to the existing cage envelope. Its front is
+// open. Only the part behind the line can meet the side, back or roof.
+function behindNet(g: Game, dt: number) {
+  if (dt <= 0) return;
+  const p = g.puck,
+    x = Math.abs(p.x),
+    vx = Math.sign(p.x) * p.vx;
+  const y = Math.abs(p.y),
+    vy = Math.sign(p.y) * p.vy;
+  if ((x >= 94 && vx >= 0) || (y >= 3.2 && vy >= 0)) return travel(p, dt);
+  const rear = x >= 94 ? (94 - x) / vx : -1;
+  const side = y >= 3.2 ? (3.2 - y) / vy : -1;
+  const enter = Math.max(0, rear, side);
+  const leave = Math.min(
+    dt,
+    vx < 0 ? (89.125 - x) / vx : vx > 0 ? (94 - x) / vx : Infinity,
+    p.vy ? (3.2 * Math.sign(p.vy) - p.y) / p.vy : Infinity,
+  );
+  if (enter > leave) return travel(p, dt);
+  travel(p, enter);
+  let contact = false;
+  if (p.z >= 4) {
+    if (leave <= enter) return travel(p, dt - enter);
+    // Use the same ballistic solver relative to the roof. Resume free
+    // flight the instant the puck clears the outer edge.
+    const over = leave - enter;
+    p.z -= 4;
+    contact = p.z + p.vz * over - 16 * over * over <= 0;
+    travel(p, over, netRestitution);
+    p.z += 4;
+    travel(p, dt - leave);
+  } else {
+    if (rear >= 0 || side >= 0) {
+      if (rear >= side) p.vx *= -netRestitution;
+      if (side >= rear) p.vy *= -netRestitution;
+      contact = true;
+    }
+    travel(p, dt - enter);
+  }
+  if (contact) deflected(g);
+}
 function flight(g: Game, all: Brain[]) {
   const p = g.puck;
   g.loose++;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx), Math.abs(p.vy)) / 9)),
     dt = 0.2 / steps;
   for (let k = 0; k < steps; k++) {
-    const old = p.x;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.z += p.vz * dt - 16 * dt * dt;
-    p.vz -= 32 * dt;
-    if (p.z <= 0) {
-      p.z = 0;
-      p.vz = Math.abs(p.vz) * 0.23;
-    }
+    const old = p.x,
+      next = old + p.vx * dt,
+      crossing = Math.abs(old) < 89.125 && Math.abs(next) >= 89.125;
+    // Sample the crossing before any later ice impact in this substep.
+    const line = Math.sign(next) * 89.125;
+    const elapsed = crossing ? Math.min(dt, (line - old) / p.vx) : dt;
+    if (Math.abs(old) >= 89.125) behindNet(g, dt);
+    else travel(p, elapsed);
+    if (crossing) p.x = line;
     checkBlue(g, old);
     if (g.phase !== "play") return;
-    if (Math.abs(old) < 89.125 && Math.abs(p.x) >= 89.125) {
-      // Interpolate to the actual goal plane so a crossing between
-      // substeps is judged at the line even on angled shots.
-      const overshoot = (p.x - Math.sign(p.x) * 89.125) / p.vx;
-      p.x = Math.sign(p.x) * 89.125;
-      p.y -= overshoot * p.vy;
-      p.z = Math.max(0, p.z - overshoot * p.vz - 16 * overshoot * overshoot);
-      p.vz += 32 * overshoot;
-      atNet(g, Math.sign(p.x), all);
-      if (g.phase !== "play" || g.flight === "rebound" || p.owner >= 0) return;
-    }
-    if (
-      Math.abs(p.x) > 89 &&
-      Math.abs(p.x) < 94 &&
-      Math.abs(p.y) < 3.2 &&
-      p.z < 4 &&
-      Math.abs(old) >= 89.125
-    ) {
-      brokenPass(g);
-      p.y = Math.sign(p.y || 1) * 3.3;
-      p.vy *= -0.45;
+    if (crossing) {
+      if (atNet(g, Math.sign(p.x), all) === "miss") behindNet(g, dt - elapsed);
+      else if (g.phase !== "play" || g.flight === "rebound" || p.owner >= 0) return;
     }
     const x = p.x,
       y = p.y;
@@ -568,12 +633,7 @@ function flight(g: Game, all: Brain[]) {
         kick = (1.77 * (p.vx * dx + p.vy * dy)) / (dx * dx + dy * dy);
       p.vx -= dx * kick;
       p.vy -= dy * kick;
-      if (g.flight === "shot") {
-        g.shotBy = -1;
-        g.flight = "loose";
-      }
-      brokenPass(g);
-      g.releasePoint = undefined;
+      deflected(g);
       emit(g, "boards", "Around the boards", g.last);
     }
     let candidate = -1,

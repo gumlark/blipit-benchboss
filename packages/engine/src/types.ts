@@ -150,7 +150,13 @@ export type Game = Omit<Box, "teams"> & {
   version: 1 | 2;
   upgradedAt?: number;
   seedVersion: 1;
-  rules: { version: 1; periodSeconds: number; otSeconds: number; playoff: boolean };
+  rules: {
+    version: 1;
+    periodSeconds: number;
+    otSeconds: number;
+    playoff: boolean;
+    reliefTiebreak?: boolean;
+  };
   teams: [Team, Team];
   tick: number;
   clock: number;

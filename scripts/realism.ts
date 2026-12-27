@@ -441,8 +441,10 @@ function observe(g: Game, pair: number, flip: number): Row {
     rapidTransfer,
     settled,
     emptyNet: en,
-    power: g.goals.filter((g) => g.type === "PP").length,
-    short: g.goals.filter((g) => g.type === "SH").length,
+    // An empty-net goal can also earn a power-play or shorthanded credit.
+    // Its single display label only records EN.
+    power: g.stats.reduce((n, p) => n + p.pp, 0),
+    short: g.stats.reduce((n, p) => n + p.sh, 0),
     passes: counts.pass ?? 0,
     carries: counts.carry ?? 0,
     hits: counts.hit ?? 0,

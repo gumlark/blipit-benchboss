@@ -45,7 +45,9 @@ test("an automatic replay, reload, radio replay and next-play skips preserve the
       const press = (name: string) => button(name).press("Enter");
       await page.goto("/exhibition/new");
       await page.getByLabel("Game seed").fill("onair9");
-      if (mode !== "Instant") await page.getByLabel("How do you want to watch?").selectOption(mode);
+      await page
+        .getByRole("radio", { name: mode === "Instant" ? "Classic" : mode, exact: true })
+        .check();
       await press("Drop the puck");
       const seek = page.getByLabel("Replay position");
       if (mode === "3D") {

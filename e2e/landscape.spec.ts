@@ -9,11 +9,13 @@ test(
     await page.setViewportSize(phone ? { width: 844, height: 390 } : { width: 1000, height: 560 });
     await page.goto("/exhibition/new");
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await button("Pause").click();
     await button("3D").click();
     const bar = page.getByTestId("broadcast-transport");
     const bug = page.locator(".score-dial");
+    const view = page.getByRole("group", { name: "View", exact: true });
     await expect(bar).toBeVisible();
     const fit = async () => {
       await expect
@@ -33,6 +35,10 @@ test(
         .toBeGreaterThanOrEqual(-0.5);
       await expect(bug).toBeInViewport({ ratio: 1 });
       await expect(bar).toBeInViewport({ ratio: 1 });
+      await expect(view).toBeInViewport({ ratio: 1 });
+      const score = (await bug.boundingBox())!;
+      const actions = (await view.boundingBox())!;
+      expect(score.x + score.width <= actions.x || score.y + score.height <= actions.y).toBe(true);
     };
     await fit();
     await button("Broadcast settings").click();

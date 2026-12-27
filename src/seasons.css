@@ -1,6 +1,41 @@
-.season-setup {
-  max-width: 980px;
-  margin: auto;
+main.wrap:has(.season-setup) {
+  width: 100%;
+  padding: 0;
+}
+.season-setup #setup-error {
+  margin: 0 0 0.4rem;
+  max-height: 17dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.season-setup #setup-error:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.season-fields,
+.season-fields > section {
+  min-width: 0;
+}
+.season-setup .review-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.4rem), 1fr));
+  gap: 0.45rem;
+  align-items: end;
+}
+.season-setup .review-fields > div {
+  min-width: 0;
+}
+.season-setup .review-fields input {
+  width: 100%;
+  min-height: 44px;
+  font-size: max(16px, 1rem);
+  min-width: 0;
+}
+.season-setup .season-fields > .stack {
+  padding-top: 0.45rem;
+}
+.season-fields .autogen-options {
+  margin-top: 0.85rem;
 }
 .season-setup .nowrap {
   flex-wrap: nowrap;
@@ -196,8 +231,17 @@
   font-size: 0.67rem;
   font-weight: 500;
 }
-.day-select select {
-  width: auto;
+.schedule-heading {
+  grid-column: 1/-1;
+  margin-top: 0.8rem;
+}
+[aria-label="Schedule days"] {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+[aria-label="Schedule days"] > div {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 dialog progress {
   width: 100%;
@@ -233,9 +277,6 @@ dialog progress {
   .season-fixture > .row > button {
     flex: 1 1 auto;
   }
-  .season-setup .steps button {
-    padding-inline: 0.28rem;
-  }
   .season-leader {
     gap: 0.42rem;
   }
@@ -263,22 +304,7 @@ dialog progress {
   }
 }
 
-.season-setup.alignment-step {
-  width: 100%;
-  max-width: 1100px;
-  gap: 0.8rem;
-  scroll-margin-top: 1rem;
-}
-.alignment-step .steps {
-  margin: 0;
-  flex-wrap: wrap;
-}
-.alignment-step .steps button {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  padding: 0.5rem 0.25rem;
-}
-.alignment-step > .card {
+.alignment-step .season-fields > .stack {
   border: none;
   background: none;
   padding: 0;
@@ -295,11 +321,12 @@ dialog progress {
   min-width: 0;
   gap: 0.55rem;
 }
-.alignment-board {
+.alignment .alignment-board {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   gap: 1rem;
 }
-.alignment-side {
+.alignment .alignment-side {
+  display: grid;
   --tint: var(--accent);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 9rem)), 1fr));
   padding: 0.75rem;
@@ -311,7 +338,7 @@ dialog progress {
     var(--panel) 60%
   );
 }
-.alignment-side:nth-child(2) {
+.alignment .alignment-side:nth-child(2) {
   --tint: var(--gold);
 }
 .alignment-side > :is(.alignment-name, .alignment-heading) {
@@ -423,7 +450,18 @@ dialog progress {
   outline: 2px solid white;
   outline-offset: 1px;
 }
-.alignment-tools,
+.alignment .alignment-tools {
+  top: 0;
+  background: var(--bg);
+  padding-block: 0;
+}
+.alignment .alignment-tools[data-too-tall] {
+  position: static;
+}
+.alignment .alignment-board :is(input, button) {
+  scroll-margin-top: var(--draw-height, 0px);
+  scroll-margin-bottom: 5px;
+}
 .alignment-tools [role="status"] {
   display: flex;
   align-items: center;
@@ -448,27 +486,15 @@ dialog progress {
   color: var(--accent);
 }
 @media (max-width: 799px) {
-  .alignment-board {
+  .alignment .alignment-board {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 970px) {
-  .season-setup.alignment-step {
-    gap: 0.42rem;
-    scroll-margin-top: 0.4rem;
-  }
-  .alignment-step h1 {
-    font-size: 1.9rem;
-  }
   .alignment,
-  .alignment-board,
-  .alignment-side {
+  .alignment .alignment-board,
+  .alignment .alignment-side {
     gap: 0.35rem;
-  }
-  .alignment-step .steps button {
-    font-size: clamp(0.68rem, 3.25vw, 0.85rem);
-    min-height: 38px;
-    padding: 0 0.18rem;
   }
   .alignment-tools button {
     padding: 0.4rem 0.5rem;
@@ -478,12 +504,12 @@ dialog progress {
   .alignment-tools [role="status"] {
     font-size: 0.84rem;
   }
-  .alignment-side {
+  .alignment .alignment-side {
     padding: 0.32rem;
     border-radius: 12px;
     row-gap: 0.25rem;
   }
-  .alignment-group {
+  .alignment .alignment-group {
     gap: 3px;
   }
   .alignment-side > .alignment-name input {
@@ -512,7 +538,7 @@ dialog progress {
     width: 26px;
     height: 26px;
   }
-  .alignment-step > .card {
+  .alignment-step .season-fields > .stack {
     gap: 0.45rem;
   }
   .alignment-step .grid {
@@ -521,14 +547,11 @@ dialog progress {
   .alignment-step .grid label {
     font-size: 0.85rem;
   }
-  .alignment-step > .card .muted {
+  .alignment-step .season-fields > .stack .muted {
     font-size: 0.8rem;
   }
 }
 @media (max-width: 374px) {
-  .alignment-step .steps {
-    gap: 2px;
-  }
   .alignment-tools [role="status"] svg {
     display: none;
   }
@@ -550,5 +573,28 @@ dialog progress {
 @media (forced-colors: active) {
   .season-setup .alignment-club[aria-pressed="true"] {
     border: 2px solid Highlight;
+  }
+}
+
+.season-setup .team-parity {
+  display: grid;
+  grid-template-columns: auto minmax(72px, 1fr) auto;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.season-setup .team-parity input {
+  width: 100%;
+}
+@media (max-width: 24rem) {
+  .season-setup .team-parity {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 0;
+  }
+  .team-parity span:last-child {
+    text-align: end;
+  }
+  .team-parity input {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 }

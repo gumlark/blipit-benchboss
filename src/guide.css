@@ -1,64 +1,73 @@
 .guide {
-  margin: 0 auto;
-  max-width: 1060px;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
 }
-.guide article {
-  align-self: center;
-  width: min(100%, 790px);
-  font-size: 1.04rem;
-  line-height: 1.7;
+.guide .blipit-help .help-section h2 {
+  margin-block-start: 0;
 }
-.guide:has(article) {
-  max-width: 790px;
+.guide .blipit-help nav,
+.guide .blipit-help > a:last-child {
+  margin-block: 1rem;
 }
-.guide article h2 {
-  margin: 1rem 0 0.6rem;
-  font-size: 1.7rem;
+.guide .blipit-help .home-link {
+  min-height: 44px;
+  white-space: normal;
+  margin-inline-end: 0;
 }
-.guide article section {
-  border-top: 1px solid var(--line);
+.guide .blipit-help .help-top input {
+  font-size: max(16px, 1rem);
 }
-.guide article p {
-  margin: 0;
-}
-.guide-search {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.25rem 0.9rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.guide-search input {
-  font-size: 16px;
-  background: transparent;
-  border: 0;
-}
-.guide-directory button.card {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.85rem;
-  text-align: left;
-}
-.guide-directory button.card > b,
-.guide-directory button.card > span {
+.guide .blipit-help .topic-card .icon {
   display: grid;
-  gap: 0.5rem;
+  place-items: center;
 }
-.guide-directory b {
-  font: 700 1.6rem/1 var(--heading);
-  text-transform: uppercase;
+.guide .blipit-help .topic-card svg {
+  max-width: 100%;
 }
-.guide-directory span span {
-  color: var(--muted);
-  font-size: 0.89rem;
-  font-weight: 470;
-  line-height: 1.5;
+.guide .blipit-help h1:focus-visible,
+.guide .blipit-help h2:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
-.guide-directory svg,
-.guide-search svg {
-  color: var(--accent);
+dialog.game-guide[open] {
+  max-width: min(54rem, 96vw);
+}
+dialog.game-guide > div {
+  padding-inline: clamp(12px, 4vw, 26px);
+}
+dialog.game-guide h2 {
+  overflow-wrap: anywhere;
+}
+dialog.game-guide > div:first-child button {
+  min-height: 44px;
+  min-width: 44px;
+}
+dialog.game-guide .blipit-help {
+  --header-height: 0px;
+}
+.guide-support,
+.guide-support > div:first-child {
+  margin: 0 auto;
+  max-width: 48rem;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.guide-support a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+.guide-support button {
+  min-height: 44px;
+}
+.guide-support > a {
+  margin-top: 1rem;
 }
 .guide-rink {
   margin: 0;

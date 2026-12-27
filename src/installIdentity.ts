@@ -1,0 +1,10 @@
+// Aliases can share a deployment. Only the permanent staging host gets
+// the tester identity. App ID, storage and worker stay origin-local.
+export const staging =
+  typeof location !== "undefined" && location.hostname === "staging.dynasty.blipit.net";
+// Keep both qualifiers visible even when the launcher truncates long names.
+export const installLabel = staging ? "Staging Beta · Dynasty" : "Dynasty Beta";
+export function pageTitle(label: string) {
+  const title = label.endsWith(" Beta") ? label : label + " Beta";
+  return staging && !title.startsWith("Staging · ") ? "Staging · " + title : title;
+}

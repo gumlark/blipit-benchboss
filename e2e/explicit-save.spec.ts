@@ -8,6 +8,7 @@ test(
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("save-recovery");
     const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await button("Pause").click();
     await button("Save game").press("Enter");

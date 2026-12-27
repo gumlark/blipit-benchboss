@@ -4,6 +4,9 @@ import { finalize, type Season } from "@blipit/league";
 type Row = { id: string; v: number; value: string };
 // What this tab saw before its edit. Other tabs need not share this state.
 type Before = Pick<Season, "id" | "name" | "managed">;
+// Also serialize direct callers sharing one collection in environments
+// without the cross-tab Web Locks API.
+const localEnrollments = new WeakMap<RxCollection<Row>, Promise<Season>>();
 
 export class SeasonConflict extends Error {
   constructor(message: string) {
@@ -115,14 +118,46 @@ export async function syncSeason(
     if (previous) throw new SeasonConflict("This season has been removed.");
     const row = { id, v: 1, value: JSON.stringify(proposed) };
     const first = read(row);
+    const enroll = async () => {
+      // Check fresh enrollment only. Historical leagues and existing saves
+      // must remain usable even if an older build admitted two owners.
+      if (!first.champion) {
+        const query = items.find({ selector: { id: { $gte: "season:", $lt: "season;" } } });
+        // A different tab's commit may still be in transit to RxDB's cache.
+        const { documents } = await items.storageInstance.query(query.getPreparedQuery());
+        for (const saved of documents) {
+          if (saved.id === id) continue;
+          let owner: Season;
+          try {
+            owner = read(saved);
+          } catch {
+            // The library keeps incompatible rows in place and isolates them.
+            continue;
+          }
+          if (owner.champion) continue;
+          const taken = first.teams.find((team) => owner.teams.some((t) => team.id === t.id));
+          if (taken) throw new SeasonConflict(taken.name + " already plays in " + owner.name + ".");
+        }
+      }
+      try {
+        await items.insert(row);
+        return first;
+      } catch (cause) {
+        // An insert racing another tab must not become an unconditional upsert.
+        const winner = await items.findOne(id).exec();
+        if (!winner) throw cause;
+        return update(winner);
+      }
+    };
+    const locks = globalThis.navigator?.locks;
+    if (locks) return locks.request(items.database.name + ":enrollment", enroll);
+    const running = localEnrollments.get(items);
+    const next = running ? running.then(enroll, enroll) : enroll();
+    localEnrollments.set(items, next);
     try {
-      await items.insert(row);
-      return first;
-    } catch (cause) {
-      // An insert racing another tab must not become an unconditional upsert.
-      const winner = await items.findOne(id).exec();
-      if (!winner) throw cause;
-      return update(winner);
+      return await next;
+    } finally {
+      if (localEnrollments.get(items) === next) localEnrollments.delete(items);
     }
   }
   return update(document);

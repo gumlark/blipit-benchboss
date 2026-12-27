@@ -118,7 +118,7 @@ function Options<K extends "front" | "stripes" | "sleeves">({
           <button type="button" key={v} onClick={() => change(v)} aria-pressed={selected === v}>
             <Drawing t={{ ...team, [field]: v }} away={false} mini />
             <span className="club-label-prefix">{title} </span>
-            {v}
+            {v === "Crest" ? "Logo" : v}
           </button>
         ))}
       </div>

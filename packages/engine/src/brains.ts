@@ -55,8 +55,18 @@ function chooseSpecial(g: Game, s: Side, n: number, skaters: number[], relief: b
   const overdue = skaters.filter((i) => g.players[i].shift >= extendedShift);
   if (!overdue.length) return relief;
   const overlap = (alternate: boolean) =>
-    targetUnit(g, s, n, alternate).filter((i) => overdue.includes(i)).length;
-  return overlap(relief) > overlap(!relief) ? !relief : relief;
+    targetUnit(g, s, n, alternate).filter((i) => overdue.includes(i));
+  const planned = overlap(relief);
+  const other = overlap(!relief);
+  if (planned.length !== other.length) return planned.length < other.length ? relief : !relief;
+  // For equal counts, relieve the greater accumulated time past 90 seconds.
+  // Earlier games keep the planned unit on every count tie.
+  if (g.rules.reliefTiebreak === true) {
+    const excess = (unit: number[]) =>
+      unit.reduce((total, i) => total + (g.players[i].shift - extendedShift), 0);
+    if (excess(other) < excess(planned)) return !relief;
+  }
+  return relief;
 }
 function enter(g: Game, i: number, box = false) {
   const p = g.players[i],
@@ -468,9 +478,9 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
   const defender = a.position === "D",
     wing = a.position === "LW" ? -1 : a.position === "RW" ? 1 : p.slot % 2 ? 1 : -1;
   const rank = mates.indexOf(p);
-  let intent = "support",
+  let intent: string,
     tx = u - 15,
-    ty = wing * 18;
+    ty: number;
   if (goal) {
     // Project only as far ahead as the latest observed trajectory allows.
     // Hug the near post on a wraparound and challenge shots in the slot.

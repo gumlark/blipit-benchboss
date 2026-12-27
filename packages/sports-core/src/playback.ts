@@ -25,17 +25,4 @@ export function clock(seconds: number) {
   const t = Math.max(0, Math.ceil(seconds));
   return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
 }
-export const keyAction = (e: KeyboardEvent) => {
-  if (
-    e.altKey ||
-    e.ctrlKey ||
-    e.metaKey ||
-    e.repeat ||
-    (e.target as HTMLElement)?.closest("input,textarea,select,[contenteditable]")
-  )
-    return "";
-  return e.key.toLowerCase();
-};
-
-export { useIdleControls } from "./useIdleControls";
 export { useOutOfSight } from "./useOutOfSight";
