@@ -65,6 +65,59 @@ async function load(base: string, level: string) {
   return { geometry, map, normalMap };
 }
 
+/** All Rocketbox heads, including the bundled one, use the same UV layout.
+ * The sampled cheek tone is linear, like Three's decoded sRGB map. Scale
+ * detail relative to that reference rather than clamping the player's tint. */
+export function faceMaterial(
+  map: import("three").Texture,
+  complexion: ColorRepresentation,
+  tone: readonly number[],
+  normalMap?: import("three").Texture,
+) {
+  const material = new MeshPhongMaterial({
+    map,
+    color: complexion,
+    normalMap: normalMap ?? null,
+    specular: 0x15161b,
+    shininess: 14,
+  });
+  const reference = new Color(tone[0], tone[1], tone[2]);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.cheekTone = { value: reference };
+    shader.vertexShader =
+      "varying float faceHeight;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nfaceHeight=position.y;",
+      );
+    shader.fragmentShader =
+      "varying float faceHeight;\nuniform vec3 cheekTone;\n" +
+      shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+#include <map_fragment>
+// Exclude the eye and inside-mouth atlas tiles (as in Legends skinMaterial).
+bool eye = vMapUv.x >= 0.196 && vMapUv.x <= 0.35 && vMapUv.y <= 0.155;
+bool mouth = vMapUv.x <= 0.195 && vMapUv.y <= 0.38;
+vec3 scan = sampledDiffuseColor.rgb;
+vec3 ratio = scan / max(cheekTone,vec3(0.0001));
+// Very light swatches can magnify cool shadows and the compression
+// noise in dark scans. Keep texture luminance and soften that color cast.
+float lift = smoothstep(1.2,5.0,diffuse.r / max(cheekTone.r,0.0001));
+float detail = dot(ratio,vec3(0.50,0.40,0.10));
+ratio = mix(ratio,vec3(detail),0.65 * lift);
+// Keep baked contrast in shadows and soften highlights on pale complexions.
+vec3 excess = max(ratio - 1.0,vec3(0.0));
+vec3 skin = diffuse * (min(ratio,vec3(1.0)) + excess / (1.0 + diffuse * excess));
+// Blend the photographed neck shadow into the collar in local head space.
+float collar = clamp(0.66 + (faceHeight + 0.105) * 2.6,0.50,0.74);
+diffuseColor.rgb = eye || mouth ? scan : mix(diffuse * collar,skin,smoothstep(-0.109,-0.066,faceHeight));
+`,
+      );
+  };
+  return material;
+}
+
 /** Per-stage cache. Identical people can share the same buffers, even with different coloring. */
 export class Faces {
   private pending = new Map<string, ReturnType<typeof load>>();
@@ -78,19 +131,13 @@ export class Faces {
     const id = base + level;
     const work = this.pending.get(id) ?? load(base, level);
     this.pending.set(id, work);
-    const { geometry, map, normalMap } = await work;
-    if (this.closed) return;
-    const tint = new Color(complexion);
-    for (const [i, k] of (["r", "g", "b"] as const).entries())
-      tint[k] = Math.max(0.14, Math.min(3, tint[k] / tone[i])) ** 0.78;
-    const material = new MeshPhongMaterial({
-      map,
-      color: tint,
-      normalMap,
-      specular: 0x15161b,
-      shininess: 14,
+    // A transient network failure should only affect this selection.
+    const { geometry, map, normalMap } = await work.catch((error: unknown) => {
+      if (this.pending.get(id) === work) this.pending.delete(id);
+      throw error;
     });
-    return new Mesh(geometry, material);
+    if (this.closed) return;
+    return new Mesh(geometry, faceMaterial(map, complexion, tone, normalMap));
   }
   dispose() {
     this.closed = true;
