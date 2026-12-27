@@ -140,8 +140,8 @@ function Recovery() {
       </header>
       <h1>Back up or restore</h1>
       <p>
-        Keep your teams, leagues, saved games and career records together in a{" "}
-        <strong>.blipit</strong> file. Settings and unfinished edits stay on this device.
+        Hockey Dynasty is in beta. Keep your teams, leagues, saved games and career records together
+        in a <strong>.blipit</strong> file. Settings and unfinished edits stay on this device.
       </p>
       {switched && (
         <p role="alert">

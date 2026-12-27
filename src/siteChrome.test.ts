@@ -34,6 +34,8 @@ it("marks league games as part of Leagues and preserves update controls next to 
     }),
   );
   expect(header).toContain("sports-header");
+  expect(header).toContain("BlipIt Hockey Dynasty Home · Beta");
+  expect(header).toContain('class="dynasty-beta">Beta</span>');
   expect(header).toMatch(/<a\b(?=[^>]+href="\/leagues")(?=[^>]+aria-current="page")/);
   expect(header.match(/aria-current=/g)).toHaveLength(1);
   const footer = renderToStaticMarkup(

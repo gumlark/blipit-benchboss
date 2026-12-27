@@ -9,7 +9,7 @@ const shortcuts = (page: Page) =>
 async function home(page: Page) {
   await page
     .getByRole("banner")
-    .getByRole("link", { name: "BlipIt Hockey Dynasty Home", exact: true })
+    .getByRole("link", { name: "BlipIt Hockey Dynasty Home · Beta", exact: true })
     .click();
   await expect(button(page, "New Exhibition Game")).toBeVisible();
   expect(

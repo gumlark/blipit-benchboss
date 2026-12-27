@@ -7,7 +7,7 @@ export function Footer({ go, update }: { go: (to: string) => void; update?: Reac
   return (
     <StudioFooter
       className="wrap game-footer"
-      version={version}
+      version={version + " · Beta"}
       news={local("/help/whats-new")}
       update={update}
       credits={local("/credits")}

@@ -21,6 +21,10 @@ it("offers the searchable directory on unknown and empty help links", () => {
   expect(index).toContain('aria-label="Search help"');
   expect(index).toContain("Fix a problem");
   expect(index).toContain("Your first game");
+  expect(index).toContain("Hockey Dynasty is in beta.");
+  const status = screen("/help/whats-new");
+  expect(status).toContain("Classic, 3D and Radio all use the same simulation.");
+  expect(status).toContain("Report a bug or idea");
   expect(screen("/help/old-bookmark")).toBe(index);
 });
 it("labels the directions on the rink and defines the rule abbreviations in context", () => {

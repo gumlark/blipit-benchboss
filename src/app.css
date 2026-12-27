@@ -403,6 +403,54 @@ main.wrap {
   min-height: 44px;
   min-width: 44px;
 }
+.dynasty-brand {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.dynasty-brand :is(.blipit-brand, .blipit-stamp) {
+  min-width: 0;
+}
+.dynasty-beta {
+  flex: none;
+  padding: 0.24em 0.48em;
+  border: 1px solid #a97932;
+  border-radius: 0.42em;
+  color: #ffd88c;
+  background: #342411;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+@container dynasty-menu (width < 16rem) {
+  .dynasty-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding-block: 4px;
+  }
+}
+.dynasty-note {
+  margin: 0;
+  color: #bcd0e3;
+  line-height: 1.5;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+  grid-column: 1/-1;
+}
+.dynasty-note strong {
+  color: #ffda91;
+}
+.guide .dynasty-note {
+  margin-block-start: 1rem;
+}
+.home > .dynasty-note {
+  text-align: center;
+}
 .home {
   gap: 16px;
 }

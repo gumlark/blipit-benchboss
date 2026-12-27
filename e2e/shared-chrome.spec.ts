@@ -46,6 +46,10 @@ test(
     await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main")).toBeFocused();
+    await expect(home).toHaveAccessibleName("BlipIt Hockey Dynasty Home · Beta");
+    const badge = home.getByText("Beta", { exact: true });
+    await expect(badge).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("main")).toContainText("Hockey Dynasty is in beta.");
     await scanChrome(page, "Home");
 
     // A modifier should leave native link handling intact. Cancel only at the
@@ -80,6 +84,7 @@ test(
     });
     await more.press("Enter");
     await expect(more).toHaveAttribute("aria-expanded", "true");
+    await expect(badge).toBeInViewport({ ratio: 1 });
     await scanChrome(page, "320px with double text and menu expanded");
     await page.keyboard.press("Tab");
     await expect(header.getByRole("link", { name: "Saves" })).toBeFocused();

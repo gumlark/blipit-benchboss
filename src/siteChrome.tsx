@@ -67,7 +67,12 @@ const headerBrand = {
   theme: { logoRatio: "1280 / 363", logoWidth: "158px" },
 };
 export function DynastyBrand() {
-  return <Brand game={headerBrand} />;
+  return (
+    <span className="dynasty-brand">
+      <Brand game={headerBrand} />
+      <span className="dynasty-beta">Beta</span>
+    </span>
+  );
 }
 
 export const routes = [
@@ -107,7 +112,7 @@ export function SiteHeader({
       route={path}
       brand={<DynastyBrand />}
       home={{
-        label: dynasty.name + " Home",
+        label: dynasty.name + " Home · Beta",
         href: "/",
         current: path === "/",
         onSelect: () => go("/"),
