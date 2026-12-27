@@ -111,8 +111,15 @@ export function frameShot(
     return { eye: [144, 53, 0], target: [39, 0, 0], fov: Math.max(62, lens(96 / aspect, 67)) };
   const eye: Vec3 = [leadX * (0.38 + 0.13 * atNet), 54 - atNet * 11, 86 - 17 * atNet];
   const dist = Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]);
-  const width = 100 - 45 * atNet;
-  return { eye, target, fov: lens(Math.max(49 - 14 * atNet, width / Math.max(0.8, aspect)), dist) };
+  // A portrait picture otherwise fits half the rink across a phone and
+  // reduces a full stride to a couple of pixels. Keep the Director near
+  // play, opening out a little for a loose puck or a fast breakout.
+  const portrait = limit((1.42 - aspect) / 0.62, 0, 1);
+  const opening = p.owner < 0 ? 9 : limit((Math.hypot(p.vx, p.vy) - 14) * 0.45, 0, 6);
+  const width = mix(100, 54 + opening, portrait) * (1 - atNet) + mix(55, 43, portrait) * atNet;
+  // Fullscreen phones are narrower than the embedded 4:5 picture.
+  // Open the lens a little further before limiting the vertical field.
+  return { eye, target, fov: lens(Math.max(49 - 14 * atNet, width / Math.max(0.6, aspect)), dist) };
 }
 /** Keep the keeper and the skater together from pickup through release.
  * Aim between their sight lines. The goal is much closer to this end camera
@@ -302,9 +309,12 @@ export function hockeyCameras(
           Math.min(aspect, 1) *
           0.22
         : Infinity;
+      // The same lateral lag takes up more of a fullscreen phone. Follow
+      // more closely through a turnover or a diagonal clearance at the wall.
+      const lead = station === "Director" ? Math.min(1, aspect / 0.8) : 1;
       view.tracking = {
         point: [p.x, Math.max(1, p.z), p.y],
-        margin: [Math.min(13, slack), 4, Math.min(10, slack)],
+        margin: [Math.min(13 * lead, slack), 4, Math.min(10 * lead, slack)],
       };
       return view;
     },

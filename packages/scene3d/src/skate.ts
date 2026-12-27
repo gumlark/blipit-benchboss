@@ -44,17 +44,17 @@ function skatingBoot(k: number, phase: number, push: number, turn: number, rever
   const returning = Math.max(0, k * Math.sin(phase));
   const extension = (0.5 + 0.5 * outward) ** 2 * push;
   const curl = returning * returning * push;
-  const width = 0.213 - 0.097 * push + (0.33 - 0.097 * reverse) * extension - 0.055 * curl;
+  const width = 0.213 - 0.097 * push + (0.367 - 0.118 * reverse) * extension - 0.055 * curl;
   // Backward C-cuts use most of the same lateral travel, with an almost
   // flat blade and the leg pressing forward rather than trailing the hip.
   const position: Vec3 = [
     k * width,
-    0.16 + (0.132 - 0.121 * reverse) * curl,
-    0.035 + (0.483 * reverse - 0.371) * extension + (0.058 - 0.122 * reverse) * curl,
+    0.16 + (0.175 - 0.16 * reverse) * curl,
+    0.035 + (0.536 * reverse - 0.408) * extension + (0.112 - 0.17 * reverse) * curl,
   ];
   const attitude: [number, number] = [
     k * (0.09 + (0.44 - 0.78 * reverse) * extension - 0.12 * curl) + 0.29 * turn,
-    (0.37 - 0.34 * reverse) * curl,
+    (0.44 - 0.41 * reverse) * curl,
   ];
   return { position, attitude };
 }
@@ -131,12 +131,12 @@ export function skating({
   // A goalie lists the catching hand. The blocker holds the stick.
   const s = (hand === "L" ? 1 : -1) * (goalie ? -1 : 1);
   const active = pace * (goalie ? 0.23 : 1);
-  const effort = active * limit(drive, 0, 1);
+  const effort = official && draw ? 0 : active * limit(drive, 0, 1);
   const reverse = limit(backward, 0, 1);
   const skater = !goalie && !official && !seated && fight === undefined;
   const set = skater && faceoff ? faceoff.weight : 0;
-  const power = skater && !pose ? Math.sqrt(active) * drive * (2 - drive) : 0;
-  const load = -(0.089 * Math.cos(t) + 0.068 * Math.sin(t)) * power;
+  const power = skater && !pose ? Math.sqrt(Math.min(1, active * 1.42)) * drive * (2 - drive) : 0;
+  const load = -(0.108 * Math.cos(t) + 0.081 * Math.sin(t)) * power;
   const carve = skater && !pose ? edge : 0;
   const tilt = seated
     ? 0.18
@@ -170,7 +170,7 @@ export function skating({
             );
   const pelvis: Vec3 = [
     skater ? load + 0.042 * carve : 0.058 * effort * Math.sin(t) - edge * 0.045,
-    drop + 0.018 * Math.cos(2 * t) * (skater ? power : effort),
+    drop + Math.cos(2 * t) * (skater ? 0.033 * power : 0.018 * effort),
     seated ? 0 : -0.07 - 0.034 * effort,
   ];
   const stride = (k: number) => {
@@ -178,6 +178,7 @@ export function skating({
       const boot = skatingBoot(k, t, power, carve, reverse);
       if (set) {
         boot.position = join(boot.position, [k * 0.302, 0.16, 0.103 * k * s], set);
+        boot.attitude[1] *= 1 - set;
         boot.attitude[0] = between(boot.attitude[0], k * 0.31, set);
       }
       return boot;
@@ -206,7 +207,7 @@ export function skating({
   };
   const left = stride(1),
     right = stride(-1);
-  const sweep = 0.054 * Math.sin(t) * effort;
+  const sweep = Math.sin(t) * (skater && !pose ? 0.112 * power : 0.054 * effort);
   const free = goalie
     ? { crown: [s * 0.323, drop + 0.166, 0.398] as Vec3, toe: [s * 0.219, 0.045, 0.797] as Vec3 }
     : stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, swing, !!pose, blade);
@@ -306,6 +307,8 @@ export function skating({
     const punch = Math.pow(Math.max(0, Math.sin(cycle)), 3) * engage;
     const duck = Math.max(0, -Math.sin(cycle)) * engage;
     body.pelvis = [0.065 * h * duck, 0.91 - 0.095 * duck, -0.05 + 0.07 * punch];
+    body.footRotR = [-0.24, 0];
+    body.footRotL = [0.24, 0];
     body.footR = [-0.28, 0.16, -h * 0.16];
     body.footL = [0.28, 0.16, h * 0.16];
     body.chestRot = [h * (0.24 - 0.72 * punch), 0.08 + 0.24 * duck, -h * 0.12 * duck];

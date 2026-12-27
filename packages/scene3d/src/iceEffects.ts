@@ -81,14 +81,23 @@ export function iceEffects(scene: Scene, shadow: MeshBasicMaterial) {
     }
     if (snow.count) snow.instanceMatrix.needsUpdate = true;
   }
-  function foot(root: Object3D, ankle: Vector3) {
+  function foot(root: Object3D, ankle: Vector3, yaw = 0) {
     point
       .copy(ankle)
       .multiplyScalar(root.scale.x)
       .applyQuaternion(root.quaternion)
       .add(root.position);
     const lift = Math.max(0, (ankle.y - 0.16) * 5);
-    shade(point.x, point.z, root.rotation.y, 0.68 - lift * 0.42, 1.86 - lift * 0.63);
+    // The contact patch is centred on the steel, 44 mm ahead of the ankle.
+    const angle = root.rotation.y + yaw;
+    const offset = 0.044 * root.scale.x;
+    shade(
+      point.x + Math.sin(angle) * offset,
+      point.z + Math.cos(angle) * offset,
+      angle,
+      0.66 - lift * 0.42,
+      1.61 - lift * 0.63,
+    );
   }
   return { begin, foot, finish };
 }

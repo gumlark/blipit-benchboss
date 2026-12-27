@@ -79,7 +79,8 @@ it("orients radio by period, uses the faceoff winner and event clock", () => {
 });
 it("names the goalie playing a live puck behind the net without attacking analysis", () => {
   const [a, b] = makeLeague();
-  const game = start(a, b, "rush-11");
+  // The keeper releases from behind the goal at tick 388.
+  const game = start(a, b, "rush-3");
   const release = () =>
     game.events.find(
       (e) => e.player % 20 >= 18 && Math.abs(e.x) > 89 && (e.kind === "pass" || e.kind === "dump"),

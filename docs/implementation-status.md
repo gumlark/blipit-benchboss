@@ -2,9 +2,9 @@
 
 ## Current checkpoint
 
-Shared UI and broadcast [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) merged at 7866e6b after all five checks. [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) includes wrist and puck contact, a folding goalie glove, pad seal, complexion fixes and two [new game photographs](identity.md). 678 tests passed locally. [PR 5](https://github.com/gumlark/blipit-dynasty/pull/5) enables 3D and captions by default without overriding explicit choices. See [swarm status](swarm-status.md).
+**Pause new hockey work until baseball physics is validated.** [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) merged at 7866e6b, [PR 5](https://github.com/gumlark/blipit-dynasty/pull/5) at e99231b and [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) at 03f69c8. [PR 6](https://github.com/gumlark/blipit-dynasty/pull/6) closes this batch with the existing stride, runner, release, portrait framing, cover photos, flight order and cage changes. Check its merge status and [staging](https://staging.dynasty.blipit.net/) before resuming. See [swarm status](swarm-status.md).
 
-Next, coordinate baseball-first Rapier adoption with Core. The [puck audit](puck-contact-audit.md) has reproducible defects. Test against [moving blades](blade-motion.md), [equipment mass and recoil](equipment-physics.md), [air and ice](rink-environment.md) and [contact tolerances](physics-evaluation.md). Do not use kinematic sticks alone as evidence of mass response. Resume from a valid score and clock, allowing new plays to differ across physics versions. The existing game still uses its own engine.
+When work resumes, review baseball’s results with Core before evaluating hockey cylinder contacts. Use the [puck audit](puck-contact-audit.md), [moving blade cases](blade-motion.md), [mass and recoil](equipment-physics.md), [ice and air](rink-environment.md) and [contact tolerances](physics-evaluation.md). Revisit passes and own goals, residual post and board time, goalie contact across an earlier bounce, camera redraw while paused, short replay seeks and low-rate skating. Repeat the seeded and device comparisons. Keep live hockey on its existing engine until those checks support a change.
 
 ## December 26 · protected shared UI branch
 

@@ -1,12 +1,28 @@
 // Optional offline lab. See docs/blade-motion.md. No browser or Rapier dependency in the game.
 import assert from "node:assert/strict";
 import { readFileSync, realpathSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { resolve, relative, isAbsolute, sep, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { start, step, info, frame } from "@blipit/engine";
-import { makeLeague } from "@blipit/league";
-import { skaterHeel, skaterBladeYaw } from "../packages/scene3d/src/bladeContact.ts";
-import { orient, strideState } from "../packages/scene3d/src/motion.ts";
+
+// A worktree can share node_modules with a different revision. Resolve all
+// internal imports (including those inside the renderer) in this checkout.
+const workspace = registerHooks({
+  resolve(name, context, next) {
+    if (!name.startsWith("@blipit/")) return next(name, context);
+    const [, pkg, ...entry] = name.split("/");
+    const dir = new URL(`../packages/${pkg}/`, import.meta.url);
+    const manifest = JSON.parse(readFileSync(new URL("package.json", dir), "utf8"));
+    const target = manifest.exports[[".", ...entry].join("/")];
+    assert.equal(typeof target, "string", "Missing local export " + name);
+    return next(new URL(target, dir).href, context);
+  },
+});
+const { start, step, info, frame } = await import("@blipit/engine");
+const { makeLeague } = await import("@blipit/league");
+const { skaterHeel, skaterBladeYaw } = await import("../packages/scene3d/src/bladeContact.ts");
+const { orient, strideState } = await import("../packages/scene3d/src/motion.ts");
+workspace.deregister();
 
 assert(process.argv[2], "Supply an isolated path to @dimforge/rapier3d-compat");
 const root = realpathSync(process.argv[2]);
@@ -40,10 +56,12 @@ function shots() {
   for (const [seed, ticks] of Object.entries({
     goalie8: [40, 58, 128, 185],
     goalie72: [21, 65],
-    save168: [34, 211],
+    save168: [34],
+    release35: [36],
   })) {
     const g = start(away, home, seed);
     for (let i = 0; i < ticks.at(-1); i++) {
+      const carrier = g.puck.owner;
       step(g);
       if (!ticks.includes(g.tick)) continue;
       const f = frame(g),
@@ -51,7 +69,12 @@ function shots() {
         a = f.players.find((actor) => actor.i === g.last),
         player = info(g, g.last);
       assert(
-        g.releaseAt === g.tick && g.flight === "shot" && p.owner === -1 && a?.action === "shoot",
+        g.releaseAt === g.tick &&
+          g.flight === "shot" &&
+          carrier === g.last &&
+          p.owner === -1 &&
+          p.z === 0 &&
+          a?.action === "shoot",
         seed + " " + g.tick + " changed",
       );
       assert.deepEqual(g.releasePoint, { x: p.x, y: p.y });

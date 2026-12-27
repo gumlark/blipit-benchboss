@@ -11,6 +11,7 @@ import { uniform, hands } from "./athlete/cloth";
 import { gloves } from "./athlete/gloves";
 import { skaterGloves } from "./athlete/skaterGlove";
 import { legs, keeperPads } from "./athlete/skates";
+import { runnerTracking } from "./runnerTracking";
 import { skaterBladeYaw } from "./bladeContact";
 import { shaft } from "./athlete/stick";
 import { sweater } from "./athlete/weave";
@@ -162,12 +163,22 @@ export function athlete(
     b = new Vector3(),
     delta = new Vector3();
   const feet = [new Vector3(), new Vector3()];
-  const pose = (params: Stride) => {
+  const footYaw = [0, 0];
+  const track = !goalie && !official ? runnerTracking() : undefined;
+  const pose = (params: Stride, dt = 0, snap = true) => {
     const fighting = params.fight !== undefined && !official && !goalie;
     const poseResult = skating(params);
     const { body: stance, crown, toe } = poseResult;
+    track?.(
+      stance,
+      root,
+      dt,
+      snap || !!params.pose || !!params.seated || !!params.faceoff || params.fight !== undefined,
+    );
     feet[0].fromArray(stance.footL);
     feet[1].fromArray(stance.footR);
+    footYaw[0] = stance.footRotL[0];
+    footYaw[1] = stance.footRotR[0];
     rig.apply(stance);
     foldCatcher?.(params.save?.close ?? 0);
     if (grips) {
@@ -193,5 +204,5 @@ export function athlete(
     stick.poseGrip?.(delta);
     return "hit" in poseResult ? poseResult.hit : undefined;
   };
-  return { root, pose, head, height, stick, equipment, feet };
+  return { root, pose, head, height, stick, equipment, feet, footYaw };
 }

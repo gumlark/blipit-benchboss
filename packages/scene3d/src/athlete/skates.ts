@@ -17,6 +17,40 @@ import {
   type Ring,
 } from "./shape";
 
+// Longitudinal profile in metres. The two running edges reach 67 mm
+// below the sole under the ankle, then turn up towards the toe and heel.
+const rocker = [
+  [-0.105, 0.034, 0.038],
+  [-0.096, 0.035, 0.051],
+  [-0.078, 0.038, 0.061],
+  [-0.05, 0.038, 0.065],
+  [0, 0.038, 0.067],
+  [0.075, 0.038, 0.067],
+  [0.124, 0.038, 0.065],
+  [0.15, 0.038, 0.061],
+  [0.173, 0.038, 0.053],
+  [0.19, 0.033, 0.042],
+  [0.196, 0.031, 0.034],
+] as const;
+
+function runner() {
+  // A hollow grind leaves two parallel edges 3 mm apart. The darker
+  // steel below the white holder stays distinct against bright ice.
+  const rings: Ring[] = rocker.map(([along]) => [along, 0, 0]);
+  const blade = loft(rings, 7, 1, (v, row, angle) => {
+    const [, top, edge] = rocker[row];
+    const i = Math.round((angle * 7) / (2 * Math.PI));
+    v.x = i === 0 ? 0 : i <= 3 ? 0.0015 : -0.0015;
+    v.z = [edge - 0.00009, edge, edge - 0.002, top, top, edge - 0.002, edge][i];
+  });
+  const bevel = new Color("#90a2b0"),
+    side = new Color("#243544"),
+    socket = new Color("#101b27");
+  const colors = [bevel, bevel, side, socket, socket, side, bevel];
+  tint(blade, (i) => colors[i % colors.length]);
+  return blade.rotateX(Math.PI / 2);
+}
+
 export function legs(s: Suit) {
   for (const k of [-1, 1]) {
     const side = k > 0 ? "l" : "r";
@@ -112,8 +146,8 @@ export function legs(s: Suit) {
       w.add(shape, calf, 0xffffff);
     }
     // A skate wraps the lower shin, with a rigid toe box and a high tendon guard.
-    const boot = (rings: Ring[], c: string, exp = 0.68) =>
-      w.add(loft(rings, near ? 16 : 10, exp).translate(x, 0, z), ankle, c);
+    const boot = (rings: Ring[], c: string, sides = near ? 16 : 10) =>
+      w.add(loft(rings, sides, 0.68).translate(x, 0, z), ankle, c);
     boot(
       [
         [-0.007, 0.06, 0.146, 0.047],
@@ -195,13 +229,28 @@ export function legs(s: Suit) {
     for (const fore of [-0.055, 0.119]) {
       boot(
         [
-          [-0.047, 0.013, 0.031, fore],
-          [-0.026, 0.024, 0.032, fore],
+          [-0.047, 0.013, 0.031, fore, 0, s.goalie ? 1 : 0.25],
+          [-0.026, 0.024, 0.032, fore, 0, s.goalie ? 1 : 0.8],
           [-0.004, 0.051, 0.049, fore],
           [0.007, 0.056, 0.051, fore],
         ],
         white,
+        s.goalie ? undefined : near ? 12 : 8,
       );
+    }
+    if (!s.goalie) {
+      boot(
+        [
+          [-0.047, 0.009, 0.133, 0.043, 0, 0.06],
+          [-0.043, 0.014, 0.14, 0.043, 0, 0.16],
+          [-0.04, 0.016, 0.141, 0.043, 0, 0.7],
+          [-0.032, 0.014, 0.136, 0.043],
+        ],
+        white,
+        8,
+      );
+      w.add(runner().translate(x, 0, z), ankle, 0xffffff);
+      continue;
     }
     boot(
       [

@@ -106,7 +106,8 @@ it("keeps transformed foot and puck shadows even with particles off", () => {
   expect(snow.count).toBe(0);
   expect(shadows.count).toBe(2);
   const ankle = position(shadows, 0);
-  expect(ankle.x).toBeCloseTo(8);
+  // The contact patch sits 44 mm ahead of the ankle, rotated into +X.
+  expect(ankle.x).toBeCloseTo(8 + 0.044 * root.scale.x);
   expect(ankle.z).toBeCloseTo(-9.5);
   expect(ankle.y).toBeCloseTo(0.029);
   expect(position(shadows, 1).x).toBeCloseTo(8);
