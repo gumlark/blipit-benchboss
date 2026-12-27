@@ -217,14 +217,20 @@ function Setup({
     <Exhibition.SetupForm
       className="exhibition-setup"
       onFocus={({ target }) => {
-        // A native focus change can leave part of a large field offscreen.
-        // Only move when a focused control would be clipped.
+        // Native focus can align the field's border flush with the screen,
+        // clipping the focus ring or leaving it behind the sticky header.
         requestAnimationFrame(() => {
           if (document.activeElement !== target) return;
           const rect = target.getBoundingClientRect();
-          const top = document.querySelector(".sports-header")?.getBoundingClientRect().bottom ?? 0;
-          if (rect.top < top || rect.bottom > window.innerHeight)
-            target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+          const viewport = window.visualViewport;
+          const start = viewport?.offsetTop ?? 0;
+          const header = document.querySelector(".sports-header")?.getBoundingClientRect();
+          const top = Math.max(start, header?.bottom ?? 0) + 8;
+          const bottom = start + (viewport?.height ?? window.innerHeight) - 8;
+          if (rect.top < top || rect.bottom > bottom) {
+            const offset = (rect.top + rect.bottom - top - bottom) / 2;
+            window.scrollBy({ top: offset, behavior: "instant" });
+          }
         });
       }}
       onSubmit={(event) => {
