@@ -1,5 +1,11 @@
 # Production history
 
+## 2026-12-26 · Hockey Dynasty 0.2.0
+
+[Release PR 8](https://github.com/gumlark/blipit-dynasty/pull/8) packages [main at 232144e](https://github.com/gumlark/blipit-dynasty/commit/232144edc88162edcdcb10e817b64c14b090c949) for [Hockey Dynasty](https://dynasty.blipit.net/). The [published tag](https://github.com/gumlark/blipit-dynasty/releases/tag/v0.2.0) identifies the tested main merge. The [release review](https://github.com/gumlark/blipit-dynasty/pull/8) tracks CI, the production workflow, final source SHA and live browser checks. Verify the [custom domain](https://dynasty.blipit.net/version.json) and [project alias](https://blipit-ice.vercel.app/version.json) against that tag. The deployment branch contains a generated snapshot with its own commit ID.
+
+This release bundles shared BlipIt navigation, league setup, backups, audio settings and TV controls, 3D and captions for new viewers, and the skater, goalie and puck updates. The Beta label applies to all hockey views. [PR 7](https://github.com/gumlark/blipit-dynasty/pull/7) passed 730 unit tests and the desktop and phone suites. Save any active game before accepting the first update from 0.1.0. The previous updater lacks the new save check. Existing installs keep their identity. Staging requires sign-in. No DNS changes or new hockey physics engine.
+
 ## 2026-12-26 · protected main updates
 
 [PR 5](https://github.com/gumlark/blipit-dynasty/pull/5) merged as e99231b with the first-run broadcast defaults. [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) merged as 03f69c8 with the crease save, skater and face updates. [PR 6](https://github.com/gumlark/blipit-dynasty/pull/6) follows on the same [protected staging](https://staging.dynasty.blipit.net/) workflow. Signed-in staging at 03f69c8 opened 3D with captions, six sound sliders, all four settings tabs, and Escape dismissal on mobile and desktop with zero page errors. Check the PR merge and staging version for the later SHA. Production and DNS remain unchanged.
