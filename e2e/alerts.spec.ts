@@ -37,6 +37,7 @@ async function launch(p: Page, enable = false) {
   }
   await p.getByLabel("Game seed").fill("winter0");
   await p.getByRole("radio", { name: /^Away \(/ }).check();
+  await p.getByRole("radio", { name: "Classic", exact: true }).check();
   await button(p, "Drop the puck").click();
   await expect(button(p, "Press high")).toBeVisible();
   expect((await state(p)).sent).toHaveLength(0);

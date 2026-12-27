@@ -49,14 +49,14 @@ export type Prefs = {
   reduced: boolean;
 };
 export const defaults: Prefs = {
-  view: "Classic",
+  view: "3D",
   viewing: readViewing(null),
   speed: "Normal",
   pace: "Realistic",
   audio: defaultAudio,
   quality: "Auto",
   lighting: "Evening",
-  captions: false,
+  captions: true,
   alerts: false,
   replays: true,
   keys: true,

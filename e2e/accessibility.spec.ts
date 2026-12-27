@@ -93,6 +93,9 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await expect(p.getByRole("radio", { name: /^Away \(/ })).toBeChecked();
     await radio("Evening").press("ArrowRight");
     await expect(radio("Night")).toBeChecked();
+    await expect(radio("3D")).toBeChecked();
+    await radio("3D").press("ArrowLeft");
+    await expect(radio("Classic")).toBeChecked();
     await radio("Classic").press("ArrowRight");
     await expect(radio("3D")).toBeChecked();
     await expect(button(p, "Download 3D for offline play")).toHaveAttribute("type", "button");

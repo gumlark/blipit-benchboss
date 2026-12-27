@@ -5,6 +5,7 @@ async function start(p: Page, manage = false) {
   await p.goto("/exhibition/new");
   await p.getByLabel("Game seed").fill("winter0");
   if (manage) await p.getByRole("radio", { name: /^Away \(/ }).check();
+  await p.getByRole("radio", { name: "Classic", exact: true }).check();
   await button(p, "Drop the puck").click();
   await expect(p.locator(".bug")).toBeVisible();
 }

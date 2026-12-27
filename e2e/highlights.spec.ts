@@ -38,6 +38,7 @@ test(
     const root = page.locator("html");
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("winter0");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await page.getByLabel("Game speed").selectOption("Instant");
     await expect(heading("Final recap")).toBeVisible({ timeout: 60000 });

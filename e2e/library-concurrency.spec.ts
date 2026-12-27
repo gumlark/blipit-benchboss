@@ -24,6 +24,7 @@ test("a stale exhibition tab cannot delete a newer save or restore it on pagehid
 }) => {
   await page.goto("/exhibition/new");
   await page.getByLabel("Game seed").fill("library-two-tabs");
+  await page.getByRole("radio", { name: "Classic", exact: true }).check();
   await button(page, "Drop the puck").click();
   await button(page, "Pause").click();
   await nameGame(page, "First period");

@@ -9,6 +9,7 @@ test(
     await page.setViewportSize(phone ? { width: 844, height: 390 } : { width: 1000, height: 560 });
     await page.goto("/exhibition/new");
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await button("Pause").click();
     await button("3D").click();

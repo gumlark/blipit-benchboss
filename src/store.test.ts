@@ -9,6 +9,23 @@ import { it, expect } from "vitest";
 import { openStore, remember, decode } from "./store";
 import { makeLeague } from "@blipit/league";
 import { simulate, start, box } from "@blipit/engine";
+it("starts in 3D with captions and keeps explicit viewing preferences", () => {
+  let raw: string | null = null;
+  vi.stubGlobal("localStorage", {
+    getItem: () => raw,
+    setItem: (_: string, value: string) => {
+      raw = value;
+    },
+  });
+  expect(readPrefs()).toMatchObject({ view: "3D", captions: true });
+  raw = JSON.stringify({ speed: "Slow" });
+  expect(readPrefs()).toMatchObject({ speed: "Slow", view: "3D", captions: true });
+  for (const view of ["Classic", "3D", "Radio"] as const) {
+    expect(writePrefs({ ...defaults, view, captions: false })).toBe(true);
+    expect(readPrefs()).toMatchObject({ view, captions: false });
+  }
+});
+
 it.each(["Matinee", "Evening", "Night"] as const)(
   "retains %s arena lighting through reload",
   (lighting) => {
