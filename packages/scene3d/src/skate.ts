@@ -10,6 +10,8 @@ export type Stride = {
   aim: number;
   swing: number;
   blade?: Vec3;
+  /** Heel at release and how much of the contact pose remains. */
+  release?: { heel: Vec3; contact: number; pressure: number };
   goalie: boolean;
   official: boolean;
   butterfly: number;
@@ -109,6 +111,7 @@ export function skating({
   aim,
   swing,
   blade,
+  release,
   goalie,
   official,
   butterfly: d,
@@ -204,19 +207,37 @@ export function skating({
   const left = stride(1),
     right = stride(-1);
   const sweep = 0.054 * Math.sin(t) * effort;
-  const stick = goalie
+  const free = goalie
     ? { crown: [s * 0.323, drop + 0.166, 0.398] as Vec3, toe: [s * 0.219, 0.045, 0.797] as Vec3 }
     : stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, swing, !!pose, blade);
+  // Continue from the actual point of release. A pass sweeps along the
+  // ice, while a shot allows more lift and shoulder rotation.
+  let stick = free;
+  if (release && !blade && release.contact > 0) {
+    const start = stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, 0, false, release.heel);
+    stick = {
+      toe: join(free.toe, start.toe, release.contact),
+      crown: join(free.crown, start.crown, release.contact),
+    };
+  }
   // Set both blades just outside the landing puck. As soon as a skater
   // wins the draw, the live puck takes precedence over the presentation.
   const toe =
     set && faceoff && !blade
-      ? join(stick.toe, [s * 0.179, 0.039, faceoff.depth - 0.186], set)
+      ? join(stick.toe, [s * 0.179, 0.039, faceoff.depth - 0.218], set)
       : stick.toe;
   const crown = set ? join(stick.crown, [-s * 0.438, 1.153, 0.332], set) : stick.crown;
-  const top = join(crown, toe, 0.026);
   const reach = Math.hypot(toe[0] - crown[0], toe[1] - crown[1], toe[2] - crown[2]);
-  const lower = join(crown, toe, limit(0.363 / reach, 0.168, 0.267));
+  // The butt stays in the steering glove. The lower glove slides up as
+  // the blade reaches away, then braces farther down for a draw or shot.
+  const extension = limit((Math.hypot(toe[0], toe[2]) - 0.65) / 0.58, 0, 1);
+  const pressure = release?.pressure ?? swing;
+  const gap = pose
+    ? 0.327
+    : between(0.353 - 0.097 * extension + 0.082 * pressure - 0.033 * check, 0.455, set);
+  const grip = { upper: 0.036 / reach, lower: limit((0.036 + gap) / reach, 0.15, 0.37) };
+  const top = join(crown, toe, grip.upper);
+  const lower = join(crown, toe, grip.lower);
   const wrist = (k: number): Vec3 => {
     if (seated) return [k * 0.221, 0.658, 0.35];
     if (official)
@@ -275,7 +296,7 @@ export function skating({
     gripL: official ? 0.23 : 0.93,
     gripR: official ? 0.23 : 0.93,
   };
-  if (goalie && !seated) return keeperPose(body, s, d, save, blade);
+  if (goalie && !seated) return { ...keeperPose(body, s, d, save, blade), grip };
   if (fight !== undefined) {
     // The supporting hand stays on the sweater. The other arm strikes and retracts
     // while weight transfers between skates. Both bodies settle as the crew arrives.
@@ -294,17 +315,17 @@ export function skating({
       1.35 + 0.12 * engage - 0.1 * duck + 0.09 * punch,
       0.24 + 0.41 * punch,
     ];
-    const grip: Vec3 = [-h * 0.17, 1.32 - 0.12 * duck, 0.39 + 0.17 * engage];
-    body.handL = h === 1 ? striking : grip;
-    body.handR = h === 1 ? grip : striking;
+    const sweaterGrip: Vec3 = [-h * 0.17, 1.32 - 0.12 * duck, 0.39 + 0.17 * engage];
+    body.handL = h === 1 ? striking : sweaterGrip;
+    body.handR = h === 1 ? sweaterGrip : striking;
     body.handDirL = [0, 0.14, 1];
     body.handDirR = [0, 0.14, 1];
     // Dropped sticks rest beside each pair, out of the path of their skates.
-    return { body, crown: [-0.79, 0.04, -0.46] as Vec3, toe: [0.57, 0.04, -0.67] as Vec3 };
+    return { body, grip, crown: [-0.79, 0.04, -0.46] as Vec3, toe: [0.57, 0.04, -0.67] as Vec3 };
   }
   if (official && draw) releasePose(body, draw);
   else if (official && signal) signalCall(body, signal, t);
-  return { body, toe, crown };
+  return { body, toe, crown, grip };
 }
 
 // Rule 29. A raised arm is held for the entire delay. The whistle switches to

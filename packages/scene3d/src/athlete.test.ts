@@ -98,9 +98,14 @@ for (const near of [false, true])
           { pose: true, pace: 0 },
           { seated: true, pace: 0 },
         ]) {
-          const { body: pose, crown, toe } = skating({ ...stride, goalie, official, ...action });
+          const {
+            body: pose,
+            crown,
+            toe,
+            grip,
+          } = skating({ ...stride, goalie, official, ...action });
           rig.apply(pose);
-          grips?.pose(body, crown, toe, !!action.seated);
+          grips?.pose(body, crown, toe, grip, !!action.seated);
           body.updateMatrixWorld(true);
           body.skeleton.update();
           let low = Infinity,
@@ -139,7 +144,7 @@ it("keeps both palms on the shaft through skating, carrying and a full swing", (
               ])
             for (const t of [0, 2, 4])
               for (const edge of pose ? [0] : [-0.4, 0, 0.4]) {
-                const { body, crown, toe } = skating({
+                const { body, crown, toe, grip } = skating({
                   ...stride,
                   hand,
                   pose,
@@ -158,11 +163,12 @@ it("keeps both palms on the shaft through skating, carrying and a full swing", (
                   // the solved skeleton, independent of the wrist target.
                   const lower = (side === "l") === (hand === "L");
                   const length = stick.distance();
-                  const grip = lower
-                    ? Math.max(0.168 * length, Math.min(0.363, 0.267 * length))
-                    : 0.026 * length;
+                  const station = (lower ? grip.lower : grip.upper) * length;
                   distances.push(
-                    Math.hypot(wrist.distanceTo(palm) - 0.086, palm.distanceTo(stick.start) - grip),
+                    Math.hypot(
+                      wrist.distanceTo(palm) - 0.086,
+                      palm.distanceTo(stick.start) - station,
+                    ),
                   );
                 }
               }

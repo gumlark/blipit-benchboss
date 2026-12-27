@@ -11,6 +11,7 @@ import { uniform, hands } from "./athlete/cloth";
 import { gloves } from "./athlete/gloves";
 import { skaterGloves } from "./athlete/skaterGlove";
 import { legs, keeperPads } from "./athlete/skates";
+import { skaterBladeYaw } from "./bladeContact";
 import { shaft } from "./athlete/stick";
 import { sweater } from "./athlete/weave";
 import { black, white, type Suit } from "./athlete/shape";
@@ -146,7 +147,14 @@ export function athlete(
     feet[1].fromArray(stance.footR);
     rig.apply(stance);
     if (grips) {
-      grips.pose(body, crown, toe, !!params.seated, fighting ? equipment : undefined);
+      grips.pose(
+        body,
+        crown,
+        toe,
+        poseResult.grip,
+        !!params.seated,
+        fighting ? equipment : undefined,
+      );
       body.geometry.setDrawRange(0, fighting ? complete.count : gloved);
     }
     pads?.align(stance, params.butterfly);
@@ -157,7 +165,7 @@ export function athlete(
     stick.group.scale.y = delta.subVectors(b, a).length();
     stick.group.quaternion.setFromUnitVectors(up, delta.normalize());
     stick.blade.position.copy(b);
-    stick.blade.rotation.y = (p.hand === "L" ? -1 : 1) * (goalie ? -1.406 : 1.025);
+    stick.blade.rotation.y = goalie ? (p.hand === "L" ? 1.406 : -1.406) : skaterBladeYaw(p.hand);
     return "hit" in poseResult ? poseResult.hit : undefined;
   };
   return { root, pose, head, height, stick, equipment, feet };

@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
-import { Line3, Vector3 } from "three";
-import { jointsOf } from "@blipit/sports-core/stage";
+import { Line3, Plane, Vector3, type BufferGeometry } from "three";
+import { puckGeometry, puckRestHeight } from "./puckModel";
+import { shaft } from "./athlete/stick";
+import { skaterBladeYaw, skaterHeel } from "./bladeContact";
+import { jointsOf, type Vec3 } from "@blipit/sports-core/stage";
 import { makeLeague } from "@blipit/league";
 import { frame, start, step } from "@blipit/engine";
 import { orient, strideState } from "./motion";
@@ -63,6 +66,88 @@ it("carries both hands through a fixed-length release arc without changing a puc
   }
 });
 
+// Cut the actual blade triangles at puck height. Measuring the centerline
+// alone would pass a blade running straight through the rubber.
+function bladeMesh(hand: "L" | "R") {
+  const p = makeLeague("blade-fit")[0].players[0];
+  const { blade } = shaft({ ...p, hand }, false);
+  blade.geometry.rotateY(skaterBladeYaw(hand));
+  return blade.geometry;
+}
+const puckRings = (() => {
+  const model = puckGeometry();
+  const p = model.attributes.position;
+  const byHeight = new Map<number, number>();
+  for (let i = 0; i < p.count; i++) {
+    const y = (p.getY(i) + puckRestHeight) * 0.3048;
+    const radius = Math.hypot(p.getX(i), p.getZ(i)) * 0.3048;
+    byHeight.set(y, Math.max(radius, byHeight.get(y) ?? 0));
+  }
+  model.dispose();
+  return [...byHeight];
+})();
+
+function puckClearance(geometry: BufferGeometry, heel: Vec3, x: number, z: number, height: number) {
+  const index = geometry.index!.array;
+  const points = geometry.attributes.position;
+  const offset = new Vector3(...heel);
+  const vertices = Array.from({ length: points.count }, (_, i) =>
+    new Vector3().fromBufferAttribute(points, i).add(offset).multiplyScalar(height),
+  );
+  let gap = Infinity;
+  for (const [y, radius] of puckRings) {
+    const puck = new Vector3(x * height, y, z * height);
+    const plane = new Plane(new Vector3(0, 1, 0), -y);
+    for (let i = 0; i < index.length; i += 3) {
+      const section: Vector3[] = [];
+      for (let k = 0; k < 3; k++) {
+        const edge = new Line3(vertices[index[i + k]], vertices[index[i + ((k + 1) % 3)]]);
+        const hit = plane.intersectLine(edge, new Vector3());
+        if (hit) section.push(hit);
+      }
+      if (section.length < 2) continue;
+      const nearest = new Line3(section[0], section[1]).closestPointToPoint(
+        puck,
+        true,
+        new Vector3(),
+      );
+      gap = Math.min(gap, nearest.distanceTo(puck) - radius);
+    }
+  }
+  return gap;
+}
+
+it("mirrors the entire skater blade curve through the toe", () => {
+  const left = bladeMesh("L").attributes.position;
+  const right = bladeMesh("R").attributes.position;
+  const surface = Array.from({ length: right.count }, (_, i) =>
+    new Vector3().fromBufferAttribute(right, i),
+  );
+  expect(left.count).toBe(right.count);
+  for (let i = 0; i < left.count; i++) {
+    const target = new Vector3(-left.getX(i), left.getY(i), left.getZ(i));
+    expect(Math.min(...surface.map((p) => target.distanceTo(p)))).toBeLessThan(0.000001);
+  }
+});
+
+it.each(["L", "R"] as const)(
+  "carries on the %s blade surface without covering the puck",
+  (hand) => {
+    const blade = bladeMesh(hand);
+    for (const inches of [64, 68, 72, 78, 82]) {
+      const height = inches / 72;
+      const radius = (Math.hypot(1.35, 1.4) * 0.3048) / height;
+      for (const turn of [-0.62, 0, 0.62]) {
+        const x = Math.sin(turn) * radius,
+          z = Math.cos(turn) * radius;
+        const heel = skaterHeel(hand, x, z, height);
+        const { toe } = skating({ ...sprint, hand, blade: heel });
+        expect(Math.abs(puckClearance(blade, toe, x, z, height))).toBeLessThan(0.0001);
+      }
+    }
+  },
+);
+
 it("sets just two blades beside the landing spot, then puts the winner’s blade on the puck", () => {
   const [away, home] = makeLeague();
   const g = start(away, home, "winter0");
@@ -81,27 +166,22 @@ it("sets just two blades beside the landing spot, then puts the winner’s blade
     const depth = (Math.hypot(f.puck.x - c.x, f.puck.y - c.y) * 0.3048) / height;
     const faceoff = { weight: 1, depth };
     for (const hand of ["L", "R"] as const) {
-      const side = hand === "L" ? 1 : -1;
+      const mesh = bladeMesh(hand);
       const contact = (won: boolean) => {
         const { body, toe } = skating({
           ...sprint,
           hand,
           pace: 0,
           faceoff,
-          blade: won ? [side * 0.13, 0.039, depth - 0.071] : undefined,
+          blade: won ? skaterHeel(hand, 0, depth, height) : undefined,
         });
         expect(body.pelvis[1]).toBeLessThan(0.8);
-        const heel = new Vector3(...toe);
-        const tip = new Vector3(0, 0, 0.3)
-          .applyAxisAngle(new Vector3(0, 1, 0), -side * 1.025)
-          .add(heel);
-        const blade = new Line3(heel, tip);
-        const puck = new Vector3(0, 0.039, depth);
-        return height * puck.distanceTo(blade.closestPointToPoint(puck, true, new Vector3()));
+        return puckClearance(mesh, toe, 0, depth, height);
       };
-      expect(contact(false)).toBeGreaterThan(0.05);
-      expect(contact(false)).toBeLessThan(0.105);
-      expect(contact(true)).toBeLessThan(0.012);
+      const setup = contact(false);
+      expect(setup).toBeGreaterThan(0.005);
+      expect(setup).toBeLessThan(0.035);
+      expect(Math.abs(contact(true))).toBeLessThan(0.0001);
     }
   }
 });

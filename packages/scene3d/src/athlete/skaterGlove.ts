@@ -313,10 +313,17 @@ export function skaterGloves(s: Suit) {
       new Matrix4(),
     );
   }
-  function pose(body: SkinnedMesh, crown: Vec3, toe: Vec3, seated: boolean, dropped?: Object3D) {
+  function pose(
+    body: SkinnedMesh,
+    crown: Vec3,
+    toe: Vec3,
+    contacts: { upper: number; lower: number },
+    seated: boolean,
+    dropped?: Object3D,
+  ) {
     top.fromArray(crown);
     end.fromArray(toe);
-    const reach = end.distanceTo(top);
+
     for (const { side, index, grip, cuff } of parts) {
       if (dropped) {
         // Equipment is planted on the ice at the opening exchange. Keep the
@@ -345,7 +352,7 @@ export function skaterGloves(s: Suit) {
       } else {
         // Same two contact points as skating(). The thumb at the top faces
         // down the handle and the lower hand opposes it.
-        const t = side === lower ? Math.max(0.168, Math.min(0.267, 0.363 / reach)) : 0.026;
+        const t = side === lower ? contacts.lower : contacts.upper;
         grip.position.lerpVectors(top, end, t);
         x.subVectors(top, end).normalize().multiplyScalar(lower);
         y.subVectors(grip.position, elbow);

@@ -1,4 +1,5 @@
 import { Mesh, MeshPhongMaterial } from "three";
+import { bladeExponent, middleBlade } from "../bladeContact";
 import type { Player } from "@blipit/league";
 import { black, loft, tint, white, type Ring } from "./shape";
 
@@ -62,18 +63,21 @@ export function shaft(p: Player, goalie: boolean) {
         : paint;
   });
   const group = new Mesh(shape, new MeshPhongMaterial({ vertexColors: true, shininess: 67 }));
+  // Mirror the curve itself as well as the yaw. Keep the keeper profile intact.
+  const bend = !goalie && p.hand === "R" ? -1 : 1;
+  const [station, width, depth, drop, offset] = middleBlade[1];
   const curve = loft(
     [
       goalie ? [-0.021, 0.015, 0.027, 0] : [-0.015, 0.013, 0.023, 0],
       goalie ? [0.013, 0.017, 0.034, 0.002] : [0.013, 0.014, 0.032, 0.002],
-      [0.077, 0.011, 0.032, 0.003],
-      [0.159, 0.011, 0.034, 0.003, 0.003],
-      [0.245, 0.012, 0.036, 0.002, 0.014],
-      [0.287, 0.011, 0.034, -0.002, 0.03],
-      [0.3, 0.009, 0.021, -0.008, 0.034],
+      middleBlade[0],
+      [station, width, depth, drop, bend * offset],
+      [0.245, 0.012, 0.036, 0.002, bend * 0.014],
+      [0.287, 0.011, 0.034, -0.002, bend * 0.03],
+      [0.3, 0.009, 0.021, -0.008, bend * 0.034],
     ],
     8,
-    0.43,
+    bladeExponent,
   ).rotateX(Math.PI / 2);
   if (goalie) curve.scale(1, 1.36, 1.22);
   const blade = new Mesh(curve, new MeshPhongMaterial({ color: p.tape, shininess: 11 }));
