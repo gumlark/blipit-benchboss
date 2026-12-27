@@ -1,5 +1,9 @@
 # Production history
 
+## 2026-12-26 · protected main updates
+
+[PR 5](https://github.com/gumlark/blipit-dynasty/pull/5) merged as e99231b with the first-run broadcast defaults. [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) merged as 03f69c8 with the crease save, skater and face updates. [PR 6](https://github.com/gumlark/blipit-dynasty/pull/6) follows on the same [protected staging](https://staging.dynasty.blipit.net/) workflow. Signed-in staging at 03f69c8 opened 3D with captions, six sound sliders, all four settings tabs, and Escape dismissal on mobile and desktop with zero page errors. Check the PR merge and staging version for the later SHA. Production and DNS remain unchanged.
+
 ## 2026-12-26 · protected staging merge
 
 [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) merged as 7866e6b. Verified [authenticated staging](https://staging.dynasty.blipit.net/) at 7866e6b. The 390 × 844 and 1360 × 910 profiles found Full screen in bounds, four selectable panels, six Sound sliders, Escape dismissal and no page errors. Staging follows main. The [private realism preview](https://blipit-ice-git-preview-pr-4-maniator.vercel.app/) served 3e8e178. Authenticated Chrome loaded the 980 and 1952 px game photos on phone and desktop and changed Face 6 from Amber to Light ivory without runtime errors. Anonymous requests redirected to Vercel SSO. No production promotion.

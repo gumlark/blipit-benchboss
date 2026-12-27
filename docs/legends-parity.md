@@ -1,5 +1,9 @@
 # BlipIt Hockey Dynasty parity matrix
 
+## Integration hold · December 26
+
+Both the default 3D broadcast with captions and the hockey equipment and face revisions passed the protected PR gates. Existing explicit viewing preferences remain local. Hockey uses its own skating, net and cylinder contacts. Shared Core 0.9.0 sphere and capsule queries do not model a flat puck. Hockey physics adoption is paused until the baseball trial is evaluated. See [verification notes](swarm-status.md).
+
 ## Broadcast and physics integration
 
 - [x] Shared TV and compact controls passed the required matrix in #3, merged at 7866e6b. Legends staging 1102e53 includes the baseball catch review.
