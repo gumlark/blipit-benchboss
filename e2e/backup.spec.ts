@@ -46,6 +46,7 @@ test(
 
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("onair9");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await page.getByLabel("Game speed").selectOption("Instant");
     if (await button("Resume").isVisible()) await button("Resume").click();

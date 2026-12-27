@@ -30,6 +30,7 @@ test(
       return route.continue();
     });
     await page.goto("/exhibition/new");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await expect(button("Drop the puck")).toBeVisible();
     await open();
     await expect(

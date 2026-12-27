@@ -45,7 +45,7 @@ test("setup keeps the selected goalie with a swapped club, protects same club an
     ).toHaveCount(1);
   const seed = page.getByRole("textbox", { name: /Game seed/ });
   const launch = button(page, "Drop the puck");
-  await expect(page.getByRole("radio", { name: "Classic" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "3D", exact: true })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Watch only" })).toBeChecked();
   const [first, last] = await Promise.all([away.inputValue(), home.inputValue()]);
   expect(first).not.toBe(last);
@@ -112,7 +112,9 @@ test("broadcast settings persist independent channel edits without touching matc
     await expect(slider).toHaveValue("0");
   }
   await expect(voice).toHaveValue(before);
-  await dialog.getByLabel("Captions", { exact: true }).check();
+  const captions = dialog.getByLabel("Captions", { exact: true });
+  await expect(captions).toBeChecked();
+  await captions.uncheck();
   await dialog.getByLabel("Graphics quality").selectOption("Low");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -130,7 +132,7 @@ test("broadcast settings persist independent channel edits without touching matc
   for (const channel of levels)
     await expect(dialog.getByRole("slider", { name: channel + " volume" })).toHaveValue("0");
   await expect(voice).toHaveValue(before);
-  await expect(dialog.getByLabel("Captions", { exact: true })).toBeChecked();
+  await expect(captions).not.toBeChecked();
   await expect(dialog.getByLabel("Graphics quality")).toHaveValue("Low");
   await fits(page);
 });

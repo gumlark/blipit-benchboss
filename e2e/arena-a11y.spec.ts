@@ -28,6 +28,7 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("skate110");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await activate("Drop the puck");
     await activate("Pause");
     await expect(button("Resume")).toBeVisible();

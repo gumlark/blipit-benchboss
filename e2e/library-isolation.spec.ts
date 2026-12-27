@@ -22,6 +22,7 @@ test(
     await original.emulateMedia({ reducedMotion: "reduce" });
     await original.goto("/exhibition/new");
     await original.getByLabel("Game seed").fill("restore-two-tabs");
+    await original.getByRole("radio", { name: "Classic", exact: true }).check();
     await button(original, "Drop the puck").click();
     await button(original, "Pause").click();
     await saveAs(original, "Before restore");

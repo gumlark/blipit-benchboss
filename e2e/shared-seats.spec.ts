@@ -11,6 +11,7 @@ test(
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     const press = (name: string) => button(name).press("Enter");
     await page.getByLabel("Game seed").fill("seat-focus");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await press("Drop the puck");
     await press("Pause");
     await press("3D");

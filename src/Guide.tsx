@@ -275,7 +275,7 @@ const topics: Topic[] = [
     sections: [
       [
         "Pick your angle",
-        "Start a new game in 3D or Radio for the warmup, starting goalies and opening lines. Choose Skip intro or press N to go to the faceoff. Instant skips the introductions. In 3D, open More and choose Stats and play-by-play for the score, shots and events up to the frame you are watching. Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. Open Whose eyes to pick a goalie or another dressed player by name.",
+        "Your first game opens in 3D with captions on. Change captions in Broadcast settings under Live. Your view and caption choices carry over to the next game. Both 3D and Radio include the warmup, starting goalies and opening lines. Choose Skip intro or press N to go to the faceoff. Instant skips the introductions. In 3D, open More and choose Stats and play-by-play for the score, shots and events up to the frame you are watching. Director follows the puck and tightens the shot around the goal. It cuts to the penalized skater after a call, visits the benches at intermission and follows penalty shots from behind the shooter. Try Wide or Overhead for passing lanes, End zone for a goalie’s angle, or Referee to see a play from ice level. Open Whose eyes to pick a goalie or another dressed player by name.",
       ],
       [
         "Take a seat",

@@ -71,6 +71,7 @@ test(
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     await page.getByLabel("Game seed").fill("winter0");
     await page.getByRole("radio", { name: /^Away \(/ }).check();
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await expect(button("Press high")).toBeVisible();
     await button("Pause").click();

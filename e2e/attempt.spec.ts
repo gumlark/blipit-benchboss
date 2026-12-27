@@ -20,12 +20,16 @@ test(
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/exhibition/new");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await button("Pause").click();
     // Seed only the test slot. Reload exercises the production validation,
     // renderer and menus. No interception is active during the checks.
     await page.evaluate((game) => {
-      localStorage.setItem("ice:settings:v1", JSON.stringify({ speed: "Slow", replays: false }));
+      localStorage.setItem(
+        "ice:settings:v1",
+        JSON.stringify({ view: "Classic", speed: "Slow", replays: false }),
+      );
       for (const action of ["add", "put"] as const) {
         const original = IDBObjectStore.prototype[action];
         IDBObjectStore.prototype[action] = function (...args) {

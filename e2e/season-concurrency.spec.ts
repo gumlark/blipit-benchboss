@@ -177,6 +177,7 @@ test("a late watched final with a different goalie cannot replace a completed fi
   await expect(page.locator("table")).toHaveCount(3);
   const original = await page.locator("table").allTextContents();
   await button(peer, "Drop the puck").click();
+  await button(peer, "Classic").click();
   await peer.getByLabel("Game speed").selectOption("Instant");
   await expect(heading(peer, "Final recap")).toBeVisible({ timeout: 30000 });
   await expect(peer.getByRole("alert")).toContainText(/reload|different result/i);
