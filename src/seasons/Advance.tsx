@@ -1,13 +1,6 @@
+import { ConfirmWindow, ScheduleDays } from "@gumlark/blipit-components/game";
 import * as React from "react";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  FastForward,
-  Play,
-  Square,
-  UserRoundCog,
-} from "lucide-react";
+import { CalendarDays, ChevronRight, FastForward, Play, Square, UserRoundCog } from "lucide-react";
 import { start } from "@blipit/engine";
 import {
   finalize,
@@ -24,6 +17,7 @@ import { clock } from "@blipit/sports-core/playback";
 import { type SeasonProps, clubPath, root, errorText } from "./shared";
 import { applyAIRisk } from "../Coach";
 import { resultLabel } from "./Tables";
+import { scopedKey } from "../librarySelection";
 
 type Mode = "game" | "day" | "week" | "regular" | "all" | "others";
 type Request = { mode: Mode; fixture?: Fixture };
@@ -59,10 +53,13 @@ function chooseGame(s: Season, from: number, { mode, fixture }: Request) {
 type Props = SeasonProps & { season: Season; schedule: boolean };
 export function Advance(props: Props) {
   const { season: s, live, play, go, schedule } = props;
-  const [day, show] = React.useState(() => {
+  const [day, show] = React.useState<number | "all">(() => {
     try {
-      const value = Number(sessionStorage.getItem("ice:schedule:" + s.id));
-      if (value && schedule) return Math.min(value, Math.max(s.days, s.day));
+      const saved = sessionStorage.getItem(scopedKey("ice:schedule:" + s.id));
+      if (schedule && saved === "all") return "all";
+      const value = Number(saved);
+      if (Number.isInteger(value) && value > 0 && schedule)
+        return Math.min(value, Math.max(s.days, s.day));
     } catch {
       /* Start at today's schedule. */
     }
@@ -91,11 +88,14 @@ export function Advance(props: Props) {
   const today = pending(s);
   const managed = today.find((f) => inGame(f, s.managed));
   const visible = schedule ? day : s.day;
-  const games = s.games.filter((g) => g.day === visible);
-  const scheduleDay = (n: number) => {
+  const games =
+    visible === "all"
+      ? s.games.slice().sort((a, b) => a.day - b.day)
+      : s.games.filter((g) => g.day === visible);
+  const scheduleDay = (n: number | "all") => {
     show(n);
     try {
-      sessionStorage.setItem("ice:schedule:" + s.id, String(n));
+      sessionStorage.setItem(scopedKey("ice:schedule:" + s.id), String(n));
     } catch {
       /* Local navigation remains usable. */
     }
@@ -210,7 +210,9 @@ export function Advance(props: Props) {
     <section className="stack card">
       <div className="row between">
         <h2>
-          {schedule ? "Schedule" : s.champion ? "Final day" : "Today"} · Day {visible}
+          {visible === "all"
+            ? "Full schedule"
+            : (schedule ? "Schedule" : s.champion ? "Final day" : "Today") + " · Day " + visible}
         </h2>
         {!schedule ? (
           <button
@@ -222,39 +224,21 @@ export function Advance(props: Props) {
             <CalendarDays size={18} /> Schedule
           </button>
         ) : (
-          <div className="row">
-            <button
-              aria-label="Previous day"
-              disabled={day === 1}
-              onClick={() => scheduleDay(day - 1)}
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <label className="day-select">
-              <select
-                aria-label="Game day"
-                value={day}
-                onChange={(e) => scheduleDay(+e.target.value)}
-              >
-                {Array.from({ length: Math.max(s.days, s.day) }, (_, i) => (
-                  <option key={i} value={i + 1}>
-                    {i >= s.days ? "Playoffs · " : ""}Day {i + 1}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              aria-label="Next day"
-              disabled={day === Math.max(s.days, s.day)}
-              onClick={() => scheduleDay(day + 1)}
-            >
-              <ChevronRight size={16} />
-            </button>
-            <button onClick={() => scheduleDay(s.day)}>Today</button>
-          </div>
+          <ScheduleDays
+            selected={day}
+            active={!s.champion}
+            onChange={scheduleDay}
+            currentDay={s.day}
+            days={Array.from({ length: Math.max(s.day, s.days) }, (_, i) => ({
+              day: i + 1,
+              label: (i >= s.days ? "Playoffs · " : "") + "Day " + (i + 1),
+            }))}
+          />
         )}
       </div>
-      {visible > s.day && <p className="muted">Finish day {s.day} to unlock the next day.</p>}
+      {visible !== "all" && visible > s.day && (
+        <p className="muted">Finish day {s.day} to unlock the next day.</p>
+      )}
       {error && (
         <p role="alert" className="danger">
           {error}
@@ -284,58 +268,71 @@ export function Advance(props: Props) {
         </div>
       )}
       <div className="fixture-list">
-        {games.map((f) => {
+        {games.map((f, i) => {
           const part = live.find((g) => g.id === f.id);
           const mine = inGame(f, s.managed);
           return (
-            <div key={f.id} className={"season-fixture" + (mine ? " mine" : "")}>
-              <div className="fixture-sides">
-                {[f.away, f.home].map((i, side) => {
-                  const team = s.teams[i];
-                  return (
-                    <button className="link" key={team.id} onClick={() => go(clubPath(s, i))}>
-                      <Crest
-                        name={team.crest}
-                        primary={team.primary}
-                        secondary={team.secondary}
-                        size={30}
-                      />
-                      {team.name}
-                      <small>{!side ? "Away" : "Home"}</small>
-                    </button>
-                  );
-                })}
-              </div>
-              {f.box ? (
-                <button className="finished" onClick={() => go(root(s) + "/games/" + f.id)}>
-                  <b>{resultLabel(f)}</b> Box score <ChevronRight size={15} />
-                </button>
-              ) : visible !== s.day ? (
-                <small>Upcoming</small>
-              ) : (
-                <div className="row">
-                  {part ? (
-                    <button className="primary" onClick={() => play(part, s.id)}>
-                      Continue · {part.score.join("–")} · {clock(part.clock)}
-                    </button>
-                  ) : (
-                    <>
-                      {mine && (
-                        <button className="primary" onClick={() => startPreview(f, s.managed)}>
-                          <UserRoundCog size={17} />
-                          Play in Manager Mode
-                        </button>
-                      )}
-                      <button onClick={() => startPreview(f, -1)}>
-                        <Play size={16} />
-                        Watch
-                      </button>
-                    </>
-                  )}
-                  <button onClick={() => ask("game", f)}>Auto-simulate</button>
-                </div>
+            <React.Fragment key={f.id}>
+              {visible === "all" && f.day !== games[i - 1]?.day && (
+                <h3 className="schedule-heading">
+                  {f.day > s.days ? "Playoffs · " : ""}Day {f.day}
+                </h3>
               )}
-            </div>
+              <div
+                role="group"
+                aria-label={
+                  s.teams[f.away].name + " at " + s.teams[f.home].name + " · Day " + f.day
+                }
+                className={"season-fixture" + (mine ? " mine" : "")}
+              >
+                <div className="fixture-sides">
+                  {[f.away, f.home].map((i, side) => {
+                    const team = s.teams[i];
+                    return (
+                      <button className="link" key={team.id} onClick={() => go(clubPath(s, i))}>
+                        <Crest
+                          name={team.crest}
+                          primary={team.primary}
+                          secondary={team.secondary}
+                          size={30}
+                        />
+                        {team.name}
+                        <small>{!side ? "Away" : "Home"}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                {f.box ? (
+                  <button className="finished" onClick={() => go(root(s) + "/games/" + f.id)}>
+                    <b>{resultLabel(f)}</b> Box score <ChevronRight size={15} />
+                  </button>
+                ) : f.day !== s.day ? (
+                  <small>Upcoming</small>
+                ) : (
+                  <div className="row">
+                    {part ? (
+                      <button className="primary" onClick={() => play(part, s.id)}>
+                        Continue · {part.score.join("–")} · {clock(part.clock)}
+                      </button>
+                    ) : (
+                      <>
+                        {mine && (
+                          <button className="primary" onClick={() => startPreview(f, s.managed)}>
+                            <UserRoundCog size={17} />
+                            Play in Manager Mode
+                          </button>
+                        )}
+                        <button onClick={() => startPreview(f, -1)}>
+                          <Play size={16} />
+                          Watch
+                        </button>
+                      </>
+                    )}
+                    <button onClick={() => ask("game", f)}>Auto-simulate</button>
+                  </div>
+                )}
+              </div>
+            </React.Fragment>
           );
         })}
       </div>
@@ -384,7 +381,13 @@ export function Advance(props: Props) {
         </Dialog>
       )}
       {request && (
-        <Dialog title="Simulate games?" onClose={() => confirm(undefined)}>
+        <ConfirmWindow
+          title="Simulate games?"
+          goAhead="Start simulation"
+          isSafe={!restarts(request)}
+          onGoAhead={() => simulate(request)}
+          onClose={() => confirm(undefined)}
+        >
           <p>
             {request.mode === "others"
               ? "Simulate the other clubs while leaving your own game untouched."
@@ -403,19 +406,20 @@ export function Advance(props: Props) {
             </p>
           )}
           <p>{seasonRemaining} scheduled games remain. Later playoff games are added as needed.</p>
-          <button className="primary" onClick={() => simulate(request)}>
-            Start simulation
-          </button>
-        </Dialog>
+        </ConfirmWindow>
       )}
       {status && (
         <Dialog title={"Day " + status.day + " · Simulating"} onClose={stop}>
           <p aria-live="polite">{status.game}</p>
-          <progress value={status.count} max={status.count + status.open} />
+          <progress
+            aria-label="Games completed in this simulation"
+            value={status.count}
+            max={Math.max(1, status.count + status.open)}
+          />
           <p>
             {status.count} completed this run · {status.open} still scheduled
           </p>
-          <button onClick={stop} disabled={status.stop}>
+          <button onClick={status.stop ? undefined : stop} aria-disabled={status.stop}>
             <Square size={17} />
             {status.stop ? "Stopping after this game" : "Stop"}
           </button>

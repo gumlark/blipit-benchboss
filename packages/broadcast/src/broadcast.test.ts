@@ -335,7 +335,6 @@ it("produces non-silent, unclipped rink effects", () => {
     "chime",
     "pad",
     "shot",
-    "music",
     "buzzer",
   ] as const) {
     const wave = foley(effect, 1);

@@ -314,6 +314,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
         }
         const hit = model.pose({
           drop: dropping ? drop : undefined,
+          faceoff:
+            model.draw > 0.005 ? { weight: model.draw, depth: 0.6096 / model.height } : undefined,
           t: model.gait,
           seated: isBench,
           drive: model.drive,

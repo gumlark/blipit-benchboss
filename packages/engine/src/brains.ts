@@ -478,9 +478,9 @@ export function decide(g: Game, p: Brain, mates: Brain[], foes: Brain[], chaser:
   const defender = a.position === "D",
     wing = a.position === "LW" ? -1 : a.position === "RW" ? 1 : p.slot % 2 ? 1 : -1;
   const rank = mates.indexOf(p);
-  let intent = "support",
+  let intent: string,
     tx = u - 15,
-    ty = wing * 18;
+    ty: number;
   if (goal) {
     // Project only as far ahead as the latest observed trajectory allows.
     // Hug the near post on a wraparound and challenge shots in the slot.

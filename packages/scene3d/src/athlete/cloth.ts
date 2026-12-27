@@ -186,6 +186,7 @@ export function uniform(s: Suit) {
     const elbow = joint(lower),
       wrist = joint(("hand_" + side) as BoneName);
     const size = (official ? 0.78 : s.goalie ? 1.12 : 1) * (1 + 0.07 * s.build + 0.03 * s.muscle);
+    const skater = !official && !s.goalie;
     const start = joint(upper).lerp(elbow, 0.42);
     const ends = s.near ? 16 : 10;
     const panels: [number, number, number, string, number][] = [
@@ -204,8 +205,8 @@ export function uniform(s: Suit) {
       [0.732, 0.087, 0.085, accent, 1],
       [0.745, 0.086, 0.084, base, 1],
       [0.84, 0.081, 0.083, base, 0.84],
-      [0.92, 0.068, 0.071, base, 1],
-      [1, 0.059, 0.062, base, 0.7],
+      skater ? [0.89, 0.061, 0.063, base, 1] : [0.92, 0.068, 0.071, base, 1],
+      skater ? [0.934, 0.047, 0.049, base, 0.7] : [1, 0.059, 0.062, base, 0.7],
     ];
     const flat = (team.sleeves ?? "Bands") !== "Bands" || team.stripes === "Plain";
     const sleeve = loft(
@@ -256,12 +257,19 @@ export function uniform(s: Suit) {
     });
     w.add(sleeve, upper, 0xffffff);
     if (!official) {
+      // A fitted dark undersleeve continues beyond the jersey into the
+      // skater's glove. Separate end planes avoid flicker at a bent wrist.
       const taper = along(
         loft(
-          [
-            [0, 0.063, 0.065],
-            [1, 0.06, 0.061],
-          ],
+          skater
+            ? [
+                [0, 0.055, 0.057],
+                [1, 0.033, 0.035],
+              ]
+            : [
+                [0, 0.063, 0.065],
+                [1, 0.06, 0.061],
+              ],
           10,
         ),
         elbow.clone().lerp(wrist, 0.77),

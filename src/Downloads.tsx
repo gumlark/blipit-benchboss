@@ -23,7 +23,15 @@ const messages = {
   waiting: "Automatic download paused for your connection. You can download now.",
 };
 export function Downloads() {
-  const { phase, cached, total, wifi } = React.useSyncExternalStore(observePack, getPack);
+  return (
+    <>
+      <ArenaDownload />
+      <BroadcastDownload />
+    </>
+  );
+}
+
+export function ArenaDownload() {
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [stored, setStored] = React.useState(false);
@@ -72,16 +80,14 @@ export function Downloads() {
       setBusy(false);
     }
   }
-  const stopping = phase === "stopping",
-    saving = phase === "saving" || stopping;
-  const broadcast = React.useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={download3D} aria-disabled={busy} onClick={() => void arena()}>
+      <button type="button" ref={download3D} aria-disabled={busy} onClick={() => void arena()}>
         Download 3D for offline play
       </button>
       {stored && (
         <button
+          type="button"
           aria-disabled={busy}
           onClick={() => {
             if (busy) return;
@@ -93,7 +99,18 @@ export function Downloads() {
         </button>
       )}
       <p role="status">{note}</p>
-      <h3>Offline broadcast</h3>
+    </>
+  );
+}
+
+export function BroadcastDownload({ heading: Heading = "h3" }: { heading?: "h2" | "h3" }) {
+  const { phase, cached, total, wifi } = React.useSyncExternalStore(observePack, getPack, getPack);
+  const stopping = phase === "stopping",
+    saving = phase === "saving" || stopping;
+  const broadcast = React.useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Heading>Offline broadcast</Heading>
       <p className="muted">
         Jules, Mara and the crowd · {packMB} MB. You can still use device voices and captions
         without the download.
@@ -107,6 +124,7 @@ export function Downloads() {
       )}
       <div className="row">
         <button
+          type="button"
           ref={broadcast}
           aria-disabled={stopping || phase === "removing"}
           onClick={() => {
@@ -130,6 +148,7 @@ export function Downloads() {
         </button>
         {phase === "waiting" && (
           <button
+            type="button"
             onClick={() => {
               broadcast.current?.focus();
               void downloadBroadcast();
@@ -140,6 +159,7 @@ export function Downloads() {
         )}
         {cached > 0 && !saving && phase !== "ready" && (
           <button
+            type="button"
             disabled={phase === "removing"}
             onClick={() => {
               broadcast.current?.focus();

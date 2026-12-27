@@ -1,5 +1,13 @@
 # Production history
 
+## 2026-12-26 · signed-in review builds
+
+The [preview for PR 3](https://blipit-ice-git-preview-pr-3-maniator.vercel.app/) follows the preview label. Source 69cb58a was confirmed with authenticated Vercel CLI and all five GitHub CI jobs passed. [Staging](https://staging.dynasty.blipit.net/) still served 4d625d3 from main at that check. Anonymous requests to both game previews and both permanent staging sites redirected to Vercel sign-in. Do not make staging public. Install the permanent staging origin after signing in. Previously cached local copies may open offline even after sign-out. Protect the device and use a separate profile for test saves.
+
+Verified source 60e3132 through the authenticated preview in Chrome at 390 and 1360 pixels. Both opened the league wizard, showed all 16 clubs and produced no runtime errors. This preview has separate storage from permanent staging.
+
+No production promotion, nameserver, domain or existing app routing change.
+
 The public repository preserves the game history from the first hockey commit. Earlier entries use the corresponding public commit IDs. Vercel retains the original private source identifiers for builds created before the move. In particular, public commit 639eef5 has the exact game tree deployed from the former 3d1ca2b. The existing Vercel project and its original game URL are unchanged.
 
 The owner approved the [protected release flow](ci.md#branch-and-deployment-policy) on December 26. Older entries describe the manual deployment policy in effect at that time. Verify the live revision, date, URL, visible changes, checks and limitations for every release.

@@ -2,13 +2,16 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { GameThemeProvider } from "@blipit/sports-core/ui";
+import { renderToStaticMarkup as render } from "react-dom/server";
+const renderToStaticMarkup = (children: React.ReactNode) =>
+  render(createElement(GameThemeProvider, { children }));
 import { preProcessFile, sys } from "typescript";
 import { expect, it } from "vitest";
 import { AppHeader, CareerCard, type CardColumn, type CardRow } from "@blipit/sports-core/ui";
 
 const root = fileURLToPath(new URL("../packages/sports-core/", import.meta.url));
-it("keeps production imports inside sports-core or its declared React and Three dependencies", () => {
+it("keeps production imports inside sports-core or its declared React, Three and BlipIt dependencies", () => {
   const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
   const files = sys.readDirectory(resolve(root, "src"), [".ts", ".tsx"], ["**/*.test.*"]);
   expect(files.length).toBeGreaterThan(0);
@@ -20,8 +23,10 @@ it("keeps production imports inside sports-core or its declared React and Three 
         const dep = resolve(dirname(path), name);
         if (dep.startsWith(resolve(root, "src") + sep)) continue;
       } else if (
-        /^(react|three)(\/|$)/.test(name) &&
-        Object.hasOwn(pkg.dependencies, name.split("/")[0])
+        ["react", "three", "@gumlark/blipit-components"].some(
+          (dep) =>
+            Object.hasOwn(pkg.dependencies, dep) && (name === dep || name.startsWith(dep + "/")),
+        )
       )
         continue;
       outside.push(path + " imports " + name);
@@ -45,7 +50,7 @@ it("respects host-defined nested routes even when an Ice URL has a different mea
     }),
   );
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-  expect(html).toMatch(/<button[^>]+aria-label="Heats"[^>]*aria-current="page"/);
+  expect(html).toMatch(/<a[^>]+aria-label="Heats"[^>]*aria-current="page"/);
 });
 
 it("renders a baseball card from preformatted season rows in a second consumer", () => {

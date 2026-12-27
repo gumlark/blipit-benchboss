@@ -39,18 +39,19 @@ test.describe.configure({ timeout: 150000 });
 test.describe("Accessibility", { tag: "@accessibility" }, () => {
   test("home, keyboard settings and team creation", async ({ page: p }) => {
     await p.goto("/");
-    await expect(button(p, "Start a league")).toBeVisible();
+    await expect(button(p, "Start a League")).toBeVisible();
     await scan(p, "home");
-    const more = button(p, "More sections");
+    const more = button(p, "More pages and settings");
     const compact = await more.isVisible();
     if (compact) await more.click();
     const settings = button(p, "Settings");
     await settings.focus();
     await p.keyboard.press("Enter");
-    await expect(p.getByRole("dialog")).toBeVisible();
+    const panel = p.getByRole("banner").getByRole("region", { name: "Settings" });
+    await expect(panel).toBeVisible();
     await scan(p, "settings");
     await p.keyboard.press("Escape");
-    await expect(p.getByRole("dialog")).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
     await expect.soft(compact ? more : settings).toBeFocused({ timeout: 1800 });
     await p.goto("/teams");
     await expect(button(p, "Create new team")).toBeVisible();
@@ -64,7 +65,8 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await button(p, "16 teams").click();
     await scan(p, "setup");
     await button(p, "Next").click();
-    await expect(p.getByLabel("Season seed")).toBeVisible();
+    await expect(p.getByText("Advanced options", { exact: true })).toBeVisible();
+    await expect(p.getByLabel("Master seed", { exact: true })).toBeHidden();
     await scan(p, "teams");
     await button(p, "Next").click();
     await expect(p.getByRole("region", { name: "Division assignment" })).toBeVisible();
@@ -86,7 +88,29 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await p.goto("/exhibition/new");
     await expect(button(p, "Drop the puck")).toBeVisible();
     await scan(p, "exhibition");
-    await p.getByLabel("Manager Mode").selectOption("0");
+    const radio = (name: string) => p.getByRole("radio", { name, exact: true });
+    await radio("Watch only").press("ArrowRight");
+    await expect(p.getByRole("radio", { name: /^Away \(/ })).toBeChecked();
+    await radio("Evening").press("ArrowRight");
+    await expect(radio("Night")).toBeChecked();
+    await radio("Classic").press("ArrowRight");
+    await expect(radio("3D")).toBeChecked();
+    await expect(button(p, "Download 3D for offline play")).toHaveAttribute("type", "button");
+    await scan(p, "exhibition offline controls");
+    if (p.viewportSize()!.width <= 680) {
+      const swap = button(p, "Swap home and away");
+      await expect(swap).toBeInViewport({ ratio: 1 });
+      const header = await p.getByRole("banner").boundingBox();
+      expect((await swap.boundingBox())!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
+    }
+    await radio("Radio").check();
+    await expect(button(p, "Download 3D for offline play")).toHaveCount(0);
+    await expect(p.getByLabel("Announcers")).toHaveValue("Radio");
+    await expect(p.getByRole("heading", { name: "Offline broadcast" })).toBeVisible();
+    await p.getByLabel("Announcers").selectOption("Off");
+    await expect(p.getByRole("heading", { name: "Offline broadcast" })).toHaveCount(0);
+    await radio("Classic").check();
+    await expect(radio("Night")).toBeChecked();
     await button(p, "Drop the puck").click();
     await button(p, "Press high").click();
     await button(p, "Pause").click();

@@ -2,14 +2,19 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { makeLeague, type Team } from "@blipit/league";
+import { GameThemeProvider } from "@gumlark/blipit-components/game";
 import { Clubs } from "./Clubs";
 
 const [team] = makeLeague();
 function view(id: string, teams: Team[] = [team], busy: string[] = []) {
-  const save = vi.fn(),
-    go = vi.fn(),
-    remove = vi.fn();
-  const result = renderToStaticMarkup(createElement(Clubs, { id, teams, busy, save, go, remove }));
+  const save = vi.fn<(team: Team) => Promise<void>>().mockResolvedValue(undefined),
+    go = vi.fn<(path: string) => void>(),
+    remove = vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined);
+  const result = renderToStaticMarkup(
+    createElement(GameThemeProvider, {
+      children: createElement(Clubs, { id, teams, busy, save, go, remove }),
+    }),
+  );
   expect(save).not.toHaveBeenCalled();
   expect(go).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();
@@ -70,6 +75,30 @@ it("rejects malformed draft players without discarding editable incomplete teams
   restore({ ...team, name: "Unfinished", players: team.players.slice(0, 4) });
   expect(view(team.id)).toContain('value="Unfinished"');
 });
+it("gives new teams a guide and saved teams freely accessible parts", () => {
+  const guide = view("new");
+  expect(guide).toContain('<nav aria-label="Steps">');
+  expect(guide).toContain('aria-current="step"');
+  expect(guide).toContain(">Next ");
+  expect(guide).not.toContain("Dress four C");
+  const saved = view(team.id);
+  expect(saved).toContain('<nav aria-label="Parts of the team">');
+  expect(saved).toContain('aria-current="page"');
+  expect(saved).not.toContain(">Next ");
+  expect(saved).toContain(">Save team<");
+});
+it("describes problems in other parts of an incomplete draft and preserves the current part", () => {
+  restore({ ...team, name: "", players: team.players.slice(0, 2) }, 1);
+  const draft = view(team.id);
+  expect(draft).toContain('aria-description="Choose a unique team name."');
+  expect(draft).toContain('aria-description="Dress four C');
+  expect(draft).toMatch(/aria-current="page"[^>]*>Look</);
+  expect(draft).not.toContain("Before you save");
+  restore({ ...team, secondary: team.primary }, 0);
+  const lowContrast = view(team.id);
+  expect(lowContrast).toContain('aria-description="The team colors are hard to tell apart."');
+  expect(lowContrast).not.toContain("Before you save");
+});
 it("offers an explicit preview download when data saving is enabled", () => {
   vi.stubGlobal("navigator", { connection: { saveData: true } });
   const page = view(team.id);
@@ -87,6 +116,8 @@ it("prevents deleting active clubs and bypasses unsaved roster changes during a 
   expect(active).toContain("Reset colors");
   expect(active).not.toContain("Add player");
   expect(active).not.toContain("Do not apply");
+  expect(active).not.toContain("Parts of the team");
+  expect(active).not.toContain('aria-current="step"');
 });
 it("restores the complete lineup, defensive pairs, two goalies and scratch slots", () => {
   restore(team, 2);
@@ -107,4 +138,5 @@ it("resumes a specific saved goalie, including their number and protected role",
   expect(player).toContain("Ratings");
   expect(player).toMatch(/<option value="C" disabled/);
   expect(player).toContain("Remove player");
+  expect(player).not.toContain("Parts of the team");
 });

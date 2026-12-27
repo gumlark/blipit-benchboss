@@ -97,9 +97,11 @@ export class LookControls {
   };
 
   private handleWheel = (event: WheelEvent): void => {
-    if (!this.active) return;
+    if (!this.active || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    this.handlers.onZoom(Math.exp(-clamp(event.deltaY, -240, 240) * WHEEL));
+    // WheelEvent deltas may be pixels (0), lines (1) or pages (2).
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.canvas.clientHeight : 1;
+    this.handlers.onZoom(Math.exp(-clamp(event.deltaY * unit, -240, 240) * WHEEL));
   };
 
   private handleKey = (event: KeyboardEvent): void => {
@@ -116,7 +118,7 @@ export class LookControls {
       "-": () => onZoom(1 / STEP),
       Home: onHome,
     };
-    const act = actions[event.key];
+    const act = Object.hasOwn(actions, event.key) && actions[event.key];
     if (!act) return;
     event.preventDefault();
     act();

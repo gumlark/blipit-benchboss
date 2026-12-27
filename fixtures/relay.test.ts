@@ -1,4 +1,7 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { GameThemeProvider } from "@blipit/sports-core/ui";
+import { renderToStaticMarkup as render } from "react-dom/server";
+const renderToStaticMarkup = (children: React.ReactNode) =>
+  render(createElement(GameThemeProvider, { children }));
 import { createElement } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { meet, MeetSheet, commentator, medalStand, RelayHeader, RelayPanel } from "./relay";
@@ -19,12 +22,10 @@ describe("relay meet consuming only public sports-core paths", () => {
     const header = renderToStaticMarkup(
       createElement(RelayHeader, { path, go: vi.fn(), settings: vi.fn() }),
     );
-    expect(header).toContain('aria-label="Main navigation"');
+    expect(header).toContain('aria-label="Main"');
     expect(header).toContain('aria-label="Settings"');
     expect(header.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(header).toMatch(
-      new RegExp('<button[^>]+aria-label="' + label + '"[^>]*aria-current="page"'),
-    );
+    expect(header).toMatch(new RegExp('<a[^>]+aria-label="' + label + '"[^>]*aria-current="page"'));
   });
   it("does not highlight a section on a similar route", () => {
     const header = renderToStaticMarkup(

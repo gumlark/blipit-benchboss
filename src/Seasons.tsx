@@ -1,3 +1,10 @@
+import {
+  ConfirmWindow,
+  LeaguesStyles as Hub,
+  EmptyState,
+  PrimaryButton,
+  SecondaryButton,
+} from "@gumlark/blipit-components/game";
 import * as React from "react";
 import { ArrowLeft, CalendarDays, ChevronRight, Pencil, Plus, Trophy } from "lucide-react";
 import { Dialog, TeamBadge } from "@blipit/sports-core/ui";
@@ -212,26 +219,25 @@ function List(props: SeasonProps) {
   };
   return (
     <div className="stack">
-      <div className="row between">
+      <Hub.HubHeading>
         <h1>Leagues</h1>
-        <button className="primary" onClick={() => go("/leagues/new")}>
+        <PrimaryButton onClick={() => go("/leagues/new")}>
           <Plus />
           {seasons.length ? "Start a new league" : "Start a league"}
-        </button>
-      </div>
+        </PrimaryButton>
+      </Hub.HubHeading>
       {!seasons.length && (
-        <section className="card stack season-empty">
-          <Trophy size={48} />
-          <h2>Who takes the Cup?</h2>
-          <p>
-            Bring a team of your own or generate an entire league. Take the bench or watch the race
-            for the playoffs.
-          </p>
-          <div className="row">
-            <button onClick={() => go("/teams/new")}>Create a team</button>
-            <button onClick={() => go("/leagues/new")}>Set up a season</button>
-          </div>
-        </section>
+        <EmptyState
+          panel
+          icon={<Trophy size={48} />}
+          title="Who takes the Cup?"
+          body="Bring a team of your own or generate an entire league. Take the bench or watch the race for the playoffs."
+        >
+          <Hub.SectionActions>
+            <SecondaryButton onClick={() => go("/teams/new")}>Create a team</SecondaryButton>
+            <PrimaryButton onClick={() => go("/leagues/new")}>Set up a season</PrimaryButton>
+          </Hub.SectionActions>
+        </EmptyState>
       )}
       {!!active.length && <div className="grid">{active.map(describe)}</div>}
       {!!finished.length && (
@@ -242,7 +248,15 @@ function List(props: SeasonProps) {
       )}
       <History seasons={seasons} go={go} />
       {abandon && (
-        <Dialog title={"Abandon " + abandon.name + "?"} onClose={() => confirm(undefined)}>
+        <ConfirmWindow
+          title={"Abandon " + abandon.name + "?"}
+          goAhead="Abandon permanently"
+          onClose={() => confirm(undefined)}
+          onGoAhead={() => {
+            remove(abandon.id);
+            confirm(undefined);
+          }}
+        >
           <p>
             This removes the schedule, standings and unfinished games. Completed games stay on
             career records.
@@ -250,16 +264,7 @@ function List(props: SeasonProps) {
           {abandon.year > 1 && (
             <p>You can restart season {abandon.year} from the previous season.</p>
           )}
-          <button
-            className="danger"
-            onClick={() => {
-              remove(abandon.id);
-              confirm(undefined);
-            }}
-          >
-            Abandon permanently
-          </button>
-        </Dialog>
+        </ConfirmWindow>
       )}
     </div>
   );

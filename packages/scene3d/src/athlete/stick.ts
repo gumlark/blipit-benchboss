@@ -40,25 +40,32 @@ export function shaft(p: Player, goalie: boolean) {
       [0.04, 0.019, 0.015],
       [0.09, 0.043, 0.016],
       [0.9, 0.044, 0.016],
-      [0.979, 0.037, 0.015],
-      [1.01, 0.032, 0.014],
+      // Taper into the taped heel. A broad end projecting past the hinge
+      // cuts through the blade as the blocker rotates over it.
+      [0.942, 0.039, 0.015],
+      [0.949, 0.037, 0.015],
+      [0.969, 0.029, 0.013],
+      [0.985, 0.018, 0.011],
+      [1, 0.008, 0.008],
     );
   const shape = loft(layers, 8, 0.41);
   tint(shape, (i) => {
     const y = layers[Math.floor(i / 8)][0];
-    return y < (goalie ? -0.448 : 0.07)
+    if (goalie) {
+      if (y < -0.448 || y >= 0.949) return p.tape;
+      return y >= 0.04 ? white : paint;
+    }
+    return y < 0.07
       ? p.tape
-      : y >= 0.04 && goalie
-        ? white
-        : (y >= 0.208 && y < 0.228) || (y >= 0.36 && y < 0.37)
-          ? "#aaebf1"
-          : paint;
+      : (y >= 0.208 && y < 0.228) || (y >= 0.36 && y < 0.37)
+        ? "#aaebf1"
+        : paint;
   });
   const group = new Mesh(shape, new MeshPhongMaterial({ vertexColors: true, shininess: 67 }));
   const curve = loft(
     [
-      [-0.015, 0.013, 0.023, 0],
-      [0.013, 0.014, 0.032, 0.002],
+      goalie ? [-0.021, 0.015, 0.027, 0] : [-0.015, 0.013, 0.023, 0],
+      goalie ? [0.013, 0.017, 0.034, 0.002] : [0.013, 0.014, 0.032, 0.002],
       [0.077, 0.011, 0.032, 0.003],
       [0.159, 0.011, 0.034, 0.003, 0.003],
       [0.245, 0.012, 0.036, 0.002, 0.014],

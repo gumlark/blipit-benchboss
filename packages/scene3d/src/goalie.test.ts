@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { Vector3 } from "three";
+import { catcher } from "./athlete/gloves";
 import { frame, start, step, type Frame } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
 import { jointsOf } from "@blipit/sports-core/stage";
@@ -150,3 +151,66 @@ it("replays real frozen shots, pad deflections and glove outlets without moving 
   expect(outcomes).toEqual(new Set(["freeze", "outlet", "rebound"]));
   expect(pieces).toEqual(new Set(["glove", "blocker", "pad", "stick", "chest"]));
 }, 20000);
+
+it("gives both catches a deep open basket between the padded finger and thumb wings", () => {
+  for (const near of [false, true]) {
+    const measure = (k: number) => {
+      let wings = 0,
+        open = 0,
+        deep = -Infinity,
+        rim = Infinity;
+      catcher({ near, p: away.players[18], team: away }, k, (g) => {
+        const a = g.attributes.position;
+        for (let i = 0; i < a.count; i++) {
+          const x = a.getX(i) * k,
+            y = a.getY(i),
+            z = a.getZ(i);
+          if (y > 0.164 && y < 0.218) {
+            if (Math.abs(x) < 0.023) {
+              open++;
+              deep = Math.max(deep, z);
+              expect(g.type).toBe("TubeGeometry");
+            }
+            if (Math.abs(x) > 0.097 && Math.abs(x) < 0.16) {
+              wings++;
+              rim = Math.min(rim, z);
+            }
+          }
+        }
+        g.dispose();
+      });
+      expect(open).toBeGreaterThan(4);
+      expect(wings).toBeGreaterThan(30);
+      expect(deep - rim).toBeGreaterThan(0.07);
+      return [deep, rim];
+    };
+    const a = measure(-1),
+      b = measure(1);
+    expect(a[0]).toBeCloseTo(b[0], 2);
+    expect(a[1]).toBeCloseTo(b[1], 2);
+  }
+});
+
+it("keeps the pad faces apart through the entire butterfly descent", () => {
+  const pads = keeperPads({ p: away.players[18], team: away, trim: away.secondary, near: true });
+  const base = keeperRead(contact(0.15, 0.24), actor, "L", 1)!;
+  for (let i = 0; i <= 20; i++) {
+    const drop = i / 20;
+    const { body } = stance("L", { ...base, drop });
+    pads.align(body, drop);
+    for (const [index, mesh] of pads.meshes.entries()) {
+      mesh.updateMatrix();
+      const point = new Vector3();
+      const vertices = mesh.geometry.attributes.position;
+      let nearest = Infinity,
+        bottom = Infinity;
+      for (let j = 0; j < vertices.count; j++) {
+        point.fromBufferAttribute(vertices, j).applyMatrix4(mesh.matrix);
+        nearest = Math.min(nearest, (point.x - body.pelvis[0]) * (index === 1 ? 1 : -1));
+        bottom = Math.min(bottom, point.y);
+      }
+      expect(nearest).toBeGreaterThanOrEqual(-0.002);
+      expect(bottom).toBeGreaterThan(-0.005);
+    }
+  }
+});

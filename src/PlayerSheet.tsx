@@ -129,6 +129,9 @@ export function PlayerSheet({ team, player, records, seasons, go, club, origin, 
   const fact = cardFact(chosen.games, goalie);
   const selected = rows.some((r) => r.key === pick);
   const display = selected || !chosen.games.length ? rows : [...rows, { ...chosen, total: true }];
+  const seasonsByPeriod = new Map(
+    seasons.flatMap((s) => [false, true].map((po) => [periodKey(s, po), s] as const)),
+  );
   return (
     <div className="stack player-report">
       <div className="card-controls">
@@ -158,6 +161,7 @@ export function PlayerSheet({ team, player, records, seasons, go, club, origin, 
         </nav>
       )}
       <CareerCard
+        key={player.id}
         number={player.number}
         name={player.name}
         club={clubName(team)}
@@ -172,6 +176,7 @@ export function PlayerSheet({ team, player, records, seasons, go, club, origin, 
           <Crest name={team.crest} primary={team.primary} secondary={team.secondary} size={72} />
         }
         columns={goalie ? keepers : skaters}
+        caption={goalie ? "Goaltending by season" : "Skating by season"}
         selected={pick}
         select={choose}
         fact={fact}
@@ -182,10 +187,15 @@ export function PlayerSheet({ team, player, records, seasons, go, club, origin, 
               : "No ice time in this selection."
             : undefined
         }
-        rows={display.map(({ games, ...rest }) => ({
-          ...rest,
-          values: cardValues(summarize(games), goalie, games.length),
-        }))}
+        rows={display.map(({ games, ...rest }) => {
+          const season = seasonsByPeriod.get(rest.key);
+          return {
+            ...rest,
+            groupId: season?.franchise,
+            seasonId: season?.id,
+            values: cardValues(summarize(games), goalie, games.length),
+          };
+        })}
       />
       {clubs && (club || clubs.length > 1) && (
         <div className="row" role="group" aria-label="Club records">
@@ -204,7 +214,7 @@ export function PlayerSheet({ team, player, records, seasons, go, club, origin, 
           </button>
         </div>
       )}
-      <section className="stack card">
+      <section className="stack card" aria-label="Games">
         <div className="row between">
           <h2>Game log</h2>
           <Segments
@@ -227,6 +237,7 @@ export function PlayerSheet({ team, player, records, seasons, go, club, origin, 
               />
             </details>
             <Table
+              label={goalie ? "Goaltending game log" : "Skating game log"}
               headers={["Matchup", "Final", ...(goalie ? goalieHeaders : skaterHeaders)]}
               rows={chosen.games.slice(0, limit).map((g) => [
                 <button

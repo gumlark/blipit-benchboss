@@ -1,6 +1,7 @@
+import { box } from "@blipit/engine";
 import type { Box, Season, Team } from "@blipit/league";
 import type { RxCollection } from "rxdb";
-import type { RecordGame } from "./store";
+import type { RecordGame, Slot } from "./store";
 import { same } from "./synchronizedSeason";
 
 type Row = { id: string; v: number; value: string };
@@ -97,14 +98,22 @@ async function gaps(
   return { found, cursor };
 }
 
-/** Recover only completed boxes from validated schedules. A concurrent
+/** Recover completed boxes from validated schedules and exhibition saves. A concurrent
  * writer wins by primary key. Never replace an existing or protected row. */
 export async function recoverHistory(
   items: RxCollection<Row>,
   seasons: Stamped<Season>[],
   seen: Set<string>,
+  slots: readonly Slot[] = [],
 ): Promise<Stamped<RecordGame>[]> {
   const missing: Stamped<RecordGame>[] = [];
+  // An exhibition saves its final before the career record. Use exactly the
+  // teams that played, even if the saved clubs have changed since that night.
+  for (const { game, seasonId, time } of slots) {
+    if (seasonId || game.phase !== "final" || seen.has("record:" + game.id)) continue;
+    if (seasons.some(({ entry }) => entry.games.some((f) => f.id === game.id))) continue;
+    missing.push({ entry: { box: box(game), teams: game.teams, seasonId }, time });
+  }
   // A later rename can make an older season the most recently written row.
   // Bound an interrupted year by its own franchise's next season, including
   // surviving dates there. A clean startup only scans fixture IDs.
@@ -112,7 +121,7 @@ export async function recoverHistory(
   for (const { entry: s } of seasons)
     if (s.games.some((f) => f.box && !seen.has(key(f.box))))
       oldest.set(s.franchise, Math.min(s.year, oldest.get(s.franchise) ?? Infinity));
-  if (!oldest.size) return [];
+  if (!oldest.size && !missing.length) return [];
   const limits = new Map<string, number>();
   for (const { entry, time } of seasons.slice().sort((a, b) => b.entry.year - a.entry.year)) {
     const year = oldest.get(entry.franchise);

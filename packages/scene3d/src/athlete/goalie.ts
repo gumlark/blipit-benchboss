@@ -170,7 +170,9 @@ export function keeperPose(b: BodyPose, s: number, drop: number, read?: Read, bl
     blend(bladeX, blade?.[0] ?? bladeX, pickup) +
       s * 0.17 +
       blockReach * clamp(x * 0.45, -0.4, 0.4),
-    Math.max(0.048, crown[1] - 0.89),
+    // The curved edge extends 38 mm below the blade axis before its
+    // 1.36 keeper scale. Leave a fraction of a millimetre at the ice.
+    Math.max(0.052, crown[1] - 0.89),
     Math.max(reach, 0.445 + drop * 0.22),
   ];
   const blocker: Vec3 = [s * 0.04, -0.98, 0.17];

@@ -123,183 +123,8 @@ button svg,
 .team-badge svg {
   flex-shrink: 0;
 }
-.sports-header {
-  background: #05101f;
-  position: sticky;
-  top: 0;
-  z-index: 15;
-  padding-top: env(safe-area-inset-top);
-  border-bottom: 1px solid var(--line);
-}
-.sports-bar {
-  display: flex;
-  align-items: center;
-  width: min(1220px, 94%);
-  min-height: 75px;
-  margin: auto;
-  gap: min(1rem, 15px);
-  /* Keep the disclosure on one line as text grows. Leave two touch
-     targets beside it before sizing the wordmark on narrow phones. */
-  --more-width: max(44px, 2.5rem);
-}
-.sports-header button {
-  min-height: 44px;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  font-size: 0.9rem;
-}
-.sports-header .sports-brand {
-  flex: none;
-  padding: 0;
-}
-.sports-header .sports-brand[aria-current],
-.sports-header .sports-brand:hover:enabled {
-  background: transparent;
-}
-.sports-brand > img,
-.sports-brand > svg {
-  display: block;
-  width: clamp(132px, 14vw, 158px);
-  height: auto;
-}
-.sports-header .sports-nav {
-  position: relative;
-  container-type: inline-size;
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: min(0.35rem, 5.25px);
-}
-.sports-nav > button {
-  min-width: 44px;
-  gap: min(0.5rem, 7.5px);
-  padding: 0.5rem min(0.8rem, 12px);
-}
-/* At large text sizes give route names priority over decorative icons. */
-@container (width < 31em) {
-  .sports-nav[data-compact="false"] > button {
-    padding-inline: 8px;
-  }
-  .sports-nav[data-compact="false"] > button > svg {
-    display: none;
-  }
-}
-.sports-nav > button[aria-current],
-.sports-nav > button[data-selected="true"],
-.sports-nav > button[aria-expanded="true"] {
-  color: var(--accent);
-  box-shadow: inset 0 -3px currentColor;
-}
-.sports-nav button .sports-nav-label {
-  display: block;
-  min-width: 0;
-}
-.sports-nav > button .sports-nav-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sports-nav[data-compact="true"] > button {
-  width: 44px;
-  padding: min(0.4rem, 6px);
-}
-.sports-nav[data-compact="true"] {
-  gap: 0;
-}
-.sports-nav[data-compact="true"] > button .sports-nav-label {
-  display: none;
-}
-.sports-nav[data-compact="true"] > .sports-more {
-  min-width: var(--more-width);
-  white-space: nowrap;
-  padding-block: min(0.4rem, max(4px, 12px - 0.25rem));
-}
-.sports-overflow {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 0.45rem);
-  right: 0;
-  width: min(226px, calc(100vw - 32px));
-  max-height: calc(100dvh - 90px);
-  overflow: auto;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 14px 45px #01091289;
-  padding: 0.55rem;
-}
-.sports-overflow button {
-  width: 100%;
-  justify-content: flex-start;
-  text-align: left;
-}
-@media (max-width: 768px) {
-  .sports-bar {
-    min-height: 62px;
-    gap: 4px;
-  }
-  .sports-brand > img,
-  .sports-brand > svg {
-    width: min(156px, calc(94vw - 93px - var(--more-width)));
-  }
-}
-
-.sports-nav .sports-more {
-  flex-direction: column;
-  gap: 0;
-  font-size: 0.8rem;
-}
-.sports-header :focus-visible {
-  outline-offset: -2px;
-}
-@media (max-width: 559px) {
-  .sports-nav .sports-overflow:not([hidden]) {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5rem, 40%)), 1fr));
-    gap: 0.4rem;
-    width: 94vw;
-  }
-  .sports-overflow button {
-    padding-inline: 0.55rem;
-    min-width: 0;
-  }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  .sports-bar {
-    min-height: 48px;
-  }
-}
 html {
-  scroll-padding-top: 82px;
-}
-.sports-volume {
-  display: grid;
-  align-items: center;
-  grid-template-columns: min(8.8rem, 43%) minmax(0, 1fr) 3.1rem;
-  gap: clamp(0.35rem, 2vw, 0.9rem);
-}
-.sports-volume > button {
-  font-size: 0.9rem;
-  padding: 0.55rem 0.35rem;
-  gap: 0.4rem;
-  min-height: 44px;
-}
-.sports-volume > button[data-muted="true"] {
-  background: transparent;
-  color: var(--muted);
-}
-.sports-volume > input {
-  padding: 0;
-  margin: 0;
-  min-height: 44px;
-}
-.sports-volume > span {
-  text-align: right;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
+  scroll-padding-top: calc(var(--header-height, 72px) + 10px);
 }
 .sports-save > button,
 .sports-save input {
@@ -346,7 +171,6 @@ button:disabled {
   outline-offset: 3px;
 }
 .row,
-.steps,
 .segments {
   display: flex;
   flex-wrap: wrap;
@@ -371,8 +195,7 @@ button:disabled {
 .row > * {
   min-width: 0;
 }
-.card,
-dialog {
+.card {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -381,18 +204,14 @@ dialog {
 .team-badge strong {
   display: block;
 }
-.segments,
-.steps {
+.segments {
   gap: 4px;
 }
-.segments button,
-.steps button {
+.segments button {
   flex: 1 1 auto;
   padding: 0.55rem;
 }
-.steps {
-  margin: 1rem 0;
-}
+
 .scroll {
   overflow: auto;
   max-width: 100%;
@@ -419,19 +238,6 @@ th:first-child {
 }
 tr:hover td {
   background: #ffffff07;
-}
-dialog {
-  color: var(--text);
-  width: min(570px, 94%);
-  max-height: 88dvh;
-  box-shadow: 0 24px 100px #0008;
-}
-dialog > .row {
-  margin-bottom: 1rem;
-}
-dialog::backdrop {
-  background: #020915cd;
-  backdrop-filter: blur(4px);
 }
 summary {
   font-weight: 700;
@@ -470,56 +276,4 @@ summary::marker {
     transition: none !important;
     scroll-behavior: auto !important;
   }
-}
-.studio-intro {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  border: 0;
-  border-radius: 0;
-  margin: 0;
-  padding: 0;
-  background: #fff0dc;
-  transition: opacity 0.25s;
-}
-.studio-intro[data-leaving="true"] {
-  opacity: 0;
-}
-.studio-intro button,
-.studio-intro button:enabled:hover,
-.studio-intro canvas {
-  display: block;
-  background: none;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  padding: 0;
-  outline: 0;
-}
-.studio-intro span {
-  position: absolute;
-  bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
-  background: #fff0dc;
-  color: #23395b;
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 50px;
-  padding: 0.3rem 1rem;
-}
-.studio-intro button:focus-visible span {
-  outline: 2px solid #23395b;
-}
-
-/* The optical border follows the seat picture alone. Scores, captions
-   and controls stay outside the effect and continue to receive input. */
-canvas[data-binoculars="true"] {
-  mask-image: radial-gradient(
-    circle closest-side,
-    black 91%,
-    rgb(0 0 0 / 45%) 95%,
-    transparent 98%
-  );
 }

@@ -1,3 +1,4 @@
+import { paintBoards } from "./boards";
 import { iceSurface } from "./ice";
 import { net } from "./cage";
 import {
@@ -220,7 +221,8 @@ function panel(
 }
 function ribbon(team: Team, top = false) {
   const map = artwork(4096, 128, (c) => {
-    c.fillStyle = top ? "#061a30" : "#edf4fb";
+    if (!top) return paintBoards(c, perimeter, 3.45 - 0.55);
+    c.fillStyle = "#061a30";
     c.fillRect(0, 0, 4096, 128);
     c.font = "900 italic 59px sans-serif";
     c.textAlign = "center";
@@ -233,14 +235,13 @@ function ribbon(team: Team, top = false) {
       "ARCTIC",
     ];
     for (let i = 0; i < 12; i++) {
-      c.fillStyle = top ? (i % 2 ? "#75e5ff" : "#fff") : "#284970";
-      if (!top && i % 3 === 0) c.fillStyle = team.primary;
+      c.fillStyle = i % 2 ? "#75e5ff" : "#fff";
       c.fillText(labels[i % labels.length], 342 * i + 171, 86, 266);
       if (i % 2 === 1) badge(c, team, 342 * i, 64, 72);
     }
   });
   map.wrapS = RepeatWrapping;
-  map.repeat.x = 3;
+  map.repeat.x = top ? 3 : 2;
   // Railing geometry runs from left to right as seen from the middle.
   return new MeshBasicMaterial({ map, side: BackSide });
 }

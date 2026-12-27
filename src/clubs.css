@@ -24,11 +24,48 @@
   scroll-margin-top: 5rem;
   outline: none;
 }
+/* Both the current editor step and the full player identity must remain
+   readable when only the text is enlarged. */
+.club-rail :is(h1, h1 + p) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.club-page .club-parts {
+  flex-wrap: wrap;
+  margin-bottom: 0;
+}
+.club-page .club-parts > li {
+  flex: 1 1 5.4em;
+  min-width: 0;
+  border: 0;
+}
+.club-page .club-parts button {
+  text-align: start;
+  font-size: 0.93rem;
+  font-weight: 500;
+  border-top: 4px solid var(--line);
+  border-radius: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.club-page .club-parts [data-done] button {
+  border-color: var(--muted);
+}
+.club-page .club-parts button[aria-current] {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+.club-parts button svg {
+  vertical-align: middle;
+  margin-inline-start: 0.3em;
+  color: #efbb75;
+}
 .club-page small {
   font-size: 0.79rem;
 }
 .club-page button {
-  min-height: 42px;
+  min-height: 44px;
 }
 .club-page button svg {
   flex-shrink: 0;
@@ -50,7 +87,6 @@
 .club-slider > div,
 .club-unit,
 .club-name-number,
-.club-color > label,
 .club-hint {
   display: flex;
   align-items: center;
@@ -66,6 +102,9 @@
 .club-rail > div:first-child {
   flex: 1 1 auto;
 }
+.club-rail > .row button {
+  min-width: 44px;
+}
 .club-rail > span {
   color: var(--muted);
   font-size: 0.875rem;
@@ -73,16 +112,39 @@
 .club-rail small svg {
   vertical-align: middle;
 }
-.clubs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
-  gap: 1rem;
+.club-page :is(.club-pages, .club-search) {
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
 }
-.club-tile {
+.club-search input[type="search"] {
+  flex: 1 1 12rem;
+}
+.club-page .club-pages button {
+  padding-inline: 0.4rem;
+}
+#club-saved {
+  margin: 0;
+  scroll-margin-top: var(--club-top);
+}
+@container club (width < 18rem) {
+  .club-pages > span {
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+  .club-pages > button {
+    flex: 1 1 auto;
+  }
+}
+.club-page .clubs-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+}
+article.club-tile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
   align-content: start;
-  gap: 1rem;
-  padding: 1.2rem;
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -103,8 +165,16 @@
       transparent 95%
     );
 }
+.club-tile .row button {
+  flex: 0 1 auto;
+  white-space: normal;
+}
+.club-tile .row button:not(:hover) {
+  background: var(--panel);
+}
 .club-tile .row button:last-child {
   margin-left: auto;
+  min-width: 44px;
 }
 .club-page .club-identity {
   background: none;
@@ -155,6 +225,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   height: clamp(290px, 57dvh, 540px);
+  min-height: 228px;
 }
 .club-view:after {
   position: absolute;
@@ -173,7 +244,11 @@
   pointer-events: none;
 }
 .club-view-top {
-  top: 12px;
+  top: 8px;
+}
+.club-view-top .club-chips:only-child {
+  width: 100%;
+  justify-content: space-between;
 }
 .club-view-bottom {
   bottom: 12px;
@@ -197,6 +272,10 @@
   height: 100%;
   display: block;
 }
+.club-portrait canvas:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -4px;
+}
 .club-portrait {
   position: relative;
   overflow: hidden;
@@ -206,7 +285,8 @@
   color: white;
   pointer-events: auto;
   border: 1px solid #aecfe45c;
-  min-width: 42px;
+  min-width: 44px;
+  min-height: 44px;
 }
 .club-chips,
 .club-face-picks {
@@ -214,18 +294,24 @@
   gap: 0.25rem;
   flex-wrap: wrap;
 }
-.club-view [class^="turn-"] {
+/* Keep the middle free for the player. Each row is a related pair in tab order. */
+.club-view .club-look-controls {
   position: absolute;
-  top: calc(50% - 21px);
-  padding: 0;
-  border-radius: 50%;
+  inset: 56px 12px 32px;
+  display: grid;
+  grid-template-columns: 44px 44px;
+  justify-content: space-between;
+  align-content: space-evenly;
+  gap: 4px;
   z-index: 2;
+  pointer-events: none;
 }
-.club-view .turn-left {
-  left: 12px;
+.club-view .club-look-controls button {
+  padding: 0;
 }
-.club-view .turn-right {
-  right: 12px;
+.club-view .club-look-controls button[aria-disabled="true"] {
+  background: var(--panel);
+  color: var(--muted);
 }
 .club-chips [aria-pressed="true"],
 .club-face-picks [aria-pressed="true"],
@@ -239,12 +325,16 @@
   padding: 0.3rem 0;
   align-content: start;
 }
-.club-fields label {
+.club-fields label:not(:where(.club-color *, .club-body-range *, .club-hand *, .club-visor)) {
   display: grid;
   gap: 0.4rem;
   min-width: 0;
   flex: 1;
   font-size: 0.9rem;
+}
+.club-page .club-add {
+  width: auto;
+  margin: 0;
 }
 .club-fields input:not([type="checkbox"]),
 .club-page select {
@@ -313,48 +403,126 @@
 .club-rail .club-tabs {
   flex: 0 1 320px;
 }
-.club-color > label {
-  display: flex;
-  flex-wrap: wrap;
+/* The shared rows draw labels on top of native inputs. Keep the native
+   target as large as its visible choice despite the global form defaults. */
+.club-fields input[type="radio"],
+.club-fields .club-visor input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+.club-fields input[type="color"] {
+  padding: 0;
+}
+.club-color {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
   align-items: center;
-  gap: 0.65rem;
-}
-.club-color > label small {
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.club-color > label input[type="color"] {
-  padding: 2px;
-  height: 38px;
-  width: 52px;
-  margin-left: auto;
 }
 .club-color > div {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 2px;
+  display: contents;
 }
-.club-color > div button {
-  background: none;
-  border: none;
-  padding: 3px;
-  min-width: 0;
-  border-radius: 50%;
+.club-color > div > span {
+  width: auto;
+}
+.club-color [role="group"] {
+  grid-column: 1/-1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  gap: 3px;
+}
+.club-color small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.club-color input[type="color"] + span {
+  line-height: 1;
+  color: white;
+  text-shadow:
+    0 0 2px black,
+    0 0 3px black;
+}
+.club-hand > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  width: 100%;
-  place-items: center;
+  margin-bottom: 0;
 }
-.club-color button span {
-  display: block;
-  width: min(100%, 33px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #ffffff4a;
+.club-hand > div > span {
+  width: auto;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
-.club-color [aria-pressed="true"] span {
-  outline: 2px solid #f7fcff;
-  outline-offset: 2px;
+.club-hand input:focus-visible + span {
+  outline: 3px solid var(--gold);
+  outline-offset: -4px;
+}
+.club-body-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  align-items: center;
+  gap: 0.35rem;
+}
+.club-body-range > div {
+  margin: 0;
+}
+.club-body-range button {
+  padding: 0;
+  font-size: 1.1rem;
+}
+.club-body-range input {
+  padding: 0;
+}
+.club-body-range input:focus-visible {
+  outline-offset: -2px;
+}
+@container fields (width < 390px) or (width < 25rem) {
+  .club-body-range > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 0.3rem;
+  }
+  .club-body-range input {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .club-body-range :is(label, output) {
+    width: auto;
+  }
+}
+@container fields (width < 17rem) {
+  .club-color {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .club-color small {
+    text-align: left;
+  }
+  .club-color [role="group"] {
+    grid-row: 3;
+    margin-top: 0.35rem;
+  }
+  .club-body-range {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+  .club-body-range > div {
+    display: contents;
+  }
+  .club-body-range label,
+  .club-body-range output {
+    grid-column: 1/-1;
+    text-align: left;
+  }
+  .club-body-range :is(input, button) {
+    grid-row: 3;
+  }
+  .club-body-range input {
+    grid-column: 2;
+  }
 }
 .club-warn,
 .club-errors {
@@ -370,15 +538,6 @@
   justify-items: start;
   scroll-margin-top: 6rem;
   overflow-wrap: anywhere;
-}
-.club-errors button {
-  padding: 0.2rem 0;
-  text-align: left;
-  text-decoration: underline;
-  background: none;
-  border: 0;
-  color: inherit;
-  white-space: normal;
 }
 .crest-picks {
   display: grid;
@@ -430,7 +589,12 @@
   padding: 0;
   min-width: 0;
 }
-.club-two,
+.club-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-items: end;
+  gap: 0.8rem;
+}
 .club-units,
 .club-lines {
   display: grid;
@@ -442,6 +606,7 @@
   gap: 0.5rem;
 }
 .club-slider label {
+  width: auto;
   display: grid;
   grid-template-columns: minmax(80px, 0.7fr) minmax(60px, 1fr);
   align-items: center;
@@ -449,12 +614,12 @@
   text-transform: capitalize;
 }
 .club-slider > div {
-  width: max(126px, 8.4rem);
+  width: max(140px, 8.4rem);
   justify-content: end;
   gap: 0.2rem;
 }
 .club-slider button {
-  width: 36px;
+  width: 44px;
   padding: 0;
   font-size: 1.1rem;
 }
@@ -628,20 +793,12 @@
     top: 8px;
     right: 8px;
   }
-  .club-view-top .club-chips {
-    display: grid;
-    gap: 0.25rem;
-  }
   .club-chips button {
     font-size: 0.78rem;
     padding-inline: 0.55rem;
   }
-  .club-view .turn-left {
-    left: 8px;
-    top: max(99px, calc(50% - 21px));
-  }
-  .club-view .turn-right {
-    right: 8px;
+  .club-view .club-look-controls {
+    inset-inline: 8px;
   }
   .club-page input,
   .club-page select {
@@ -669,18 +826,16 @@
   .club-quick {
     padding: 0.8rem;
   }
-  .club-fields label {
+  .club-fields label:not(:where(.club-color *, .club-body-range *, .club-hand *, .club-visor)) {
     font-size: 0.82rem;
   }
   .club-person .club-grip {
     min-width: 34px;
   }
-  .club-name-number > label:last-child {
-    flex-basis: 84px;
-  }
 }
 
 .club-tabpanel {
+  container: fields / inline-size;
   min-width: 0;
   align-content: start;
 }
@@ -841,19 +996,22 @@
   align-items: center;
 }
 @media (max-width: 740px) and (min-height: 620px) {
+  .club-workspace {
+    --club-preview-height: clamp(228px, 28dvh, 260px);
+  }
   :where(.club-page:not([data-short-view])) .club-workspace .club-view {
     position: sticky;
     top: var(--club-top);
-    height: clamp(175px, 28dvh, 260px);
+    height: var(--club-preview-height);
     z-index: 3;
     box-shadow: 0 0.5rem 0.7rem #07111fcc;
   }
   :where(.club-page:not([data-short-view])) .club-workspace :is(input, select, button, summary) {
-    scroll-margin-top: calc(3.8rem + clamp(175px, 28dvh, 260px));
+    scroll-margin-top: calc(3.8rem + var(--club-preview-height));
   }
   :where(.club-page:not([data-short-view])) .club-workspace .club-tabs {
     position: sticky;
-    top: calc(var(--club-top) + clamp(175px, 28dvh, 260px));
+    top: calc(var(--club-top) + var(--club-preview-height));
     z-index: 2;
     background: var(--bg);
   }
@@ -881,6 +1039,23 @@
   .club-workspace .club-view,
   .club-workspace .club-shortlist {
     max-height: calc(100dvh - var(--club-top) - var(--club-bottom) - 8px);
+  }
+}
+/* On a short landscape screen even one pinned bar cuts through face and
+   equipment rows. Scroll the editor as a page, keeping the side-by-side
+   portrait in its own column. The team list retains its regular header. */
+@media (orientation: landscape) and (max-width: 1000px) and (max-height: 540px) {
+  .sports-header:has(~ #ice-main .club-page > .club-actions),
+  .club-page :is(.club-actions, .club-tabs, .club-hint.active) {
+    position: relative;
+    inset: auto;
+  }
+  .club-page :is(h1, input, select, button, summary) {
+    scroll-margin-block: 0.5rem;
+  }
+  .club-workspace .club-view {
+    top: 0;
+    max-height: 100dvh;
   }
 }
 @container club (width < 40rem) {
@@ -922,18 +1097,21 @@
   }
   .club-view-top,
   .club-view-bottom,
-  .club-view [class^="turn-"] {
+  .club-view .club-look-controls {
     position: static;
     width: auto;
     flex-wrap: wrap;
   }
   .club-view-top,
   .club-view-bottom,
+  .club-look-controls,
   .club-portrait {
     grid-column: 1 / -1;
   }
-  .club-view-top .club-chips {
+  .club-view .club-look-controls {
     display: flex;
+    justify-content: center;
+    column-gap: 2px;
   }
   .club-view-bottom :is(strong, span) {
     white-space: normal;
@@ -957,9 +1135,6 @@
     width: 100%;
     justify-content: space-between;
   }
-  .club-slider button {
-    width: 44px;
-  }
   .club-actions button,
   .club-view button {
     padding: 0.3rem 0.45rem;
@@ -974,8 +1149,7 @@
   .club-open strong {
     white-space: normal;
   }
-  .club-name-number,
-  .club-color > label {
+  .club-name-number {
     flex-wrap: wrap;
   }
 }
@@ -984,7 +1158,7 @@
   .club-page [aria-pressed="true"] {
     border: 2px solid Highlight;
   }
-  .club-color button span,
+  .club-color input + span,
   .club-kit i,
   .club-avatar {
     forced-color-adjust: none;

@@ -9,6 +9,7 @@ export const strideState = (i: number) => ({
   drive: 0,
   speed: 0,
   edge: 0,
+  draw: 0,
   gait: i * 1.43,
 });
 type Motion = ReturnType<typeof strideState>;
@@ -52,7 +53,12 @@ export function orient(
   )
     face = front;
   else if (goalie && a.action === "track") face = front + limit(angle(bearing - front), -1, 1);
-  else if (speed < 1.6 || (possession && range < 3) || backwards) face = bearing;
+  else if (possession && !goalie && range < 3) {
+    // The puck sits on the forehand. Pointing the chest straight at it
+    // makes a rushing skater travel diagonally with a vertical shaft.
+    const ahead = speed < 1.6 ? front : travel;
+    face = bearing + limit(angle(ahead - bearing), -0.62, 0.62);
+  } else if (speed < 1.6 || backwards) face = bearing;
   else if (!possession && speed < 16)
     face += limit(angle(bearing - travel), -0.58, 0.58) * (1 - speed / 24);
   if (lockYaw !== undefined) face = lockYaw;
@@ -65,6 +71,10 @@ export function orient(
     ? face
     : angle(m.yaw + limit(change * (1 - Math.exp(-seconds * 13)), -cap * seconds, cap * seconds));
   m.backward = adapt(m.backward, Number(backwards), 9);
+  // Only the two skaters facing each other at the dot take the low draw
+  // stance. Line substitutions can put any dressed skater in that role.
+  const atDot = a.action === "faceoff" && !goalie && !official && range < 2.5;
+  m.draw = adapt(m.draw, Number(atDot), 14);
   m.edge = adapt(m.edge, limit(change, -1, 1) * limit(speed / 16, 0, 1), 8);
   const acceleration = seconds > 0 ? (speed - m.speed) / seconds : 0;
   const drive =
@@ -74,7 +84,12 @@ export function orient(
         ? 0.04
         : limit(0.62 + acceleration * 0.046 + 0.17 * Math.sin(m.gait * 0.37), 0.28, 1);
   m.drive = adapt(m.drive, drive, 7);
-  if (!bench && !snap) m.gait += seconds * (m.speed + speed) * 0.228 * (0.43 + 0.57 * m.drive);
+  if (!bench && !snap) {
+    // Shorter accelerating steps on the first few feet, then full strokes.
+    // Keep both runners on the ice while coasting through a hard turn.
+    const pushOff = goalie || official ? 0 : 2.8 * m.drive * limit(1 - speed / 16, 0, 1);
+    m.gait += seconds * ((m.speed + speed) * 0.228 * (0.43 + 0.57 * m.drive) + pushOff);
+  }
   m.speed = speed;
   return angle(bearing - m.yaw);
 }

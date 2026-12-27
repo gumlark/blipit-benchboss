@@ -1,5 +1,11 @@
 # Blipit Ice progress
 
+## December 26 · protected shared UI branch
+
+Draft PR 3 uses the five official Core 0.6.1 packages. At 69cb58a the full GitHub matrix passed. The signed-in preview uses a separate origin from permanent staging. See [swarm status](swarm-status.md) for follow-up results and [deployments](deployments.md) for access and revision history. Portable .blipit restore verifies and opens a separate library, keeping the original. App upgrades preserve the origin, manifest id and existing database selection.
+
+League setup uses optional repeat settings and guards discards and duplicate names. The staging build has its own visible identity. Music continues through Help. The rink now includes shared house artwork and an organ that responds to whistles. The revised grips, pads and planted blades are visible in play and in the two new home photographs. The [shared UI review](shared-interface.md) records the cross-sport music proposal. Next up are the common wizard and editor controls, and a staging-only route back to sign-in.
+
 Ice main cb9087db5ca217a7d74a8772604bb1c089736ecb was clean. Isolated feature/ice-rink. Removed tracked src and packages by path without reading them. Legends separate clean master checkout, commit in legends-parity.md. Node 24.24.0, pinned Yarn 4.19.0. Manager Mode follows the brief over the old CLAUDE file.
 
 Start with the engine and Classic. Follow with league, teams, audio, arena and acceptance evidence. Commands from ice with Node 24 use node .yarn/releases/yarn-4.19.0.cjs in place of yarn if needed. See legends-parity.md for pending checks.
@@ -38,7 +44,7 @@ Node 24.24.0 with pinned Yarn install, node node_modules/vitest/vitest.mjs run (
 - 0e9be92 pushed and verified against origin/main. The 280-test clean checkout reported 59.13% statements and 88.70% branches in the unit coverage run. The main entry was 249.69 kB gzip. Arena and Three load separately at 213.05 and 179.79 kB gzip. See docs/realism.md for retained seeds, shots, effects and measurement limits.
 - Repeatable real-shot covers are documented in docs/identity.md. Matched 390 and 1360 CSS pixel references from the Legends session and checked the Ice home at 320 and 768 as well. Header and title now share the same landmarks, league action and overflow navigation. The official goal diagram informs both meshes. See the [NHL rulebook](https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf#page=6).
 - Native review found the landscape toolbar was cut off, immediate pause needed starting players, a marker could cover a frozen glove and officials needed to physically release the puck. The menu test exposed a paused video stream without an initial frame. Address these in the next integrated revision. Validate production startup as well as typecheck because an earlier local split put a synchronous camera helper inside the lazy arena chunk.
-- Home music is First Shift, an original 32-bar stereo piece synthesized offline by packages/broadcast/src/homeMusic.ts. It waits for the studio sound, honors the music mixer and releases resources on navigation.
+- Menu music is [First Shift](hockey-music.md). It follows music volume, waits for the studio, continues during navigation and suspends during a game.
 
 ## December 25, 22:22 Eastern
 
@@ -79,3 +85,11 @@ Integrated 1ec15e9 (relief) and d023423 (statistical accounting). Format, lint, 
 [Dynasty](https://github.com/gumlark/blipit-dynasty) is the public source for the hockey project. Open a PR against main and use the preview label for an isolated preview. The initial protected merge built staging from eacaf20. The current public game remains the build corresponding to 639eef5. See [the verification record](deployments.md) and [release instructions](ci.md) before publishing. The sports directory and saved-game migration remain in the [backlog](backlog.md).
 
 See the [live DNS handoff](dns-migration.md) before resuming any DNS work. Keep the apex and www on Legends pending explicit owner approval.
+
+## December 26, 2026, shared Core and game continuity
+
+Published development work on [draft PR 3](https://github.com/gumlark/blipit-dynasty/pull/3). Versions 0.5.0 and 0.5.1 integrated the themed Legends shell, league-first home, team steps and player cards, TV and radio transport, camera and seat menus, update notices, credits and contact. Dynasty adapts hockey content, points, equipment, decisions, rules and rendering. See [interface differences](shared-interface.md). A separate [collection review](collection-parity.md) tracks storage safeguards and follow-up work. The game database is unchanged.
+
+- 91f78cb passed 94 desktop and phone accessibility cases. df18f72 passed both GitHub gameplay jobs. The first accessibility run of that revision found the mobile Swap action and the TV Skip intro name. The local run also hit a warmup clock timeout.
+- 224637e and 6582ac3 include those fixes plus focus, full-body reset, Ctrl+wheel and landscape editor behavior. Verified with Yarn 4.19.0 on Node 24, `yarn workspace @blipit/sports-core build`, `yarn typecheck`, `yarn lint`, `yarn test` (544), `yarn format:check`, a production build, then eight desktop and phone container cases for pregame, portrait and setup. Native Chrome comparisons sampled the actual rendered portrait before and after each action. The phone and desktop update test used two production builds and successfully resumed the same game after a service worker change.
+- The initial Core 0.6 source check at 9efde05 passed all 14 native browser cases for directory navigation, all 16 topics, credits, contact, reader focus, 200% text, an in-game coaching prompt, frozen clock, query restoration and Save over More. This is preliminary integration evidence. Do not commit temporary package paths. Verify the signed-off archives, repeat the production build, both Playwright projects and review the draft before a preview.

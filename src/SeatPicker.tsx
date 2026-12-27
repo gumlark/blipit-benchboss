@@ -1,6 +1,5 @@
-// Adapted from Legends broadcast/components/SeatPicker and SeatBar.
-// The map and dropdown address the same named, camera-ready seating rows.
 import * as React from "react";
+import { Binoculars, SeatPicker as TvSeats, type Seat } from "@gumlark/blipit-tv";
 import { ArrowLeft, MapPin, Monitor, Radio } from "lucide-react";
 import {
   seatSections,
@@ -15,14 +14,37 @@ import "./seat-picker.css";
 
 type Section = SeatChoice["section"];
 const sections = Object.keys(seatSections) as Section[];
-const goodSeats = [
+const sectionOptions = sections.map((key, id) => ({ id, name: key + " · " + seatSections[key] }));
+const steps = { rows: rowCount - 1, places: seatsPerRow - 1 };
+// The shared picker uses fractions along a row and up the stand. Only this
+// boundary converts them to the rink's lettered sections and one-based seats.
+function toTv({ section, row, place }: SeatChoice): Seat {
+  return {
+    section: sections.indexOf(section),
+    row: (row - 1) / steps.rows,
+    place: (place - 1) / steps.places,
+  };
+}
+const favorites = [
   ["Center ice", "Seat · center"],
   ["By the glass", "Seat A · center · row 1"],
   ["Corner", "Seat · corner"],
   ["Behind goal", "Seat · goal"],
   ["Benches", "Seat E · benches · row 6"],
   ["Upper deck", "Seat B · blue line · row 12"],
-] as const;
+].map(([label, camera]) => ({ label, camera, seat: toTv(seatChoice(camera)!) }));
+
+function cameraFor(seat: Seat): string {
+  // The picker passes a favorite directly, but creates a new seat for each
+  // individual adjustment. The three original named views have custom eyes.
+  const favorite = favorites.find((f) => f.seat === seat);
+  if (favorite) return favorite.camera;
+  return seatName({
+    section: sections[seat.section],
+    row: Math.round(seat.row * steps.rows) + 1,
+    place: Math.round(seat.place * steps.places) + 1,
+  });
+}
 const areas: Record<Section, string> = {
   A: "M-56 49 H12 L13 104 H-71 Z",
   B: "M14 49 H58 L71 104 H15 Z",
@@ -95,71 +117,52 @@ export function SeatPicker({ camera, choose }: { camera: string; choose: (name: 
   const choice = seatChoice(active)!;
   const pick = (patch: Partial<SeatChoice>) => choose(seatName({ ...choice, ...patch }));
   return (
-    <div className="seat-picker" data-testid="seat-picker">
-      <div role="group" aria-label="Good seats" className="seat-favorites">
-        {goodSeats.map(([label, name]) => (
-          <button
-            type="button"
-            key={name}
-            aria-pressed={name === camera}
-            onClick={(event) => {
-              event.currentTarget.scrollIntoView({ block: "nearest", inline: "center" });
-              choose(name);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <label className="seat-section">
-        Section
-        <select
-          aria-label="Section"
-          value={choice.section}
-          onChange={(e) => pick({ section: e.target.value as Section })}
-        >
-          {sections.map((s) => (
-            <option key={s} value={s}>
-              {s} · {seatSections[s]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Row {choice.row}
-        <input
-          type="range"
-          aria-label="Row, front to back"
-          aria-valuetext={"Row " + choice.row}
-          min={1}
-          max={rowCount}
-          step={1}
-          value={choice.row}
-          onChange={(e) => pick({ row: e.target.valueAsNumber })}
-        />
-      </label>
-      <label>
-        Seat {choice.place}
-        <input
-          type="range"
-          aria-label="Seat along the row"
-          aria-valuetext={"Seat " + choice.place}
-          min={1}
-          max={seatsPerRow}
-          step={1}
-          value={choice.place}
-          onChange={(e) => pick({ place: e.target.valueAsNumber })}
-        />
-      </label>
-      <MapRink active={active} pick={pick} />
-      <p>
-        Drag or use the arrow keys to look around. Pinch, scroll or press plus or minus to zoom.
-        Press Home to follow the puck.
-      </p>
+    <div
+      className="seat-picker"
+      onClick={(event) => {
+        if (event.target instanceof HTMLButtonElement)
+          event.target.scrollIntoView({ block: "nearest", inline: "center" });
+      }}
+    >
+      <TvSeats
+        sections={sectionOptions}
+        seat={toTv(choice)}
+        steps={steps}
+        favorites={favorites}
+        rowNumber={choice.row}
+        rowText={`Row ${choice.row} of ${rowCount}`}
+        seatText={`Seat ${choice.place} of ${seatsPerRow}`}
+        onChoose={(next) => choose(cameraFor(next))}
+        hint={<span aria-hidden="true">Section</span>}
+      >
+        <MapRink active={active} pick={pick} />
+        <p>
+          Drag or use the arrow keys to look around. Pinch, scroll or press plus or minus to zoom.
+          Zoom further to raise binoculars. Press Home to follow the puck.
+        </p>
+      </TvSeats>
     </div>
   );
 }
 
+/** Keep the eyepiece below the score and captions, including while the menu is open. */
+export function SeatBinoculars({ arena }: { arena: React.RefObject<HTMLElement | null> }) {
+  const view = React.useMemo(
+    () => ({
+      binoculars: () => !!arena.current?.querySelector('canvas[data-binoculars="true"]'),
+      subscribe(listener: () => void) {
+        const observer = new MutationObserver(listener);
+        if (arena.current)
+          observer.observe(arena.current, { subtree: true, attributeFilter: ["data-binoculars"] });
+        return () => observer.disconnect();
+      },
+    }),
+    [arena],
+  );
+  return <Binoculars view={view} />;
+}
+
+// The rink's live gaze controls also provide a way out of the seat camera.
 type BarProps = { camera: string; open: () => void; exit: () => void };
 export function SeatBar({ camera, open, exit }: BarProps) {
   const bar = React.useRef<HTMLDivElement>(null);
@@ -214,7 +217,14 @@ export function SeatBar({ camera, open, exit }: BarProps) {
         type="button"
         title="Return to Director"
         aria-label="Return to Director"
-        onClick={exit}
+        onClick={() => {
+          // This whole group disappears on exit. Keep keyboard focus in the transport.
+          bar.current
+            ?.closest(".broadcast-controls")
+            ?.querySelector<HTMLButtonElement>('button[aria-label="More"]')
+            ?.focus({ preventScroll: true });
+          exit();
+        }}
       >
         <ArrowLeft />
         <span>Director</span>

@@ -7,7 +7,7 @@ test(
     const button = (name: string) => page.getByRole("button", { name, exact: true }).first();
     const hit = (name: string) => button(name).press("Enter");
     const open = async () => {
-      if (await button("More sections").isVisible()) await hit("More sections");
+      if (await button("More pages and settings").isVisible()) await hit("More pages and settings");
       await hit("Settings");
     };
     const ready = page.getByText("Broadcast saved for offline play.", { exact: true });

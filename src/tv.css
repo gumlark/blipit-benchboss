@@ -16,7 +16,7 @@
   max-height: 78dvh;
   container-type: size;
 }
-.watch.tv .arena:fullscreen {
+.watch.tv .arena:is(:fullscreen, [data-fill="true"]) {
   width: 100vw;
   height: 100dvh;
   max-height: none;
@@ -167,7 +167,7 @@
   gap: 6px;
   transition: opacity 0.24s;
 }
-.telecast :is(.transport, .return-director, .broadcast-controls > .row),
+.telecast :is(.transport, .return-director, .broadcast-controls > :is(.row, .blipit-replay)),
 .tv-panel {
   pointer-events: auto;
   display: flex;
@@ -231,11 +231,11 @@
   font-size: 0.78rem;
   padding: 4px 8px;
 }
-.telecast .broadcast-controls > .row {
+.telecast .broadcast-controls > :is(.row, .blipit-replay) {
   width: min(600px, 100%);
   padding: 6px 10px;
 }
-.telecast .broadcast-controls > .row input {
+.telecast .broadcast-controls > :is(.row, .blipit-replay) input {
   min-width: 80px;
 }
 .telecast[data-idle="true"] .broadcast-controls {
@@ -364,7 +364,7 @@
 .telecast[data-idle="true"] .tv-lower {
   bottom: var(--inset);
 }
-.telecast:has(.broadcast-controls > .row) .tv-lower {
+.telecast:has(.broadcast-controls > :is(.row, .blipit-replay)) .tv-lower {
   bottom: 150px;
 }
 .telecast:has(.return-director) .tv-lower {
@@ -435,15 +435,17 @@
 .telecast[data-panel] > .attempt {
   display: none;
 }
-.watch.tv .arena:has(.telecast[data-attempt]) canvas {
+.watch.tv .arena:has(.telecast[data-attempt]) :is(canvas, .blipit-binoculars) {
   --clear-controls: 71px;
   max-height: calc(100% - max(0px, var(--clear-controls) - 9cqh));
 }
-.watch.tv .arena:has(.telecast[data-attempt] .broadcast-controls > .row) canvas {
+.watch.tv
+  .arena:has(.telecast[data-attempt] .broadcast-controls > :is(.row, .blipit-replay))
+  :is(canvas, .blipit-binoculars) {
   max-height: calc(100% - max(0px, var(--clear-controls) + 72px - 9cqh));
 }
 @container (min-width: 900px) and (min-height: 431px) {
-  .watch.tv .arena:has(.telecast[data-attempt]) canvas {
+  .watch.tv .arena:has(.telecast[data-attempt]) :is(canvas, .blipit-binoculars) {
     --clear-controls: max(71px, 39px + 2rem);
   }
 }
@@ -514,7 +516,7 @@
   }
 }
 @media (max-height: 760px) and (orientation: landscape) {
-  .watch.tv .arena:not(:fullscreen) {
+  .watch.tv .arena:not(:fullscreen, [data-fill="true"]) {
     max-height: calc(100dvh - var(--header-height, 76px) - 16px - env(safe-area-inset-bottom));
     min-height: 0;
   }
@@ -667,4 +669,107 @@
 }
 .tv-report small {
   display: block;
+}
+
+.game[data-fill="true"],
+.watch.tv .arena[data-fill="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--blipit-deep, #061326);
+}
+.game:is(:fullscreen, [data-fill="true"]) {
+  padding: 1rem;
+  overflow: auto;
+}
+.telecast.blipit-tv {
+  container-type: size;
+  --blipit-accent: var(--accent, #6de4ff);
+  --blipit-deep: var(--glass);
+  --blipit-cream: #f4fcff;
+  --blipit-font: inherit;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.game .blipit-replay {
+  max-width: 100%;
+  min-width: 0;
+  gap: 0.4rem;
+  align-items: center;
+}
+.game .blipit-replay input {
+  width: 0;
+}
+.game .blipit-replay select {
+  width: auto;
+}
+@container (max-width:430px) {
+  .game .blipit-replay span {
+    display: none;
+  }
+  .game .blipit-replay :is(button, select) {
+    padding-inline: 0.45rem;
+  }
+}
+
+.ice-settings .blipit-mixer {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ice-settings .blipit-mixer legend {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+}
+.ice-settings .blipit-mixer > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.3rem;
+}
+.ice-settings .blipit-mixer label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.ice-settings .blipit-mixer input {
+  min-width: min(6rem, 100%);
+  width: 0;
+  min-height: 44px;
+  padding: 0;
+  margin: 0;
+}
+.ice-settings .blipit-mixer button {
+  min-height: 44px;
+  font-size: 0.9rem;
+  padding-inline: 0.6rem;
+}
+
+/* Reserve real picture space for portrait menus. The rink renderer sizes its
+   camera from the canvas box, keeping the puck and the full score in frame. */
+@container (max-width: 710px) and (min-height: 390px) {
+  .picture.arena:has(.telecast[data-panel]) > :is(canvas, .blipit-binoculars) {
+    max-height: 45cqh;
+    bottom: auto;
+  }
+  .telecast[data-panel] .tv-panel,
+  .telecast[data-panel]:has(.power-strip) .tv-panel {
+    max-height: calc(55cqh - var(--inset));
+  }
+  .telecast[data-panel] .blipit-panel > header {
+    padding-block: 0;
+    margin-bottom: 4px;
+  }
+  .telecast[data-panel] .blipit-more label:has(select) {
+    grid-template-columns: auto 1fr minmax(6rem, 43%);
+  }
+  .telecast[data-panel] .blipit-more select {
+    grid-column: auto;
+  }
 }
