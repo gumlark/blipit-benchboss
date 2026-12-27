@@ -33,7 +33,7 @@ function insideHeel(v: Vector3, geometry: BufferGeometry) {
 for (const hand of ["R", "L"] as const) {
   it(`keeps the ${hand}-catch keeper blade above the ice and the paddle inside the heel`, () => {
     const tape = "#172651";
-    const { group, blade } = shaft({ ...team.players[18], hand, tape }, true);
+    const { group, blade, poseGrip } = shaft({ ...team.players[18], hand, tape }, true);
     const { position, color } = group.geometry.attributes;
     const up = new Vector3(0, 1, 0),
       towards = new Vector3(),
@@ -80,6 +80,7 @@ for (const hand of ["R", "L"] as const) {
         blade.position.fromArray(toe);
         group.scale.y = towards.subVectors(blade.position, group.position).length();
         group.quaternion.setFromUnitVectors(up, towards.normalize());
+        poseGrip!(towards);
         group.updateMatrix();
         blade.updateMatrix();
         const relative = blade.matrix.clone().invert().multiply(group.matrix);

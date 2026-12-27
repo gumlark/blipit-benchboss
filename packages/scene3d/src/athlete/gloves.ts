@@ -1,6 +1,7 @@
-import { Matrix4, Vector3, type BufferGeometry } from "three";
+import { foldBinding } from "./gloveFold";
+import { Matrix4, Quaternion, Vector3, type BufferGeometry } from "three";
 import { REST_HANDS, type Vec3 } from "@blipit/sports-core/stage";
-import { navy, white, joint, loft, piping, vec, type Suit, type Ring } from "./shape";
+import { navy, white, joint, joints, loft, piping, vec, type Suit, type Ring } from "./shape";
 
 type Paint = (part: BufferGeometry, color: string) => void;
 
@@ -8,6 +9,7 @@ type Paint = (part: BufferGeometry, color: string) => void;
 // -Z points out of the palm. Work in metres, before the rig's height scale.
 export function gloves(s: Suit) {
   if (!s.goalie) return;
+  let bind: ReturnType<typeof foldBinding> | undefined;
   for (const k of [-1, 1]) {
     const side = k > 0 ? "l" : "r";
     const bone = side === "l" ? "hand_l" : "hand_r";
@@ -18,9 +20,36 @@ export function gloves(s: Suit) {
       .makeBasis(x, y, new Vector3().crossVectors(x, y))
       .setPosition(joint(bone));
     const paint: Paint = (g, color) => s.w.add(g.applyMatrix4(transform), bone, color);
-    if ((s.p.hand === "L") === (k === 1)) catcher(s, k, paint);
-    else blocker(s, k, paint);
+
+    const forearm = side === "l" ? "lowerarm_l" : "lowerarm_r";
+    const axis = joint(bone).sub(joint(forearm)).normalize();
+    const rotation = new Quaternion().setFromUnitVectors(y, axis);
+    const wrist = joint(bone);
+    // The opening must always face the elbow. Bind its inner lip and lining
+    // to the forearm, fading into the palm over the short flexible gusset.
+    // Rotate the bind frame too, since the relaxed hand is not collinear
+    // with the forearm in the source skeleton.
+    const sleeve: Paint = (g, color) => {
+      const pos = g.attributes.position;
+      const pivot = new Vector3();
+      const turn = new Quaternion();
+      joints(g, forearm, bone, (p) => p.y / 0.081);
+      for (let i = 0; i < pos.count; i++) {
+        pivot.fromBufferAttribute(pos, i).applyMatrix4(transform).sub(wrist);
+        const handWeight = g.attributes.skinWeight.getY(i);
+        pivot.applyQuaternion(turn.identity().slerp(rotation, 1 - handWeight)).add(wrist);
+        pos.setXYZ(i, pivot.x, pivot.y, pivot.z);
+      }
+      g.computeVertexNormals();
+      s.w.add(g, forearm, color);
+    };
+    if ((s.p.hand === "L") === (k === 1)) {
+      const first = s.w.indexCount;
+      catcher(s, k, paint, sleeve);
+      bind = foldBinding(first, s.w.indexCount, transform);
+    } else blocker(s, k, paint, sleeve);
   }
+  return bind;
 }
 
 // The two padded wings meet only at the heel. Above the break there is
@@ -29,13 +58,15 @@ export function catcher(
   { p, team, near }: Pick<Suit, "p" | "team" | "near">,
   k: number,
   paint: Paint,
+  sleeve: Paint = paint,
 ) {
   const shell = p.gloves ?? white;
   const trim = p.gloves ? team.secondary : team.primary;
   const edge = "#ecece4",
     binding = "#cbc9bc";
   const section = (rows: Ring[], color: string, e = 0.57) => {
-    paint(
+    const bind = rows[0][0] < 0.081 ? sleeve : paint;
+    bind(
       loft(
         rows.map(([y, w, d, z, x, t]) => [y, w, d, z, (x ?? 0) * k, t]),
         near ? 16 : 12,
@@ -45,7 +76,7 @@ export function catcher(
     );
   };
   const cord = (points: Vec3[], radius: number, color = edge, n = 4) =>
-    paint(
+    (points.some((point) => point[1] < 0.081) ? sleeve : paint)(
       piping(
         points.map(([x, y, z]) => [x * k, y, z]),
         radius,
@@ -53,38 +84,115 @@ export function catcher(
       ),
       color,
     );
-  // Tapered wrist, bevel and the one-piece cuff leading up to the thumb.
+  // An open gauntlet wraps the forearm. Walk down the dark lining,
+  // roll around the lip and return along the shell. End caps sit well
+  // inside the break instead of drawing a solid disk over the sleeve.
+  const cuff: Ring[] = [
+    [0.018, 0.066, 0.056, 0.002, 0, 0.04],
+    [-0.036, 0.088, 0.063, 0.002, 0, 0.075],
+    [-0.099, 0.101, 0.071, 0.003, 0, 0.11],
+    [-0.115, 0.107, 0.077, 0.005, 0, 0.38],
+    [-0.114, 0.117, 0.086, 0.005, 0, 0.9],
+    [-0.104, 0.118, 0.086, 0.005, 0, 1],
+    [-0.031, 0.107, 0.073, 0.005],
+    [0.023, 0.107, 0.068, 0.002],
+    [0.081, 0.094, 0.054],
+    [0.114, 0.054, 0.033],
+  ];
+  const flare = (p: Vector3) => {
+    const back = Math.max(0, Math.min(1, -p.y / 0.09));
+    p.y += back * (p.z * 0.135 - p.x * k * 0.057);
+    p.z += back * Math.abs(p.x) * 0.061;
+  };
+  sleeve(loft(cuff, near ? 20 : 12, 0.49, flare), shell);
+  // A bound wrist strap closes around the arm independently of the palm.
+  const strap = loft(
+    [
+      [-0.073, 0.115, 0.081, 0.007, 0, 0.66],
+      [-0.068, 0.118, 0.084, 0.007],
+      [-0.043, 0.113, 0.08, 0.006],
+      [-0.038, 0.108, 0.076, 0.006, 0, 0.65],
+    ],
+    near ? 20 : 12,
+    0.49,
+    flare,
+  );
+  // Keep only the side faces. Capping this band would block the opening.
+  strap.setIndex(Array.from(strap.index!.array.slice(0, 6 * 3 * (near ? 20 : 12))));
+  sleeve(strap, trim);
+  // The one-piece thumb board overlaps the cuff face. Its rolled
+  // corner is longer on the thumb side, with a separate heel binding.
   section(
     [
-      [-0.112, 0.085, 0.073, 0.008, 0, 0.58],
-      [-0.095, 0.105, 0.078, 0.008],
-      [-0.038, 0.091, 0.069],
-      [0.018, 0.09, 0.065],
-      [0.084, 0.094, 0.054],
-      [0.114, 0.054, 0.033],
+      [-0.127, 0.073, 0.006, -0.069, 0.026, 0.66],
+      [-0.119, 0.106, 0.009, -0.071, 0.006],
+      [-0.043, 0.11, 0.014, -0.066, 0.004],
+      [-0.008, 0.088, 0.014, -0.067, 0.028],
+      [0.045, 0.05, 0.011, -0.066, 0.079],
+      [0.087, 0.021, 0.008, -0.059, 0.101],
     ],
     shell,
+    0.38,
   );
   section(
     [
-      [-0.097, 0.106, 0.079, 0.008],
-      [-0.085, 0.108, 0.081, 0.006],
-      [-0.051, 0.097, 0.073],
-      [-0.043, 0.095, 0.072],
+      [-0.113, 0.104, 0.004, -0.079, 0.006],
+      [-0.094, 0.105, 0.005, -0.08, 0.006],
+      [-0.068, 0.051, 0.005, -0.081, 0.059],
+      [-0.059, 0.009, 0.003, -0.08, 0.098],
     ],
     trim,
+    0.34,
+  );
+  cord(
+    [
+      [-0.103, -0.047, -0.069],
+      [-0.1, -0.115, -0.075],
+      [-0.082, -0.124, -0.075],
+      [0.092, -0.124, -0.075],
+      [0.112, -0.111, -0.073],
+      [0.12, -0.02, -0.07],
+    ],
+    0.0055,
+  );
+  // Flapped backhand, diagonal wrist strap and a dark gusset. Keep
+  // the back readable when the goalie turns the pocket away from TV.
+  section(
+    [
+      [-0.074, 0.089, 0.009, 0.075, -0.005, 0.54],
+      [-0.057, 0.096, 0.011, 0.078, -0.004],
+      [0.017, 0.103, 0.012, 0.069, -0.012],
+      [0.067, 0.091, 0.01, 0.063, -0.024],
+      [0.106, 0.06, 0.011, 0.052, -0.047],
+      [0.118, 0.02, 0.009, 0.04, -0.072],
+    ],
+    shell,
+    0.43,
+  );
+  cord(
+    [
+      [-0.128, 0.073, 0.045],
+      [-0.084, 0.097, 0.064],
+      [-0.01, 0.079, 0.066],
+      [0.055, 0.05, 0.074],
+      [0.074, 0.013, 0.065],
+    ],
+    0.005,
+    binding,
   );
   section(
     [
-      [-0.105, 0.106, 0.08, 0.009],
-      [-0.095, 0.108, 0.082, 0.008],
+      [-0.058, 0.093, 0.005, 0.089],
+      [-0.041, 0.097, 0.006, 0.087],
+      [-0.019, 0.046, 0.005, 0.085, 0.051],
     ],
-    edge,
+    trim,
+    0.36,
   );
   // A cupped finger roll, arcing around the little-finger side.
   section(
     [
-      [-0.004, 0.047, 0.049, 0, -0.043],
+      [0.011, 0.042, 0.049, 0, -0.064],
       [0.045, 0.071, 0.065, -0.006, -0.062],
       [0.109, 0.081, 0.063, -0.016, -0.084],
       [0.17, 0.067, 0.052, -0.035, -0.115],
@@ -109,8 +217,8 @@ export function catcher(
   // Raised curved thumb and inner break, distinct from the finger wing.
   section(
     [
-      [-0.035, 0.053, 0.055, 0.003, 0.036],
-      [0.044, 0.063, 0.06, 0.002, 0.061],
+      [-0.035, 0.034, 0.045, 0.003, 0.076],
+      [0.044, 0.054, 0.06, 0.002, 0.081],
       [0.094, 0.062, 0.062, -0.004, 0.087],
       [0.159, 0.054, 0.055, -0.021, 0.114],
       [0.21, 0.045, 0.043, -0.045, 0.119],
@@ -178,6 +286,32 @@ export function catcher(
       );
     }
   }
+  // Back of the finger board is articulated above the knuckles.
+  // The eyelets terminate on the rounded binding, outside the catch.
+  for (let n = 0; n < 3; n++) {
+    const t = n / 2;
+    cord(
+      [
+        [-0.16 + 0.052 * t, 0.082, 0.01 + 0.039 * t],
+        [-0.176 + 0.064 * t, 0.13, 0.002 + 0.036 * t],
+        [-0.16 + 0.056 * t, 0.19, -0.021 + 0.029 * t],
+        [-0.121 + 0.028 * t, 0.231, -0.052],
+      ],
+      0.0045,
+      n === 0 ? trim : edge,
+    );
+    const y = 0.085 + n * 0.043;
+    cord(
+      [
+        [0.126, y, -0.077],
+        [0.151, y + 0.006, -0.067],
+        [0.166, y + 0.011, -0.041],
+        [0.155, y + 0.012, -0.018],
+      ],
+      0.0038,
+      binding,
+    );
+  }
   // Double T and a deep, laced basket. Outer knots sit on the rails and
   // the centre sinks behind them rather than laying a grid across the face.
   const web = (u: number, v: number): Vec3 => [
@@ -227,61 +361,104 @@ export function catcher(
   );
 }
 
-function blocker({ p, team, near }: Pick<Suit, "p" | "team" | "near">, k: number, paint: Paint) {
+function blocker(
+  { p, team, near }: Pick<Suit, "p" | "team" | "near">,
+  k: number,
+  paint: Paint,
+  sleeve: Paint,
+) {
   const shell = p.pads ?? p.gloves ?? white,
     trim = team.primary;
   const pad = (rows: Ring[], color: string, e = 0.48) =>
     paint(loft(rows, near ? 16 : 12, e), color);
-  // Gloved hand and side shield behind the board surround the shaft.
-  pad(
+  // Turn the lining back over the cuff lip and hem at the wrist. Both
+  // the gauntlet and its trim stay hollow, even when the hand hinges.
+  const guard = (rows: Ring[], color: string) => {
+    const steps = near ? 16 : 12;
+    const g = loft(rows, steps, 0.82);
+    g.setIndex(Array.from(g.index!.array.slice(0, 6 * steps * (rows.length - 1))));
+    sleeve(g, color);
+  };
+  guard(
     [
-      [-0.113, 0.093, 0.064, 0.019, 0, 0.62],
-      [-0.088, 0.095, 0.069, 0.018],
-      [-0.023, 0.072, 0.061],
-      [0.05, 0.07, 0.058],
-      [0.128, 0.059, 0.055, -0.006],
-      [0.142, 0.033, 0.037],
+      [0.004, 0.052, 0.053, 0, 0, 0.06],
+      [-0.038, 0.055, 0.054, 0, 0, 0.1],
+      [-0.102, 0.06, 0.059, 0, 0, 0.12],
+      [-0.114, 0.066, 0.065, 0, 0, 0.53],
+      [-0.111, 0.072, 0.072],
+      [-0.098, 0.072, 0.073],
+      [-0.032, 0.065, 0.063],
+      [0.003, 0.064, 0.063],
+      [0.004, 0.052, 0.053, 0, 0, 0.45],
     ],
     p.gloves ?? white,
   );
-  pad(
+  guard(
     [
-      [-0.085, 0.096, 0.07, 0.018],
-      [-0.068, 0.09, 0.07, 0.018],
+      [-0.083, 0.071, 0.071, 0, 0, 0.62],
+      [-0.079, 0.073, 0.073],
+      [-0.059, 0.071, 0.07],
+      [-0.055, 0.068, 0.067, 0, 0, 0.62],
     ],
     trim,
   );
-  for (let j = 0; j < 4; j++) {
-    const x = (j - 1.5) * 0.03;
-    pad(
-      [
-        [0.032, 0.012, 0.024, 0.017, x],
-        [0.078, 0.015, 0.041, 0.003, x],
-        [0.109, 0.015, 0.027, -0.024, x],
-        [0.112, 0.013, 0.016, -0.051, x],
-      ],
-      navy,
-      0.68,
-    );
-  }
+  // Hold the side shield on the palm. The four finger stalls and thumb
+  // pivot around the handle below it as the stick angle changes.
   pad(
     [
-      [-0.086, 0.026, 0.047, 0.061, k * 0.071],
-      [-0.015, 0.032, 0.069, 0.031, k * 0.079],
-      [0.05, 0.028, 0.068, 0.029, k * 0.078],
-      [0.132, 0.023, 0.051, 0.058, k * 0.073],
+      [0.006, 0.042, 0.008, 0.062, 0],
+      [0.038, 0.058, 0.007, 0.061, -k * 0.009],
+      [0.076, 0.06, 0.007, 0.061, -k * 0.011],
+      [0.112, 0.055, 0.007, 0.061, -k * 0.008],
+      [0.136, 0.043, 0.007, 0.061, -k * 0.002],
+    ],
+    navy,
+    0.72,
+  );
+  pad(
+    [
+      [0.014, 0.016, 0.009, 0.067, k * 0.058],
+      [0.06, 0.024, 0.009, 0.067, k * 0.071],
+      [0.145, 0.022, 0.009, 0.067, k * 0.073],
+      [0.162, 0.014, 0.013, 0.064, k * 0.073],
     ],
     shell,
+  );
+  paint(
+    piping(
+      [
+        [k * 0.054, 0.018, 0.06],
+        [k * 0.067, 0.067, 0.059],
+        [k * 0.066, 0.132, 0.059],
+        [k * 0.071, 0.16, 0.052],
+      ],
+      0.004,
+      4,
+    ),
+    trim,
+  );
+  // A padded heel bridges to the articulating finger gusset, leaving
+  // the paddle relief open along the bottom edge of the board.
+  pad(
+    [
+      [0.026, 0.018, 0.012, 0.031, -k * 0.047],
+      [0.053, 0.023, 0.023, 0.024, -k * 0.058],
+      [0.08, 0.023, 0.026, 0.025, -k * 0.06],
+      [0.106, 0.023, 0.021, 0.029, -k * 0.066],
+      [0.119, 0.018, 0.013, 0.045, -k * 0.063],
+    ],
+    navy,
+    0.68,
   );
   // Kick at the wrist deflects pucks away. The toe rolls back toward the glove.
   const profile: Ring[] = [
     [-0.159, 0.092, 0.023, 0.144, 0, 0.76],
     [-0.142, 0.102, 0.032, 0.131],
-    [-0.079, 0.103, 0.04, 0.103],
+    [-0.079, 0.103, 0.037, 0.106],
     [0.074, 0.103, 0.037, 0.094],
     [0.16, 0.103, 0.036, 0.094],
-    [0.192, 0.099, 0.03, 0.088],
-    [0.203, 0.088, 0.022, 0.085, 0, 0.8],
+    [0.192, 0.099, 0.024, 0.094],
+    [0.203, 0.088, 0.015, 0.092, 0, 0.8],
   ];
   pad(profile, shell, 0.28);
   for (const edge of [-1, 1]) {

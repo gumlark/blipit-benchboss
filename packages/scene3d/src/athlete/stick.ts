@@ -1,7 +1,78 @@
-import { Mesh, MeshPhongMaterial } from "three";
+import { Matrix4, Mesh, MeshPhongMaterial, Vector3 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { bladeExponent, middleBlade } from "../bladeContact";
 import type { Player } from "@blipit/league";
-import { black, loft, tint, white, type Ring } from "./shape";
+import { black, loft, navy, tint, white, type Ring } from "./shape";
+
+// The grip ends at the paddle shoulder. Each curved finger has an open
+// bore matched to the eight-sided taped handle, including its bevels.
+function keeperGrip(p: Player, shaft: Mesh) {
+  const side = p.hand === "L" ? -1 : 1;
+  const pieces = [];
+  for (let j = 0; j < 4; j++) {
+    const y = -0.012 - j * 0.024;
+    const finger = loft(
+      [
+        [y + 0.011, 0.0122, 0.0142, 0, 0, 0.42],
+        [y - 0.011, 0.0122, 0.0142, 0, 0, 0.42],
+        [y - 0.011, 0.024, 0.028, 0, 0, 0.64],
+        [y - 0.008, 0.031, 0.035],
+        [y + 0.006, 0.032, 0.037],
+        [y + 0.011, 0.027, 0.029, 0, 0, 0.8],
+        [y + 0.011, 0.0122, 0.0142, 0, 0, 0.42],
+      ],
+      8,
+      0.41,
+    );
+    finger.setIndex(Array.from(finger.index!.array.slice(0, 6 * 8 * 6)));
+    tint(finger, (i, point) => (i >= 24 && i < 40 && point.z < 0 ? (p.gloves ?? white) : navy));
+    pieces.push(finger);
+  }
+  // The thumb locks over the index side. A flexible leather gusset
+  // connects the curled fingers to the backhand behind the rigid board.
+  const thumb = loft(
+    [
+      [-0.091, 0.009, 0.014, -0.018, -side * 0.028],
+      [-0.069, 0.016, 0.022, -0.024, -side * 0.038],
+      [-0.038, 0.017, 0.015, -0.034, -side * 0.028],
+      [-0.019, 0.014, 0.012, -0.041, -side * 0.008],
+    ],
+    8,
+    0.65,
+  );
+  tint(thumb, () => p.pads ?? p.gloves ?? white);
+  pieces.push(thumb);
+  const gusset = loft(
+    [
+      [-0.086, 0.011, 0.012, -0.023, -side * 0.025],
+      [-0.069, 0.026, 0.031, -0.049, -side * 0.047],
+      [-0.024, 0.031, 0.041, -0.055, -side * 0.05],
+      [-0.012, 0.024, 0.029, -0.043, -side * 0.04],
+    ],
+    8,
+    0.64,
+  );
+  tint(gusset, () => navy);
+  pieces.push(gusset);
+  const fingers = new Mesh(
+    mergeGeometries(pieces),
+    new MeshPhongMaterial({ vertexColors: true, shininess: 10 }),
+  );
+  for (const part of pieces) part.dispose();
+  fingers.name = "Blocker grip";
+  shaft.add(fingers);
+  const x = new Vector3(),
+    z = new Vector3(),
+    frame = new Matrix4();
+  // The paddle's broad side faces play. Compressing the articulated
+  // paddle should never compress the gripping fingers along with it.
+  return (direction: Vector3) => {
+    x.set(1, 0, 0).projectOnPlane(direction).normalize();
+    z.crossVectors(x, direction);
+    shaft.quaternion.setFromRotationMatrix(frame.makeBasis(x, direction, z));
+    fingers.scale.y = 1 / shaft.scale.y;
+  };
+}
 
 export function shaft(p: Player, goalie: boolean) {
   const paint = p.stick ?? black;
@@ -81,5 +152,5 @@ export function shaft(p: Player, goalie: boolean) {
   ).rotateX(Math.PI / 2);
   if (goalie) curve.scale(1, 1.36, 1.22);
   const blade = new Mesh(curve, new MeshPhongMaterial({ color: p.tape, shininess: 11 }));
-  return { group, blade };
+  return { group, blade, poseGrip: goalie ? keeperGrip(p, group) : undefined };
 }
