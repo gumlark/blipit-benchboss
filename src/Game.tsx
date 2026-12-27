@@ -1,3 +1,4 @@
+import { openFloating } from "./floating";
 import type { Panel } from "./TvMenu";
 import * as React from "react";
 import { matchUniforms } from "@blipit/league";
@@ -302,65 +303,44 @@ export function Match({
     }
     previousView.current = tv;
   }, [tv, fillsViewport, full]);
-  const floatingVideo = React.useRef<HTMLVideoElement | null>(null);
-  const releaseVideo = React.useCallback(() => {
-    const video = floatingVideo.current;
-    if (!video) return;
-    floatingVideo.current = null;
-    video.onleavepictureinpicture = null;
-    if (document.pictureInPictureElement === video)
-      void document.exitPictureInPicture().catch(() => {});
-    const stream = video.srcObject as MediaStream | null;
-    stream?.getTracks().forEach((t) => t.stop());
-    video.srcObject = null;
-  }, []);
+  const floatingVideo = React.useRef<ReturnType<typeof openFloating> | null>(null);
+  const floatingInfo = {
+    teams: g.teams,
+    frame: graphic,
+    period: period(graphic.period),
+    over: over && graphic === f,
+    paused: blocked,
+    replay,
+    prompt: g.prompt,
+  };
+  React.useLayoutEffect(() => {
+    if (tv) floatingVideo.current?.update(floatingInfo);
+  });
   React.useEffect(() => {
-    if (!tv) {
-      releaseVideo();
+    if (!tv) pop(false);
+    return () => {
+      floatingVideo.current?.dispose();
+      floatingVideo.current = null;
+    };
+  }, [tv]);
+  const float = () => {
+    if (floatingVideo.current) {
+      floatingVideo.current.dispose();
+      floatingVideo.current = null;
       pop(false);
+      return;
     }
-    return releaseVideo;
-  }, [tv, releaseVideo]);
-  const float = async () => {
-    let timeout: number | undefined;
-    let opening: HTMLVideoElement | undefined;
+    const ended = (failed: boolean) => {
+      floatingVideo.current = null;
+      pop(false);
+      if (failed) warn("Picture-in-Picture needs a supported browser and an active 3D picture.");
+    };
+    const source = screen.current?.querySelector("canvas");
+    if (!source) return ended(true);
     try {
-      if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture();
-        return;
-      }
-      const canvas = screen.current?.querySelector("canvas");
-      if (!canvas || !document.pictureInPictureEnabled) throw Error();
-      if (floatingVideo.current) return;
-      const video = document.createElement("video"),
-        stream = canvas.captureStream(30);
-      opening = video;
-      floatingVideo.current = video;
-      video.srcObject = stream;
-      video.muted = true;
-      video.playsInline = true;
-      video.onleavepictureinpicture = () => {
-        pop(false);
-        releaseVideo();
-      };
-      // An idle WebGL canvas has no new frame to deliver until invalidated.
-      video.playsInline = true;
-      const ready = video.play();
-      (stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined)?.requestFrame?.();
-      canvas.dispatchEvent(new Event("capture-frame"));
-      const deadline = new Promise<never>((_, reject) => {
-        timeout = window.setTimeout(() => reject(new Error("No video frame")), 4200);
-      });
-      await Promise.race([ready, deadline]);
-      if (video !== floatingVideo.current) return;
-      await Promise.race([video.requestPictureInPicture(), deadline]);
-      if (floatingVideo.current === video) pop(true);
+      floatingVideo.current = openFloating(source, floatingInfo, () => pop(true), ended);
     } catch {
-      if (opening && floatingVideo.current !== opening) return;
-      releaseVideo();
-      warn("Picture-in-Picture needs a supported browser and an active 3D picture.");
-    } finally {
-      window.clearTimeout(timeout);
+      ended(true);
     }
   };
   const savedAt = React.useRef(g.tick);
