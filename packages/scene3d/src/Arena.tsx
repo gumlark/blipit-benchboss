@@ -289,6 +289,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
       if (!isBench || first || snap || (changed && (i + Math.floor(f.tick)) % 5 === 0)) {
         if (snap || p.owner === i || f.tick < (model.stroke?.tick ?? -1) - 1)
           model.stroke = undefined;
+        if (snap) model.check = 0;
         if (changed && a.action === "check") model.check = 1;
         model.check = Math.max(0, model.check - simdt * 2);
         let blade: Vec3 | undefined;
@@ -325,32 +326,36 @@ function broadcast(stage: Venue, preferences: () => Props) {
               ]
             : skaterHeel(model.p.hand, x, z, model.height);
         }
-        const hit = model.pose({
-          drop: dropping ? drop : undefined,
-          faceoff:
-            model.draw > 0.005 ? { weight: model.draw, depth: 0.6096 / model.height } : undefined,
-          t: model.gait,
-          seated: isBench,
-          drive: model.drive,
-          backward: model.backward,
-          pace: limit(moving / 21, 0, 1),
-          edge: model.edge,
-          yaw: model.yaw,
-          aim: isBench ? bearing * 0.57 : bearing,
-          swing: release?.swing ?? 0,
-          release,
-          goalie,
-          official: i >= 40,
-          butterfly: save?.drop ?? 0,
-          save,
-          hand: model.p.hand,
-          check: model.check,
-          blade,
-          pose: isBench,
-          signal: called(f, i),
-          fight: fighter ? duel?.t : undefined,
-          defend: i === duel?.b.i,
-        });
+        const hit = model.pose(
+          {
+            drop: dropping ? drop : undefined,
+            faceoff:
+              model.draw > 0.005 ? { weight: model.draw, depth: 0.6096 / model.height } : undefined,
+            t: model.gait,
+            seated: isBench,
+            drive: model.drive,
+            backward: model.backward,
+            pace: limit(moving / 21, 0, 1),
+            edge: model.edge,
+            yaw: model.yaw,
+            aim: isBench ? bearing * 0.57 : bearing,
+            swing: release?.swing ?? 0,
+            release,
+            goalie,
+            official: i >= 40,
+            butterfly: save?.drop ?? 0,
+            save,
+            hand: model.p.hand,
+            check: model.check,
+            blade,
+            pose: isBench,
+            signal: called(f, i),
+            fight: fighter ? duel?.t : undefined,
+            defend: i === duel?.b.i,
+          },
+          simdt,
+          snap,
+        );
         if (hit && save?.contact) {
           // Contact modifies only the displayed puck. The recorded rebound
           // or outlet resumes from the same engine state on every replay.
@@ -362,7 +367,8 @@ function broadcast(stage: Venue, preferences: () => Props) {
           group.position.lerp(impact, save.contact);
         }
       }
-      if (shade.visible) for (const foot of model.feet) effects.foot(root, foot);
+      if (shade.visible)
+        for (let i = 0; i < 2; i++) effects.foot(root, model.feet[i], model.footYaw[i]);
       eyes.set(i, { center: new Vector3(a.x, model.height * 5.18, a.y), player: a });
     }
     const inNet = goalPuck(f, current.tick);

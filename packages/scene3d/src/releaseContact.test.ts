@@ -1,0 +1,133 @@
+import { expect, it } from "vitest";
+import { Triangle, Vector3, type BufferGeometry } from "three";
+import { frame, info, start, step, type Frame } from "@blipit/engine";
+import { makeLeague } from "@blipit/league";
+import { jointsOf } from "@blipit/sports-core/stage";
+import { shaft } from "./athlete/stick";
+import { skaterBladeYaw, skaterHeel } from "./bladeContact";
+import { sample } from "./director";
+import { followThrough } from "./followThrough";
+import { orient, strideState } from "./motion";
+import { puckShoulder } from "./puckModel";
+import { skating } from "./skate";
+
+const [away, home] = makeLeague();
+function releaseFrames(seed: string, tick: number) {
+  const game = start(away, home, seed);
+  for (let i = 1; i < tick; i++) step(game);
+  const before = frame(game);
+  step(game);
+  const after = frame(game);
+  expect(before.puck.owner).toBe(game.last);
+  expect(after.puck.owner).toBe(-1);
+  return { before, after, id: game.last, player: info(game, game.last) };
+}
+
+// Measure against the curved tape, independent of the heel target formula.
+function distanceToBlade(geometry: BufferGeometry, puck: Vector3) {
+  const { position } = geometry.attributes;
+  const ids = geometry.index!.array;
+  const face = new Triangle(),
+    near = new Vector3();
+  let distance = Infinity;
+  for (let i = 0; i < ids.length; i += 3) {
+    face.setFromAttributeAndIndices(position, ids[i], ids[i + 1], ids[i + 2]);
+    distance = Math.min(distance, face.closestPointToPoint(puck, near).distanceTo(puck));
+  }
+  return distance;
+}
+
+it.each([
+  ["save168", 34, "shoot", "L"],
+  ["goalie72", 21, "shoot", "L"],
+  ["release35", 36, "shoot", "R"],
+  ["goalie8", 27, "pass", "L"],
+  ["goalie8", 33, "pass", "R"],
+] as const)(
+  "keeps the blade on the puck for %s/%i %s (%s), through playback and seek",
+  (seed, tick, action, hand) => {
+    const { before, after, id, player } = releaseFrames(seed, tick);
+    expect(player.hand).toBe(hand);
+    const height = player.height / 72;
+    const { blade } = shaft(player, false);
+    blade.geometry.rotateY(skaterBladeYaw(hand));
+    const subject = (f: Frame) => f.players.find((a) => a.i === id)!;
+    expect(subject(after).action).toBe(action);
+    for (const steps of [0, 6, 12]) {
+      const m = strideState(id);
+      if (steps) orient(m, subject(before), before, 0, true);
+      for (let i = 0; i <= steps; i++) {
+        const f = steps ? sample(before, after, i / steps) : after;
+        const a = subject(f);
+        const bearing = orient(m, a, f, i ? 0.2 / steps : 0, !steps);
+        const d = (Math.hypot(f.puck.x - a.x, f.puck.y - a.y) * 0.3048) / height;
+        const x = Math.sin(bearing) * d,
+          z = Math.cos(bearing) * d;
+        const heel = skaterHeel(hand, x, z, height);
+        const release = followThrough({ tick, shot: action === "shoot", heel }, f.tick);
+        const { toe, body } = skating({
+          t: m.gait,
+          edge: m.edge,
+          drive: m.drive,
+          backward: m.backward,
+          yaw: m.yaw,
+          aim: bearing,
+          hand,
+          pace: Math.min(1, m.speed / 21),
+          swing: release?.swing ?? 0,
+          release,
+          goalie: false,
+          official: false,
+          butterfly: 0,
+          check: 0,
+        });
+        const puck = new Vector3(x, (puckShoulder.y * 0.3048) / height, z).sub(new Vector3(...toe));
+        const gap = distanceToBlade(blade.geometry, puck) * height - puckShoulder.radius * 0.3048;
+        expect(Math.abs(gap), "metres at " + f.tick).toBeLessThan(0.00015);
+        const joints = jointsOf(body);
+        expect(new Vector3(...body.handL).distanceTo(new Vector3(...joints.hand_l))).toBeLessThan(
+          0.01,
+        );
+        expect(new Vector3(...body.handR).distanceTo(new Vector3(...joints.hand_r))).toBeLessThan(
+          0.01,
+        );
+      }
+    }
+    blade.geometry.dispose();
+    blade.material.dispose();
+  },
+);
+
+it("does not turn nearby skaters, or keep a shooter tracking an airborne or distant puck", () => {
+  const { after, id } = releaseFrames("save168", 34);
+  const shooter = after.players.find((a) => a.i === id)!;
+  const travel = Math.atan2(shooter.vx, shooter.vy);
+  for (const [a, puck] of [
+    [{ ...shooter, i: id + 1, action: "skate" }, after.puck],
+    [shooter, { ...after.puck, owner: id + 1 }],
+    [shooter, { ...after.puck, z: 0.2 }],
+    [shooter, { ...after.puck, y: shooter.y + 15 }],
+  ] as const) {
+    const m = strideState(a.i);
+    orient(m, a, { ...after, puck }, 0, true);
+    expect(m.yaw).toBeCloseTo(travel, 6);
+  }
+});
+
+it("releases the carrying pose even if the shot action outlasts contact", () => {
+  const { after, id } = releaseFrames("save168", 34);
+  const shooter = after.players.find((a) => a.i === id)!;
+  const travel = Math.atan2(shooter.vx, shooter.vy);
+  const m = strideState(id);
+  orient(m, shooter, after, 0, true);
+  expect(Math.abs(m.yaw - travel)).toBeGreaterThan(1);
+  // Extrapolate a low shot without a goalie and repeat the old action.
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 5;
+    const a = { ...shooter, x: shooter.x + shooter.vx * t, y: shooter.y + shooter.vy * t };
+    const p = after.puck;
+    const puck = { ...p, x: p.x + p.vx * t, y: p.y + p.vy * t };
+    orient(m, a, { ...after, tick: after.tick + i, puck }, 0.2, false);
+  }
+  expect(m.yaw).toBeCloseTo(travel, 4);
+});
