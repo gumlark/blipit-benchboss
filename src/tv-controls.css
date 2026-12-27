@@ -75,6 +75,11 @@
   flex-shrink: 0;
 }
 
+/* The settings grid owns the rounded clip. A second clip on its flex
+   wrapper can trim the last fractional pixel of the three mixer rows. */
+.telecast .tv-panel.ice-drawer[data-panel="settings"] {
+  overflow: visible;
+}
 /* Keep the close action beside the tabs. Only the chosen section scrolls. */
 .telecast .ice-drawer[data-panel="settings"] .blipit-panel {
   display: grid;
@@ -204,13 +209,20 @@
     padding: 0;
   }
 }
-@container (max-width: 710px), (max-height:430px) {
+@container (max-width: 710px) or (max-height:430px) {
   .view-and-play {
     width: 100%;
   }
+  /* Anchor View to the actual TV picture. The transport may wrap or
+     change height when the browser supplies different fullscreen controls. */
+  .telecast .broadcast-controls:has(.view-actions) {
+    top: var(--inset);
+    justify-content: flex-end;
+    pointer-events: none;
+  }
   .telecast .view-actions {
     position: absolute;
-    top: calc(-100cqh + 100% + 2 * var(--inset) + env(safe-area-inset-top));
+    top: env(safe-area-inset-top);
     right: env(safe-area-inset-right);
     padding: 0;
   }
@@ -223,7 +235,7 @@
     margin-block-start: calc(54px + env(safe-area-inset-top));
   }
   .telecast[data-attempt] .view-actions {
-    top: calc(-100cqh + 100% + 2 * var(--inset) + 54px + env(safe-area-inset-top));
+    top: calc(54px + env(safe-area-inset-top));
   }
 }
 
