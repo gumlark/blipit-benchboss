@@ -109,9 +109,19 @@ export function ExhibitionOptions({
         {audio.mode === "Radio" && (
           <FieldHint>Radio describes every play, so you can look away.</FieldHint>
         )}
-        {prefs.view !== "Classic" && audio.mode !== "Off" && <BroadcastDownload heading="h2" />}
-        {prefs.view === "3D" && <ArenaDownload />}
       </FieldGroup>
     </>
+  );
+}
+
+export function ExhibitionDownloads({ prefs }: { prefs: Prefs }) {
+  const booth = prefs.view !== "Classic" && prefs.audio.mode !== "Off";
+  const arena = prefs.view === "3D";
+  if (!booth && !arena) return null;
+  return (
+    <div className="card stack exhibition-downloads">
+      {booth && <BroadcastDownload heading="h2" />}
+      {arena && <ArenaDownload />}
+    </div>
   );
 }
