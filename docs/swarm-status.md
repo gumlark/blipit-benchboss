@@ -1,5 +1,9 @@
 # Hockey Dynasty swarm
 
+## Beta wording only · December 26
+
+The owner requested a game-wide beta marker while feature work remains paused. The install auditor (/root/install_audit) covered page and launcher names, with three tests for production, staging and an unrelated hostname. The interface reviewer (/root/forms_review) checked small-header constraints and the launch button. The independent auditor (/root/sound_qa) located standalone surfaces and save contracts. The lead integrated the badge, explanatory text, browser tests and review. No changes to rules, storage, app IDs, install paths or view names. See the PR for final browser results. Continue to wait for baseball physics validation.
+
 ## Closing the open reviews · December 26
 
 The owner paused new hockey work pending baseball physics. Only integrate the existing changes in [PR 6](https://github.com/gumlark/blipit-dynasty/pull/6), verify protected staging and stop. No game release, domain changes or hockey Rapier adoption.

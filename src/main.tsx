@@ -1,3 +1,4 @@
+import { BetaNote } from "./BetaNote";
 import { channels } from "./channelLevels";
 import {
   originalLibrary,
@@ -125,6 +126,7 @@ function Home({
         onBrowse={() => go("/leagues")}
         onExhibition={() => go("/exhibition/new")}
       />
+      <BetaNote>We’re still tuning skating, goaltending and puck movement.</BetaNote>
       <GamesInProgress
         games={games.map(({ slot, league }) => {
           const { game } = slot;
@@ -373,6 +375,7 @@ function Setup({
           Drop the puck <ArrowRight size={19} />
         </PrimaryButton>
       </Exhibition.Actions>
+      <BetaNote>Game balance may change between updates.</BetaNote>
       <ExhibitionDownloads prefs={prefs} />
     </Exhibition.SetupForm>
   );

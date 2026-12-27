@@ -1,3 +1,4 @@
+import { BetaNote } from "../BetaNote";
 import {
   WizardStyles as W,
   WizardPage,
@@ -374,6 +375,7 @@ export function Setup({ teams, seasons, go, addTeams, save }: SeasonProps) {
                       : "Top two meet in a best of 3 final"}
                 </span>
               </div>
+              <BetaNote>Back up your league in Settings before switching devices.</BetaNote>
             </section>
           )}
           {step === 1 && (

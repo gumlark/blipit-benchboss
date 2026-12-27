@@ -1,3 +1,4 @@
+import { BetaNote } from "./BetaNote";
 import { pageTitle } from "./installIdentity";
 import { dynasty } from "./identity";
 import {
@@ -622,8 +623,12 @@ const topics: Topic[] = [
     category: "About the game",
     icon: "star",
     title: "What’s new",
-    summary: "Follow a league, flip through player cards and watch the new goalies.",
+    summary: "See what’s changing in the beta and how to report a play.",
     sections: [
+      [
+        "Playing the Hockey Dynasty beta",
+        "Hockey Dynasty is a work in progress. We’re tuning skating, puck movement and goaltending across the game. Classic, 3D and Radio all use the same simulation. If a play looks wrong, note the game seed, period, clock and view, then choose “Report a bug or idea” at the bottom of the page. Back up a league you want to keep from Settings.",
+      ],
       [
         "Build a league",
         "The home screen opens your active league or helps you start one. Pick two clubs in the division grid to swap places. Open a club from the standings, then choose a name for its player card. Select a season row to see the games behind it.",
@@ -856,6 +861,9 @@ export function Guide({ path, go, onClose }: Props) {
         onBack={onClose ?? (() => go("/"))}
         backLabel={onClose ? "Back to game" : "Home"}
       >
+        {!topic && !query.trim() && (
+          <BetaNote>Search for “beta” to learn what’s changing and how to send feedback.</BetaNote>
+        )}
         {topic?.key === "rules" && (
           <a
             href="https://media.nhl.com/site/asset/public/ext/2025-26/2025-26Rules.pdf"

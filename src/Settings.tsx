@@ -1,3 +1,4 @@
+import { BetaNote } from "./BetaNote";
 import * as React from "react";
 import { tabId, useTabs } from "@gumlark/blipit-components/game";
 import { AudioMixer } from "@gumlark/blipit-tv";
@@ -254,6 +255,9 @@ export function Settings({
                 </div>
               </details>
               {controls}
+              <BetaNote>
+                Choose “Report a bug or idea” at the bottom of the page to send feedback.
+              </BetaNote>
             </>
           ),
         }}
@@ -261,6 +265,7 @@ export function Settings({
     );
   return (
     <div className="stack ice-settings" data-testid="broadcast-settings">
+      <BetaNote>We’re still tuning gameplay. Your progress is stored on this device.</BetaNote>
       <h3>Sound</h3>
       {mix}
       <h3>Commentary</h3>
