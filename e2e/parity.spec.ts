@@ -98,6 +98,7 @@ test("offline music continues through menus and Help and yields to the game", as
     await open(page, "Home");
     await button(page, "New Exhibition Game").click();
     await expect.poll(music).toBe("running");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button(page, "Drop the puck").click();
     await expect.poll(music).toBe("suspended");
     await open(page, "Help");
@@ -262,7 +263,8 @@ test("fresh seed, exact rematch and an archived club after deletion", async ({ p
   await expect(seed).not.toHaveValue(firstSeed);
   await seed.fill("frozen-archives");
   const label = (name: string) => page.getByRole("combobox", { name, exact: true });
-  await expect(page.getByRole("radio", { name: "Classic" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "3D", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "Classic", exact: true }).check();
   await expect(page.getByRole("radio", { name: "Watch only" })).toBeChecked();
   await button(page, "Swap home and away").click();
   const away = label("Away club"),
@@ -279,6 +281,7 @@ test("fresh seed, exact rematch and an archived club after deletion", async ({ p
   await expect(heading(page, "Final recap")).toBeVisible({ timeout: 45000 });
   await button(page, "Same matchup").click();
   await expect(seed).toHaveValue("frozen-archives");
+  await expect(page.getByRole("radio", { name: "Classic", exact: true })).toBeChecked();
   await expect(away).toHaveValue(team);
   await expect(home).toHaveValue(opponent);
   await expect(starter).toHaveValue("19");

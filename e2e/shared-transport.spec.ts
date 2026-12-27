@@ -20,6 +20,7 @@ test(
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("winter0");
     await page.getByRole("radio", { name: /^Away \(/ }).check();
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await page.getByRole("button", { name: "Drop the puck" }).click();
     await expect(page.getByRole("button", { name: "Press high" })).toBeVisible();
     await page.getByRole("button", { name: "Pause", exact: true }).click();

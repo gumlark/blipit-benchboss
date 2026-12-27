@@ -48,8 +48,13 @@ test(
     await expect(page.getByRole("button", { name: /^Customize / }).last()).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(home).toBeFocused();
-    await page.getByRole("radio", { name: "Classic", exact: true }).press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "3D", exact: true })).toBeChecked();
+    const tv = page.getByRole("radio", { name: "3D", exact: true });
+    const classic = page.getByRole("radio", { name: "Classic", exact: true });
+    await expect(tv).toBeChecked();
+    await tv.press("ArrowLeft");
+    await expect(classic).toBeChecked();
+    await classic.press("ArrowRight");
+    await expect(tv).toBeChecked();
     await unobstructed(swap);
     await page.setViewportSize({ width: 320, height: 680 });
     await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));

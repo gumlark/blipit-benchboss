@@ -27,7 +27,7 @@ import {
 } from "@gumlark/blipit-components/game";
 import { dynasty } from "./identity";
 import { playHomeMusic } from "@blipit/broadcast";
-import { ExhibitionOptions } from "./ExhibitionOptions";
+import { ExhibitionOptions, ExhibitionDownloads } from "./ExhibitionOptions";
 import { Settings } from "./Settings";
 import { observeUpdates } from "./updateWatch";
 import { prepareBroadcast } from "./offlineBroadcast";
@@ -373,6 +373,7 @@ function Setup({
           Drop the puck <ArrowRight size={19} />
         </PrimaryButton>
       </Exhibition.Actions>
+      <ExhibitionDownloads prefs={prefs} />
     </Exhibition.SetupForm>
   );
 }

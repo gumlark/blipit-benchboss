@@ -10,6 +10,7 @@ test(
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("winter0");
     const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await button("Drop the puck").click();
     await expect(page.locator(".bug .time b")).toHaveText(/^19:/);
     await button("Pause").press("Enter");

@@ -8,6 +8,7 @@ const current = (page: Page) => page.evaluate(() => sessionStorage.getItem("ice:
 async function setup(page: Page, value: string) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/exhibition/new");
+  await page.getByRole("radio", { name: "Classic", exact: true }).check();
   await seed(page).fill(value);
 }
 

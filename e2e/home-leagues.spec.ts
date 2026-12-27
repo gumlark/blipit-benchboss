@@ -30,6 +30,7 @@ async function createLeague(page: Page, name: string) {
 
 async function pause(page: Page, label?: string) {
   await button(page, "Drop the puck").click();
+  await button(page, "Classic").click();
   await button(page, "Pause").click();
   await expect(button(page, "Resume")).toBeVisible();
   if (label) {

@@ -58,6 +58,7 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("skate110");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await activate("Drop the puck");
     await activate("Pause");
     await activate("3D");
@@ -128,6 +129,7 @@ test(
       page.getByRole("button", { name, exact: true }).first().press("Enter");
     await page.goto("/exhibition/new");
     await page.getByLabel("Game seed").fill("mirrors");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await hit("Drop the puck");
     // Record a few seconds of real play so the replay can be paused before it ends.
     await expect(page.locator(".time b")).toHaveText(/^19:5[0-7]$/);

@@ -1,22 +1,28 @@
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { GameThemeProvider } from "@gumlark/blipit-components/game";
 import { makeLeague } from "@blipit/league";
-import { ExhibitionOptions } from "./ExhibitionOptions";
+import { ExhibitionOptions, ExhibitionDownloads } from "./ExhibitionOptions";
 import { defaults, type Prefs } from "./store";
 
 const pair = makeLeague().slice(0, 2);
 function setup(view: Prefs["view"], mode: Prefs["audio"]["mode"], managed = -1, teams = pair) {
+  const prefs = { ...defaults, view, audio: { ...defaults.audio, mode } };
   return renderToStaticMarkup(
     createElement(GameThemeProvider, {
-      children: createElement(ExhibitionOptions, {
-        pair: teams,
-        managed,
-        manage: vi.fn(),
-        prefs: { ...defaults, view, audio: { ...defaults.audio, mode } },
-        update: vi.fn(),
-      }),
+      children: createElement(
+        Fragment,
+        null,
+        createElement(ExhibitionOptions, {
+          pair: teams,
+          managed,
+          manage: vi.fn(),
+          prefs,
+          update: vi.fn(),
+        }),
+        createElement(ExhibitionDownloads, { prefs }),
+      ),
     }),
   );
 }

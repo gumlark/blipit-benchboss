@@ -116,10 +116,6 @@
   .exhibition-options > :is([role="radiogroup"], .row) {
     grid-column: 1/-1;
   }
-  .exhibition-options .exhibition-call:has(h2, button),
-  .exhibition-options .exhibition-call:has(h2, button) + .exhibition-seed {
-    grid-column: 1/-1;
-  }
   .exhibition-setup .exhibition-actions button[type] {
     width: 100%;
     padding: 0.4rem;

@@ -73,6 +73,7 @@ test.describe("Update safety", { tag: "@accessibility" }, () => {
     await expect(notice).toHaveCount(0);
     await page.getByLabel("Game seed").fill("winter0");
     await page.getByRole("radio", { name: /^Away \(/ }).check();
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await page.getByRole("button", { name: "Drop the puck" }).click();
     const pending = page.getByRole("group", { name: "Manager decision" });
     await expect(pending).toBeVisible();

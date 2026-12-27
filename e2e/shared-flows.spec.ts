@@ -87,6 +87,7 @@ test(
       Object.defineProperty(document, "pictureInPictureEnabled", { value: false });
     });
     await page.goto("/exhibition/new");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await page.getByRole("button", { name: "Drop the puck" }).click();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await page.getByRole("button", { name: "3D", exact: true }).click();
@@ -132,6 +133,7 @@ test(
     for (let i = 0; i < 4; i++) {
       await page.goto("/exhibition/new");
       await page.getByLabel("Game seed").fill("capacity-" + i);
+      await page.getByRole("radio", { name: "Classic", exact: true }).check();
       await button("Drop the puck").press("Enter");
       if (i === 3) break;
       await button("Pause").click();

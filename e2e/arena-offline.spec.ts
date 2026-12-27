@@ -21,6 +21,7 @@ test(
     await network.send("Network.enable");
     await network.send("Network.setCacheDisabled", { cacheDisabled: true });
     await page.goto("/exhibition/new");
+    await page.getByRole("radio", { name: "Classic", exact: true }).check();
     await expect(drop).toBeVisible();
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
