@@ -119,7 +119,7 @@ function sendHidden(
 ) {
   const request = crypto.randomUUID();
   const tag = tagFor(request);
-  const title = "BlipIt Hockey Dynasty · " + prompt;
+  const title = "BlipIt Hockey Dynasty Beta · " + prompt;
   const tap = detail + " Tap to open your bench and decide.";
   const lifetime = new AbortController();
   let local: Notification | undefined;
