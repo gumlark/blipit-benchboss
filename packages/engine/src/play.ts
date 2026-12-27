@@ -49,21 +49,21 @@ function gain(g: Game, i: number) {
   g.icing = g.intended = g.shotBy = -1;
 }
 function launch(g: Game, b: Brain, x: number, y: number, speed: number, kind: string, lift = 0) {
+  // play() has already positioned the puck at the blade and checked the
+  // blue line. Keep that same point for the release, aim and rule checks.
   const p = g.puck,
-    from = b.slot >= 18 ? p : b,
-    length = Math.max(0.01, dist(from, { x, y }));
+    length = Math.max(0.01, dist(p, { x, y }));
   p.owner = -1;
   g.loose = 0;
   g.flight = kind;
-  p.vx = (speed * (x - from.x)) / length;
-  p.vy = (speed * (y - from.y)) / length;
+  p.vx = (speed * (x - p.x)) / length;
+  p.vy = (speed * (y - p.y)) / length;
   p.vz = lift;
   g.last = b.i;
-  p.x = from.x;
-  p.y = from.y;
   g.releaseAt = g.tick;
   g.releasePoint = { x: p.x, y: p.y };
-  b.action = kind === "shot" ? "shoot" : "pass";
+  // A check knocks the puck free without a passing motion by the victim.
+  if (kind !== "loose") b.action = kind === "shot" ? "shoot" : "pass";
   b.trace = kind + " · " + b.trace;
 }
 function choose(g: Game, b: Brain) {
@@ -98,7 +98,7 @@ function choose(g: Game, b: Brain) {
     const error =
       (roll(g, 32, b.i) - 0.5) *
       (5.3 + (96 - a.shot) * 0.05 + range * 0.023 + Number(pressed) * 1.1);
-    const distance = Math.hypot(net.x - b.x, error - b.y);
+    const distance = Math.hypot(net.x - g.puck.x, error - g.puck.y);
     const elevation = roll(g, 72, b.i);
     // Pick a spot on the net. A short release can only get so much lift.
     const target =
@@ -182,12 +182,12 @@ function choose(g: Game, b: Brain) {
     roll(g, 64) < 0.52
   ) {
     launch(g, b, d * 98, (b.y >= 0 ? 1 : -1) * 27, 82, "dump", roll(g, 39) < 0.035 ? 34 : 12);
-    if (u < 0 && g.strength[s] >= g.strength[other]) g.icing = s;
+    if (g.puck.x * d < 0 && g.strength[s] >= g.strength[other]) g.icing = s;
     emit(g, "dump", name(g, b.i) + " chips it deep", b.i);
     return;
   }
   if (target && (best > 4 || g.held > 15 || u > 83)) {
-    const delay = dist(target, b) / 76,
+    const delay = dist(target, g.puck) / 76,
       scatter = (100 - a.passing) * 0.12;
     launch(
       g,
@@ -354,7 +354,7 @@ function contact(g: Game, all: Brain[]) {
         q.action = "check";
         emit(g, "hit", name(g, q.i) + " finishes the check", q.i, carrier.i);
         if (altercation(g, q.i, carrier.i)) return;
-        launch(g, carrier, carrier.x + carrier.vx, carrier.y + carrier.vy, 17, "loose");
+        launch(g, carrier, g.puck.x + carrier.vx, g.puck.y + carrier.vy, 17, "loose");
         return;
       }
       const behind = (q.x - carrier.x) * carrier.vx + (q.y - carrier.y) * carrier.vy < 0;
