@@ -27,6 +27,12 @@ const ft = 0.3048;
 const hz = 120;
 const radius = 0.125; // feet
 const height = 2;
+const puckMassKg = 0.17;
+assert(puckMassKg >= 0.156 && puckMassKg <= 0.17, "IIHF rule 13.1 puck mass");
+function checkPuck(body) {
+  assert(body.isDynamic());
+  assert.equal(body.mass(), Math.fround(puckMassKg), "Check the effective Rapier body mass");
+}
 const tests = ["gravity", "bank", "post", "pad"];
 function scene(test, offset = 0, ccd = true) {
   const world = new R.World({ x: 0, y: -32 * ft, z: 0 });
@@ -72,12 +78,13 @@ function scene(test, offset = 0, ccd = true) {
   world.createCollider(
     shape
       .cylinder(ft / 24, radius * ft)
-      .setMass(0.17)
+      .setMass(puckMassKg)
       .setFriction(0)
       .setRestitution(0)
       .setRestitutionCombineRule(R.CoefficientCombineRule.Max),
     body,
   );
+  checkPuck(body);
   return { world, body };
 }
 
@@ -291,6 +298,7 @@ function contactWorld(aim, phase, rate) {
     world.createCollider(iron.setFriction(0).setRestitution(0.66));
   } else {
     const pad = test === "pad";
+    // Prescribed kinematic pad or blade motion. Only the dynamic puck recoils.
     const motion = D.kinematicVelocityBased();
     if (pad) motion.setTranslation(0, 0, -padSpeed * t * ft).setLinvel(0, 0, padSpeed * ft);
     else
@@ -324,13 +332,14 @@ function contactWorld(aim, phase, rate) {
   );
   world.createCollider(
     C.cylinder(halfHeight * ft, radius * ft)
-      .setMass(0.17)
+      .setMass(puckMassKg)
       .setRestitution(0)
       .setRestitutionCombineRule(R.CoefficientCombineRule.Max)
       .setFriction(0)
       .setActiveEvents(R.ActiveEvents.COLLISION_EVENTS),
     puck,
   );
+  checkPuck(puck);
   return { world, handle: puck.handle, gear: moving?.handle };
 }
 
@@ -427,19 +436,50 @@ const solids = {
   blade: new R.Cuboid(bladeDepth * ft, 0.1 * ft, halfWidth * ft),
 };
 const horizontal = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
-function castTrial(aim, phase, rate, subdivisions) {
+// Bound all the fine casts in this interval in the blade's midpoint frame.
+// Its centre moves along chords between poses on a circle of radius halfWidth.
+// A corner can also rotate about that centre. The sum of the two arc lengths
+// bounds both displacements, including points on each centre chord.
+const reach = halfWidth + Math.hypot(halfWidth, bladeDepth);
+function bladeCandidate(aim, t, x, duration) {
+  const angle = aim.angle + aim.omega * (t + duration / 2);
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const u = x * c - aim.offset * s;
+  const v = x * s + aim.offset * c;
+  const endU = u + shotSpeed * duration * c;
+  const endV = v + shotSpeed * duration * s;
+  // The puck centre stays in the box spanning these endpoints. The minimum
+  // box-to-box gap is a lower bound even when its two minima occur at
+  // different times. Allow a further 0.001 ft for numeric tolerances.
+  const dx = Math.max(0, Math.min(u, endU) - bladeDepth, -Math.max(u, endU) - bladeDepth);
+  const dz = Math.max(0, Math.min(v, endV) - 2 * halfWidth, -Math.max(v, endV));
+  const limit = radius + (reach * Math.abs(aim.omega) * duration) / 2 + 0.001;
+  return dx * dx + dz * dz <= limit * limit;
+}
+
+function castTrial(aim, phase, rate, subdivisions, counts, adaptive = false) {
   const { test, offset } = aim;
   const dt = 1 / (rate * subdivisions);
   const time = centre(phase);
   const bar = test === "bar";
   const point = { x: 0, y: bar ? offset * ft : 0, z: bar ? 0 : offset * ft };
-  for (let i = 0; i < (rate * subdivisions) / 20; i++) {
+  function interval(i, count) {
     const t = i * dt - time;
     const x = aim.x + shotSpeed * t;
+    const duration = count * dt;
     // Every collider, including the blade tip and the puck radius,
     // is inside this conservative slab along the shot direction.
-    if (x + shotSpeed * dt < -1.2) continue;
-    if (x > 1.2) break;
+    if (x + shotSpeed * duration < -1.2 || x > 1.2) return null;
+    if (adaptive) {
+      counts.bounds++;
+      if (!bladeCandidate(aim, t, x, duration)) return null;
+    }
+    if (count > 1) {
+      // Integer indices preserve the exact time and order of the fixed grid.
+      const half = Math.floor(count / 2);
+      return interval(i, half) ?? interval(i + half, count - half);
+    }
     point.x = x * ft;
     let pos = origin,
       rot = bar ? horizontal : id,
@@ -455,13 +495,120 @@ function castTrial(aim, phase, rate, subdivisions) {
       pos = { x: arm * Math.sin(a), y: 0, z: arm * Math.cos(a) };
       vel = { x: (arm * Math.sin(b) - pos.x) / dt, y: 0, z: (arm * Math.cos(b) - pos.z) / dt };
     }
+    if (counts) counts.casts++;
     const result = disc.castShape(point, id, shot, solids[test], pos, rot, vel, 0, dt, true);
     if (result) {
       assert(result.time_of_impact >= 0 && result.time_of_impact <= dt + 1e-8);
       return i * dt + result.time_of_impact;
     }
+    return null;
+  }
+  const stride = adaptive ? subdivisions : 1;
+  for (let i = 0; i < (rate * subdivisions) / 20; i += stride) {
+    if (aim.x + shotSpeed * (i * dt - time) > 1.2) break;
+    const entry = interval(i, stride);
+    if (entry !== null) return entry;
   }
   return null;
+}
+
+function compareBladeSweeps(cases, rate) {
+  const methods = [
+    { name: "fixed", adaptive: false, wall: [] },
+    { name: "adaptive", adaptive: true, wall: [] },
+  ];
+  let reference;
+  // Warm both traversals once, then alternate their order. Time the whole
+  // grid including culling and counter updates. Score outside that window.
+  for (let batch = 0; batch <= 5; batch++) {
+    for (const method of batch % 2 ? [...methods].reverse() : methods) {
+      const counts = { casts: 0, bounds: 0 };
+      const perShot = [];
+      const start = now();
+      const times = cases.map(({ aim, phase }) => {
+        const before = counts.casts;
+        const time = castTrial(aim, phase, rate, 64, counts, method.adaptive);
+        perShot.push(counts.casts - before);
+        return time;
+      });
+      const elapsed = now() - start;
+      reference ??= times;
+      assert.deepEqual(times, reference, "Blade sweep changed a hit, miss or entry time");
+      if (batch) {
+        method.wall.push(elapsed);
+        assert.deepEqual(counts, method.counts, "Unstable query count");
+      } else {
+        method.counts = counts;
+        method.perShot = distribution(perShot);
+      }
+    }
+  }
+  const errors = [];
+  for (const [i, { expected }] of cases.entries()) {
+    assert.equal(reference[i] === null, expected === null, "Blade contact differs from geometry");
+    if (expected !== null) errors.push(Math.abs(reference[i] - expected) * 1e6);
+  }
+  const [fixed, adaptive] = methods;
+  assert(adaptive.counts.casts > 0 && adaptive.counts.casts < fixed.counts.casts);
+  console.log(
+    "Blade comparison",
+    rate,
+    JSON.stringify({
+      shots: cases.length,
+      hits: errors.length,
+      absUs: distribution(errors),
+      methods: methods.map(({ name, counts, perShot, wall }) => ({
+        name,
+        ...counts,
+        perShot,
+        gridMs: distribution(wall),
+      })),
+    }),
+  );
+}
+
+// Two independent controls outside the rotating grid. The stationary blade
+// puts its leading heel corner at (-bladeDepth, 0) in the horizontal plane.
+// The circular puck reaches this corner when the centre is one radius away.
+function checkHeelBoundary() {
+  const rate = 400,
+    subdivisions = 64;
+  const ms = (t) => (t === null ? null : Number((1000 * t).toFixed(6)));
+  for (const [marginMm, phase] of [
+    [0.32, 0],
+    [-0.24, 1],
+  ]) {
+    const distance = radius + marginMm / 304.8;
+    const aim = { test: "blade", angle: 0, omega: 0, x: 0, offset: -distance };
+    const exact =
+      distance > radius
+        ? null
+        : centre(phase) - (bladeDepth + Math.sqrt(radius ** 2 - distance ** 2)) / shotSpeed;
+    const fixed = castTrial(aim, phase, rate, subdivisions);
+    const adaptive = castTrial(aim, phase, rate, subdivisions, { casts: 0, bounds: 0 }, true);
+    // A numerically early fixed cast is an observation, never a required hit.
+    if (exact === null) assert.equal(adaptive, null, "Stationary heel near miss");
+    else {
+      assert(fixed !== null && adaptive !== null, "Stationary heel contact");
+      assert(Math.abs(adaptive - exact) < 1e-6, "Check adaptive heel entry against the exact time");
+    }
+    console.log(
+      "Heel boundary",
+      JSON.stringify({
+        rate,
+        subdivisions,
+        marginMm,
+        phase,
+        exactMs: ms(exact),
+        fixedMs: ms(fixed),
+        adaptiveMs: ms(adaptive),
+        fixedGapMm:
+          fixed === null
+            ? null
+            : Number((clearance(aim, fixed - centre(phase)) * 304.8).toFixed(6)),
+      }),
+    );
+  }
 }
 
 function castReport(test, cases) {
@@ -511,6 +658,7 @@ for (const test of ["post", "bar", "pad", "blade"]) {
   assert.equal(restored, (cases.length / phases) * 2 * rates.length);
   console.log(test, { hits: hits.length, misses: misses.length, restored });
   castReport(test, cases);
+  if (test === "blade") for (const rate of rates) compareBladeSweeps(cases, rate);
   for (const [i, rate] of rates.entries()) {
     const stats = {};
     for (const field of ["event", "response"]) {
@@ -553,3 +701,5 @@ for (const test of ["post", "bar", "pad", "blade"]) {
     angleGapDegrees: distribution(angle),
   });
 }
+
+checkHeelBoundary();

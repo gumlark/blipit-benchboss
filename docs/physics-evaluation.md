@@ -21,6 +21,8 @@ The [script](../scripts/physics-review.mjs) checks the package identity and vers
 
 December 26, 2026. One upright, rotation-locked cylinder of radius 0.125 ft, height 1/12 ft and mass 0.17 kg starts 2 ft above the ice. The fixture has no floor, air drag, friction or other moving bodies. These are controlled inputs, including the pad angle and bounce, with no claim of rink calibration. Each trial uses 24 fixed steps at 120 Hz over one 0.2 s game tick. Each fresh world enables puck [continuous collision detection](https://rapier.rs/docs/user_guides/javascript/rigid_body_ccd/) (CCD) with up to four substeps. Positions and velocities are converted from game coordinates `(x, y, z)` in feet to Rapier `(x, z, y) × 0.3048` in metres, with Y up.
 
+Both stepped fixtures use a **dynamic puck**. Its original 170 g mass is the upper limit of the 156–170 g range in [IIHF Rule 13.1 (2026/27)](https://content-delivery-api.iihf.com/media/urwiu40k/iihf-official-rule-book-2026-27.pdf#page=43). The script checks the configured range and the effective body mass at Rapier's single precision. The board, post and tilted pad in this first fixture are fixed.
+
 | Case                                                         | Expected                                                  | Observed after 0.2 s    |
 | ------------------------------------------------------------ | --------------------------------------------------------- | ----------------------- |
 | Free fall under 32 ft/s²                                     | Height 1.360 ft, vertical velocity −6.40 ft/s             | 1.3533 ft, −6.4000 ft/s |
@@ -35,6 +37,8 @@ A 150 ft/s puck travels 1.25 ft between steps. Varying its initial distance acro
 ## Grazing shots and moving equipment
 
 A second fixture isolates a 150 ft/s puck over 50 ms with gravity off. Its shape, orientation lock and units match the first fixture. We ran **1,152 shots at each of 120 and 400 Hz** with four CCD substeps available. Both runs use the same trajectories. For each aim, arrival at the target feature moves by one eighth of a 120 Hz step across eight launch phases starting at 25 ms. We deliberately sample difficult edges. These counts do not estimate how often a hockey game would exhibit a problem.
+
+The post and crossbar are fixed. The moving pad and rotating blade are **velocity-based kinematic bodies**. They follow prescribed paths through impact and exchange no recoil with a player. Only the dynamic puck can change course. Direct shape sweeps query the supplied trajectories without applying mass or impulses.
 
 - For the 1/12 ft radius post the lateral limit is 0.125 + 1/12 ft. For the horizontal crossbar the vertical limit is 1/24 + 1/12 ft. The upright puck presents a circle in plan view and a rectangle in the section perpendicular to the bar. The reference computes the first intersection of each section with the round iron. Both sides of each limit are sampled 0.5, 2, 8 and 20 mm inside and outside.
 - The 1 ft wide, 0.3 ft thick pad travels laterally at 18 ft/s. The same offsets apply to each side at passage through its centre plane. A nominal miss can be a real hit as the pad moves.
@@ -85,6 +89,42 @@ A linear cast cannot rotate the blade during an interval. For each subdivision w
 | 400 |             64 |                         0 / 0 |                                               1.43 / 3.79 |
 
 The two false positives at 400 Hz with 16 subdivisions illustrate why more samples alone cannot certify a rotating contact. The 64-subdivision trial gives a useful offline comparison. It sets no runtime budget or general guarantee. The fixture skips intervals entirely outside the possible contact region and stops at the first hit.
+
+### Adaptive blade sweeps
+
+The adaptive search used **98.5% fewer Rapier casts at 120 Hz and 99.6% fewer at 400 Hz**. At each rate, all 384 hits and 384 misses agreed with the geometric reference. Every returned entry time matched the corresponding fixed 64-subdivision sweep exactly, including on repeated runs.
+
+Both methods use the same 64 subdivisions per step, the same initial ±1.2 ft limit on the shot axis and the same first-hit rule. The adaptive version starts with a whole step and skips intervals that are too far from the blade to touch. It splits each remaining interval in two, checking the earlier half first. A surviving final interval gets the same Rapier cast as in the fixed sweep. Integer indices keep those start times identical.
+
+For each interval, express the puck centre's straight path in the blade's midpoint frame. The distance from the box spanning the two puck endpoints to the blade rectangle bounds their closest approach from below. Allow for rotation by expanding the puck radius by
+
+```text
+(0.5 + hypot(0.5, 0.035)) × |angular speed| × interval seconds / 2 + 0.001 ft
+```
+
+The first length is the centre's distance from the heel. The second is a corner's distance from the centre. Over half an interval, their combined arc lengths bound the movement from the midpoint pose, including the straight chords used for the centre. The extra 0.001 ft allows for numerical tolerance. The search never uses the sampled reference to reject an interval.
+
+|  Hz | Method   | Interval bounds | Rapier casts | Casts per shot, median / p95 / max | Wall ms for 768 shots, min / median / max |
+| --: | -------- | --------------: | -----------: | ---------------------------------: | ----------------------------------------: |
+| 120 | Fixed    |               0 |       70,024 |                     82 / 124 / 124 |               189.481 / 263.516 / 287.099 |
+| 120 | Adaptive |          12,354 |        1,040 |                          1 / 4 / 6 |                     4.311 / 4.418 / 7.820 |
+| 400 | Fixed    |               0 |      231,392 |                    274 / 411 / 411 |               616.603 / 643.070 / 713.640 |
+| 400 | Adaptive |          15,064 |          869 |                         1 / 3 / 10 |                     4.243 / 4.708 / 6.199 |
+
+Run the command under [Repeat](#repeat) and look for both `Blade comparison` records. Each rate uses one warmup grid per method, then five measured grids with alternating order. Wall time includes traversal, bound checks, counts and casts. It excludes package startup, reference generation, simulation steps and result comparisons. The script checks exact per-shot agreement, stable counts on repeat runs and fewer casts. It sets no wall-time threshold. The measurements above came from one offline Windows process running Node v24.24.0 and Rapier 0.21.0 on an AMD Ryzen 5 5600X.
+
+Against the independent 2 µs reference grid, the median / p95 / maximum absolute entry errors were 1.923 / 6.634 / 7.095 µs at 120 Hz and 1.427 / 3.794 / 38.604 µs at 400 Hz. The higher rate still had a larger worst error. The search retains the fixed sweep's approximation and its limitations. Constant rotation about a stationary heel and one straight puck path leave real skating, a moving grip, changing blade speed and overlapping contacts untested. These timings do not predict browser, phone or full-game performance.
+
+### Stationary heel controls
+
+The agreement above is specific to the rotating grid. Two extra `Heel boundary` records isolate numerical errors at 400 Hz with 64 subdivisions, zero yaw and a stationary blade. They are outside the grid and timing totals. The puck passes the heel on its negative lateral side. Let `d` be its centre's lateral distance from the heel and `r` the puck radius. A path with `d > r` misses. Otherwise, first contact occurs `(0.035 + sqrt(r² − d²)) / 150` seconds before the puck crosses the blade's centre plane. This gives an exact reference without sampling.
+
+| Margin d − r | Launch phase |  Exact entry |  Fixed sweep | Adaptive sweep | Surface gap at fixed report |
+| -----------: | -----------: | -----------: | -----------: | -------------: | --------------------------: |
+|     +0.32 mm |            0 |         Miss | 24.593453 ms |           Miss |                    1.128 mm |
+|     −0.24 mm |            1 | 25.714945 ms | 25.643467 ms |   25.714855 ms |                    0.503 mm |
+
+Rapier reported a false hit on the first path and an entry 71.479 µs early on the second. The adaptive bound discarded both separated intervals. Its second entry was 0.090 µs early. The script requires the adaptive miss and a hit within 1 µs on the second path. It records the fixed errors so a future numerical improvement can pass. A conservative geometric bound can reject a solver's false positive. An independent moving heel would also require expressing the shot and the initial ±1.2 ft limit relative to that heel. Curved paths would need bounds on their deviation from the endpoint segment.
 
 Use direct casts as an independent check for the game's own swept geometry before considering a production library. A query can tell the engine when to consider a contact. Deflection, possession, control by a goalie, subsequent contacts, goal-line order and officiating still need explicit hockey logic.
 
