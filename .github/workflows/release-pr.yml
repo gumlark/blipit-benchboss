@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   cut:
-    if: github.repository == 'gumlark/blipit-dynasty' && github.actor == 'maniator'
+    if: contains(fromJSON('["gumlark/blipit-dynasty", "gumlark/blipit-benchboss"]'), github.repository) && github.actor == 'maniator'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
