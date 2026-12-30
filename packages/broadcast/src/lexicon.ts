@@ -1,10 +1,5 @@
 // Original copy. Each entry is a whole breath. Keep the words in sync with yarn voices.
 export const calls = {
-  start: [
-    "BlipIt Bench Boss Hockey!",
-    "Here's BlipIt Bench Boss Hockey.",
-    "It's BlipIt Bench Boss Hockey.",
-  ],
   away: ["On the road,", "The visitors,"],
   home: ["At home,", "Hosting tonight,"],
   faceoff: [

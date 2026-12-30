@@ -145,15 +145,12 @@ it("records a custom-club alternative and falls through to exact captions withou
   expect(captions.at(-1)).toContain("Skating Chocolates");
   booth.dispose();
 });
-it("keeps the greeting short and gives the opening draw the air", () => {
+it("leaves the start to the opening draw", () => {
   const game = fixture(),
     writer = createWriter();
   const hello = writer(game.events[0], game, "Radio");
-  expect(hello).toHaveLength(1);
-  expect(hello[0].parts).toHaveLength(1);
-  expect(hello[0].parts[0]).toContain("BlipIt Bench Boss Hockey");
+  expect(hello).toEqual([]);
   const opening = writer({ ...draw, period: 1, tick: 10, clock: 1200 }, game, "Radio");
-  expect(opening[0].priority).toBeGreaterThan(hello[0].priority);
   expect(opening[0].parts[0]).toBe(surname(away.players[3].name));
   expect(opening[0].parts.join(" ")).not.toContain("seconds");
 });
