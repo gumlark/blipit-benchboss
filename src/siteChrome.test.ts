@@ -14,7 +14,7 @@ it("pairs the directory's hockey title with the local horizontal logo", () => {
   const brand = renderToStaticMarkup(createElement(DynastyBrand));
   expect(brand).toContain('data-game="dynasty"');
   expect(brand).toContain('src="/logo.svg"');
-  expect(brand).toContain('alt="BlipIt Hockey Dynasty"');
+  expect(brand).toContain('alt="BlipIt Bench Boss Hockey"');
 });
 
 it("marks league games as part of Leagues and preserves update controls next to the release link", () => {
@@ -34,7 +34,7 @@ it("marks league games as part of Leagues and preserves update controls next to 
     }),
   );
   expect(header).toContain("sports-header");
-  expect(header).toContain("BlipIt Hockey Dynasty Home · Beta");
+  expect(header).toContain("BlipIt Bench Boss Hockey Home · Beta");
   expect(header).toContain('class="dynasty-beta">Beta</span>');
   expect(header).toMatch(/<a\b(?=[^>]+href="\/leagues")(?=[^>]+aria-current="page")/);
   expect(header.match(/aria-current=/g)).toHaveLength(1);

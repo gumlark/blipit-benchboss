@@ -8,14 +8,11 @@ const write=(name,data)=>writeFileSync(output+name,data.trim()+"\n")
 mkdirSync(output+'images',{recursive:true})
 const helmet=content("helmet")
 const mono=helmet.replaceAll(/(#5cdff9|#249be1|#FCEBC8|#f6a62a)/g,'#fff').replaceAll(/(#2184cb|#0a2846|#b7f4ff)/g,'#163249')
-const name='BlipIt Hockey Dynasty'
+const name='BlipIt Bench Boss Hockey'
 const svg=(box,body)=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+box+'"><title>'+name+'</title>'+body+'</svg>'
 const mark=svg('-94 -151 244 244',helmet)
-const label=content('wordmark').replaceAll('#E8512B','#F6A62A')+`
-<g font-family="Georgia,DejaVu Serif,serif" font-size="81" font-weight="900" fill="#5cdff9" stroke="#5cdff9" stroke-linejoin="round" stroke-width="5" paint-order="stroke">
-<text x="11" y="96" textLength="372" lengthAdjust="spacingAndGlyphs">Hockey</text>
-<text x="528" y="96" textLength="343" lengthAdjust="spacingAndGlyphs">Dynasty</text>
-</g>`
+// The small words are outlines of Caprasimo (SIL OFL), so they look the same on every device.
+const label=content('wordmark').replaceAll('#E8512B','#F6A62A')+content('name')
 write('favicon.svg',mark)
 write('images/logo-mark.svg',mark)
 write('images/logo-mark-white.svg',svg('-94 -151 244 244',mono))

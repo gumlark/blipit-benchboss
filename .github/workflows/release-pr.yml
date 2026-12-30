@@ -86,7 +86,7 @@ jobs:
 
           cat > "$RUNNER_TEMP/body.md" <<EOF
           ## Summary
-          Prepare BlipIt Hockey Dynasty $version from main at $base.
+          Prepare BlipIt Bench Boss Hockey $version from main at $base.
 
           ## Changes
           The release bundles the pending change notes into CHANGELOG.md and updates the app version.

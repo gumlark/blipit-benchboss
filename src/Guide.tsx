@@ -38,7 +38,7 @@ const forms = [
   },
   {
     label: "Suggest an idea",
-    hint: "Tell us what you would like to do in Hockey Dynasty and how it would help.",
+    hint: "Tell us what you would like to do in Bench Boss Hockey and how it would help.",
     href: issue("What would you like to do?\n\n\nHow would it improve the game?\n"),
     testId: "contact-page-idea-link",
   },
@@ -610,7 +610,7 @@ const topics: Topic[] = [
       ],
       [
         "Install or use offline",
-        "While connected, open BlipIt Hockey Dynasty and let it finish loading. Choose Install from the browser menu when available. On iPhone or iPad use Share, then Add to Home Screen. Open Settings and check Offline broadcast. You can stop, resume or remove the voices and arena sounds. If data saving is on or the connection is limited, choose Download now or wait until you reconnect. For 3D, choose Download 3D for offline play. A retry keeps files already saved. Wait for the saved messages and test offline before traveling.",
+        "While connected, open BlipIt Bench Boss Hockey and let it finish loading. Choose Install from the browser menu when available. On iPhone or iPad use Share, then Add to Home Screen. Open Settings and check Offline broadcast. You can stop, resume or remove the voices and arena sounds. If data saving is on or the connection is limited, choose Download now or wait until you reconnect. For 3D, choose Download 3D for offline play. A retry keeps files already saved. Wait for the saved messages and test offline before traveling.",
       ],
       [
         "A save is missing",
@@ -626,8 +626,8 @@ const topics: Topic[] = [
     summary: "See what’s changing in the beta and how to report a play.",
     sections: [
       [
-        "Playing the Hockey Dynasty beta",
-        "Hockey Dynasty is a work in progress. We’re tuning skating, puck movement and goaltending across the game. Classic, 3D and Radio all use the same simulation. If a play looks wrong, note the game seed, period, clock and view, then choose “Report a bug or idea” at the bottom of the page. Back up a league you want to keep from Settings.",
+        "Playing the Bench Boss Hockey beta",
+        "Bench Boss Hockey is a work in progress. We’re tuning skating, puck movement and goaltending across the game. Classic, 3D and Radio all use the same simulation. If a play looks wrong, note the game seed, period, clock and view, then choose “Report a bug or idea” at the bottom of the page. Back up a league you want to keep from Settings.",
       ],
       [
         "Build a league",

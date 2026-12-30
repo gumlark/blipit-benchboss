@@ -84,7 +84,7 @@ test(
     await download.delete();
     expect(file.name).toMatch(/\.blipit$/);
     expect(file.buffer.length).toBeGreaterThan(0);
-    const picker = page.getByLabel("Open a Dynasty backup (.blipit)");
+    const picker = page.getByLabel("Open a Bench Boss backup (.blipit)");
     await press("Tab");
     await expect(picker).toBeFocused();
     await expect(picker).toHaveAttribute("accept", ".blipit");

@@ -81,7 +81,7 @@ function Recovery() {
           : cause instanceof SaveFileError ||
               (cause instanceof Error && cause.name === "Error" && cause.message.length < 300)
             ? cause.message
-            : "Couldn’t complete this step. Choose a valid Hockey Dynasty backup and check the available space.",
+            : "Couldn’t complete this step. Choose a valid Bench Boss Hockey backup and check the available space.",
       );
       refresh(listLibraries());
     } finally {
@@ -97,7 +97,7 @@ function Recovery() {
       const href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
       offer({
         href,
-        filename: "Hockey-Dynasty-" + new Date().toISOString().slice(0, 10) + extension,
+        filename: "Bench-Boss-Hockey-" + new Date().toISOString().slice(0, 10) + extension,
       });
       announce("Your backup is ready. Download it to keep a copy.");
     });
@@ -134,14 +134,15 @@ function Recovery() {
     <main className="recovery">
       <header>
         <a href="/">
-          <img width="182" height="52" src="/logo.svg" alt="BlipIt Hockey Dynasty home" />
+          <img width="182" height="52" src="/logo.svg" alt="BlipIt Bench Boss Hockey home" />
         </a>
         <a href="/saves">Back to saves</a>
       </header>
       <h1>Back up or restore</h1>
       <p>
-        Hockey Dynasty is in beta. Keep your teams, leagues, saved games and career records together
-        in a <strong>.blipit</strong> file. Settings and unfinished edits stay on this device.
+        Bench Boss Hockey is in beta. Keep your teams, leagues, saved games and career records
+        together in a <strong>.blipit</strong> file. Settings and unfinished edits stay on this
+        device.
       </p>
       {switched && (
         <p role="alert">
@@ -164,7 +165,7 @@ function Recovery() {
           </>
         }
         accept={extension}
-        fileLabel="Open a Dynasty backup (.blipit)"
+        fileLabel="Open a Bench Boss backup (.blipit)"
         onPrepare={prepare}
         onChoose={choose}
         download={download}

@@ -72,7 +72,7 @@ test(
     await expect(topic).toBeVisible();
     await checkLayout(page, "320px directory at double text size");
 
-    const logo = page.getByRole("link", { name: "BlipIt Hockey Dynasty Home" });
+    const logo = page.getByRole("link", { name: "BlipIt Bench Boss Hockey Home" });
     await expect(logo).toHaveAttribute("href", "/");
     if (hasTouch) await logo.tap();
     else await logo.press("Enter");

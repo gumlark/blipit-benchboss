@@ -81,7 +81,7 @@ test("all help topics open, announce their title and return to the directory", a
     await expect(heading).toHaveCount(1);
     const title = (await heading.textContent())?.trim();
     expect(title).toBeTruthy();
-    await expect(page).toHaveTitle(title + " · BlipIt Hockey Dynasty Beta");
+    await expect(page).toHaveTitle(title + " · BlipIt Bench Boss Hockey Beta");
     titles.add(title!);
     await fits(page);
     await main.getByRole("link", { name: "All topics" }).click();
