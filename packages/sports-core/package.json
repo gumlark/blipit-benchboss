@@ -18,7 +18,7 @@
     "./style": "./src/style.css"
   },
   "dependencies": {
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz",
+    "@gumlark/blipit-components": "0.15.0",
     "@gumlark/blipit-voices": "https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-voices-0.13.2.tgz",
     "react": "^19.2.0",
     "styled-components": "^6.3.10",

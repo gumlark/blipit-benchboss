@@ -1236,7 +1236,7 @@ __metadata:
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
     "@blipit/sports-core": "workspace:*"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
+    "@gumlark/blipit-components": "npm:0.15.0"
     react: "npm:^19.2.0"
     three: "npm:^0.188.0"
   languageName: unknown
@@ -1246,7 +1246,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@blipit/sports-core@workspace:packages/sports-core"
   dependencies:
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
+    "@gumlark/blipit-components": "npm:0.15.0"
     "@gumlark/blipit-voices": "https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-voices-0.13.2.tgz"
     react: "npm:^19.2.0"
     styled-components: "npm:^6.3.10"
@@ -1914,9 +1914,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz":
-  version: 0.14.0
-  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
+"@gumlark/blipit-components@npm:0.15.0":
+  version: 0.15.0
+  resolution: "@gumlark/blipit-components@npm:0.15.0"
   peerDependencies:
     react: ">=18 <20"
     styled-components: ^6.3.10
@@ -1925,7 +1925,7 @@ __metadata:
       optional: true
     styled-components:
       optional: true
-  checksum: 10c0/aca3ad962798f17afc14199cdb4140cc7a942010b053bb60cac1c376e3199b9803b09cebe2c0a880930785bdeebd7f5c3f209ca3f5ff997eb944c6e0331aab42
+  checksum: 10c0/0719665133e609cf625fdd5b283c1a911628d5592694d743896956f4c6996f00b6ddf6cae4bc7735432b77647025b6f55e718a31a8a7983edbdcc74c97ae8968
   languageName: node
   linkType: hard
 
@@ -3419,7 +3419,7 @@ __metadata:
     "@eslint/js": "npm:^10.0.0"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
+    "@gumlark/blipit-components": "npm:0.15.0"
     "@gumlark/blipit-config": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-config-0.7.0.tgz"
     "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-core-0.14.0.tgz"
     "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-saves-0.7.0.tgz"

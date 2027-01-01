@@ -12,7 +12,7 @@
     "@blipit/engine": "workspace:*",
     "@blipit/league": "workspace:*",
     "@blipit/sports-core": "workspace:*",
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz",
+    "@gumlark/blipit-components": "0.15.0",
     "react": "^19.2.0",
     "three": "^0.188.0"
   }
