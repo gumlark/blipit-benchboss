@@ -29,12 +29,12 @@ function setup(view: Prefs["view"], mode: Prefs["audio"]["mode"], managed = -1, 
 
 it("labels each side with the selected club and keeps the managed side when clubs swap", () => {
   const output = setup("Classic", "TV");
-  expect(output.match(/role="radiogroup"/g)).toHaveLength(3);
-  expect(output.match(/type="radio"/g)).toHaveLength(9);
-  expect(output.match(/checked=""/g)).toHaveLength(3);
+  expect(output).not.toContain("Time of day");
+  expect(output.match(/role="radiogroup"/g)).toHaveLength(2);
+  expect(output.match(/type="radio"/g)).toHaveLength(6);
+  expect(output.match(/checked=""/g)).toHaveLength(2);
   expect(output).toMatch(/<input(?=[^>]*aria-label="Watch only")(?=[^>]*checked)/);
-  for (const choice of ["Evening", "Classic"])
-    expect(output).toMatch(new RegExp('<input(?=[^>]*value="' + choice + '")(?=[^>]*checked)'));
+  expect(output).toMatch(/<input(?=[^>]*value="Classic")(?=[^>]*checked)/);
   const swapped = setup("Classic", "TV", 0, [...pair].reverse());
   const checked = swapped.match(/<input[^>]*checked[^>]*>/g)?.join("");
   expect(checked).toContain("Away (" + pair[1].city + " " + pair[1].name + ")");
