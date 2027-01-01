@@ -4,7 +4,7 @@
 
 The [updated consumer inventory](shared-interface.md) supersedes the original UI import counts below. The published components supply the game theme, navigation, career card, dialogs, controls and studio intro. The game imports TV behavior from the TV package. The former local idle and shortcut implementations have been removed.
 
-`fixtures/core-consumer.test.ts` enforces declared React, Three.js and `@gumlark/blipit-components` imports in the local workspace. It exercises a second host's nested routes and baseball rows. The [relay example](../fixtures/relay.tsx) continues to supply separate timing data. No hockey engine or club references are required by either consumer.
+`fixtures/core-imports.integration.test.ts` enforces declared React, Three.js and `@gumlark/blipit-components` imports in the local workspace. `fixtures/core-consumer.integration.test.ts` exercises a second host's nested routes and baseball rows. The [relay example](../fixtures/relay.tsx) continues to supply separate timing data. No hockey engine or club references are required by either consumer.
 
 ## Original local workspace audit
 
@@ -28,7 +28,7 @@ I scanned the imports of all 45 production TypeScript modules with the TypeScrip
 | `/studio`   |              6 |                             2 |
 | `/style`    |              2 |                             1 |
 
-There were 43 distinct application and workspace consumer files under `src` and `packages`, excluding tests, sports-core itself and build output. Static imports cannot detect embedded routing assumptions. The original `AppHeader` mapped every `/game/league/…` to `/leagues`, overriding a host route with a more specific match. Ice now supplies that alias at the application boundary. The [third fixture](../fixtures/core-consumer.test.ts) checks the dependency boundary, a host that owns both paths and a baseball card with zero at bats, two seasons, a career total and an extra statistic. It uses only the public UI API for rendering.
+There were 43 distinct application and workspace consumer files under `src` and `packages`, excluding tests, sports-core itself and build output. Static imports cannot detect embedded routing assumptions. The original `AppHeader` mapped every `/game/league/…` to `/leagues`, overriding a host route with a more specific match. Ice now supplies that alias at the application boundary. The [third fixture](../fixtures/core-consumer.integration.test.ts) checks a host that owns both paths and a baseball card with zero at bats, two seasons, a career total and an extra statistic. It uses only the public UI API for rendering.
 
 ### Consumer examples
 
