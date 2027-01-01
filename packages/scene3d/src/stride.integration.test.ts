@@ -66,6 +66,31 @@ it("carries both hands through a fixed-length release arc without changing a puc
   }
 });
 
+it("keeps both forearms in reach on a backhand and through the shot arc", () => {
+  for (const hand of ["L", "R"] as const) {
+    const left = hand === "L";
+    const moving = { ...sprint, hand, pace: 0.4, t: left ? 0 : Math.PI };
+    for (const action of [
+      { blade: [left ? -0.38 : 0.38, 0.039, 0.68] as const },
+      { swing: 0.35 },
+      { swing: 1 },
+    ]) {
+      const { body } = skating({ ...moving, ...action });
+      const joints = jointsOf(body);
+      for (const [wrist, elbow, target, fingers] of [
+        [joints.hand_l, joints.lowerarm_l, body.handL, body.handDirL],
+        [joints.hand_r, joints.lowerarm_r, body.handR, body.handDirR],
+      ]) {
+        const palm = new Vector3(...wrist);
+        expect(palm.distanceTo(new Vector3(...target))).toBeLessThan(0.001);
+        const arm = palm.sub(new Vector3(...elbow));
+        const bend = arm.angleTo(new Vector3(...fingers));
+        expect(bend).toBeLessThan((("blade" in action ? 50 : 35) * Math.PI) / 180);
+      }
+    }
+  }
+});
+
 // Cut the actual blade triangles at puck height. Measuring the centerline
 // alone would pass a blade running straight through the rubber.
 function bladeMesh(hand: "L" | "R") {
