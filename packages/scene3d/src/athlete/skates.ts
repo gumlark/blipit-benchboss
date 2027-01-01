@@ -1,4 +1,12 @@
-import { Color, Mesh, MeshPhongMaterial, Vector3, Matrix4, type BufferGeometry } from "three";
+import {
+  Color,
+  Mesh,
+  MeshPhongMaterial,
+  Vector3,
+  Matrix4,
+  BufferGeometry,
+  Float32BufferAttribute,
+} from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { jointsOf, type BodyPose, type BoneName, type Vec3 } from "@blipit/sports-core/stage";
 import { butterflyPad } from "./goalie";
@@ -191,16 +199,33 @@ export function legs(s: Suit) {
     if (near && !official) {
       // Reinforced eye stays, heel counter and the seams of the toe cap.
       for (const side of [-1, 1]) {
-        const seam = (points: Vec3[], width: number, color: string) =>
-          w.add(
-            piping(
-              points.map(([dx, y, dz]): Vec3 => [x + side * dx, y, z + dz]),
-              width,
-              6,
-            ),
-            ankle,
-            color,
-          );
+        // Flat leather bindings lie on the boot. Only their outer face
+        // is visible, so use two triangles per segment instead of tubes.
+        const seam = (points: Vec3[], width: number, color: string) => {
+          const g = new BufferGeometry(),
+            vertices: number[] = [],
+            triangles: number[] = [];
+          points.forEach(([dx, y, dz], i) => {
+            const n = i * 2;
+            const normal = new Vector3((side * dx) / 0.075, 0.27, (dz - 0.045) / 0.16).normalize();
+            const tangent = new Vector3(...points[Math.min(points.length - 1, i + 1)]).sub(
+              new Vector3(...points[Math.max(0, i - 1)]),
+            );
+            tangent.x *= side;
+            const across = normal.cross(tangent).normalize().multiplyScalar(width);
+            for (const sign of [-1, 1])
+              vertices.push(
+                x + side * dx + sign * across.x,
+                y + sign * across.y,
+                z + dz + sign * across.z,
+              );
+            if (i) triangles.push(n - 2, n, n - 1, n - 1, n, n + 1);
+          });
+          g.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+          g.setIndex(triangles);
+          g.computeVertexNormals();
+          w.add(g, ankle, color);
+        };
         seam(
           [
             [0.055, 0.068, 0.161],
@@ -232,18 +257,6 @@ export function legs(s: Suit) {
           0.0025,
           black,
         );
-        for (let j = 0; j < 7; j++) {
-          const y = 0.078 + j * 0.0137,
-            dz = 0.158 - 0.059 * Math.min(1, j / 5.11);
-          seam(
-            [
-              [0.044, y, dz - 0.014],
-              [0.044, y + 0.003, dz - 0.008],
-            ],
-            0.006,
-            steel,
-          );
-        }
       }
     }
     const offsets = near ? 7 : 4;

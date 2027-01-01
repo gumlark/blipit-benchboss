@@ -135,7 +135,7 @@ export function Portrait(props: Props) {
         grip: [4.04, 3.1, 2.25, -side * 0.77, 1.17],
         blade: [0.26, keeper ? 7.2 : 6.9, 0.48, keeper ? 0 : side * 1.95, keeper ? 2.54 : 2.58],
         skates: keeper ? [1.24, 11.6, 1.12, 0, 0.55] : [0.98, 7.8, 1.16, 0, 0.25],
-        full: [camera.aspect > 1.15 ? 2.68 : 2.92, 15.75, 0.68, keeper ? 0 : side * 0.32, 0.28],
+        full: [camera.aspect > 1.15 ? 2.61 : 2.77, 15.75, 0.68, keeper ? 0 : side * 0.32, 0.28],
       }[focus];
       const goal = aim * height;
       const center = (x * Math.cos(turn) + z * Math.sin(turn)) * height;
