@@ -9,7 +9,17 @@ type Props = {
   player: Player;
   away: boolean;
   surface: React.HTMLAttributes<HTMLElement> & { ref: React.RefCallback<HTMLElement> };
-  focus: "head" | "chest" | "gloves" | "skates" | "full" | "catcher" | "blocker" | "blade" | "grip";
+  focus:
+    | "head"
+    | "chest"
+    | "gloves"
+    | "skates"
+    | "full"
+    | "catcher"
+    | "blocker"
+    | "blade"
+    | "grip"
+    | "curve";
   turn: number;
   scale: number;
   onError: (message: string) => void;
@@ -133,13 +143,17 @@ export function Portrait(props: Props) {
         catcher: [3.93, 5.5, 0.24, side * 1.56, 1.32],
         blocker: [3.4, 6.5, 0.26, -side * 1.18, 1.48],
         grip: [4.04, 3.1, 2.25, -side * 0.77, 1.17],
+        curve: [0.135, 0.65, keeper ? 4.45 : 3.95, keeper ? 0 : side * 1.95, keeper ? 2.54 : 2.65],
         blade: [0.26, keeper ? 7.2 : 6.9, 0.48, keeper ? 0 : side * 1.95, keeper ? 2.54 : 2.58],
         skates: keeper ? [1.24, 11.6, 1.12, 0, 0.55] : [0.98, 7.8, 1.16, 0, 0.25],
         full: [camera.aspect > 1.15 ? 2.61 : 2.77, 15.75, 0.68, keeper ? 0 : side * 0.32, 0.28],
       }[focus];
       const goal = aim * height;
       const center = (x * Math.cos(turn) + z * Math.sin(turn)) * height;
-      const depth = focus === "grip" ? (z * Math.cos(turn) - x * Math.sin(turn)) * height : 0;
+      const depth =
+        focus === "grip" || focus === "curve"
+          ? (z * Math.cos(turn) - x * Math.sin(turn)) * height
+          : 0;
       camera.position.set(
         center,
         goal + (lift * height) / scale,
@@ -159,12 +173,17 @@ export function Portrait(props: Props) {
     <canvas
       {...surface}
       aria-description={
-        props.player.position === "G"
+        (props.focus === "curve"
+          ? props.player.position === "G"
+            ? "Overhead view of the shallow goalie blade curve. "
+            : "Overhead view of the toe curling toward the forehand. "
+          : "") +
+        (props.player.position === "G"
           ? "Goalie with a " +
             (props.player.hand === "L" ? "left" : "right") +
             " catcher and opposite blocker holding the stick."
           : (props.player.hand === "L" ? "Left" : "Right") +
-            " shot with the opposite hand at the top of the stick."
+            " shot with the opposite hand at the top of the stick.")
       }
       ref={bind}
       style={{ ...style, display: "block", width: "100%", height: "100%", aspectRatio: "4/5" }}

@@ -163,33 +163,55 @@ test(
   },
 );
 
-test(
-  "goalie gear inspection follows the catching hand",
-  { tag: "@accessibility" },
-  async ({ page }) => {
-    await button(page, "Next").click();
-    await button(page, "Next").click();
-    await button(page, "Fill them for me").click();
-    await lineup(page).nth(18).click();
-    const canvas = page.locator(".club-portrait canvas");
-    await expect(canvas).toBeVisible();
-    for (const name of ["Left", "Right"]) {
-      await page.getByRole("radiogroup", { name: "Catches" }).getByRole("radio", { name }).check();
-      await tab(page, "Gear").click();
-      const views = new Set<string>();
-      for (const label of ["View catcher", "View blocker", "View blade", "Full kit"]) {
-        await button(page, label).press("Enter");
-        await expect(canvas).toHaveAttribute(
-          "data-focus",
-          label === "Full kit" ? "full" : label.split(" ")[1],
-        );
-        views.add((await canvas.screenshot()).toString("base64"));
+for (const goalie of [false, true])
+  test(
+    goalie
+      ? "goalie gear inspection follows the catching hand"
+      : "skater grip and curve follow the shooting hand",
+    { tag: "@accessibility" },
+    async ({ page }) => {
+      await button(page, "Next").click();
+      await button(page, "Next").click();
+      await button(page, "Fill them for me").click();
+      await lineup(page)
+        .nth(goalie ? 18 : 0)
+        .click();
+      const canvas = page.locator(".club-portrait canvas");
+      await expect(canvas).toBeVisible();
+      for (const name of ["Left", "Right"]) {
+        await page
+          .getByRole("radiogroup", { name: goalie ? "Catches" : "Shoots" })
+          .getByRole("radio", { name })
+          .check();
+        await tab(page, "Gear").click();
+        const views = new Set<string>();
+        const angles = [
+          ...(goalie ? ["View catcher", "View blocker"] : ["View top hand"]),
+          "View blade",
+          "View curve",
+          "Full kit",
+        ];
+        for (const label of angles) {
+          await button(page, label).press("Enter");
+          await expect(canvas).toHaveAttribute(
+            "data-focus",
+            label === "Full kit"
+              ? "full"
+              : label === "View top hand"
+                ? "grip"
+                : label.split(" ")[1],
+          );
+          if (label === "View curve")
+            await expect(canvas).toHaveAccessibleDescription(
+              goalie ? /shallow goalie blade/ : /toe curling toward the forehand/,
+            );
+          views.add((await canvas.screenshot()).toString("base64"));
+        }
+        expect(views.size).toBe(angles.length);
+        await tab(page, "Info").click();
       }
-      expect(views.size).toBe(4);
-      await tab(page, "Info").click();
-    }
-  },
-);
+    },
+  );
 
 test("partial fill undo keeps players, and correcting goalie ratings keeps customized pads", async ({
   page,

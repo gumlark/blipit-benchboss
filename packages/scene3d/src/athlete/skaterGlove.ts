@@ -317,7 +317,7 @@ export function skaterGloves(s: Suit) {
     body: SkinnedMesh,
     crown: Vec3,
     toe: Vec3,
-    contacts: { upper: number; lower: number },
+    contacts: { upper: number; lower: number; portrait?: boolean },
     seated: boolean,
     dropped?: Object3D,
   ) {
@@ -355,7 +355,12 @@ export function skaterGloves(s: Suit) {
         const t = side === lower ? contacts.lower : contacts.upper;
         grip.position.lerpVectors(top, end, t);
         x.subVectors(top, end).normalize().multiplyScalar(lower);
-        if (s.near && side !== lower) {
+        if (contacts.portrait) {
+          // Wrap over the knob and cup the lower shaft from underneath.
+          // Mirror the thumb axis so both thumbs lead toward the blade.
+          if (side === lower) x.negate();
+          y.set(-lower * 0.68, -0.52, 0.62);
+        } else if (s.near && side !== lower) {
           // The top glove follows the solved wrist, not the elbow. A
           // forward offset here can show the palm through the forearm.
           y.subVectors(grip.position, wrist);

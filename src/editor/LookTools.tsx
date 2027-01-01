@@ -296,6 +296,7 @@ export function Gear({
         )}
         {!goalie && <button onClick={() => focus("grip")}>View top hand</button>}
         <button onClick={() => focus("blade")}>View blade</button>
+        <button onClick={() => focus("curve")}>View curve</button>
         <button onClick={() => focus("full")}>Full kit</button>
       </div>
       <Swatches label={name + " color"} value={player[item]} change={setColor} />

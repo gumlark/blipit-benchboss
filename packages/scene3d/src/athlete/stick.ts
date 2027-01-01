@@ -6,10 +6,27 @@ import { black, loft, navy, tint, white, type Ring } from "./shape";
 
 // The grip ends at the paddle shoulder. Each curved finger has an open
 // bore matched to the eight-sided taped handle, including its bevels.
-function keeperGrip(p: Player, shaft: Mesh) {
+function keeperGrip(p: Player, shaft: Mesh, portrait: boolean) {
   const side = p.hand === "L" ? -1 : 1;
   const pieces = [];
-  for (let j = 0; j < 4; j++) {
+  if (portrait) {
+    // The index braces the broad face at the paddle shoulder.
+    const index = loft(
+      [
+        [-0.041, 0.014, 0.012, -0.03, -side * 0.037],
+        [-0.017, 0.019, 0.016, -0.032, -side * 0.028],
+        [0.009, 0.017, 0.014, -0.029, -side * 0.014],
+        [0.054, 0.014, 0.012, -0.027, side * 0.007],
+        [0.068, 0.011, 0.011, -0.026, side * 0.01],
+        [0.073, 0.006, 0.007, -0.026, side * 0.01],
+      ],
+      10,
+      0.72,
+    );
+    tint(index, (i) => (i >= 20 && i < 40 ? (p.gloves ?? white) : navy));
+    pieces.push(index);
+  }
+  for (let j = portrait ? 1 : 0; j < 4; j++) {
     const y = -0.012 - j * 0.024;
     const finger = loft(
       [
@@ -31,12 +48,20 @@ function keeperGrip(p: Player, shaft: Mesh) {
   // The thumb locks over the index side. A flexible leather gusset
   // connects the curled fingers to the backhand behind the rigid board.
   const thumb = loft(
-    [
-      [-0.091, 0.009, 0.014, -0.018, -side * 0.028],
-      [-0.069, 0.016, 0.022, -0.024, -side * 0.038],
-      [-0.038, 0.017, 0.015, -0.034, -side * 0.028],
-      [-0.019, 0.014, 0.012, -0.041, -side * 0.008],
-    ],
+    portrait
+      ? [
+          [-0.069, 0.014, 0.012, 0.016, -side * 0.025],
+          [-0.04, 0.017, 0.018, 0.026, -side * 0.028],
+          [-0.008, 0.017, 0.016, 0.028, -side * 0.019],
+          [0.019, 0.014, 0.012, 0.026, -side * 0.009],
+          [0.027, 0.009, 0.008, 0.026, -side * 0.006],
+        ]
+      : [
+          [-0.091, 0.009, 0.014, -0.018, -side * 0.028],
+          [-0.069, 0.016, 0.022, -0.024, -side * 0.038],
+          [-0.038, 0.017, 0.015, -0.034, -side * 0.028],
+          [-0.019, 0.014, 0.012, -0.041, -side * 0.008],
+        ],
     8,
     0.65,
   );
@@ -121,13 +146,14 @@ function fitHeel(
 // Stations along the blade, in metres. The toe curls toward the forehand.
 // A keeper lists the catching hand, so the blocker is on the opposite side.
 function tapedBlade(p: Player, goalie: boolean) {
-  const bend = (p.hand === "L" ? 1 : -1) * (goalie ? -1 : 1);
+  const bend = p.hand === "L" ? -1 : 1;
+  const curveAt = (t: number) => bend * (goalie ? 0.015 : 0.048) * t ** 2.45;
   const length = goalie ? 0.375 : 0.303;
   // Six sections are fitted once the arm rig supplies the handle direction.
   const rings: Ring[] = Array.from({ length: 6 }, (_, i) => [i * 0.004, 0.01, 0.025]);
   const edge = goalie ? 0.051 : 0.04;
   // Slightly raised overlap every 19 mm, with a shallow rocker at the heel and toe.
-  for (let station = 0.032; station < length - 0.019; station += 0.019) {
+  for (let station = 0.032; station < length - 0.031; station += 0.019) {
     for (const seam of [0, 0.001, 0.003]) {
       const t = (station + seam) / length;
       const radius = (goalie ? 0.046 : 0.035) + 0.002 * t;
@@ -137,26 +163,34 @@ function tapedBlade(p: Player, goalie: boolean) {
         0.009 - 0.0045 * t + (seam === 0.001 ? 0.0006 : 0),
         radius,
         edge - radius - rise,
-        bend * (goalie ? 0.015 : 0.034) * t ** 2.6,
+        curveAt(t),
         seam === 0.001 ? 0.81 : 1,
       ]);
     }
   }
   for (const [inset, depth] of [
-    [0.014, 0.03],
-    [0.006, 0.024],
-    [0.001, 0.015],
-    [0, 0.005],
+    [0.027, 0.0355],
+    [0.019, 0.034],
+    [0.012, 0.031],
+    [0.006, 0.026],
+    [0.002, 0.018],
+    [0.0005, 0.01],
+    [0, 0.003],
   ]) {
     rings.push([
       length - inset,
-      0.007,
+      0.005,
       depth * (goalie ? 1.25 : 1),
-      -0.004,
-      bend * (goalie ? 0.015 : 0.034) * (1 - inset / length) ** 2.6,
+      goalie ? -0.001 : -0.002,
+      curveAt(1 - inset / length),
     ]);
   }
-  return loft(rings, 16, 0.52).rotateX(Math.PI / 2);
+  return loft(rings, 16, 0.52, (point, row) => {
+    // Open the face progressively. Local -Z becomes the upper edge.
+    if (row >= 6)
+      point.x +=
+        bend * (goalie ? 0.075 : 0.22) * (point.y / length) * (point.z - (rings[row][3] ?? 0));
+  }).rotateX(Math.PI / 2);
 }
 
 export function shaft(p: Player, goalie: boolean, portrait = false) {
@@ -224,7 +258,8 @@ export function shaft(p: Player, goalie: boolean, portrait = false) {
       [0.51, 0.012, 0.015],
       [0.83, 0.011, 0.014],
       [0.915, 0.009, 0.015],
-      [0.94, 0.009, 0.015],
+      [0.927, 0.009, 0.014],
+      [0.94, 0.006, 0.007],
     );
   }
   if (portrait && goalie) {
@@ -286,7 +321,7 @@ export function shaft(p: Player, goalie: boolean, portrait = false) {
   if (portrait) curve.computeBoundingBox();
   const restHeight = portrait ? 0.001 - curve.boundingBox!.min.y : 0;
   const portraitYaw = (p.hand === "L" ? 1 : -1) * (goalie ? 1.406 : 1.11);
-  const fingers = goalie ? keeperGrip(p, group) : undefined;
+  const fingers = goalie ? keeperGrip(p, group, portrait) : undefined;
   const poseGrip = portrait
     ? (direction: Vector3) => {
         fingers?.(direction);

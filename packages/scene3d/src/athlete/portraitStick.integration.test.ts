@@ -1,9 +1,10 @@
 import { it, expect } from "vitest";
 import { Vector3 } from "three";
-import { jointsOf } from "@blipit/sports-core/stage";
+import { skaterGloves } from "./skaterGlove";
+import { CharacterRig, Wardrobe, jointsOf } from "@blipit/sports-core/stage";
 import { skating } from "../skate";
 import { portraitGrip } from "./portraitGrip";
-import { makePlayer } from "@blipit/league";
+import { makeTeam, makePlayer } from "@blipit/league";
 import { shaft } from "./stick";
 
 for (const hand of ["L", "R"] as const) {
@@ -40,6 +41,41 @@ for (const hand of ["L", "R"] as const) {
       }
     }
   });
+  it("shows the padded top backhand and an open lower palm for " + hand + " shots", () => {
+    const team = makeTeam("portrait", 0),
+      w = new Wardrobe(),
+      rig = new CharacterRig();
+    const gloves = skaterGloves({
+      w,
+      team,
+      near: true,
+      p: { ...team.players[0], hand },
+      base: team.home,
+      trim: team.secondary,
+      accent: "#ffffff",
+      trousers: "#112233",
+      goalie: false,
+      official: false,
+      line: false,
+      build: 0,
+      muscle: 0,
+    });
+    const mesh = w.dress(rig);
+    gloves.bind(mesh);
+    const pose = portraitGrip(hand, rest(false).body);
+    rig.apply(pose.body);
+    gloves.pose(mesh, pose.crown, pose.toe, pose.grip, false);
+    for (const side of ["l", "r"] as const) {
+      const bone = mesh.skeleton.getBoneByName("hand_" + side + "_glove")!;
+      const back = new Vector3(0, 0, 1).applyQuaternion(bone.quaternion);
+      const upper = (hand === "L") === (side === "r");
+      expect(upper ? back.z : -back.z).toBeGreaterThan(0.68);
+      const along = new Vector3(side === "l" ? 1 : -1, 0, 0).applyQuaternion(bone.quaternion);
+      expect(
+        along.dot(new Vector3(...pose.toe).sub(new Vector3(...pose.crown)).normalize()),
+      ).toBeCloseTo(1, 5);
+    }
+  });
   for (const goalie of [false, true])
     it(
       "plants the " + hand + (goalie ? " goalie" : " skater") + " stick with a continuous heel",
@@ -63,6 +99,27 @@ for (const hand of ["L", "R"] as const) {
         center.divideScalar(16).applyAxisAngle(up, yaw);
         expect(center.y).toBeGreaterThan(0.06);
         expect(center.clone().cross(direction).length()).toBeLessThan(0.012);
+        // Measure along the blade before yaw. Depth is the largest gap
+        // between the curved centre line and its heel-to-toe chord.
+        const tip = new Vector3();
+        for (let i = a.count - 16; i < a.count; i++)
+          tip.add(new Vector3().fromBufferAttribute(a, i));
+        tip.divideScalar(16);
+        expect(tip.x * (hand === "L" ? -1 : 1)).toBeGreaterThan(goalie ? 0.01 : 0.04);
+        let depth = 0;
+        for (let row = 6 * 16; row < a.count; row += 16) {
+          const x = (a.getX(row) + a.getX(row + 8)) / 2;
+          depth = Math.max(
+            depth,
+            Math.abs(tip.x * a.getZ(row) - tip.z * x) / Math.hypot(tip.x, tip.z),
+          );
+        }
+        expect(depth).toBeGreaterThan(goalie ? 0.003 : 0.013);
+        expect(depth).toBeLessThan(goalie ? 0.006 : 0.017);
+        if (!goalie) {
+          const row = a.count - 16 * 5;
+          expect((a.getX(row + 8) - a.getX(row)) * (hand === "L" ? 1 : -1)).toBeGreaterThan(0.009);
+        }
         blade.computeBoundingBox();
         const gap = heel.y + blade.boundingBox!.min.y;
         expect(gap).toBeGreaterThanOrEqual(0);

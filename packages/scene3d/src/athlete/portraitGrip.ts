@@ -12,7 +12,7 @@ export function portraitGrip(hand: Player["hand"], body: BodyPose) {
   shaft.normalize();
   // The knob rests against the little finger. Fingers wrap over the top
   // and under the lower grip, with both wrists behind their palms.
-  const grip = { upper: 0.04 / length, lower: 0.322 / length };
+  const grip = { upper: 0.04 / length, lower: 0.322 / length, portrait: true };
   function wrist(station: number, approach: Vector3): Vec3 {
     const palm = new Vector3(...crown).addScaledVector(shaft, station * length);
     return palm.addScaledVector(approach.projectOnPlane(shaft).normalize(), -0.086).toArray();
