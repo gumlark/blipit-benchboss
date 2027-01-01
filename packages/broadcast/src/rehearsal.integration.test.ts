@@ -28,27 +28,36 @@ function fixture(missing?: "key" | "file" | "full") {
   };
   vi.stubGlobal("fetch", fetchClip);
   const heard: string[] = [];
-  const context = {
+  // Model only the Web Audio members used by the real Core player.
+  const context: Partial<BaseAudioContext> = {
     state: "running",
     currentTime: 0,
-    decodeAudioData: async (bytes: ArrayBuffer) =>
+    decodeAudioData: async (bytes) =>
       ({ duration: 1, url: new TextDecoder().decode(bytes) }) as AudioBuffer & { url: string },
-    createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) as GainNode,
-    createBufferSource: () =>
-      ({
-        buffer: null as AudioBuffer | null,
-        connect() {},
-        onended() {},
+    createGain() {
+      const gain: Partial<GainNode> = {
+        gain: { value: 1 } as AudioParam,
+        connect: () => booth,
+        disconnect() {},
+      };
+      return gain as GainNode;
+    },
+    createBufferSource() {
+      const source: Partial<AudioBufferSourceNode> = {
+        buffer: null,
+        connect: () => booth,
         start() {
-          heard.push((this.buffer as AudioBuffer & { url: string }).url);
-          queueMicrotask(() => this.onended?.(new Event("ended")));
+          heard.push((source.buffer as AudioBuffer & { url: string }).url);
+          queueMicrotask(() =>
+            source.onended?.call(source as AudioBufferSourceNode, new Event("ended")),
+          );
         },
-      }) as AudioBufferSourceNode,
-  } satisfies Pick<
-    BaseAudioContext,
-    "state" | "currentTime" | "decodeAudioData" | "createGain" | "createBufferSource"
-  >;
+      };
+      return source as AudioBufferSourceNode;
+    },
+  };
   const booth = { context: context as BaseAudioContext } as AudioNode;
+
   return { booth, heard };
 }
 
