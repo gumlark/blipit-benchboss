@@ -236,7 +236,22 @@ if (!shipping.enabled && !review) {
       );
       expect(playerId).toBeTruthy();
       expect(events.join(" ")).toContain(playerId!);
-      await page.reload();
+      // A private editor address must stay templated even with an admitted profile.
+      await page.goto(site + "/teams/private-name/edit?seed=private-seed");
+      await expect
+        .poll(() =>
+          events.some((payload) => {
+            const event = JSON.parse(payload);
+            return (
+              event.event === "$pageview" &&
+              event.properties.$current_url === site + "/teams/:team/edit" &&
+              event.properties.distinct_id === playerId
+            );
+          }),
+        )
+        .toBe(true);
+      expect(events.join(" ")).not.toMatch(/private-name|private-attribute|private-seed/);
+      await page.goto(site + "/exhibition/new");
       await expect
         .poll(() => page.evaluate(() => (window as VisitWindow).blipitReport?.browserProfileId?.()))
         .toBe(playerId);
