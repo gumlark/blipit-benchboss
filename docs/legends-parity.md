@@ -16,7 +16,7 @@ Both the default 3D broadcast with captions and the hockey equipment and face re
 
 ## Current review
 
-[Shared UI PR](https://github.com/gumlark/blipit-dynasty/pull/3) pins Core 0.7.0, including WizardPage, optional AdvancedSeed, native team choice, tab controls, swatches and shared TV. The Live and Sound sections fit separately on phones. Studio links, music and alert separation, backup review and same-origin volume updates are covered. Hockey keeps its lines, shift choices, ice camera and split-period scoring. Screen reader, physical Safari and cross-origin audio settings remain open.
+[Shared UI PR](https://github.com/gumlark/blipit-benchboss/pull/3) pins Core 0.7.0, including WizardPage, optional AdvancedSeed, native team choice, tab controls, swatches and shared TV. The Live and Sound sections fit separately on phones. Studio links, music and alert separation, backup review and same-origin volume updates are covered. Hockey keeps its lines, shift choices, ice camera and split-period scoring. Screen reader, physical Safari and cross-origin audio settings remain open.
 
 [Hockey review](hockey-footage.md) records actual clips, save frames and equipment checks. The separate [physics experiment](physics-evaluation.md) does not change release rules or deploy a new game.
 

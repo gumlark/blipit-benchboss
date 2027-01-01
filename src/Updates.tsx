@@ -282,7 +282,7 @@ export function Updates({ worker, ...checkpoint }: Checkpoint & { worker: Servic
 }
 
 const email = "hello@gumlark.com";
-const emailUrl = "mailto:" + email + "?subject=BlipIt%20Hockey%20Dynasty";
+const emailUrl = "mailto:" + email + "?subject=BlipIt%20Bench%20Boss%20Hockey";
 export function StorageFailure() {
   return (
     <main className="wrap stack update-recovery">

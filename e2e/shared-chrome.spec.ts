@@ -36,7 +36,7 @@ test(
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     const header = page.getByRole("banner");
-    const home = header.getByRole("link", { name: /BlipIt Hockey Dynasty Home/i });
+    const home = header.getByRole("link", { name: /BlipIt Bench Boss Hockey Home/i });
     const teams = header.getByRole("link", { name: "Teams", exact: true });
     const more = header.getByRole("button", { name: "More pages and settings" });
     const settings = header.getByRole("button", { name: "Settings", exact: true });
@@ -46,10 +46,10 @@ test(
     await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("main")).toBeFocused();
-    await expect(home).toHaveAccessibleName("BlipIt Hockey Dynasty Home · Beta");
+    await expect(home).toHaveAccessibleName("BlipIt Bench Boss Hockey Home · Beta");
     const badge = home.getByText("Beta", { exact: true });
     await expect(badge).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("main")).toContainText("Hockey Dynasty is in beta.");
+    await expect(page.getByRole("main")).toContainText("Bench Boss Hockey is in beta.");
     await scanChrome(page, "Home");
 
     // A modifier should leave native link handling intact. Cancel only at the

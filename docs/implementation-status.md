@@ -90,7 +90,7 @@ Integrated 1ec15e9 (relief) and d023423 (statistical accounting). Format, lint, 
 
 ## December 26, 2026, protected delivery
 
-[Dynasty](https://github.com/gumlark/blipit-benchboss) is the public source for the hockey project. Open a PR against main and use the preview label for an isolated preview. The initial protected merge built staging from eacaf20. The current public game remains the build corresponding to 639eef5. See [the verification record](deployments.md) and [release instructions](ci.md) before publishing. The sports directory and saved-game migration remain in the [backlog](backlog.md).
+[Bench Boss Hockey](https://github.com/gumlark/blipit-benchboss) is the public source for the hockey project. Open a PR against main and use the preview label for an isolated preview. The initial protected merge built staging from eacaf20. The current public game remains the build corresponding to 639eef5. See [the verification record](deployments.md) and [release instructions](ci.md) before publishing. The sports directory and saved-game migration remain in the [backlog](backlog.md).
 
 See the [live DNS handoff](dns-migration.md) before resuming any DNS work. Keep the apex and www on Legends pending explicit owner approval.
 
