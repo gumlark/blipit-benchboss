@@ -47,10 +47,11 @@ test("keep large browser journeys split and real 3D out of unit imports", () => 
   }
 });
 
-test("only draft coverage excludes integrations and selects unit floors", () => {
+test("every lane checks unit floors and only drafts omit combined coverage", () => {
   const workflow = readFileSync(".github/workflows/ci.yml", "utf8").replaceAll("\r\n", "\n");
-  const draft = workflow.split("- name: Draft unit coverage")[1].split("- name: Full unit")[0];
-  assert.match(draft, /if: github.event.pull_request.draft\n/);
+  const draft = workflow.split("- name: Isolated unit coverage")[1].split("- name: Full unit")[0];
+  assert.doesNotMatch(draft, /if:/);
+  assert.ok(draft.includes("--coverage.reportsDirectory=coverage-unit"));
   assert.match(draft, /HOCKEY_UNIT_COVERAGE: "1"/);
   assert.match(draft, /--exclude '\*\*\/\*\.integration\.test\.\*'/);
   assert.equal(workflow.split("HOCKEY_UNIT_COVERAGE").length, 2);

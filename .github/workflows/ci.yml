@@ -29,12 +29,11 @@ jobs:
       - run: node .yarn/releases/yarn-4.19.0.cjs lint
       - run: node .yarn/releases/yarn-4.19.0.cjs workspace @blipit/sports-core build
       - run: node .yarn/releases/yarn-4.19.0.cjs typecheck
-      - name: Draft unit coverage
-        if: github.event.pull_request.draft
+      - name: Isolated unit coverage
         timeout-minutes: 10
         env:
           HOCKEY_UNIT_COVERAGE: "1"
-        run: node .yarn/releases/yarn-4.19.0.cjs test:coverage --exclude '**/*.integration.test.*'
+        run: node .yarn/releases/yarn-4.19.0.cjs test:coverage --coverage.reportsDirectory=coverage-unit --exclude '**/*.integration.test.*'
       - name: Full unit and integration coverage
         if: ${{ !github.event.pull_request.draft }}
         timeout-minutes: 25
@@ -44,7 +43,9 @@ jobs:
         if: always() && !cancelled()
         with:
           name: coverage
-          path: coverage/
+          path: |
+            coverage-unit/
+            coverage/
           if-no-files-found: ignore
           retention-days: 7
       - uses: actions/upload-artifact@v6

@@ -11,7 +11,7 @@
 
 Use the [CI setup](ci.md). Run `node scripts/test-lane.mjs unit` or `node scripts/test-lane.mjs integration`. Append `--list` for discovery without execution. The integration lane deliberately runs all integrations so shared workspace changes cannot evade selection. Run `yarn test` for both, or target a file such as `yarn test fixtures/director.integration.test.ts`. Run `node --test .github/scripts/test-policy.test.mjs` for classifier and spec checks.
 
-Vitest isolates files. Its reporter prints the five slowest and fails CI above 45 seconds per unit file or 60 seconds per integration file. Reduce work and reuse setup. Browser specs warn from 500 lines and fail from 900. Keep the existing format, lint, type, coverage and build checks.
+Vitest isolates files. Its reporter prints the ten slowest with collection, setup and execution costs and fails CI above 45 seconds per unit file or 60 seconds per integration file. Reduce work and reuse setup. Browser specs warn from 500 lines and fail from 900. Keep the existing format, lint, type, coverage and build checks.
 
 ## Browser and visual evidence
 
@@ -21,6 +21,6 @@ Keep device routing static. Never skip a failing browser at runtime. Check the s
 
 ## Draft and review policy
 
-Keep work in draft through local verification. Drafts run every unit with coverage plus formatting, lint, types and build. Before ready, run affected integrations, browser journeys and visual comparisons. As soon as implementation and applicable local tests pass, mark the PR ready for review. Do not wait for hosted CI to start or finish, reviewer feedback or a separate coordinator handoff. Record local results, unavailable checks and pending hosted jobs separately. Review readiness grants no merge or release permission. Ready PRs, main and manual CI run the combined suite with coverage and both device profiles. Keep all five required checks. Hockey's 3D journeys run in the normal browser matrix. No extra dispatch is required.
+Keep work in draft through local verification. Drafts run every unit with coverage plus formatting, lint, types and build. Before ready, run affected integrations, browser journeys and visual comparisons. As soon as implementation and applicable local tests pass, mark the PR ready for review. Do not wait for hosted CI to start or finish, reviewer feedback or a separate coordinator handoff. Record local results, unavailable checks and pending hosted jobs separately. Review readiness grants no merge or release permission. Every lane enforces isolated unit coverage under `coverage-unit/`. Ready PRs, main and manual CI also run the combined suite with coverage and both device profiles. Keep all five required checks. Hockey's 3D journeys run in the normal browser matrix. No extra dispatch is required.
 
 Target main for engine, saves, privacy or service worker changes and verify them independently. When the owner establishes a batch, target it for small related work, keep component PRs in draft and run every check including 3D on the combined revision. Never use batching to bypass protected checks.

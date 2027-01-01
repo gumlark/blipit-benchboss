@@ -18,7 +18,10 @@ function club(name: string) {
 const away = club("Snow"),
   home = club("Frost");
 function fixture(): Game {
-  const context = {
+  const context: Pick<
+    Game,
+    "seed" | "goals" | "events" | "stats" | "active" | "strength" | "phase" | "shots"
+  > = {
     seed: "studio",
     goals: [],
     events: [{ ...draw, kind: "start", tick: 0, period: 1, clock: 1200 }],
@@ -27,10 +30,7 @@ function fixture(): Game {
     strength: [5, 5],
     phase: "faceoff",
     shots: [0, 0],
-  } satisfies Pick<
-    Game,
-    "seed" | "goals" | "events" | "stats" | "active" | "strength" | "phase" | "shots"
-  >;
+  };
   const teams = [away, home] as Game["teams"];
   return { ...context, teams } as Game;
 }
