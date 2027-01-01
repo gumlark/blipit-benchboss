@@ -1,6 +1,6 @@
 import { createDeviceEngine, hasDeviceVoice, localVoices } from "./device";
 import { createLibrary, inTime } from "./library";
-import { createClipPlayer } from "./playback";
+import { createClipPlayer } from "@gumlark/blipit-voices";
 import { createPausableTimers } from "./pausable";
 import { type BoothLine, type Cue, estimateSeconds } from "./types";
 

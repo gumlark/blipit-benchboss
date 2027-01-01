@@ -178,3 +178,7 @@ The Legends editor exposes no team or player file controls. `CustomTeamEditor.te
 ## Shared components follow-up on draft PR 3
 
 The [current screen comparison](shared-interface.md) follows Legends PR 587. Core 0.5.1 is integrated at 6582ac3. Both editors retain an editable 3D preview and a drawn fallback. Full and face resets passed desktop and mobile WebGL pixel comparisons. The Core 0.6 reader, keyboard search, direct topic URLs and in-match help with a live coaching decision passed the initial native Chrome pass. Final shared controls and the full accessibility suite need a repeat against the release. See [progress](implementation-status.md).
+
+## Shared voice playback
+
+Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [private rehearsal](audio.md#shared-player-and-private-hockey-rehearsal). Jules, Mara and the PA keep their offline banks.

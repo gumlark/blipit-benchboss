@@ -1,13 +1,10 @@
+import { keyOf } from "@gumlark/blipit-voices";
 import type { Announcer, Cue } from "./types";
+
+export { keyOf };
 
 // Adapted from Legends' booth/recorded/{library,engine}. One cached bank can serve
 // many calls. Address in source samples, because decodeAudioData resamples.
-export const keyOf = (text: string): string =>
-  text
-    .toLowerCase()
-    .replace(/[’]/g, "'")
-    .replace(/[^a-z0-9']+/g, " ")
-    .trim();
 
 type Window = [bank: number, start: number, length: number];
 export type VoiceManifest = {
