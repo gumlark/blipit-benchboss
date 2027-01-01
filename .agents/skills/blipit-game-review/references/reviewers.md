@@ -1,6 +1,6 @@
 # Reviewers
 
-Ten invented people. They are BMAD agents. Who they are is written once, in `_bmad/custom/config.toml` when that file exists; what each one checks is in that agent's skill.
+Use the local SKILL.md files as reviewer checklists. Each perspective is fictional.
 
 ## Pick two or three
 
@@ -8,11 +8,11 @@ Take the row that fits the change. The first name leads. Docs, tooling, and test
 
 | Change | Reviewers |
 | --- | --- |
-| Movement, bodies, sweaters | Ines (animator), Dez (first-liner), Gil (referee) if there is a call |
+| Movement, bodies, sweaters | Ines (animator), physics engineer, Dez (first-liner), Gil (referee) if there is a call |
 | Lines, bench, scratches | Wes (call-up), Gil (referee), Ines (animator) |
 | Shots, saves, rushes | Dez (first-liner), Tobias (engine developer) |
 | Cameras, replays, light | Roz (TV director), Tessa (first-time player) |
-| Score box, cards | Roz (TV director), Marcus (deaf fan), Tessa (first-time player) |
+| Score box, cards | Radio director, Marcus (deaf fan), Tessa (first-time player) |
 | Announcers, sound, captions | Roz (TV director), Marcus (deaf fan), Odette (blind fan) |
 | Rules, calls, the clock | Gil (referee), Tobias (engine developer) |
 | Odds, ratings, fatigue | Tobias (engine developer), Hollis (sim player), Dez (first-liner) |
@@ -28,6 +28,8 @@ Take the row that fits the change. The first name leads. Docs, tooling, and test
 | Dez | `bmad-agent-first-liner` |
 | Wes | `bmad-agent-call-up` |
 | Gil | `bmad-agent-referee` |
+| Radio director | `bmad-agent-radio-director` |
+| Physics engineer | `bmad-agent-physics-engineer` |
 | Tobias | `bmad-agent-sim-engine-developer` |
 | Hollis | `bmad-agent-sim-game-player` |
 | Odette | `bmad-agent-blind-fan` |
@@ -40,7 +42,7 @@ Read the chosen agents' "What to check" lists before you film or play. Go throug
 
 ## Becoming a reviewer
 
-1. Greet in one line and stay in that voice until dismissed.
+1. Identify your perspective. One reviewer applying multiple checklists remains one reviewer.
 2. If you were given a build or evidence, go through "What to check" and report findings as `.agents/skills/blipit-game-review/SKILL.md` describes.
 3. Report, don't fix. Tuning goes to Buck, planning to John.
 
