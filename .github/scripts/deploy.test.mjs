@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -6,7 +7,7 @@ import { sourceFor, syncPreview, publish } from "./deploy.mjs";
 const source = "a".repeat(40);
 const prior = "b".repeat(40);
 const created = "c".repeat(40);
-const repo = { full_name: "gumlark/blipit-dynasty" };
+const repo = { full_name: "gumlark/blipit-benchboss" };
 const pull = {
   state: "open",
   base: { ref: "main", repo },
@@ -206,4 +207,38 @@ test("old production content cannot pass the live check", async () => {
     publish(api, source, async () => ({ ok: true, json: async () => ({ sha: prior }) }), wait),
     /did not confirm/,
   );
+});
+
+test("CLI rejects other repositories before routing any operation", () => {
+  for (const name of [repo.full_name, "fork/blipit-benchboss", "gumlark/blipit-ice", ""]) {
+    const result = spawnSync(process.execPath, [".github/scripts/deploy.mjs", "invalid"], {
+      env: { GITHUB_REPOSITORY: name, GH_TOKEN: "mock" },
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      name === repo.full_name ? /Error: Unknown operation/ : /Error: Ice workflow only/,
+    );
+  }
+});
+
+test("only exact staging hosts receive the noindex rule", () => {
+  const rules = config.headers.filter((rule) =>
+    rule.headers.some(({ key, value }) => key === "X-Robots-Tag" && value === "noindex"),
+  );
+  assert.deepEqual(
+    rules.map((rule) => [rule.source, rule.has]),
+    ["staging.dynasty.blipit.net", "staging.benchboss.blipit.net"].map((value) => [
+      "/(.*)",
+      [{ type: "host", value }],
+    ]),
+  );
+});
+
+test("workflow guards match the repository accepted by deployment tooling", () => {
+  for (const name of ["preview", "release", "release-pr"]) {
+    const file = new URL("../workflows/" + name + ".yml", import.meta.url);
+    assert.ok(readFileSync(file, "utf8").includes("github.repository == '" + repo.full_name + "'"));
+  }
 });

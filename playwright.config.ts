@@ -3,9 +3,11 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 90000,
   expect: { timeout: 16000 },
+  forbidOnly: !!process.env.CI,
   workers: 1,
   use: {
     baseURL: "http://127.0.0.1:4173",
+    screenshot: "only-on-failure",
     trace: "retain-on-failure",
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
