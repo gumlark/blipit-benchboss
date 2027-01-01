@@ -61,3 +61,14 @@ test("only draft coverage excludes integrations and selects unit floors", () => 
   assert.equal(workflow.split("HOCKEY_UNIT_COVERAGE").length, 2);
   assert.match(workflow, /if: \$\{\{ !github.event.pull_request.draft \}\}\n +timeout-minutes: 25\n +run: node .* test:coverage\n/);
 });
+
+test("import simulations and setup count toward the same file budget", () => {
+  const [row] = slowFiles([{
+    filepath: "backup.integration.test.ts",
+    collectDuration: 60_000,
+    setupDuration: 1_000,
+    result: { duration: 1 },
+  }]);
+  assert.equal(row.ms, 61_001);
+  assert.ok(row.ms > limit(row.file));
+});
