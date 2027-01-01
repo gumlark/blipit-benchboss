@@ -155,21 +155,24 @@ function Home({
           }}
         />
       )}
-      <Shortcuts className="home-links">
-        {routes.map(
-          ({ id, label, icon }) =>
-            id !== "help" && (
-              <Shortcut
-                key={id}
-                name={label}
-                detail={shortcuts[id]}
-                icon={<Icon name={icon} size={26} />}
-                onClick={() => go("/" + id)}
-                testId={"home-" + id + "-button"}
-              />
-            ),
-        )}
-      </Shortcuts>
+      <nav className="locker" aria-labelledby="locker-title">
+        <h2 id="locker-title">Your locker room</h2>
+        <Shortcuts className="home-links">
+          {routes.map(
+            ({ id, label, icon }) =>
+              id !== "help" && (
+                <Shortcut
+                  key={id}
+                  name={id === "leagues" ? "My Leagues" : label}
+                  detail={shortcuts[id]}
+                  icon={<Icon name={icon} size={26} />}
+                  onClick={() => go("/" + id)}
+                  testId={"home-" + id + "-button"}
+                />
+              ),
+          )}
+        </Shortcuts>
+      </nav>
     </div>
   );
 }
@@ -301,12 +304,7 @@ function Setup({
               <select
                 id={s ? "home-club" : "away-club"}
                 value={t.id}
-                onChange={(e) =>
-                  replace(
-                    s,
-                    pool.find((x) => x.id === e.target.value)!,
-                  )
-                }
+                onChange={(e) => replace(s, pool.find((x) => x.id === e.target.value)!)}
               >
                 {pool.map((x) => (
                   <option key={x.id} value={x.id}>
