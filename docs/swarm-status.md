@@ -99,3 +99,7 @@ No game interface changed. Desktop and mobile accessibility jobs remain required
 - **/root/parity** audited the previous history before publication. Sensitive history was excluded. The lead checked the rewritten objects and ran secret scanning. A separate review covers repository links and handoff notes.
 
 The three specialist reviews concluded. The lead verified independent source stamps on staging and the first requested PR preview. The release reviewer identified an invalid player-facing line on a documentation note. Removed the unnecessary note and rechecked the release decision. Public links and asset notices passed the separate repository review.
+
+## Player editor branch
+
+The player editor lead owns player files, number trades, small-screen player selection and equipment inspection on `codex/hockey-player-editor`. The work changes neither game simulation nor the shared site header.
