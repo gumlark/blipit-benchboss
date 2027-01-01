@@ -253,3 +253,30 @@ test("shared withdrawal stops reporting in an open tab", async ({ page, context 
   await expect(page.locator("#game-seed")).toBeVisible();
   expect(events.length).toBe(before);
 });
+test("withdraw on offline launch and deliver only withdrawal after reconnect", async ({
+  page,
+  context,
+}) => {
+  const { events, calls } = await intercept(context);
+  await page.goto(site);
+  await question(page).locator("[data-answer=yes]").press("Enter");
+  await expect.poll(() => page.evaluate(() => window.blipitReport?.canRecord())).toBe(true);
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "onLine", { value: false, configurable: true }),
+  );
+  await page.reload();
+  const change = await settings(page);
+  calls.length = 0;
+  events.length = 0;
+  await question(page).locator("[data-answer=off]").press("Enter");
+  await expect(change).toBeFocused();
+  expect(calls).toEqual([]);
+  expect(events).toEqual([]);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { value: true });
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect.poll(() => calls).toEqual(["/api/withdraw"]);
+  expect(events).toEqual([]);
+  expect(await page.evaluate(() => window.blipitReport?.canSend())).toBe(false);
+});

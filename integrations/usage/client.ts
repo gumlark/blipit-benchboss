@@ -12,7 +12,7 @@ const project = {
 };
 export type Gates = { enabled: boolean; profiles: boolean; recording: boolean; vercel: boolean };
 
-function environment(win: Window) {
+function environment(win: Window, forChoice = false) {
   try {
     const n = win.navigator as Navigator & { globalPrivacyControl?: boolean };
     const query = new URLSearchParams(win.location.search);
@@ -21,7 +21,7 @@ function environment(win: Window) {
     return eligible({
       host: win.location.host,
       protocol: win.location.protocol,
-      online: n.onLine,
+      online: forChoice || n.onLine,
       automated: n.webdriver,
       agent: n.userAgent,
       dnt: n.doNotTrack,
@@ -35,7 +35,8 @@ function environment(win: Window) {
 }
 
 export function mountReports(win: Window, gates: Gates) {
-  if (!gates.enabled || !environment(win) || !routeFor(win.location.pathname)) return;
+  // An offline launch must still allow someone to withdraw through Settings.
+  if (!gates.enabled || !environment(win, true) || !routeFor(win.location.pathname)) return;
   const pageOf = (path: string) => routeFor(path)?.path ?? null;
   const filter = startVisits(win, {
     host: win.location.hostname,
@@ -151,7 +152,7 @@ export function mountReports(win: Window, gates: Gates) {
     if (item.kind === "page") {
       route = item.route;
       syncReplay();
-      reporter.waitForPage?.(route.path);
+      if (win.navigator.onLine) reporter.waitForPage?.(route.path);
       shared("screen_viewed", { screen: route.screen });
       webPage();
       return;
@@ -183,10 +184,13 @@ export function mountReports(win: Window, gates: Gates) {
     report,
     mount: (host, settings) => mountChoice(host, settings, reporter),
   });
-  const unsubscribe = reporter.subscribe(() => {
+  const refresh = () => {
     syncReplay();
-    if (!web) void configureWeb().catch(() => {});
-  });
+    if (!web && permitted()) void configureWeb().catch(() => {});
+  };
+  const unsubscribe = reporter.subscribe(refresh);
+  win.addEventListener("online", refresh);
+  win.addEventListener("offline", refresh);
   win.addEventListener("click", click, true);
   win.document.addEventListener("fullscreenchange", fullscreen);
   win.addEventListener("error", failure);
@@ -207,6 +211,8 @@ export function mountReports(win: Window, gates: Gates) {
     unsubscribe();
     detach();
     sdk?.stopRecording();
+    win.removeEventListener("online", refresh);
+    win.removeEventListener("offline", refresh);
     win.removeEventListener("click", click, true);
     win.document.removeEventListener("fullscreenchange", fullscreen);
     win.removeEventListener("error", failure);
