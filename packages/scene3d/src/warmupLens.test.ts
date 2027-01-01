@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-import { frame, start } from "@blipit/engine";
-import { makeLeague } from "@blipit/league";
+import type { Frame } from "@blipit/engine";
 import { changedLineup, warmupLens, type WarmupShot } from "./warmupLens";
 
 const live = { camera: "Director", reduced: false };
@@ -69,12 +68,11 @@ it("leaves first-person, seat and free cameras in control when selected", () => 
 });
 
 it("redraws a paused warmup for a replacement starter and preserves tick-zero refresh", () => {
-  const [away, home] = makeLeague("open");
-  const opening = frame(start(away, home, "starter"));
+  // Identity and ordering alone determine whether a paused view needs a redraw.
+  const opening = { tick: 0, players: [{ i: 0 }, { i: 18 }, { i: 20 }, { i: 38 }] } as Frame;
   const paused = { ...opening, tick: 33 };
   const replacement = structuredClone(paused);
-  const id = away.players.findIndex((_, i) => !paused.players.some((p) => p.i === i));
-  replacement.players[0].i = id;
+  replacement.players[0].i = 1;
   expect(changedLineup(opening, opening)).toBe(false);
   expect(changedLineup(opening, structuredClone(opening))).toBe(true);
   expect(changedLineup(paused, structuredClone(paused))).toBe(false);

@@ -274,3 +274,45 @@ it("suppresses commentary for duplicate stoppages and keeps the home PA in Off m
   expect(writer(goal, game, "Off")).toEqual([]);
   expect(writer({ ...goal, side: 1 }, game, "Off", true)).toEqual([]);
 });
+
+it.each([
+  [1, 0, 1, "first"],
+  [2, 2, 2, "tie"],
+  [4, 3, 2, "winner"],
+] as const)("uses the period %i score for the scoring situation", (period, away, home, topic) => {
+  const [lead] = createWriter()({ ...goal, period, score: [away, home] }, fixture(), "Radio");
+  expect(calls[topic]).toContain(lead.parts[2]);
+});
+it("counts only earlier goals for a hat trick and recognizes a comeback", () => {
+  const game = fixture();
+  game.goals = [230, 212, 170].map((clock) => ({
+    player: 3,
+    period: 2,
+    clock,
+    helpers: [],
+    type: "EV",
+  }));
+  const call = (clock: number) => createWriter()({ ...goal, clock }, game, "Radio");
+  expect(analysis.second).toContain(call(212)[1].parts[0]);
+  expect(analysis.hat).toContain(call(170)[1].parts[0]);
+  game.goals = [];
+  game.events.push({ ...goal, score: [0, 2], tick: 10 });
+  const [, rally] = createWriter()({ ...goal, score: [2, 2] }, game, "TV");
+  expect(analysis.rally).toContain(rally.parts[0]);
+});
+it("reads late whistles, an extended shift and a power play from event context", () => {
+  const game = fixture();
+  const [lead, comment] = createWriter()(
+    { ...draw, period: 3, clock: 8, kind: "whistle", tick: 110 },
+    game,
+    "TV",
+  );
+  expect(calls.lastTen).toContain(lead.parts[1]);
+  expect(analysis.late).toContain(comment.parts[0]);
+  game.strength = [5, 4];
+  const pass = { ...draw, kind: "pass", tick: 120 } as const;
+  expect(analysis.advantage).toContain(createWriter()(pass, game, "Radio")[0].parts[0]);
+  game.active[0] = [0];
+  game.players = [{ slot: 0, shift: 305, energy: 0.2 }] as Game["players"];
+  expect(analysis.tired).toContain(createWriter()(pass, game, "Radio")[0].parts[0]);
+});

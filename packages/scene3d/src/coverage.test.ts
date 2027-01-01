@@ -64,3 +64,45 @@ it("composes repeatable reverse angles and never previews a goal from a differen
   expect(replayAngle([shot(21, "shot"), { ...shot(22, "goal"), period: 2 }], 0)).toBe("Rinkside");
   expect(replayAngle(tape, 1)).toBe("Goal line");
 });
+
+it("keeps TV cuts stable at possession and period boundaries", () => {
+  const view = (p: Partial<Frame>, age = 8) =>
+    coverage({ ...fresh, ...p }, "Director", false, undefined, age);
+  for (const [period, bench] of [
+    [1, "Away bench"],
+    [2, "Home bench"],
+  ] as const) {
+    for (const wait of [7, 8, 27, 28])
+      expect(view({ phase: "intermission", signal: "Intermission", period, wait })).toBe(
+        wait === 8 || wait === 27 ? bench : "Wide",
+      );
+  }
+  expect(view({ phase: "final" })).toBe("Wide");
+  expect(view({ phase: "faceoff", wait: 9, signal: "Opening draw" })).toBe("Draw");
+  expect(view({ phase: "faceoff", wait: 9, infraction: 0 })).toBe("Penalty call");
+  expect(view({ phase: "faceoff", wait: 9 })).toBe("Director");
+  expect(view({ phase: "play" }, 6)).toBe("Draw");
+  expect(view({ phase: "play" }, 7)).toBe("Director");
+  expect(view({ phase: "play" }, -1)).toBe("Director");
+});
+it("holds approach shots and refuses to cross a splice or a backward seek", () => {
+  const frame = shot(3, "");
+  const approach = {
+    kind: "penaltyShot",
+    shooter: 0,
+    goalie: 38,
+    round: 1,
+    started: 3,
+    stage: "setup",
+  } as const;
+  expect(replayAngle([], 0)).toBe("Director");
+  expect(replayAngle([{ ...frame, approach }], 0)).toBe("High slot");
+  expect(replayAngle([{ ...frame, phase: "faceoff", wait: 3 }], 0)).toBe("Draw");
+  expect(cameraEnd(1, 90, false, -88)).toBe(-1);
+  expect(cameraEnd(0, 0)).toBe(1);
+  expect(resetShot(frame, { ...frame, approach })).toBe(true);
+  for (const next of [shot(2, "goal"), shot(12, "goal"), shot(7, "goal")]) {
+    expect(replayAngle([frame, next], 0)).toBe("Rinkside");
+    expect(replayAngle([shot(3, "goal"), { ...next, event: "" }], 1)).toBe("Rinkside");
+  }
+});
