@@ -263,7 +263,7 @@ export function Updates({ worker, ...checkpoint }: Checkpoint & { worker: Servic
             news={news}
             changesUrl={
               notes.length
-                ? "https://github.com/gumlark/blipit-dynasty/releases/tag/v" + news.version
+                ? "https://github.com/gumlark/blipit-benchboss/releases/tag/v" + news.version
                 : "/help/whats-new"
             }
             note={note}
@@ -364,7 +364,7 @@ function AppError({ chunk }: { chunk: boolean }) {
             : "The game stopped unexpectedly. Your saved data has been left in place."
         }
         isChunkLoad={chunk}
-        issueUrl="https://github.com/gumlark/blipit-dynasty/issues/new"
+        issueUrl="https://github.com/gumlark/blipit-benchboss/issues/new"
         emailUrl={emailUrl}
         contactEmail={email}
         onReload={() => location.reload()}

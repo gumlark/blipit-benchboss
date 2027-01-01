@@ -4,7 +4,7 @@ See the [January screen plan](ui-parity.md) for the presentation-only pass. The 
 
 ## Current checkpoint
 
-**Keep new hockey development paused until baseball physics is validated.** [PR 3](https://github.com/gumlark/blipit-dynasty/pull/3) merged at 7866e6b, [PR 5](https://github.com/gumlark/blipit-dynasty/pull/5) at e99231b and [PR 4](https://github.com/gumlark/blipit-dynasty/pull/4) at 03f69c8. [PR 6](https://github.com/gumlark/blipit-dynasty/pull/6) merged at 8108bfa with the stride, runner, shot release, portrait framing, cover, flight order and cage changes. [PR 7](https://github.com/gumlark/blipit-dynasty/pull/7) merged at 232144e with the game-wide Beta label. See [release 0.2.0](https://github.com/gumlark/blipit-dynasty/pull/8) for deployment checks, [production history](deployments.md) and [swarm status](swarm-status.md).
+**Keep new hockey development paused until baseball physics is validated.** [PR 3](https://github.com/gumlark/blipit-benchboss/pull/3) merged at 7866e6b, [PR 5](https://github.com/gumlark/blipit-benchboss/pull/5) at e99231b and [PR 4](https://github.com/gumlark/blipit-benchboss/pull/4) at 03f69c8. [PR 6](https://github.com/gumlark/blipit-benchboss/pull/6) merged at 8108bfa with the stride, runner, shot release, portrait framing, cover, flight order and cage changes. [PR 7](https://github.com/gumlark/blipit-benchboss/pull/7) merged at 232144e with the game-wide Beta label. See [release 0.2.0](https://github.com/gumlark/blipit-benchboss/pull/8) for deployment checks, [production history](deployments.md) and [swarm status](swarm-status.md).
 
 When work resumes, review baseball’s results with Core before evaluating hockey cylinder contacts. Use the [puck audit](puck-contact-audit.md), [moving blade cases](blade-motion.md), [mass and recoil](equipment-physics.md), [ice and air](rink-environment.md) and [contact tolerances](physics-evaluation.md). Revisit passes and own goals, residual post and board time, goalie contact across an earlier bounce, camera redraw while paused, short replay seeks and low-rate skating. Repeat the seeded and device comparisons. Keep live hockey on its existing engine until those checks support a change.
 
@@ -30,7 +30,7 @@ Node 24.24.0 with pinned Yarn install, node node_modules/vitest/vitest.mjs run (
 
 ## Integration through a6d9c7e
 
-- The title is BlipIt Bench Boss Hockey. Package IDs, database keys and the existing Vercel project stay unchanged. The repository remains gumlark/blipit-dynasty. Contact is hello@gumlark.com. Existing historical commits are preserved.
+- The title is BlipIt Bench Boss Hockey. Package IDs, database keys and the existing Vercel project stay unchanged. The repository is now gumlark/blipit-benchboss. Contact is hello@gumlark.com. Existing historical commits are preserved.
 - Integrated validated shootouts, TV controls on the rink, stats drilldowns, streak ordering on reload and interruption-safe calls. Five simulation sweeps in docs/realism.md. See docs/ci.md for browser commands. Local checks with Node 24, yarn lint, yarn typecheck and yarn test passed 168 tests. Browser checks use the Playwright container and one worker to avoid parallel software renderer contention.
 - Additional priorities after this push are human body geometry, skating, stick reach, screen captures and an editor comparison against the updated read-only master 00d250f25aeab8eeb336a0cc2c6f962565f20f8f. Keep investigating the longest recorded shifts.
 
@@ -90,13 +90,13 @@ Integrated 1ec15e9 (relief) and d023423 (statistical accounting). Format, lint, 
 
 ## December 26, 2026, protected delivery
 
-[Dynasty](https://github.com/gumlark/blipit-dynasty) is the public source for the hockey project. Open a PR against main and use the preview label for an isolated preview. The initial protected merge built staging from eacaf20. The current public game remains the build corresponding to 639eef5. See [the verification record](deployments.md) and [release instructions](ci.md) before publishing. The sports directory and saved-game migration remain in the [backlog](backlog.md).
+[Dynasty](https://github.com/gumlark/blipit-benchboss) is the public source for the hockey project. Open a PR against main and use the preview label for an isolated preview. The initial protected merge built staging from eacaf20. The current public game remains the build corresponding to 639eef5. See [the verification record](deployments.md) and [release instructions](ci.md) before publishing. The sports directory and saved-game migration remain in the [backlog](backlog.md).
 
 See the [live DNS handoff](dns-migration.md) before resuming any DNS work. Keep the apex and www on Legends pending explicit owner approval.
 
 ## December 26, 2026, shared Core and game continuity
 
-Published development work on [draft PR 3](https://github.com/gumlark/blipit-dynasty/pull/3). Versions 0.5.0 and 0.5.1 integrated the themed Legends shell, league-first home, team steps and player cards, TV and radio transport, camera and seat menus, update notices, credits and contact. Dynasty adapts hockey content, points, equipment, decisions, rules and rendering. See [interface differences](shared-interface.md). A separate [collection review](collection-parity.md) tracks storage safeguards and follow-up work. The game database is unchanged.
+Published development work on [draft PR 3](https://github.com/gumlark/blipit-benchboss/pull/3). Versions 0.5.0 and 0.5.1 integrated the themed Legends shell, league-first home, team steps and player cards, TV and radio transport, camera and seat menus, update notices, credits and contact. Dynasty adapts hockey content, points, equipment, decisions, rules and rendering. See [interface differences](shared-interface.md). A separate [collection review](collection-parity.md) tracks storage safeguards and follow-up work. The game database is unchanged.
 
 - 91f78cb passed 94 desktop and phone accessibility cases. df18f72 passed both GitHub gameplay jobs. The first accessibility run of that revision found the mobile Swap action and the TV Skip intro name. The local run also hit a warmup clock timeout.
 - 224637e and 6582ac3 include those fixes plus focus, full-body reset, Ctrl+wheel and landscape editor behavior. Verified with Yarn 4.19.0 on Node 24, `yarn workspace @blipit/sports-core build`, `yarn typecheck`, `yarn lint`, `yarn test` (544), `yarn format:check`, a production build, then eight desktop and phone container cases for pregame, portrait and setup. Native Chrome comparisons sampled the actual rendered portrait before and after each action. The phone and desktop update test used two production builds and successfully resumed the same game after a service worker change.

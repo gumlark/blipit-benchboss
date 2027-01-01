@@ -15,7 +15,7 @@ import { ArrowRight, Goal } from "lucide-react";
 import "./guide.css";
 
 declare const __ICE_RELEASES__: { version: string; notes: string[] }[];
-const repository = "https://github.com/gumlark/blipit-dynasty";
+const repository = "https://github.com/gumlark/blipit-benchboss";
 const email = "hello@gumlark.com";
 const reportPrompt =
   "What happened, or what is your idea?\n\n\nSteps to reproduce\n\n\nGame seed, period and clock (optional)\n\n\nBrowser and device\n";

@@ -1,6 +1,6 @@
 # BlipIt Bench Boss Hockey
 
-The browser title, installed app and game use BlipIt Bench Boss Hockey. The helmet icon stays recognizable without text. The old spoken title is retired. The arena welcome remains. The repository is gumlark/blipit-dynasty. The existing Vercel project, original URL and on-device save keys retain blipit-ice. This preserves previously saved games and settings.
+The browser title, installed app and game use BlipIt Bench Boss Hockey. The helmet icon stays recognizable without text. The old spoken title is retired. The arena welcome remains. The repository is gumlark/blipit-benchboss. The existing Vercel project, original URL and on-device save keys retain blipit-ice. This preserves previously saved games and settings.
 
 ## Brand code and provenance
 

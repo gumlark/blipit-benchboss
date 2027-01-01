@@ -31,7 +31,7 @@ test("find rules, manage help, return, open credits and contact", async ({ page 
   await expect(issue).toHaveAttribute("target", "_blank");
   const draft = new URL((await issue.getAttribute("href"))!);
   expect(draft.origin + draft.pathname).toBe(
-    "https://github.com/gumlark/blipit-dynasty/issues/new",
+    "https://github.com/gumlark/blipit-benchboss/issues/new",
   );
   expect(draft.searchParams.get("body")).toContain("Game seed, period and clock");
   expect(
