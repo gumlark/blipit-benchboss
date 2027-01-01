@@ -123,6 +123,25 @@ it("mirrors the entire skater blade curve through the toe", () => {
   const surface = Array.from({ length: right.count }, (_, i) =>
     new Vector3().fromBufferAttribute(right, i),
   );
+  // A mirror test alone passes if both players point the toe back at
+  // their skates. The blade continues toward the shooting side before
+  // the tip hooks toward the forehand face.
+  for (const [points, side] of [
+    [left, 1],
+    [right, -1],
+  ] as const) {
+    const center = (row: number) => {
+      const sum = new Vector3();
+      for (let i = row; i < row + 8; i++) sum.add(new Vector3().fromBufferAttribute(points, i));
+      return sum.divideScalar(8);
+    };
+    const heel = center(0);
+    const mid = center(16).sub(heel);
+    const toe = center(points.count - 8).sub(heel);
+    expect(side * toe.x).toBeGreaterThan(0.23);
+    expect(toe.z).toBeGreaterThan(0.16);
+    expect(side * mid.normalize().cross(toe).y).toBeLessThan(-0.025);
+  }
   expect(left.count).toBe(right.count);
   for (let i = 0; i < left.count; i++) {
     const target = new Vector3(-left.getX(i), left.getY(i), left.getZ(i));

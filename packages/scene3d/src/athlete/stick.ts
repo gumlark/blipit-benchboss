@@ -286,7 +286,7 @@ export function shaft(p: Player, goalie: boolean, portrait = false) {
   });
   const group = new Mesh(shape, new MeshPhongMaterial({ vertexColors: true, shininess: 67 }));
   // Mirror the curve itself as well as the yaw. Keep the keeper profile intact.
-  const bend = !goalie && p.hand === "R" ? -1 : 1;
+  const bend = !goalie && p.hand === "L" ? -1 : 1;
   const [station, width, depth, drop, offset] = middleBlade[1];
   const curve = portrait
     ? tapedBlade(p, goalie)

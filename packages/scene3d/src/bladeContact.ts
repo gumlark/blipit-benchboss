@@ -8,7 +8,7 @@ const sin = Math.sin(angle),
   cos = Math.cos(angle);
 const side = (hand: Hand) => (hand === "L" ? 1 : -1);
 
-export const skaterBladeYaw = (hand: Hand) => -side(hand) * angle;
+export const skaterBladeYaw = (hand: Hand) => side(hand) * angle;
 
 // These are also the middle two loft rings of the actual blade, in metres.
 // Their far face tapers toward the ice between the 45° and 90° vertices.
@@ -34,9 +34,10 @@ export function skaterHeel(hand: Hand, puckX: number, puckZ: number, height: num
   const tape = width * (1 - ((1 - bevel) * below) / (depth * bevel));
   const across = (station - start[0]) * slope + tape + radius * normal;
   const along = station - radius * normal * slope;
-  // Bound targets when a loose puck is outside the skater's reach.
+  // The toe extends toward the shooting side and the puck rests on
+  // its inside face. Invert that offset to locate the heel on the ice.
   return [
-    Math.max(-1, Math.min(1, puckX + side(hand) * (along * sin - across * cos))),
+    Math.max(-1, Math.min(1, puckX - side(hand) * (along * sin - across * cos))),
     heelY,
     Math.max(0.28, Math.min(1.49, puckZ - along * cos - across * sin)),
   ];

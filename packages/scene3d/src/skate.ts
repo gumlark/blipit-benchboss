@@ -228,7 +228,7 @@ export function skating({
   // wins the draw, the live puck takes precedence over the presentation.
   const toe =
     set && faceoff && !blade
-      ? join(stick.toe, [s * 0.179, 0.039, faceoff.depth - 0.218], set)
+      ? join(stick.toe, [-s * 0.179, 0.039, faceoff.depth - 0.218], set)
       : stick.toe;
   const crown = set ? join(stick.crown, [-s * 0.323, 1.153, 0.461], set) : stick.crown;
   const reach = Math.hypot(toe[0] - crown[0], toe[1] - crown[1], toe[2] - crown[2]);
