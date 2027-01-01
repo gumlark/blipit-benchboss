@@ -21,7 +21,7 @@ it("offers the searchable directory on unknown and empty help links", () => {
   expect(index).toContain('aria-label="Search help"');
   expect(index).toContain("Fix a problem");
   expect(index).toContain("Your first game");
-  expect(index).toContain("Hockey Dynasty is in beta.");
+  expect(index).toContain("Bench Boss Hockey is in beta.");
   const status = screen("/help/whats-new");
   expect(status).toContain("Classic, 3D and Radio all use the same simulation.");
   expect(status).toContain("Report a bug or idea");
@@ -62,7 +62,7 @@ it("keeps license attribution and bug reporting accessible from standalone URLs"
   expect(credits).toContain('href="https://github.com/gumlark/blipit-legends"');
   expect(credits).toContain("By gumlark and contributors.");
   expect(screen("/contact")).toContain(
-    "mailto:hello@gumlark.com?subject=BlipIt%20Hockey%20Dynasty",
+    "mailto:hello@gumlark.com?subject=BlipIt%20Bench%20Boss%20Hockey",
   );
   expect(screen("/contact")).toContain('href="https://github.com/gumlark/blipit-dynasty"');
 });
