@@ -237,9 +237,9 @@ function sew(s: Suit, side: number, anchor: number) {
     );
   }
 
-  // Only the guide hand has an open saddle in the portrait. Its thumb
+  // Leave an open saddle on the sliding hand in both views. Its thumb
   // lies across the shaft at the index finger, leaving room to slide.
-  const guide = near && side === (p.hand === "L" ? 1 : -1);
+  const guide = side === (p.hand === "L" ? 1 : -1);
   add(
     loft(
       guide
@@ -341,7 +341,7 @@ export function skaterGloves(s: Suit) {
     body: SkinnedMesh,
     crown: Vec3,
     toe: Vec3,
-    contacts: { upper: number; lower: number; portrait?: { upper: Vec3; lower: Vec3 } },
+    contacts: { upper: number; lower: number },
     seated: boolean,
     dropped?: Object3D,
   ) {
@@ -374,25 +374,12 @@ export function skaterGloves(s: Suit) {
         grip.position.copy(wrist).addScaledVector(y.set(0.46 * side, 0.29, 0.88), 0.088);
         x.set(-side * 0.19, side, 0.24).normalize();
       } else {
-        // Same two contact points as skating(). The thumb at the top faces
-        // down the handle and the lower hand opposes it.
-        const t = side === lower ? contacts.lower : contacts.upper;
-        grip.position.lerpVectors(top, end, t);
-        x.subVectors(top, end).normalize().multiplyScalar(lower);
-        if (contacts.portrait) {
-          // Wrap over the knob and cup the lower shaft from underneath.
-          // Mirror the thumb axis so both thumbs lead toward the blade.
-          if (side === lower) x.negate();
-          y.fromArray(side === lower ? contacts.portrait.lower : contacts.portrait.upper);
-        } else if (s.near && side !== lower) {
-          // The top glove follows the solved wrist, not the elbow. A
-          // forward offset here can show the palm through the forearm.
-          y.subVectors(grip.position, wrist);
-        } else {
-          y.subVectors(grip.position, elbow);
-          y.y -= 0.055;
-          y.z += 0.058;
-        }
+        // The pattern is mirrored in sew(). Mirror its thumb axis too.
+        // Use the actual wrist behind the palm for the glove roll even when
+        // the lower hand slides during a pass or follows through on a shot.
+        grip.position.lerpVectors(top, end, side === lower ? contacts.lower : contacts.upper);
+        x.subVectors(end, top).normalize().multiplyScalar(side);
+        y.subVectors(grip.position, wrist);
       }
       z.crossVectors(x, y).normalize();
       y.crossVectors(z, x);

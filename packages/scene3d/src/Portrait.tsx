@@ -139,12 +139,12 @@ export function Portrait(props: Props) {
       const [aim, distance, lift, x = 0, z = 0] = {
         head: player.position === "G" ? [5.13, 3.9, 0.045] : [5.37, 3.35, 0.03],
         chest: [4.25, 6.45, 0.18],
-        gloves: keeper ? [3.44, 13.9, 0.42, 0, 1.2] : [3.72, 5.6, 0.35, -side * 1.06, 1.78],
+        gloves: keeper ? [3.44, 13.9, 0.42, 0, 1.2] : [3.38, 5.9, 0.35, -side * 0.42, 1.45],
         catcher: [3.93, 5.5, 0.24, side * 1.56, 1.32],
         blocker: [3.4, 6.5, 0.26, -side * 1.18, 1.48],
-        grip: [4.1, 3.6, 0.68, -side * 1.34, 1.73],
-        curve: [0.135, 0.65, keeper ? 4.45 : 3.95, keeper ? 0 : side * 2.13, keeper ? 2.54 : 2.65],
-        blade: [0.26, keeper ? 7.2 : 6.9, 0.48, keeper ? 0 : side * 2.13, keeper ? 2.54 : 2.58],
+        grip: [3.8, 3.8, 0.68, -side * 0.74, 1.36],
+        curve: [0.135, 0.65, keeper ? 4.45 : 3.95, keeper ? 0 : side * 2.37, keeper ? 2.54 : 2.39],
+        blade: [0.26, keeper ? 7.2 : 6.9, 0.48, keeper ? 0 : side * 2.37, keeper ? 2.54 : 2.32],
         skates: keeper ? [1.24, 11.6, 1.12, 0, 0.55] : [0.98, 7.8, 1.16, 0, 0.25],
         full: [camera.aspect > 1.15 ? 2.61 : 2.77, 15.75, 0.68, keeper ? 0 : side * 0.24, 0.28],
       }[focus];

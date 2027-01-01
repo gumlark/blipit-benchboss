@@ -60,6 +60,32 @@ function fitting(hand: "L" | "R", near: boolean) {
   return { move, body, vertices, left: (i: number) => skinIndex.getX(i) === BONES.length };
 }
 
+for (const hand of ["L", "R"] as const)
+  it(`keeps both ${hand}-shot thumbs towards the blade during play`, () => {
+    const { move, body } = fitting(hand, false);
+    const side = hand === "L" ? 1 : -1;
+    for (const action of [
+      { pace: 0 },
+      { t: 2.1, edge: 0.45 },
+      { blade: [0.34 * side, 0.039, 0.74] as const },
+      { faceoff: { weight: 1, depth: 0.61 } },
+      { swing: 0.35 },
+      { swing: 1 },
+    ]) {
+      const { crown, toe } = move(action);
+      const shaft = toe.clone().sub(crown).normalize();
+      for (const [id, sign] of [["l", 1], ["r", -1]] as const) {
+        const glove = body.skeleton.getBoneByName("hand_" + id + "_glove")!;
+        const thumb = new Vector3(sign, 0, 0).applyQuaternion(glove.quaternion);
+        expect(thumb.dot(shaft)).toBeCloseTo(1, 5);
+        const radius = glove.position.clone().sub(crown).cross(shaft).length();
+        expect(radius).toBeLessThan(0.0001);
+        const fingers = new Vector3(0, 1, 0).applyQuaternion(glove.quaternion);
+        expect(fingers.z).toBeGreaterThan(0);
+      }
+    }
+  });
+
 for (const near of [false, true])
   for (const hand of ["L", "R"] as const)
     it(`keeps an open shaft channel in each ${hand}-shot ${near ? "editor" : "rink"} glove`, () => {
