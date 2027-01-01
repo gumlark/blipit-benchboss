@@ -1,0 +1,17 @@
+name: Install hockey workspaces
+description: Cache only Yarn archives and always validate the lockfile
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+    - uses: actions/cache@v5
+      with:
+        path: .yarn/cache
+        key: hockey-yarn-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('yarn.lock', '.yarnrc.yml', '.yarn/releases/*.cjs', '.yarn/patches/**', '.nvmrc', 'package.json', 'packages/*/package.json') }}
+    - shell: bash
+      env:
+        YARN_ENABLE_GLOBAL_CACHE: "false"
+      run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
