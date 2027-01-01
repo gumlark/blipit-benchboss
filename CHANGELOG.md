@@ -1,5 +1,9 @@
 # What's new
 
+## 0.3.0
+
+- The game is now called Bench Boss Hockey. Your saves, settings and installed app stay as they are.
+
 ## 0.2.0
 
 - Start a league or resume a saved game from the shared BlipIt home screen.
