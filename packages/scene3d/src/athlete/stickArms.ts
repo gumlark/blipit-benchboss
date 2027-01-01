@@ -12,10 +12,12 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
   // second points forward. The heel is always below the knob, so this
   // basis stays continuous when a backhand sweeps through the midline.
   const span = Math.hypot(x, y);
+  const tuck =
+    Math.min(1, Math.max(0, (0.56 - heel[2]) * 2.1)) * Math.min(1, Math.max(0, side * heel[0] * 4));
   const across =
     -side *
     (upper
-      ? 0.315 + 0.24 * Math.min(1, Math.max(0, z - 0.23) * 2.6)
+      ? 0.315 + 0.35 * tuck + 0.24 * Math.min(1, Math.max(0, z - 0.23) * 2.6)
       : 0.4 + (0.29 * Math.abs(y)) / span);
   const forward = Math.sqrt(1 - across * across);
   const a = (-y * across - (x * z * forward) / length) / span;
@@ -35,7 +37,11 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
   // the ribs, the lower arm reaches further across the front of the hips.
   const flare = Math.min(1, Math.max(0, side * knob[0] - 0.28) * 4);
   const elbow: Vec3 = upper
-    ? [side * (0.53 + 0.68 * flare), -1, -0.33 - 0.47 * flare]
+    ? [
+        side * (0.53 + 0.68 * flare + 0.47 * tuck),
+        -1 + 2.09 * tuck,
+        -0.33 - 0.47 * flare - 0.46 * tuck,
+      ]
     : [side, -0.7, -0.49];
   return { wrist, elbow, fingers, palm };
 }

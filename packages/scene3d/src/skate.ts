@@ -85,24 +85,31 @@ function stickTargets(
     const sweepWidth = 0.56 - 0.23 * limit((blade[2] - 0.4) / 0.25, 0, 1);
     const forehand = limit(1 + (across - 0.21) / sweepWidth, 0, 1);
     const close = forehand * limit((0.64 - across) / 0.32, 0, 1) * (1 - forward);
-    const shift = -s * 0.17 * close;
-    const inside = centre + s * 0.019;
+    // Make room for a close backhand by moving the weight off the puck
+    // and drawing the leading skate under the hips.
+    const tuck = limit((0.53 - blade[2]) / 0.45, 0, 1) * limit((-across - 0.08) / 0.16, 0, 1);
+    const shift = s * ((0.27 - 0.095 * limit((-across - 0.31) / 0.28, 0, 1)) * tuck - 0.17 * close);
+    const inside = centre + s * (0.019 + 0.222 * tuck);
     // As the puck moves out in front, bring the knob with the shoulder.
     // Otherwise the guide runs out of reach on the inside of a carve.
     const outFront = limit((blade[2] - 0.4) / 0.13, 0, 1);
     const outside =
       shift + centre * (0.41 + 0.38 * outFront) - s * (0.408 - 0.085 * outFront - 0.055 * forward);
     const topX = between(inside, outside, forehand);
-    const topZ = z + 0.055 - 0.064 * outFront - 0.026 * forward;
+    const topZ = z - 0.14 * tuck + 0.055 - 0.064 * outFront - 0.026 * forward;
     const rise = Math.sqrt(
       Math.max(0, length ** 2 - (blade[0] - topX) ** 2 - (blade[2] - topZ) ** 2),
     );
     const crown: Vec3 = [
       topX,
-      limit(blade[1] + rise, drop + 0.222 + 0.084 * forward, drop + 0.271 + 0.086 * forward),
+      limit(
+        blade[1] + rise,
+        drop + 0.222 + 0.084 * forward + 0.025 * tuck,
+        drop + 0.271 + 0.086 * forward + 0.025 * tuck,
+      ),
       topZ,
     ];
-    return { crown, toe: blade, shift };
+    return { crown, toe: blade, shift, tuck };
   }
 
   // With one hand the shaft can point out into the lane. With two, sweep
@@ -133,7 +140,7 @@ function stickTargets(
   const width = 0.98 * radius;
   const x = limit(target, crown[0] - width, crown[0] + width);
   const toe: Vec3 = [x, lift, crown[2] + Math.sqrt(radius ** 2 - (x - crown[0]) ** 2)];
-  return { crown, toe, shift: 0 };
+  return { crown, toe, shift: 0, tuck: 0 };
 }
 /**
  * Angles relative to the athlete, forward +Z, scale in metres. Phase comes from distance travelled.
@@ -253,6 +260,7 @@ export function skating({
         crown: [s * 0.323, drop + 0.166, 0.398] as Vec3,
         toe: [s * 0.219, 0.045, 0.797] as Vec3,
         shift: 0,
+        tuck: 0,
       }
     : stickTargets(
         s,
@@ -279,13 +287,14 @@ export function skating({
     // body collapses the shaft when the puck crosses from the far side.
     const bow = blade ? Math.min(0.48, Math.abs(contact.toe[0] - free.toe[0]) * 0.42) : 0;
     stick = {
+      tuck: contact.tuck * weight,
       shift: contact.shift * weight,
       toe: bow ? [toe[0], toe[1], toe[2] + 4 * weight * (1 - weight) * bow] : toe,
       crown,
     };
   }
-  if (stick.shift) {
-    const shift = ([x, y, z]: Vec3): Vec3 => [x + stick.shift, y, z];
+  if (stick.shift || stick.tuck) {
+    const shift = ([x, y, z]: Vec3): Vec3 => [x + stick.shift, y, z - 0.14 * stick.tuck];
     pelvis = shift(pelvis);
     left.position = shift(left.position);
     right.position = shift(right.position);
@@ -354,8 +363,8 @@ export function skating({
     palmR: arms?.palmR ?? (goalie ? [0, 0.1, s] : [1, 0, 0]),
     // Butterfly rotation brings the knees down and inward while the skates
     // flare behind them. The shin pads close the gap along the surface.
-    kneeL: [0.1 - 0.68 * d, 0.02 - 0.78 * d, 1 - 0.06 * d],
-    kneeR: [-0.1 + 0.68 * d, 0.02 - 0.78 * d, 1 - 0.06 * d],
+    kneeL: [0.1 - 0.68 * d - (s < 0 ? 0.12 * stick.tuck : 0), 0.02 - 0.78 * d, 1 - 0.06 * d],
+    kneeR: [-0.1 + 0.68 * d + (s > 0 ? 0.12 * stick.tuck : 0), 0.02 - 0.78 * d, 1 - 0.06 * d],
     elbowL: arms?.elbowL ?? [0.9, -0.58, -0.34],
     elbowR: arms?.elbowR ?? [-0.9, -0.58, -0.34],
     footL: left.position,

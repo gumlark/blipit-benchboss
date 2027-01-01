@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Triangle, Vector3, type BufferGeometry } from "three";
+import { Line3, Triangle, Vector3, type BufferGeometry } from "three";
 import { frame, info, start, step, type Frame } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
 import { jointsOf } from "@blipit/sports-core/stage";
@@ -174,6 +174,12 @@ function carrierPose(game: ReturnType<typeof start>, id: number) {
     });
     return {
       distance,
+      body,
+      puck: new Vector3(
+        Math.sin(aim) * distance,
+        (puckShoulder.y * 0.3048 * 72) / p.height,
+        Math.cos(aim) * distance,
+      ),
       guide: new Vector3(...jointsOf(body).hand_r),
       loose: grip.loose,
       heel,
@@ -223,6 +229,9 @@ it("waits for the goalie8 pass to come within reach before locking the guide han
 it("keeps the established winter0 carry through a tight turn and a fresh replay seek", () => {
   const game = start(away, home, "winter0");
   const id = 2;
+  const p = info(game, id);
+  const { blade } = shaft(p, false);
+  blade.geometry.rotateY(skaterBladeYaw(p.hand));
   while (game.tick < 143) step(game);
   const at = carrierPose(game, id);
   const seek = carrierPose(game, id);
@@ -239,8 +248,32 @@ it("keeps the established winter0 carry through a tight turn and a fresh replay 
       for (const pose of [live, seek(f, 0, true)]) {
         expect(pose.loose).toBe(0);
         expect(pose.toe, "heel at tick " + f.tick).toEqual(pose.heel);
+        const relative = pose.puck.clone().sub(new Vector3(...pose.toe));
+        const clearance =
+          (distanceToBlade(blade.geometry, relative) * p.height) / 72 -
+          puckShoulder.radius * 0.3048;
+        expect(Math.abs(clearance), "puck clearance at tick " + f.tick).toBeLessThan(0.00015);
+        const joints = jointsOf(pose.body);
+        const stick = new Line3(new Vector3(...pose.crown), new Vector3(...pose.toe));
+        for (const [ankle, knee, wrist, goal] of [
+          [joints.foot_l, joints.calf_l, joints.hand_l, pose.body.handL],
+          [joints.foot_r, joints.calf_r, joints.hand_r, pose.body.handR],
+        ]) {
+          expect(new Vector3(...wrist).distanceTo(new Vector3(...goal))).toBeLessThan(0.01);
+          // Measure the line of the shaft against the padded lower leg.
+          const shin = new Line3(new Vector3(...ankle), new Vector3(...knee));
+          for (let n = 0; n <= 10; n++) {
+            const pt = shin.at(n / 10, new Vector3());
+            expect(
+              stick.closestPointToPoint(pt, true, new Vector3()).distanceTo(pt),
+              "shin at tick " + f.tick,
+            ).toBeGreaterThan(0.1);
+          }
+        }
       }
     }
     before = after;
   }
+  blade.geometry.dispose();
+  blade.material.dispose();
 });

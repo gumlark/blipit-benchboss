@@ -41,6 +41,8 @@ export function skaterHeel(hand: Hand, puckX: number, puckZ: number, height: num
   return [
     Math.max(-1, Math.min(1, puckX - side(hand) * (along * sin - across * cos))),
     heelY,
-    Math.max(0.28, Math.min(1.49, puckZ - along * cos - across * sin)),
+    // On a tight turn the puck can run alongside the skate before the
+    // body catches up. Allow the heel to follow onto the backhand.
+    Math.max(-0.48, Math.min(1.49, puckZ - along * cos - across * sin)),
   ];
 }
