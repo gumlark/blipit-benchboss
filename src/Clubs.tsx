@@ -22,6 +22,8 @@ import {
   cap,
   coreSkills,
   crests,
+  validCrest,
+  crestFor,
   defaultUnits,
   fill,
   lock,
@@ -195,7 +197,7 @@ function editable(t: Team) {
       (Number.isSafeInteger(t.playerSerial) && t.playerSerial >= 0)) &&
     t.id.length > 0 &&
     [t.home, t.away, t.primary, t.secondary].every(color) &&
-    crests.includes(t.crest) &&
+    validCrest(t.crest) &&
     ["Double", "Single", "Plain"].includes(t.stripes) &&
     ["Crest", "City", "Name", "Number"].includes(t.front ?? "Crest") &&
     ["Bands", "Shoulders", "Plain"].includes(t.sleeves ?? "Bands") &&
@@ -257,20 +259,6 @@ function abbreviation(name: string) {
     .split(/ +/)
     .filter(Boolean);
   return (parts.length > 1 ? parts.map((s) => s[0]).join("") : parts.join("")).slice(0, 3);
-}
-function crestFor(name: string) {
-  const groups = [
-    /peak|mount|summit|ice|rock/i,
-    /bolt|thunder|light|shock/i,
-    /star|nova|comet|spark/i,
-    /bird|hawk|wing|eagle|falcon|talon/i,
-    /king|queen|regal|royal|lion|monarch/i,
-    /wave|sea|tide|shark|orca|water|whale/i,
-    /moon|night|eclipse|orbit/i,
-    /pine|wood|forest|spruce/i,
-  ];
-  const match = groups.findIndex((re) => re.test(name));
-  return crests[match < 0 ? 0 : match];
 }
 function promptBox(question: Confirm | null, setQuestion: (q: Confirm | null) => void) {
   if (!question) return null;
@@ -832,11 +820,12 @@ function Look({ t, edit }: { t: Team; edit: Edit }) {
         )}
         {page === 2 && (
           <>
+            {t.crest.includes("/") && <p>Selected logo · {t.crest.split("/").join(" · ")}</p>}
             <div className="crest-picks">
               {crests.map((name) => (
                 <button
                   key={name}
-                  aria-pressed={t.crest === name}
+                  aria-pressed={t.crest.split("/")[0] === name}
                   onClick={() => edit({ crest: name }, "the logo", { manualCrest: true })}
                 >
                   <Crest name={name} primary={t.primary} secondary={t.secondary} size={50} />
@@ -846,7 +835,9 @@ function Look({ t, edit }: { t: Team; edit: Edit }) {
             </div>
             <button
               onClick={() =>
-                edit({ crest: crestFor(t.name) }, "the automatic logo", { manualCrest: false })
+                edit({ crest: crestFor(t.name, t.city) }, "the automatic logo", {
+                  manualCrest: false,
+                })
               }
             >
               Use the logo from the name
@@ -2327,7 +2318,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                       {
                         name,
                         abbr: draft.manualCode ? t.abbr : abbreviation(name),
-                        crest: draft.manualCrest ? t.crest : crestFor(name),
+                        crest: draft.manualCrest ? t.crest : crestFor(name, t.city),
                       },
                       "the team name",
                       {},
@@ -2344,7 +2335,15 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
                     placeholder="e.g. Crestwood"
                     maxLength={32}
                     onChange={(e) =>
-                      edit({ city: e.target.value }, "the team city", {}, "team:city")
+                      edit(
+                        {
+                          city: e.target.value,
+                          crest: draft.manualCrest ? t.crest : crestFor(t.name, e.target.value),
+                        },
+                        "the team city",
+                        {},
+                        "team:city",
+                      )
                     }
                   />
                 </Form.FieldLabel>

@@ -98,9 +98,10 @@ export function sweater(s: Suit) {
         break;
       default:
         c.save();
-        c.translate(256, 205);
-        c.scale(1, 0.74);
-        badge(c, team, 0, 0, 232);
+        // Keep the crest on the upper chest, above the stick grip in the portrait pose.
+        c.translate(256, 138);
+        c.scale(1, 0.66);
+        badge(c, team, 0, 0, 232, !near);
         c.restore();
     }
     letters(p.name.trim().split(/\s+/).at(-1)!.toUpperCase(), 768, 110, 49, 270);

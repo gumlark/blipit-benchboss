@@ -3,7 +3,7 @@ import { qualities, type Quality } from "@blipit/sports-core/quality";
 import { createRxDatabase, type RxCollection } from "rxdb";
 import { getRxStorageDexie } from "rxdb/plugins/storage-dexie";
 import {
-  crests,
+  validCrest,
   positions,
   validate,
   newStats,
@@ -183,7 +183,7 @@ const validTeam = (t: Team) => {
     !text(t.revision) ||
     (t.playerSerial !== undefined &&
       (!Number.isSafeInteger(t.playerSerial) || t.playerSerial < 0)) ||
-    !crests.includes(t.crest) ||
+    !validCrest(t.crest) ||
     !["Double", "Single", "Plain"].includes(t.stripes) ||
     (t.front !== undefined && !["Crest", "City", "Name", "Number"].includes(t.front)) ||
     (t.sleeves !== undefined && !["Bands", "Shoulders", "Plain"].includes(t.sleeves)) ||

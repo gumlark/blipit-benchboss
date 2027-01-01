@@ -101,7 +101,7 @@ test("a saved automatic logo survives rename until reset, and TV uses the edited
   if (await button(page, "Skip intro").isVisible()) await click("Skip intro");
   const score = page.locator(".tv-team").filter({ hasText: "PNX" });
   await expect(score).toHaveCSS("background-color", "rgb(66, 36, 128)");
-  await expect(score.locator("svg circle")).toHaveAttribute("stroke", "#f3b933");
+  await expect(score.locator('svg path[fill="#f3b933"]')).toHaveCount(1);
 });
 
 test(
