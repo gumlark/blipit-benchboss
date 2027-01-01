@@ -37,6 +37,21 @@
           "key": "X-Robots-Tag"
         }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "value": "staging.benchboss.blipit.net",
+          "type": "host"
+        }
+      ],
+      "headers": [
+        {
+          "value": "noindex",
+          "key": "X-Robots-Tag"
+        }
+      ]
     }
   ],
   "rewrites": [

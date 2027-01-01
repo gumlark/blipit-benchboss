@@ -222,3 +222,16 @@ test("CLI rejects other repositories before routing any operation", () => {
     );
   }
 });
+
+test("only exact staging hosts receive the noindex rule", () => {
+  const rules = config.headers.filter((rule) =>
+    rule.headers.some(({ key, value }) => key === "X-Robots-Tag" && value === "noindex"),
+  );
+  assert.deepEqual(
+    rules.map((rule) => [rule.source, rule.has]),
+    ["staging.dynasty.blipit.net", "staging.benchboss.blipit.net"].map((value) => [
+      "/(.*)",
+      [{ type: "host", value }],
+    ]),
+  );
+});
