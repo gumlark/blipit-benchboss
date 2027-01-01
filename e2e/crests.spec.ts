@@ -67,6 +67,8 @@ test("the 3D sweater paints the same paths and colors as the vector uniform", as
     Object.defineProperty(navigator, "connection", { value: { saveData: true } });
     const paths = new WeakMap<Path2D, string>();
     const painted: string[] = [];
+    const centers: number[] = [];
+    Object.defineProperty(window, "crestCenters", { value: centers });
     Object.defineProperty(window, "sweaterPaint", { value: painted });
     window.Path2D = new Proxy(window.Path2D, {
       construct(target, args) {
@@ -82,6 +84,7 @@ test("the 3D sweater paints the same paths and colors as the vector uniform", as
         value: new Proxy(original, {
           apply(target, ctx: CanvasRenderingContext2D, args) {
             if (ctx.canvas.width === 1024 && ctx.canvas.height === 512 && paths.has(args[0])) {
+              centers.push(ctx.getTransform().transformPoint({ x: 50, y: 50 }).y);
               painted.push(
                 [
                   method,
@@ -109,4 +112,8 @@ test("the 3D sweater paints the same paths and colors as the vector uniform", as
   await expect
     .poll(() => page.evaluate(() => Reflect.get(window, "sweaterPaint") as string[]))
     .toEqual(expect.arrayContaining(expected));
+  // The full backing is the first layer. Below the upper third the gloves hide the mascot.
+  const center = await page.evaluate(() => (Reflect.get(window, "crestCenters") as number[])[0]);
+  expect(center).toBeGreaterThan(100);
+  expect(center).toBeLessThan(512 / 3);
 });
