@@ -1,5 +1,13 @@
 # Production history
 
+## 2027-01-01 · Bench Boss Hockey 0.5.0
+
+[Release PR #27](https://github.com/gumlark/blipit-benchboss/pull/27) shipped [v0.5.0](https://github.com/gumlark/blipit-benchboss/releases/tag/v0.5.0) from [bc134f3](https://github.com/gumlark/blipit-benchboss/commit/bc134f349d30230315111e84830e287e124d4f73). The [release workflow](https://github.com/gumlark/blipit-benchboss/actions/runs/53154292982) published it after all five [main checks](https://github.com/gumlark/blipit-benchboss/actions/runs/53154292884) passed. Both the [game domain](https://benchboss.blipit.net/version.json) and [Vercel alias](https://blipit-ice.vercel.app/version.json) returned the tagged version and full source revision.
+
+[Bench Boss](https://benchboss.blipit.net/) now counts eligible visits. The shared BlipIt prompt lets players opt into masked replay. Choosing No thanks leaves anonymous counts on. Players can reopen the prompt in Settings or stop all reporting. See [usage reports](usage-reports.md) for consent, withdrawal and exclusions.
+
+The desktop and phone suites each passed 83 accessibility and 50 gameplay checks. The [activation PR](https://github.com/gumlark/blipit-benchboss/pull/24) also passed 26 intercepted browser checks on the production build. The live service worker manifest matched the built game and both PostHog bundles. Intercepted checks verify the client without generating analytics traffic. Physical phones and a live screen reader remain unverified.
+
 ## 2027-01-01 · Bench Boss Hockey 0.4.0
 
 [Cut release](https://github.com/gumlark/blipit-benchboss/actions/runs/53145940400) opened [PR #22](https://github.com/gumlark/blipit-benchboss/pull/22). The [release workflow](https://github.com/gumlark/blipit-benchboss/actions/runs/53149006777) published [v0.4.0](https://github.com/gumlark/blipit-benchboss/releases/tag/v0.4.0) from [30809ac](https://github.com/gumlark/blipit-benchboss/commit/30809ac24ccbff0faeb496dbf9e28294f55dddd8) after [main CI](https://github.com/gumlark/blipit-benchboss/actions/runs/53149006772) passed. The [game domain](https://benchboss.blipit.net/version.json) and [Vercel alias](https://blipit-ice.vercel.app/version.json) both reported 0.4.0 and the full tagged source revision.
