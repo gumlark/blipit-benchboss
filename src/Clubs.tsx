@@ -1583,6 +1583,20 @@ function Roster({
                   : "Add a player to the first open position or fill only the missing spots.")
               )}
             </div>
+            {!!t.players.length && (
+              <button
+                type="button"
+                className="club-skip-lines"
+                onClick={(event) =>
+                  event.currentTarget
+                    .closest(".club-page")
+                    ?.querySelector<HTMLButtonElement>(".club-actions button:enabled")
+                    ?.focus()
+                }
+              >
+                Jump to team actions
+              </button>
+            )}
             <div className="club-lines">
               {Object.entries(grouped).map(([title, entries]) => (
                 <section key={title} className="club-group">
