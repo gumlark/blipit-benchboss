@@ -205,7 +205,9 @@ export function athlete(
     if (portrait) b.y = stick.restHeight;
     stick.group.position.copy(a);
     stick.group.scale.y = delta.subVectors(b, a).length();
-    stick.group.quaternion.setFromUnitVectors(up, delta.normalize());
+    delta.normalize();
+    if (grips && !params.seated && !fighting) grips.alignHandle(stick.group, delta);
+    else stick.group.quaternion.setFromUnitVectors(up, delta);
     stick.blade.position.copy(b);
     const yaw = skaterBladeYaw(p.hand);
     const turn = stride.grip.loose;

@@ -85,6 +85,11 @@ it.each([
         // guide braces across the body. Reject a short upright pole.
         if (i === steps) {
           const run = (toe[0] - crown[0]) * (hand === "L" ? 1 : -1);
+          // Leave space for the steering arm while the guide drives through
+          // the lane between the knees, clear of the opposite hip.
+          const guide = new Vector3(...crown).lerp(new Vector3(...toe), grip.lower);
+          expect((guide.x - body.pelvis[0]) * (hand === "L" ? 1 : -1)).toBeGreaterThan(-0.02);
+          expect(guide.z - body.pelvis[2]).toBeGreaterThan(0.5);
           expect(run * (grip.lower - grip.upper)).toBeGreaterThan(0.23);
           expect(Math.hypot(toe[2] - crown[2], run)).toBeGreaterThan(0.72);
           expect(Math.hypot(toe[2] - crown[2], run, toe[1] - crown[1])).toBeGreaterThan(1.27);

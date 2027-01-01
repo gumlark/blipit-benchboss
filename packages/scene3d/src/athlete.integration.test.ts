@@ -68,7 +68,7 @@ for (const near of [false, true])
         const goalie = role === "goalie",
           official = role === "official";
         const { rig, body, grips } = fit(near, goalie, official);
-        expect(body.skeleton.bones).toHaveLength(BONES.length + (grips ? 4 : 0));
+        expect(body.skeleton.bones).toHaveLength(BONES.length + (grips ? 6 : 0));
         const g = body.geometry;
         const { position, skinWeight, skinIndex } = g.attributes;
         let invalid = 0,

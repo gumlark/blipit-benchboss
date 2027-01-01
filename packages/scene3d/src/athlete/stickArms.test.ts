@@ -37,3 +37,14 @@ it("mirrors both arms through a forehand to backhand sweep without reversing the
     expect(left.palmR[0]).toBeLessThan(0);
   }
 });
+
+it("keeps the guide palm facing the steering palm across a diagonal handle", () => {
+  for (const side of [1, -1]) {
+    const pose = stickArms(side, [-0.27 * side, 1.12, 0.42], [0.65 * side, 0.04, 0.6], {
+      upper: 0.03,
+      lower: 0.32,
+    });
+    const facing = pose.palmL.reduce((sum, value, i) => sum + value * pose.palmR[i], 0);
+    expect(facing).toBeLessThan(-0.65);
+  }
+});

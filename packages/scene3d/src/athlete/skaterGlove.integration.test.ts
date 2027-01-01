@@ -57,7 +57,7 @@ function fitting(hand: "L" | "R", near: boolean) {
     vertices.forEach((v, i) => body.applyBoneTransform(i, v.fromBufferAttribute(position, i)));
     return { crown: new Vector3(...crown), toe: new Vector3(...toe) };
   }
-  return { move, body, vertices, left: (i: number) => skinIndex.getX(i) === BONES.length };
+  return { move, body, gloves, vertices, left: (i: number) => skinIndex.getX(i) === BONES.length };
 }
 
 for (const hand of ["L", "R"] as const)
@@ -185,3 +185,45 @@ for (const hand of ["L", "R"] as const)
     }
     expect(Math.max(...swing) - Math.min(...swing)).toBeGreaterThan(0.27);
   });
+
+for (const hand of ["L", "R"] as const)
+  it("opens the " + hand + " guide fingers to let the shaft out and closes them on return", () => {
+    const { move, vertices, left, body } = fitting(hand, false);
+    const guide = body.skeleton.getBoneByName(hand === "L" ? "hand_l_glove" : "hand_r_glove")!;
+    // Measure the finger pads in the palm frame, independently of the arm swing.
+    const reach = (loose: number) => {
+      move({ support: { loose, reach: 0, lane: 0 } });
+      const inverse = guide.matrixWorld.clone().invert();
+      return Math.max(
+        ...vertices
+          .filter((_, i) => left(i) === (hand === "L"))
+          .map((v) => v.clone().applyMatrix4(inverse).y),
+      );
+    };
+    const closed = reach(0);
+    expect(closed).toBeLessThan(0.07);
+    expect(reach(0.3)).toBeGreaterThan(closed + 0.03);
+    expect(reach(1)).toBeGreaterThan(closed + 0.02);
+    expect(reach(0)).toBeCloseTo(closed, 5);
+  });
+
+for (const hand of ["L", "R"] as const)
+  it(
+    "keeps the narrow handle edge registered to the " +
+      hand +
+      " steering glove through a crossover",
+    () => {
+      const { move, body, gloves } = fitting(hand, false);
+      const handle = new Group();
+      const top = body.skeleton.getBoneByName(hand === "L" ? "hand_r_glove" : "hand_l_glove")!;
+      for (const x of [-0.42, -0.18, 0.02, 0.18, 0.42]) {
+        const { crown, toe } = move({ blade: [x, 0.039, 0.39] });
+        const axis = toe.sub(crown).normalize();
+        gloves.alignHandle(handle, axis);
+        const edge = new Vector3(0, 0, 1).applyQuaternion(handle.quaternion);
+        const back = new Vector3(0, 0, 1).applyQuaternion(top.quaternion);
+        expect(edge.dot(back)).toBeCloseTo(1, 5);
+        expect(new Vector3(0, 1, 0).applyQuaternion(handle.quaternion).dot(axis)).toBeCloseTo(1, 5);
+      }
+    },
+  );

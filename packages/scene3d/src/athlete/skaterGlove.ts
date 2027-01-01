@@ -23,7 +23,8 @@ function sew(s: Suit, side: number, anchor: number) {
   const binding = "#101724";
   const suede = "#d4b891";
   const gusset = "#292f3a";
-  const add = (g: BufferGeometry, color: string) => {
+  const guide = side === (p.hand === "L" ? 1 : -1);
+  const add = (g: BufferGeometry, color: string, part?: "fingers" | "thumb") => {
     // Mirror the pattern, including winding, so the thumb always opposes
     // the index finger. Only the heel of the palm flexes with the cuff.
     const a = g.attributes.position;
@@ -31,8 +32,20 @@ function sew(s: Suit, side: number, anchor: number) {
       weights: number[] = [];
     for (let i = 0; i < a.count; i++) {
       const bend = smooth((-a.getY(i) - 32) / 73);
-      skin.push(anchor, anchor + 1, 0, 0);
-      weights.push(1 - bend, bend, 0, 0);
+      // Keep the index web with the palm. Only the finger stalls and
+      // the thumb guard release as the guide comes off the handle.
+      if (guide && part) {
+        const thumb = part === "thumb";
+        const angle = Math.atan2(a.getY(i), a.getZ(i));
+        const flex = thumb
+          ? smooth((a.getY(i) + 72) / 54)
+          : smooth(((angle < -1 ? angle + 2 * Math.PI : angle) - 0.13) / 1.37);
+        skin.push(anchor, BONES.length + (thumb ? 5 : 4), 0, 0);
+        weights.push(1 - flex, flex, 0, 0);
+      } else {
+        skin.push(anchor, anchor + 1, 0, 0);
+        weights.push(1 - bend, bend, 0, 0);
+      }
     }
     g.setAttribute("skinIndex", new Float32BufferAttribute(skin, 4));
     g.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
@@ -200,18 +213,19 @@ function sew(s: Suit, side: number, anchor: number) {
         const angle = (v.y * Math.PI) / 180;
         v.set(x + v.x * size, v.z * Math.sin(angle), v.z * Math.cos(angle));
       });
-      add(piece, color);
+      add(piece, color, "fingers");
     };
     arc(
       [
-        [-17, 14, 9, 30],
-        [47, 15, 9, 30],
-        [98, 15, 9, 30],
-        [145, 14, 9, 30],
-        [extent + 5, 11, 7, 31],
+        [-17, 14, 11, 29],
+        [23, 15, 11, 28],
+        [65, 15, 11, 28],
+        [107, 15, 11, 28],
+        [149, 14, 11, 28],
+        [extent + 5, 11, 9, 28],
       ],
       gusset,
-      5,
+      4,
     );
     arc(
       [
@@ -239,16 +253,15 @@ function sew(s: Suit, side: number, anchor: number) {
 
   // Leave an open saddle on the sliding hand in both views. Its thumb
   // lies across the shaft at the index finger, leaving room to slide.
-  const guide = side === (p.hand === "L" ? 1 : -1);
   add(
     loft(
       guide
         ? [
             [-88, 15, 17, -26, 34],
             [-53, 22, 21, -33, 39],
-            [-32, 20, 16, -43, 48],
-            [-8, 18, 14, -51, 52],
-            [18, 11, 10, -51, 55],
+            [-32, 20, 16, -37, 48],
+            [-8, 18, 14, -40, 51],
+            [23, 11, 10, -44, 48],
           ]
         : [
             [-88, 15, 17, -22, 38],
@@ -261,6 +274,7 @@ function sew(s: Suit, side: number, anchor: number) {
       0.72,
     ),
     suede,
+    "thumb",
   );
   add(
     loft(
@@ -281,6 +295,7 @@ function sew(s: Suit, side: number, anchor: number) {
       0.48,
     ),
     shell,
+    "thumb",
   );
   add(
     loft(
@@ -288,9 +303,9 @@ function sew(s: Suit, side: number, anchor: number) {
         ? [
             [-46, 15, 15, -51, 52],
             [-36, 20, 19, -55, 55],
-            [-8, 21, 18, -60, 60],
-            [17, 19, 15, -60, 62],
-            [26, 11, 10, -53, 60],
+            [-8, 21, 18, -55, 58],
+            [17, 18, 15, -54, 55],
+            [30, 11, 10, -46, 51],
           ]
         : [
             [-48, 15, 15, -37, 64],
@@ -303,6 +318,7 @@ function sew(s: Suit, side: number, anchor: number) {
       0.63,
     ),
     trim,
+    "thumb",
   );
 }
 
@@ -319,7 +335,15 @@ export function skaterGloves(s: Suit) {
     sew(s, side, BONES.length + 2 * n);
     return { side, index: BONES.indexOf(hand), grip, cuff };
   });
-  const anchors = parts.flatMap(({ grip, cuff }) => [grip, cuff]);
+  const fingers = new Bone(),
+    thumb = new Bone();
+  const guide = parts.find((part) => part.side === lower)!.grip;
+  const topHand = parts.find((part) => part.side !== lower)!.grip;
+  guide.add(fingers, thumb);
+  const roots = parts.flatMap(({ grip, cuff }) => [grip, cuff]);
+  const anchors = [...roots, fingers, thumb];
+  const pivot = new Vector3(0, 0.025, 0.022),
+    web = new Vector3(0, -0.054, -0.026);
   const basis = new Matrix4(),
     wrist = new Vector3(),
     elbow = new Vector3();
@@ -331,7 +355,7 @@ export function skaterGloves(s: Suit) {
     end = new Vector3();
   function bind(body: SkinnedMesh) {
     const { bones, boneInverses } = body.skeleton;
-    body.add(...anchors);
+    body.add(...roots);
     body.bind(
       new Skeleton([...bones, ...anchors], [...boneInverses, ...anchors.map(() => new Matrix4())]),
       new Matrix4(),
@@ -345,6 +369,14 @@ export function skaterGloves(s: Suit) {
     seated: boolean,
     dropped?: Object3D,
   ) {
+    // Open before pulling the glove away, then relax the fingers during
+    // the arm swing. The same path catches the shaft on the way back.
+    const loose = seated || dropped ? 0 : (contacts.loose ?? 0);
+    const open = smooth(loose / 0.21) * (1 - 0.32 * smooth((loose - 0.4) / 0.6));
+    fingers.rotation.x = 1.22 * open;
+    fingers.position.copy(pivot).applyQuaternion(fingers.quaternion).negate().add(pivot);
+    thumb.rotation.x = -0.64 * open;
+    thumb.position.copy(web).applyQuaternion(thumb.quaternion).negate().add(web);
     top.fromArray(crown);
     end.fromArray(toe);
 
@@ -401,5 +433,14 @@ export function skaterGloves(s: Suit) {
       cuff.quaternion.setFromUnitVectors(y, arm).multiply(grip.quaternion);
     }
   }
-  return { bind, pose };
+  // Keep the narrow edge under the steering hand as the shaft tilts.
+  // A shortest-arc rotation from +Y alone spins almost a full turn
+  // when the handle passes near vertical.
+  function alignHandle(handle: Object3D, direction: Vector3) {
+    z.set(0, 0, 1).applyQuaternion(topHand.quaternion);
+    x.crossVectors(direction, z).normalize();
+    z.crossVectors(x, direction);
+    handle.quaternion.setFromRotationMatrix(basis.makeBasis(x, direction, z));
+  }
+  return { bind, pose, alignHandle };
 }

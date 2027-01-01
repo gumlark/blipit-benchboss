@@ -17,8 +17,8 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
   const across =
     -side *
     (upper
-      ? 0.315 + 0.35 * tuck + 0.24 * Math.min(1, Math.max(0, z - 0.23) * 2.6)
-      : 0.4 + (0.29 * Math.abs(y)) / span);
+      ? 0.19 + 0.56 * tuck + 0.24 * Math.min(1, Math.max(0, z - 0.23) * 2.6)
+      : 0.36 + (0.25 * Math.abs(y)) / span);
   const forward = Math.sqrt(1 - across * across);
   const a = (-y * across - (x * z * forward) / length) / span;
   const b = (x * across - (y * z * forward) / length) / span;
@@ -38,8 +38,8 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
   const flare = Math.min(1, Math.max(0, side * knob[0] - 0.28) * 4);
   const elbow: Vec3 = upper
     ? [
-        side * (0.53 + 0.68 * flare + 0.47 * tuck),
-        -1 + 2.09 * tuck,
+        side * (0.53 + 0.68 * flare + 0.96 * tuck),
+        -1 + 1.69 * tuck,
         -0.33 - 0.47 * flare - 0.46 * tuck,
       ]
     : [side, -0.7, -0.49];

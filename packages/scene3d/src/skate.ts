@@ -94,9 +94,9 @@ function stickTargets(
     // Otherwise the guide runs out of reach on the inside of a carve.
     const outFront = limit((blade[2] - 0.4) / 0.13, 0, 1);
     const outside =
-      shift + centre * (0.41 + 0.38 * outFront) - s * (0.408 - 0.085 * outFront - 0.055 * forward);
+      shift + centre * (0.41 + 0.38 * outFront) - s * (0.342 - 0.055 * outFront - 0.04 * forward);
     const topX = between(inside, outside, forehand);
-    const topZ = z - 0.14 * tuck + 0.055 - 0.064 * outFront - 0.026 * forward;
+    const topZ = z - 0.14 * tuck + 0.055 + 0.021 * forehand - 0.064 * outFront - 0.026 * forward;
     const rise = Math.sqrt(
       Math.max(0, length ** 2 - (blade[0] - topX) ** 2 - (blade[2] - topZ) ** 2),
     );
@@ -123,7 +123,7 @@ function stickTargets(
     0.11 * Math.abs(centre) +
     loose * (0.034 - 0.053 * reach - 0.38 * stride);
   const upright = limit((0.43 - lean) / 0.2, 0, 1);
-  const offset = -s * (0.313 - 0.075 * upright - 0.041 * swing - loose * (0.117 + 0.04 * reach));
+  const offset = -s * (0.266 - 0.062 * upright - 0.041 * swing - loose * (0.117 + 0.04 * reach));
   const crown: Vec3 = [
     centre * 0.78 + offset,
     height,
@@ -317,7 +317,7 @@ export function skating({
     : between(
         Math.max(
           0.24,
-          0.388 - 0.162 * backhand - 0.147 * extension + 0.072 * pressure - 0.033 * check,
+          0.422 - 0.196 * backhand - 0.181 * extension + 0.072 * pressure - 0.033 * check,
         ),
         0.455,
         set,
