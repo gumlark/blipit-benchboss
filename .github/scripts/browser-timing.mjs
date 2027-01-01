@@ -43,9 +43,9 @@ export default class Profile {
     const key =
       step.category === "expect"
         ? "assertions"
-        : /goto|reload/.test(step.title)
+        : /^(?:page\.)?(?:goto|reload|navigate)\b/i.test(step.title)
           ? "navigation"
-          : /evaluate/.test(step.title)
+          : /^(?:(?:page|frame|locator)\.)?evaluate/i.test(step.title)
             ? "page evaluation (includes axe)"
             : "other browser actions";
     this.totals.set(key, (this.totals.get(key) ?? 0) + step.duration);
