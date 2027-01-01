@@ -71,6 +71,11 @@ for (const hand of ["L", "R"] as const) {
       const upper = (hand === "L") === (side === "r");
       expect(upper ? back.z : -back.z).toBeGreaterThan(0.68);
       const fingers = new Vector3(0, 1, 0).applyQuaternion(bone.quaternion);
+      const joints = jointsOf(pose.body);
+      const arm = new Vector3(...joints[side === "l" ? "hand_l" : "hand_r"]).sub(
+        new Vector3(...joints[side === "l" ? "lowerarm_l" : "lowerarm_r"]),
+      );
+      expect(arm.angleTo(fingers)).toBeLessThan(Math.PI / 6);
       if (upper) {
         expect(back.z).toBeGreaterThan(0.92);
         expect(fingers.y).toBeLessThan(-0.44);
