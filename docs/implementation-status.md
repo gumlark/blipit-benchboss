@@ -109,3 +109,7 @@ Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [
 ## Player editor
 
 The player editor imports and exports individual Bench Boss player files. An import gets a fresh identity, takes an available number and enters the normal draft and rating checks. The preview now poses the skater separately from the match and fits the stick to the ice. See [editor checks](editor-audit.md).
+
+## Exhibition keyboard focus
+
+Exhibition setup rechecks the focused field after the form, sticky header or viewport resizes. A field that already clears the header and fits inside the visible area stays in place.

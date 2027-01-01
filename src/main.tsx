@@ -31,6 +31,7 @@ import {
 import { dynasty } from "./identity";
 import { playHomeMusic } from "@blipit/broadcast";
 import { ExhibitionOptions, ExhibitionDownloads } from "./ExhibitionOptions";
+import { watchExhibitionFocus } from "./exhibitionFocus";
 import { Settings } from "./Settings";
 import { observeUpdates } from "./updateWatch";
 import { prepareBroadcast } from "./offlineBroadcast";
@@ -223,23 +224,7 @@ function Setup({
   return (
     <Exhibition.SetupForm
       className="exhibition-setup"
-      onFocus={({ target }) => {
-        // Native focus can align the field's border flush with the screen,
-        // clipping the focus ring or leaving it behind the sticky header.
-        requestAnimationFrame(() => {
-          if (document.activeElement !== target) return;
-          const rect = target.getBoundingClientRect();
-          const viewport = window.visualViewport;
-          const start = viewport?.offsetTop ?? 0;
-          const header = document.querySelector(".sports-header")?.getBoundingClientRect();
-          const top = Math.max(start, header?.bottom ?? 0) + 8;
-          const bottom = start + (viewport?.height ?? window.innerHeight) - 8;
-          if (rect.top < top || rect.bottom > bottom) {
-            const offset = (rect.top + rect.bottom - top - bottom) / 2;
-            window.scrollBy({ top: offset, behavior: "instant" });
-          }
-        });
-      }}
+      ref={watchExhibitionFocus}
       onSubmit={(event) => {
         event.preventDefault();
         if (!same && seed.trim())

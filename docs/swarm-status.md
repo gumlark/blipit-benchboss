@@ -109,3 +109,7 @@ Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [
 ## Player editor branch
 
 The player editor lead owns player files, number trades, small-screen player selection and equipment inspection on `codex/hockey-player-editor`. The work changes neither game simulation nor the shared site header.
+
+## Exhibition keyboard focus
+
+The UI lead owns Exhibition keyboard focus on `fix/exhibition-focus-reflow`. The lighting controls and player editor remain separate.
