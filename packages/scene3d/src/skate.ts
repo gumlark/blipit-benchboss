@@ -87,9 +87,13 @@ function stickTargets(
     const close = forehand * limit((0.64 - across) / 0.32, 0, 1) * (1 - forward);
     const shift = -s * 0.17 * close;
     const inside = centre + s * 0.019;
-    const outside = shift + centre * 0.41 - s * (0.408 - 0.14 * forward);
+    // As the puck moves out in front, bring the knob with the shoulder.
+    // Otherwise the guide runs out of reach on the inside of a carve.
+    const outFront = limit((blade[2] - 0.4) / 0.13, 0, 1);
+    const outside =
+      shift + centre * (0.41 + 0.38 * outFront) - s * (0.408 - 0.085 * outFront - 0.055 * forward);
     const topX = between(inside, outside, forehand);
-    const topZ = z + 0.055 - 0.09 * forward;
+    const topZ = z + 0.055 - 0.064 * outFront - 0.026 * forward;
     const rise = Math.sqrt(
       Math.max(0, length ** 2 - (blade[0] - topX) ** 2 - (blade[2] - topZ) ** 2),
     );
@@ -111,8 +115,10 @@ function stickTargets(
     0.211 * swing +
     0.11 * Math.abs(centre) +
     loose * (0.034 - 0.053 * reach - 0.38 * stride);
+  const upright = limit((0.43 - lean) / 0.2, 0, 1);
+  const offset = -s * (0.313 - 0.075 * upright - 0.041 * swing - loose * (0.117 + 0.04 * reach));
   const crown: Vec3 = [
-    centre * 0.78 - s * (0.313 - 0.041 * swing - loose * (0.117 + 0.04 * reach)),
+    centre * 0.78 + offset,
     height,
     z + loose * (0.06 + 0.066 * reach - 0.78 * stride),
   ];
@@ -120,7 +126,13 @@ function stickTargets(
   const hold = s * (1.22 - 0.82 * swing + 0.94 * stride);
   const steer = s * (0.46 - 0.35 * reach) + lane * (0.29 + 0.5 * reach) + sweep;
   const arc = between(hold, steer, loose);
-  const toe: Vec3 = [crown[0] + Math.sin(arc) * radius, lift, crown[2] + Math.cos(arc) * radius];
+  // Keep the two-handed sweep centered even as the weight transfers.
+  // Leave the one-handed probe and the shot free to follow the hips.
+  const track = 1 - (1 - loose) * (1 - swing);
+  const target = offset + Math.sin(arc) * radius + centre * 0.78 * track;
+  const width = 0.98 * radius;
+  const x = limit(target, crown[0] - width, crown[0] + width);
+  const toe: Vec3 = [x, lift, crown[2] + Math.sqrt(radius ** 2 - (x - crown[0]) ** 2)];
   return { crown, toe, shift: 0 };
 }
 /**
