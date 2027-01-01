@@ -44,10 +44,14 @@ Ice follows the [Legends release workflow](https://github.com/gumlark/blipit-leg
 | Ordinary feature branch or unlabeled PR                         | No Vercel build                                                                                                              |
 | Open same-repository PR targeting main with the `preview` label | The Preview workflow builds the current PR head, refreshes one bot comment and repeats on each push                          |
 | Remove `preview` or close the PR                                | Remove the generated branch and the marked bot comment. Historical Vercel deployment URLs remain subject to Vercel retention |
-| Push to `main`                                                  | Update [permanent staging](https://staging.dynasty.blipit.net). The Release workflow checks for a version increase           |
-| Merge a valid release and pass CI                               | Tag the tested source, publish a GitHub release and advance `production` for [Hockey Dynasty](https://dynasty.blipit.net)    |
+| Push to `main`                                                  | Update [permanent staging](https://staging.benchboss.blipit.net). The Release workflow checks for a version increase         |
+| Merge a valid release and pass CI                               | Tag the tested source, publish a GitHub release and advance `production` for [Bench Boss](https://benchboss.blipit.net)      |
 
 Two active GitHub rulesets on main block deletion and force pushes for everyone and require PRs with checks for normal changes. The latter has the same organization administrator exception as Legends. No approval count or strict up-to-date requirement is set. Required GitHub Actions checks are `check`, `accessibility on desktop`, `accessibility on phone`, `gameplay on desktop` and `gameplay on phone`. The description, change note and preview jobs are separate. Auto-merge is available and merged branches are cleaned up. The production branch also blocks deletion and force pushes.
+
+### Changing hockey addresses
+
+The production and main hosts are separate browser origins. Keeping the same app ID and storage keys preserves data only on the same origin. Before retiring an address, use Back up or restore on that address, prepare and download a .blipit file, then review and restore it on the replacement. Verify saved games and standings before removing the original. Keep staging behind Vercel sign-in and verify the staging label and noindex header on each staging hostname.
 
 ### Preview operations
 
@@ -59,7 +63,7 @@ The original vercel.json allows only main. Synthetic commits made by GitHub Acti
 
 1. Add [a change note](../.changes/README.md) for player-facing changes. Leave the app version alone. No release occurs on an unchanged version.
 2. When the milestone passes staging review, the repository owner runs **Cut release** from main. The optional version must meet the bump from the pending notes. The workflow opens a `release/<version>` PR. Keep GitHub Actions permission to create pull requests enabled. If GitHub suppresses checks on a bot-created PR, start them in GitHub or close and reopen the PR as a maintainer.
-3. Inspect the changelog and run the desktop and mobile game checks. Merge using a merge commit under an account recognized by Vercel. The **Release** workflow waits for a successful CI run on that exact push. It validates the changelog, pending notes and tag history, publishes the tag and GitHub release, then advances production. It checks the source SHA and version at [the stable Ice alias](https://blipit-ice.vercel.app/version.json). Compare that stamp with the custom domain after DNS is active. Record the result in [deployment history](deployments.md).
+3. Inspect the changelog and run the desktop and mobile game checks. Merge using a merge commit under an account recognized by Vercel. The **Release** workflow waits for a successful CI run on that exact push. It validates the changelog, pending notes and tag history, publishes the tag and GitHub release, then advances production. It checks the source SHA and version at [the stable Ice alias](https://blipit-ice.vercel.app/version.json). Compare that stamp with the custom domain after publication. Record the result in [deployment history](deployments.md).
 4. For a time-critical fix, start a trusted `release/` branch from the live tag. Apply only the fix and its note, cut the version, run **CI** manually on that branch, then run **Release** on the same branch and commit, leaving the tag input blank. Merge the fix back. Retain other pending notes.
 5. For rollback, first verify saved-data compatibility. Run **Release** from main with a previously published stable tag such as `v1.2.0`. Confirm the live source and check gameplay again. Never move the tag or force-push the branch. Releases before this workflow have no managed tag or stamp. Keep the corresponding Vercel deployment available for recovery.
 
