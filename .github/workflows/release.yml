@@ -18,7 +18,7 @@ permissions: {}
 
 jobs:
   candidate:
-    if: contains(fromJSON('["gumlark/blipit-dynasty", "gumlark/blipit-benchboss"]'), github.repository) && !github.event.deleted
+    if: github.repository == 'gumlark/blipit-benchboss' && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:

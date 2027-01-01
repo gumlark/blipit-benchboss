@@ -19,7 +19,7 @@ permissions: {}
 jobs:
   preview:
     if: >-
-      contains(fromJSON('["gumlark/blipit-dynasty", "gumlark/blipit-benchboss"]'), github.repository) &&
+      github.repository == 'gumlark/blipit-benchboss' &&
       ((github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        ((contains(fromJSON('["labeled","unlabeled"]'), github.event.action) && github.event.label.name == 'preview') ||
