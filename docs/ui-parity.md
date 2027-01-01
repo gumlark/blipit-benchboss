@@ -12,3 +12,9 @@ Compare Dynasty 187e4b3 with [Legends ad8a5d5](https://github.com/gumlark/blipit
 | 3. Broadcast                  | Legends prioritizes the picture in short landscape. Hockey wraps the rink, score, controls and coaching together.                                   | Keep the scoreboard, captions and transport reachable, reduce wasted margins and protect focus. Do not reorder pending decisions or change playback.                                        |
 
 Use released components where possible. Test additions against packed Core without committing local paths. Compare desktop and phone, check 320 px and doubled text, keyboard, reduced motion, accessibility and seeded game regressions. Record gaps and evidence in the draft. No deployment.
+
+## Review on January 1
+
+The hockey build at 914e7b7 includes the [Bench Boss rename](https://github.com/gumlark/blipit-benchboss/pull/9). Compared home with Legends ad8a5d5, using its desktop and iPhone 15 home baselines. Inspected the production build at 1360 × 858 and 393 × 852 in isolated Chromium with reduced motion. The four locker room destinations share a row on desktop and stack on the phone. Hockey keeps its two play actions and Beta notice. The footer follows the last row on the phone and reaches the bottom of a taller league page. Exhibition and league screens fit both widths. Long names in native select fields can still truncate on phones.
+
+Six local checks passed across both profiles, including shared chrome axe, skip and Escape behavior, keyboard travel to the footer, and reflow through 320 px with doubled text. Physical phones, screen readers and real safe-area changes remain unverified. See [Core #31](https://github.com/gumlark/blipit-core/pull/31) for border-box measurement. The game continues to use published 0.7.0 components pending a compatible release.
