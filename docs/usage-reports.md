@@ -28,12 +28,12 @@ Never add names, typed values, seeds, save contents, roster data, raw addresses,
 
 ## Verification and releases
 
-Use the matching [Core 0.14.0 release](https://github.com/gumlark/blipit-core/releases/tag/v0.14.0) archives for Core and components. Their SHA-256 hashes match the release manifest, and the SHA-512 hashes match npm integrity for both packages. Keep the Yarn lockfile and the SDK peers pinned. The workspace type check also checks the integration.
+Use the [Core 0.15.1 release](https://github.com/gumlark/blipit-core/releases/tag/v0.15.1) for profile checks. The components package has its own pin in `package.json`. Verify each archive against its release SHA-256 manifest and npm SHA-512 integrity. Keep the Yarn lockfile and the SDK peers pinned. The workspace type check also checks the integration.
 
 1. Run `yarn install --immutable`, `yarn workspace @blipit/sports-core build` and `yarn typecheck`.
 2. Before enabling a release, run `yarn vite build --config integrations/usage/review.config.ts` followed by `yarn playwright test --config integrations/usage/playwright.config.ts --workers=1`. Never publish the review folder.
 3. For the production build run `yarn build`, then `yarn playwright test e2e/consent.spec.ts --workers=1`. Both profiles exercise the actual shipping switches. Run the full required accessibility and gameplay checks before merging.
 
-All consent tests intercept requests before navigation, block service workers, serve local game files and simulate profile receipts. Check for a single landing view when a delayed receipt arrives, no view if permission is withdrawn, and no raw addresses, private labels or typed values in payloads. Never generate live test visits.
+All consent tests intercept requests before navigation, block service workers, serve local game files and simulate profile receipts. Check that both first admission and renewal send the current page once after approval. A denied check or withdrawal must discard the pending page. Verify that payloads exclude raw addresses, private labels and typed values. Never generate live test visits.
 
 Enable the four source switches together only after project, disclosure, receiver and package verification and owner approval. To disable the integration restore all four switches to false, rebuild and release through the same protected workflow. No saved game or profile migration is required.
