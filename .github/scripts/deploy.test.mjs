@@ -235,3 +235,10 @@ test("only exact staging hosts receive the noindex rule", () => {
     ]),
   );
 });
+
+test("workflow guards match the repository accepted by deployment tooling", () => {
+  for (const name of ["preview", "release", "release-pr"]) {
+    const file = new URL("../workflows/" + name + ".yml", import.meta.url);
+    assert.ok(readFileSync(file, "utf8").includes("github.repository == '" + repo.full_name + "'"));
+  }
+});
