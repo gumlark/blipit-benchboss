@@ -99,3 +99,7 @@ No game interface changed. Desktop and mobile accessibility jobs remain required
 - **/root/parity** audited the previous history before publication. Sensitive history was excluded. The lead checked the rewritten objects and ran secret scanning. A separate review covers repository links and handoff notes.
 
 The three specialist reviews concluded. The lead verified independent source stamps on staging and the first requested PR preview. The release reviewer identified an invalid player-facing line on a documentation note. Removed the unnecessary note and rechecked the release decision. Public links and asset notices passed the separate repository review.
+
+## Shared voice playback
+
+Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [private rehearsal](audio.md#shared-player-and-private-hockey-rehearsal). Jules, Mara and the PA keep their offline banks.

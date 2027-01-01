@@ -13,6 +13,7 @@ import {
 } from "../packages/broadcast/src/lexicon.ts";
 import "tsx/esm";
 
+const { keyOf } = await import("@blipit/sports-core/sound");
 const { nicknames, last } = await import("../packages/league/src/roster.ts");
 const range = (count, fn) => Array.from({ length: count }, (_, n) => fn(n));
 const lines = {
@@ -31,10 +32,11 @@ const lines = {
 const processResult = spawnSync(process.env.ICE_PYTHON || "python", ["scripts/render-voices.py"], {
   stdio: ["pipe", "inherit", "inherit"],
   // Append new recording sessions so older banks can stay in offline caches.
-  input: JSON.stringify([
-    ...Object.entries(lines),
-    ["play_by_play", Object.values(goalieCalls).flat()],
-  ]),
+  input: JSON.stringify(
+    [...Object.entries(lines), ["play_by_play", Object.values(goalieCalls).flat()]].map(
+      ([speaker, texts]) => [speaker, texts.map((text) => [keyOf(text), text])],
+    ),
+  ),
 });
 if (processResult.error) throw processResult.error;
 process.exitCode = processResult.status ?? 1;
