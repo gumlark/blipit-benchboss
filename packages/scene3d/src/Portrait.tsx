@@ -173,6 +173,7 @@ export function Portrait(props: Props) {
     <canvas
       {...surface}
       aria-description={
+        (surface["aria-description"] ? surface["aria-description"] + " " : "") +
         (props.focus === "curve"
           ? props.player.position === "G"
             ? "Overhead view of the shallow goalie blade curve. "
