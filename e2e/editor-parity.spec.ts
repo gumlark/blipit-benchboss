@@ -124,7 +124,8 @@ test(
     await press("Redo");
     await press("Next");
     await expect(number).toHaveValue("1");
-    if (hasTouch) await field(page, "Jump to player").selectOption("18");
+    if (hasTouch)
+      await page.getByRole("combobox", { name: "Jump to player", exact: true }).selectOption("18");
     else await page.locator(".club-shortlist button").nth(18).press("Enter");
     await expect(page.getByRole("radiogroup", { name: "Catches" })).toBeVisible();
     await field(page, "Player name").fill("Lou North");
