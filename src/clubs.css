@@ -1164,3 +1164,16 @@ article.club-tile {
     forced-color-adjust: none;
   }
 }
+.club-page .club-picker {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .club-page .club-picker {
+    display: grid;
+    min-width: 0;
+  }
+  .club-picker select {
+    width: 100%;
+    min-width: 0;
+  }
+}

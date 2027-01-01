@@ -68,6 +68,8 @@ import {
   type Part,
   type Change,
 } from "./editor/appearance";
+import { editablePlayer } from "./editor/playerFile";
+import { ExportPlayer, ImportPlayer } from "./editor/PlayerFiles";
 import "./clubs.css";
 
 interface Props {
@@ -209,29 +211,7 @@ function editable(t: Team) {
     }) &&
     Array.isArray(t.players) &&
     t.players.length <= rosterLimit &&
-    t.players.every(
-      (p) =>
-        p &&
-        text(p.id) &&
-        p.id.length > 0 &&
-        text(p.name) &&
-        positions.includes(p.position) &&
-        ["L", "R"].includes(p.hand) &&
-        inRange(p.number, -1, 99) &&
-        inRange(p.height, 65, 82) &&
-        inRange(p.build, 1, 5) &&
-        inRange(p.muscle ?? 3, 1, 5) &&
-        inRange(p.face, 0, 29) &&
-        inRange(p.aggression, 0, 100) &&
-        inRange(p.creativity, 0, 100) &&
-        typeof p.visor === "boolean" &&
-        typeof p.locked === "boolean" &&
-        [p.skin, p.hair, p.tape].every(color) &&
-        [p.helmet, p.gloves, p.stick, p.pads, p.skateLaces].every(
-          (v) => v === undefined || color(v),
-        ) &&
-        skills.every((k) => inRange(p[k], 1, cap)),
-    )
+    t.players.every(editablePlayer)
   );
 }
 function readDraft(id: string): Draft | undefined {
@@ -950,6 +930,7 @@ function Slider({
 }
 type Ask = (q: Confirm) => void;
 function PlayerForm({
+  open,
   t,
   index,
   edit,
@@ -969,6 +950,7 @@ function PlayerForm({
   copy: () => void;
   page: number;
   setPage: (page: number) => void;
+  open: (i: number) => void;
   aim: (focus: Focus) => void;
   protectedParts: string[];
 }) {
@@ -976,6 +958,12 @@ function PlayerForm({
     core = coreSkills(p),
     spent = total(p);
   const [opened] = React.useState(p);
+  const conflict = t.players.find((q) => q.id !== p.id && q.number === p.number);
+  const original = React.useRef(p.number);
+  const available = (n: number) =>
+    n >= 0 && !t.players.some((q) => q.id !== p.id && q.number === n);
+  const priorNumber = available(original.current) ? original.current : freeNumber(t.players);
+  const numberFocus = () => document.getElementById("club-player-number")?.focus();
   const [prior] = React.useState(protectedParts);
   const playerName = p.name.trim() || "New player";
   const replacePlayer = (next: Player, part?: Part, field?: string) => {
@@ -1055,6 +1043,16 @@ function PlayerForm({
     (index >= 20 || i >= 20 || (q.position === "D") === (p.position === "D"));
   return (
     <div className="club-fields stack">
+      <Form.FieldLabel className="club-picker">
+        Jump to player
+        <Form.SelectInput value={index} onChange={(e) => open(Number(e.target.value))}>
+          {t.players.map((q, i) => (
+            <option key={q.id} value={i}>
+              {q.position} · #{q.number} {q.name || "Unnamed player"}
+            </option>
+          ))}
+        </Form.SelectInput>
+      </Form.FieldLabel>
       <Tabs
         options={playerTabs}
         value={page}
@@ -1082,6 +1080,8 @@ function PlayerForm({
                 Player name
                 <Form.TextInput
                   id="club-player-name"
+                  aria-invalid={!p.name.trim()}
+                  aria-describedby={!p.name.trim() ? "missing-name" : undefined}
                   maxLength={42}
                   value={p.name}
                   onChange={(e) => update({ name: e.target.value })}
@@ -1091,6 +1091,11 @@ function PlayerForm({
                 Number
                 <Form.TextInput
                   id="club-player-number"
+                  aria-invalid={!!conflict}
+                  aria-describedby={conflict ? "number-owner" : undefined}
+                  onFocus={() => {
+                    if (available(p.number)) original.current = p.number;
+                  }}
                   type="number"
                   min="0"
                   max="99"
@@ -1103,17 +1108,48 @@ function PlayerForm({
                           : Math.max(0, Math.min(99, Math.round(e.target.valueAsNumber))),
                     })
                   }
-                  onBlur={() => p.number < 0 && update({ number: freeNumber(t.players) })}
+                  onBlur={() => p.number < 0 && update({ number: priorNumber })}
                 />
               </Form.FieldLabel>
             </div>
-            {t.players.some((q, i) => i !== index && q.number === p.number) && (
-              <p role="alert" className="club-warn">
-                Another player wears #{p.number}.{" "}
-                <button onClick={() => update({ number: freeNumber(t.players) })}>
-                  Assign free number
-                </button>
-              </p>
+            {!p.name.trim() && (
+              <small id="missing-name" role="alert">
+                Enter a player name.
+              </small>
+            )}
+            {conflict && (
+              <div className="club-warn stack">
+                <span id="number-owner" role="alert">
+                  {conflict.name.trim() || "A teammate"} already wears #{p.number}.
+                </span>
+                <div className="row">
+                  {t.players.filter((q) => q.number === p.number).length === 2 && (
+                    <button
+                      onClick={() => {
+                        edit(
+                          {
+                            players: t.players.map((q) =>
+                              q === conflict ? { ...q, number: priorNumber } : q,
+                            ),
+                          },
+                          "the jersey number swap",
+                        );
+                        numberFocus();
+                      }}
+                    >
+                      Give #{priorNumber} to {conflict.name.trim() || "teammate"}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      update({ number: freeNumber(t.players) });
+                      numberFocus();
+                    }}
+                  >
+                    Assign free number
+                  </button>
+                </div>
+              </div>
             )}
             <div className="club-two">
               <Form.FieldLabel>
@@ -1172,6 +1208,7 @@ function PlayerForm({
                 Saved goalies and skaters keep their role and main ratings.
               </small>
             )}
+            <ExportPlayer player={p} />
             <Form.RemoveBtn onClick={remove}>
               <Trash2 size={16} /> Remove player
             </Form.RemoveBtn>
@@ -1395,6 +1432,7 @@ function Roster({
   edit,
   open,
   add,
+  importPlayer,
   fillTeam,
   look,
   units,
@@ -1404,6 +1442,7 @@ function Roster({
   edit: Edit;
   open: (i: number) => void;
   add: () => void;
+  importPlayer: (player: Player) => void;
   fillTeam: () => void;
   look: () => void;
   units: boolean;
@@ -1495,6 +1534,11 @@ function Roster({
               >
                 <Plus size={16} /> Add player
               </Form.AddPlayerBtn>
+              <ImportPlayer
+                add={importPlayer}
+                disabled={t.players.length >= rosterLimit}
+                newId={requestID}
+              />
               {!isReady || t.players.length < target ? (
                 <Form.GenerateBtn
                   onClick={() => {
@@ -1811,6 +1855,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
   const [past, setPast] = React.useState<HistoryEntry[]>([]),
     [future, setFuture] = React.useState<HistoryEntry[]>([]);
   const [announcement, announce] = React.useState("");
+  const [importNotice, setImportNotice] = React.useState("");
   const typing = React.useRef<{ key: string; input: Element; at: number } | null>(null);
   const undoButton = React.useRef<HTMLButtonElement>(null);
   const redoButton = React.useRef<HTMLButtonElement>(null);
@@ -1867,6 +1912,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     if (replace) history.replaceState(state, "");
     else history.pushState(state, "");
     setPlace(next);
+    setImportNotice("");
     setNotice("");
     if (!next.player) {
       setPlayerTab(0);
@@ -1878,6 +1924,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
   const edit: Edit = (patch, what, meta = {}, group) => {
     setNotice("");
     announce("");
+    setImportNotice("");
     // Legends treats a continuous drag or run of typing as one edit. Leave
     // choices, resets and individual button presses as separate actions.
     const input = document.activeElement;
@@ -1909,6 +1956,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     setPast(undo ? past.slice(0, -1) : [...past, { ...change, draft }]);
     setFuture(undo ? [...future, { ...change, draft }] : future.slice(0, -1));
     setDraft(change.draft);
+    setImportNotice("");
     announce((undo ? "Undone: " : "Redone: ") + change.what + ".");
     if (place.player) {
       const players = change.draft.club.players;
@@ -2047,7 +2095,10 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
     setBatch(undefined);
   }
   const open = (i: number) => {
-    if (t.players[i]) move({ step: 2, player: t.players[i].id }, !!p);
+    if (t.players[i]) {
+      if (playerTab === 3) setAim("head");
+      move({ step: 2, player: t.players[i].id }, !!p);
+    }
   };
   const add = () => {
     const q = { ...makePlayer(requestID(), firstOpen(t) ?? 20), number: freeNumber(t.players) };
@@ -2165,6 +2216,11 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           />
         )
       )}
+      {p && importNotice && (
+        <p role="status" className="club-hint">
+          {importNotice}
+        </p>
+      )}
       {notice && (
         <Form.ErrorMsg role="alert" className="club-warn" data-save-error tabIndex={-1}>
           {notice}
@@ -2193,6 +2249,7 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           </aside>
           <Preview t={t} player={p} aim={aim} onAim={setAim} />
           <PlayerForm
+            open={open}
             key={p.id}
             t={t}
             index={index}
@@ -2215,6 +2272,22 @@ function Editor({ teams, busy, id, save, go, previous }: Props & { previous?: Te
           edit={edit}
           open={open}
           add={add}
+          importPlayer={(player) => {
+            const taken = t.players.some((q) => q.number === player.number);
+            const q = taken ? { ...player, number: freeNumber(t.players) } : player;
+            edit(arrange({ ...t, players: [...t.players, q] }), "importing " + q.name, {
+              customLooks: [...draft.customLooks, ...parts.map((part) => token(q.id, part))],
+            });
+            setPlayerTab(0);
+            move({ step: 2, player: q.id }, false, "#club-player-name");
+            setImportNotice(
+              "Imported " +
+                q.name +
+                (taken
+                  ? ". Number " + player.number + " was taken. Assigned " + q.number + "."
+                  : "."),
+            );
+          }}
           fillTeam={fillTeam}
           look={() => setBatch("all")}
           units={units}
