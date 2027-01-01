@@ -507,9 +507,8 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     const before = store.data.seasons.find((item) => item.id === s.id);
     const saved = await write("season:" + s.id, s);
     if (!saved) return;
-    if (!before) usage.leagueUsage("league_started", saved.teams.length, saved.games.length);
-    if (!before?.champion && saved.champion)
-      usage.leagueUsage("league_finished", saved.teams.length, saved.games.length);
+    if (!before) usage.leagueUsage("league_started", saved);
+    if (!before?.champion && saved.champion) usage.leagueUsage("league_finished", saved);
     change({ seasons: [saved, ...store.data.seasons.filter((x) => x.id !== saved.id)] });
     return saved;
   };

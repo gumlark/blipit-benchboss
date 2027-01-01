@@ -221,7 +221,16 @@ if (!shipping.enabled && !review) {
       await page.getByRole("button", { name: "New Exhibition Game", exact: true }).click();
       await page.locator("#game-seed").fill("private-seed");
       await expect.poll(() => events.join(" ")).toContain("/exhibition/new");
-      await expect.poll(() => events.join(" ")).toContain("$snapshot");
+      const snapshots = () =>
+        events.map((payload) => JSON.parse(payload)).filter((event) => event.event === "$snapshot");
+      await expect.poll(() => snapshots().length).toBeGreaterThan(0);
+      for (const { properties } of snapshots()) {
+        expect(properties.$current_url).toBe(site + "/");
+        expect(properties.$snapshot_data.length).toBeGreaterThan(0);
+        expect(JSON.stringify(properties.$snapshot_data)).not.toMatch(
+          /private-name|private-attribute|private-seed|exhibition|\.css/,
+        );
+      }
       const playerId = await page.evaluate(() =>
         (window as VisitWindow).blipitReport?.browserProfileId?.(),
       );

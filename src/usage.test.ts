@@ -29,15 +29,19 @@ it("sends only projected labels and bounded totals, then detaches", () => {
   screen("/unlisted/seed");
   control("private");
   control("header-settings");
-  leagueUsage("league_started", 8, 42);
-  leagueUsage("league_finished", 0, 0);
+  const season = { days: 14, teams: Array(8).fill("private"), games: Array(56).fill("private") };
+  leagueUsage("league_started", season);
+  season.games.push("playoff-1", "playoff-2");
+  leagueUsage("league_finished", season);
+  leagueUsage("league_finished", { teams: [], games: [] });
   gameUsage("game_finished", -1, "Classic", true);
   dispose();
   count("save_failed");
   expect(report.mock.calls.map(([n]) => n)).toEqual([
     { kind: "page", route: { path: "/game/league/:game", screen: "game" } },
     { kind: "control", control: "settings" },
-    { kind: "league_started", teams: 8, games: 42 },
+    { kind: "league_started", teams: 8, games: 56 },
+    { kind: "league_finished", teams: 8, games: 58 },
     { kind: "game_finished", details: { manager: "off", view: "classic", competition: "league" } },
   ]);
 });

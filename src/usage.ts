@@ -83,9 +83,10 @@ export function gameUsage(
 }
 export function leagueUsage(
   kind: "league_started" | "league_finished",
-  teams: number,
-  games: number,
+  season: { teams: readonly unknown[]; games: readonly unknown[] },
 ) {
+  const teams = season.teams.length;
+  const games = season.games.length;
   if (
     Number.isInteger(teams) &&
     teams >= 2 &&
