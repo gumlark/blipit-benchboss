@@ -8,7 +8,7 @@ import {
   Pick,
 } from "@gumlark/blipit-components/game";
 import { ArenaDownload, BroadcastDownload } from "./Downloads";
-import { lightingOptions, type Prefs } from "./store";
+import type { Prefs } from "./store";
 import { switchView } from "./viewing";
 import "./exhibition.css";
 
@@ -54,29 +54,6 @@ export function ExhibitionOptions({
               </RadioOption>
             );
           })}
-        </RadioRow>
-      </FieldGroup>
-      <FieldGroup
-        role="radiogroup"
-        aria-labelledby={id + "-time"}
-        aria-description="Sets the lighting in the 3D arena."
-      >
-        <FieldLabel as="span" id={id + "-time"}>
-          Time of day
-        </FieldLabel>
-        <RadioRow>
-          {lightingOptions.map((lighting) => (
-            <RadioOption key={lighting}>
-              <input
-                type="radio"
-                name="time-of-day"
-                value={lighting}
-                checked={prefs.lighting === lighting}
-                onChange={() => update({ lighting })}
-              />
-              {lighting}
-            </RadioOption>
-          ))}
         </RadioRow>
       </FieldGroup>
       <FieldGroup className="exhibition-watch" role="radiogroup" aria-labelledby={id + "-view"}>

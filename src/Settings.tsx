@@ -9,6 +9,13 @@ import { Downloads } from "./Downloads";
 import { channels, setChannel } from "./channelLevels";
 import { qualities, type Quality, resolveQuality } from "@blipit/sports-core/quality";
 
+// Keep the stored and renderer values stable for existing browser profiles.
+const lightingLabels: Record<Prefs["lighting"], string> = {
+  Matinee: "Bright",
+  Evening: "Standard",
+  Night: "Dim",
+};
+
 // The lazy renderer replaces the loading status with a direct canvas child.
 // Watch that boundary and the drawing buffer, never the live score or menus.
 export function watchPictureSize(report: (size: string) => void) {
@@ -215,10 +222,13 @@ export function Settings({
       />
       <PictureInfo quality={p.quality} />
       <Pick
-        label="3D arena lighting"
-        values={lightingOptions}
-        value={p.lighting}
-        change={(lighting) => update({ lighting })}
+        label="Arena lighting"
+        values={lightingOptions.map((mode) => lightingLabels[mode])}
+        value={lightingLabels[p.lighting]}
+        change={(label) => {
+          const lighting = lightingOptions.find((mode) => lightingLabels[mode] === label);
+          if (lighting) update({ lighting });
+        }}
       />
     </>
   );

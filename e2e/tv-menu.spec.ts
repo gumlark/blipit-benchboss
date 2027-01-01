@@ -218,12 +218,16 @@ test.describe("Broadcast menus", { tag: "@accessibility" }, () => {
       await expect(panel.getByTestId("picture-info")).toContainText(/\d+ × \d+ px/);
     }
     await quality.selectOption("Auto");
-    const lighting = panel.getByLabel("3D arena lighting");
-    await expect(lighting).toHaveValue("Evening");
-    for (const level of ["Matinee", "Night", "Evening"]) {
-      await lighting.selectOption(level);
-      await expect(lighting).toHaveValue(level);
-      await expect(canvas).toHaveAttribute("data-lighting", level);
+    const lighting = panel.getByRole("combobox", { name: "Arena lighting", exact: true });
+    await expect(lighting).toHaveValue("Standard");
+    for (const [label, mode] of [
+      ["Bright", "Matinee"],
+      ["Dim", "Night"],
+      ["Standard", "Evening"],
+    ] as const) {
+      await lighting.selectOption({ label });
+      await expect(lighting).toHaveValue(label);
+      await expect(canvas).toHaveAttribute("data-lighting", mode);
     }
     await expect(panel.getByTestId("picture-info")).toContainText("adaptive resolution");
     await panel.getByRole("tab", { name: "Live" }).click();
