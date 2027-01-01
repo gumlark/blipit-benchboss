@@ -1236,7 +1236,7 @@ __metadata:
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
     "@blipit/sports-core": "workspace:*"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
     react: "npm:^19.2.0"
     three: "npm:^0.188.0"
   languageName: unknown
@@ -1246,7 +1246,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@blipit/sports-core@workspace:packages/sports-core"
   dependencies:
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
     "@gumlark/blipit-voices": "https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-voices-0.13.2.tgz"
     react: "npm:^19.2.0"
     styled-components: "npm:^6.3.10"
@@ -1914,9 +1914,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz":
-  version: 0.7.0
-  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
+"@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz":
+  version: 0.14.0
+  resolution: "@gumlark/blipit-components@https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
   peerDependencies:
     react: ">=18 <20"
     styled-components: ^6.3.10
@@ -1925,7 +1925,7 @@ __metadata:
       optional: true
     styled-components:
       optional: true
-  checksum: 10c0/ac1bd33c2b97663a12e678085102a4f2fe0c9153f25c36c46711303215684fda584a7c7111a706d5ffd36606244bf69b453c1f5fa1940f7237d587bee82cda3a
+  checksum: 10c0/aca3ad962798f17afc14199cdb4140cc7a942010b053bb60cac1c376e3199b9803b09cebe2c0a880930785bdeebd7f5c3f209ca3f5ff997eb944c6e0331aab42
   languageName: node
   linkType: hard
 
@@ -1945,10 +1945,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-core-0.7.0.tgz":
-  version: 0.7.0
-  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-core-0.7.0.tgz"
-  checksum: 10c0/667699ecb4cb41dc76bb74d60f7bc433390d41d840e67ff320d7219af75a607fc752038d2e3e9af3b62f478385804d0a05d9ce40a11ab888df4a717a861b1b3a
+"@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-core-0.14.0.tgz":
+  version: 0.14.0
+  resolution: "@gumlark/blipit-core@https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-core-0.14.0.tgz"
+  peerDependencies:
+    "@posthog/core": ^1.74.2
+    posthog-js: 1.467.6
+  peerDependenciesMeta:
+    "@posthog/core":
+      optional: true
+    posthog-js:
+      optional: true
+  checksum: 10c0/2e721cde5bed8e6c310afe95bcf827ef871f67c09f48c211f4f3c6c9e49528fc3fc27fbc99680e55174bf1979dc33c470fa8d435d24526d0097a1a8bfa8e5482
   languageName: node
   linkType: hard
 
@@ -2169,6 +2177,44 @@ __metadata:
   bin:
     playwright: cli.js
   checksum: 10c0/2164c03ad97c3653ff02e8818a71f3b2bbc344ac07924c9d8e31cd57505d6d37596015a41f51396b3ed8de6840f59143eaa9c21bf65515963da20740119811da
+  languageName: node
+  linkType: hard
+
+"@posthog/browser-common@npm:^0.16.16":
+  version: 0.16.19
+  resolution: "@posthog/browser-common@npm:0.16.19"
+  dependencies:
+    "@posthog/core": "npm:^1.74.5"
+    "@posthog/types": "npm:^1.430.2"
+    dompurify: "npm:^3.5.0"
+    fflate: "npm:^0.4.8"
+    preact: "npm:^10.29.3"
+  checksum: 10c0/50a6be5d26797c876ac0b9bc35dd9792fc4528f03753d8d97d6511d499bc83816bdb587b681bd4e3d9a472eb206674d197c15dc020ef83c0d264b5e9bd23f209
+  languageName: node
+  linkType: hard
+
+"@posthog/core@npm:1.74.2":
+  version: 1.74.2
+  resolution: "@posthog/core@npm:1.74.2"
+  dependencies:
+    "@posthog/types": "npm:^1.430.2"
+  checksum: 10c0/6767bfac9f789dfe30bad3bfa20198db69031bcba18cde81554b03e079f4bf5dc18422324ea3579e60b53b3cf12ac4faea959e99045345a1bfecde020ae285f1
+  languageName: node
+  linkType: hard
+
+"@posthog/core@npm:^1.74.2, @posthog/core@npm:^1.74.5":
+  version: 1.74.5
+  resolution: "@posthog/core@npm:1.74.5"
+  dependencies:
+    "@posthog/types": "npm:^1.430.2"
+  checksum: 10c0/f2b430c693d6f2aa4770ee326cfa9a7c3b9f387f2abc945de7f5fd98f5572b618426f7602857189681ecc82d33a661a6a88c74df8bf2811be39216b036f01bc5
+  languageName: node
+  linkType: hard
+
+"@posthog/types@npm:^1.430.2":
+  version: 1.430.2
+  resolution: "@posthog/types@npm:1.430.2"
+  checksum: 10c0/aac4fe0301826bbf7b9cc33471c5d42057a6569f098a5dce5ca032ab55c377e83be0b1a1db0a447e1130b96b93b9eee5f2e6d62f969a87e5772ca43fd46c210e
   languageName: node
   linkType: hard
 
@@ -2641,7 +2687,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/trusted-types@npm:^2.0.2":
+"@types/trusted-types@npm:^2.0.2, @types/trusted-types@npm:^2.0.7":
   version: 2.0.7
   resolution: "@types/trusted-types@npm:2.0.7"
   checksum: 10c0/4c4855f10de7c6c135e0d32ce462419d8abbbc33713b31d294596c0cc34ae1fa6112a2f9da729c8f7a20707782b0d69da3b1f8df6645b0366d08825ca1522e0c
@@ -2945,6 +2991,39 @@ __metadata:
     "@typescript-eslint/types": "npm:8.77.0"
     eslint-visitor-keys: "npm:^5.0.0"
   checksum: 10c0/33281e1d62c6961e58883bd4b88a895d3daa7f16dd001a1dd918cb99f280437ff6bd8a6b92519e8a18c4418539aad157a4d1fb63ab9f15712ef42b956de302d7
+  languageName: node
+  linkType: hard
+
+"@vercel/analytics@npm:2.0.1":
+  version: 2.0.1
+  resolution: "@vercel/analytics@npm:2.0.1"
+  peerDependencies:
+    "@remix-run/react": ^2
+    "@sveltejs/kit": ^1 || ^2
+    next: ">= 13"
+    nuxt: ">= 3"
+    react: ^18 || ^19 || ^19.0.0-rc
+    svelte: ">= 4"
+    vue: ^3
+    vue-router: ^4
+  peerDependenciesMeta:
+    "@remix-run/react":
+      optional: true
+    "@sveltejs/kit":
+      optional: true
+    next:
+      optional: true
+    nuxt:
+      optional: true
+    react:
+      optional: true
+    svelte:
+      optional: true
+    vue:
+      optional: true
+    vue-router:
+      optional: true
+  checksum: 10c0/c788c03d0f072f6f2be52d3f6f4f0680d2343f0d8765a759a044204223b14a6e14b285d0c5d5d05c0b66d4419746c5b245656ebdc48398328d85d96f1ede982b
   languageName: node
   linkType: hard
 
@@ -3340,22 +3419,25 @@ __metadata:
     "@eslint/js": "npm:^10.0.0"
     "@fontsource-variable/inter": "npm:^5.2.8"
     "@fontsource/barlow-condensed": "npm:^5.2.5"
-    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
+    "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-components-0.14.0.tgz"
     "@gumlark/blipit-config": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-config-0.7.0.tgz"
-    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-core-0.7.0.tgz"
+    "@gumlark/blipit-core": "https://github.com/gumlark/blipit-core/releases/download/v0.14.0/gumlark-blipit-core-0.14.0.tgz"
     "@gumlark/blipit-saves": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-saves-0.7.0.tgz"
     "@gumlark/blipit-tv": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-tv-0.7.0.tgz"
     "@playwright/test": "npm:1.58.2"
+    "@posthog/core": "npm:1.74.2"
     "@types/node": "npm:24"
     "@types/react": "npm:^19.0.0"
     "@types/react-dom": "npm:^19.0.0"
     "@types/three": "npm:^0.188.0"
+    "@vercel/analytics": "npm:2.0.1"
     "@vitejs/plugin-react": "npm:^4.3.4"
     "@vitest/coverage-v8": "npm:2.1.9"
     eslint: "npm:^10.0.0"
     fake-indexeddb: "npm:^6.2.5"
     lucide-react: "npm:^0.577.0"
     playwright-core: "npm:1.58.2"
+    posthog-js: "npm:1.467.6"
     prettier: "npm:^3.4.2"
     react: "npm:^19.2.0"
     react-dom: "npm:^19.2.0"
@@ -3577,6 +3659,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"core-js@npm:^3.49.0":
+  version: 3.52.0
+  resolution: "core-js@npm:3.52.0"
+  checksum: 10c0/d430a98fac4f794daab7dd9be4cc6b499d6ac2ede1db28b6097276a0c1e1f651e73012b88237406da546719eb665850ebc65d4dfbaf646b5c7a0842a44157e87
+  languageName: node
+  linkType: hard
+
 "cross-spawn@npm:^7.0.6":
   version: 7.1.2
   resolution: "cross-spawn@npm:7.1.2"
@@ -3740,6 +3829,18 @@ __metadata:
   version: 4.4.2
   resolution: "dexie@npm:4.4.2"
   checksum: 10c0/b6171347e8d7579600cc4b2ab4b1e3422991451f8f69c926caa15bdf223be9ca8ae86da87e141a2f626fa5d4647c6a9b917ffaa3f878be17c37c4c7533d5eaa6
+  languageName: node
+  linkType: hard
+
+"dompurify@npm:^3.5.0":
+  version: 3.5.2
+  resolution: "dompurify@npm:3.5.2"
+  dependencies:
+    "@types/trusted-types": "npm:^2.0.7"
+  dependenciesMeta:
+    "@types/trusted-types":
+      optional: true
+  checksum: 10c0/58f591f15cda318f66917d35844ec119b99e00d03b0f3d1de28caf9f36baa36462fdc70199e1bdad321b7a6cce91db6197f7ea50d58292f9cf76de0ecc0c816c
   languageName: node
   linkType: hard
 
@@ -4447,6 +4548,13 @@ __metadata:
     picomatch:
       optional: true
   checksum: 10c0/e345083c4306b3aed6cb8ec551e26c36bab5c511e99ea4576a16750ddc8d3240e63826cc624f5ae17ad4dc82e68a253213b60d556c11bfad064b7607847ed07f
+  languageName: node
+  linkType: hard
+
+"fflate@npm:^0.4.8":
+  version: 0.4.9
+  resolution: "fflate@npm:0.4.9"
+  checksum: 10c0/a74e599dc8592766d810e1af5c476627480132d1ded41bad3a8bff5ccebdaec048c0a3504f2578792b1fa26db5c2603473fb76e4983e76d0635f5cfc188f8613
   languageName: node
   linkType: hard
 
@@ -5945,6 +6053,43 @@ __metadata:
   languageName: node
   linkType: hard
 
+"posthog-js@npm:1.467.6":
+  version: 1.467.6
+  resolution: "posthog-js@npm:1.467.6"
+  dependencies:
+    "@posthog/browser-common": "npm:^0.16.16"
+    "@posthog/core": "npm:^1.74.2"
+    "@posthog/types": "npm:^1.430.2"
+    core-js: "npm:^3.49.0"
+    dompurify: "npm:^3.5.0"
+    fflate: "npm:^0.4.8"
+    preact: "npm:^10.29.3"
+    web-vitals: "npm:^6.2.1"
+    web-vitals-soft-navs: "npm:web-vitals@6.2.1"
+  peerDependencies:
+    "@types/react": ">=16.8.0"
+    react: ">=16.8.0"
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    react:
+      optional: true
+  checksum: 10c0/13261a3515329a094782124e0be31d078b50d30456c5a3b04c60b2ceb733195b60cebe2bbe2e123e2bb9bab52968e51af8765c51a5b92f2e7925af852c9f8f8c
+  languageName: node
+  linkType: hard
+
+"preact@npm:^10.29.3":
+  version: 10.29.8
+  resolution: "preact@npm:10.29.8"
+  peerDependencies:
+    preact-render-to-string: ">=5"
+  peerDependenciesMeta:
+    preact-render-to-string:
+      optional: true
+  checksum: 10c0/505460352139e0ce5b9c971b69d8d9f3b73ea0f316e3ff1c0b3db9a1abe206c9dff6ba385eb796253c38fcc08b5ade70cd8da3d9d6c9e9aec1a2fd59348253ae
+  languageName: node
+  linkType: hard
+
 "prelude-ls@npm:^1.2.1":
   version: 1.2.1
   resolution: "prelude-ls@npm:1.2.1"
@@ -7351,6 +7496,20 @@ __metadata:
   bin:
     vitest: vitest.mjs
   checksum: 10c0/e339e16dccacf4589ff43cb1f38c7b4d14427956ae8ef48702af6820a9842347c2b6c77356aeddb040329759ca508a3cb2b104ddf78103ea5bc98ab8f2c3a54e
+  languageName: node
+  linkType: hard
+
+"web-vitals-soft-navs@npm:web-vitals@6.2.1":
+  version: 6.2.1
+  resolution: "web-vitals@npm:6.2.1"
+  checksum: 10c0/6f5cfb5875f6164898ea1097067a8ab29ed6fbd9ad38ac7ea519c110bf1d38a441a5b1e38d18f3afd17c62f9aaa88b6bac3b719bd8e29660f6d939bc12640508
+  languageName: node
+  linkType: hard
+
+"web-vitals@npm:^6.2.1":
+  version: 6.2.3
+  resolution: "web-vitals@npm:6.2.3"
+  checksum: 10c0/d7db74ab8503f069db0f697b1b1318670062616a1b46464abde98dc599ffbf71c0080f39bfe739ed122da12f6980fe882d471e86a78fedad61a4bfa1abffa32c
   languageName: node
   linkType: hard
 

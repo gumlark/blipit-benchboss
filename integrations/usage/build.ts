@@ -2,7 +2,7 @@ import type { Plugin } from "vite";
 
 // Deliberate source gates. No URL, storage value or public environment variable
 // can switch a released game on. The review build uses its own output folder.
-export const shipping = { enabled: false, profiles: false, recording: false, vercel: false };
+export const shipping = { enabled: true, profiles: true, recording: true, vercel: true };
 export function usagePlugin(gates: typeof shipping): Plugin | false {
   if (!gates.enabled) return false;
   return {
