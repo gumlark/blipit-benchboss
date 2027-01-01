@@ -1,5 +1,13 @@
 # Production history
 
+## 2027-01-01 · Bench Boss Hockey 0.4.0
+
+[Cut release](https://github.com/gumlark/blipit-benchboss/actions/runs/53145940400) opened [PR #22](https://github.com/gumlark/blipit-benchboss/pull/22). The [release workflow](https://github.com/gumlark/blipit-benchboss/actions/runs/53149006777) published [v0.4.0](https://github.com/gumlark/blipit-benchboss/releases/tag/v0.4.0) from [30809ac](https://github.com/gumlark/blipit-benchboss/commit/30809ac24ccbff0faeb496dbf9e28294f55dddd8) after [main CI](https://github.com/gumlark/blipit-benchboss/actions/runs/53149006772) passed. The [game domain](https://benchboss.blipit.net/version.json) and [Vercel alias](https://blipit-ice.vercel.app/version.json) both reported 0.4.0 and the full tagged source revision.
+
+Your locker room groups leagues, teams, saves and career stats. The player editor adds number swaps, individual player transfers and a teammate selector on phones. The 3D preview shows the skater's grip and taped blade and the goalie's blocker and catcher. Analytics stayed off in this release.
+
+On [production](https://benchboss.blipit.net/), isolated Chromium sessions at 1360 × 900 and 390 × 844 showed all four locker room destinations and the six footer links. At each size we traded jersey numbers, moved between skaters, opened the goalie controls and paused a Classic exhibition with seed `winter0` and the scoreboard visible. Neither session raised a page error. These checks used temporary teams and disabled service workers. They did not test an installed app update, a physical phone or a live screen reader.
+
 ## 2026-12-26 · Hockey Dynasty 0.2.0
 
 [Release PR 8](https://github.com/gumlark/blipit-dynasty/pull/8) packages [main at 232144e](https://github.com/gumlark/blipit-dynasty/commit/232144edc88162edcdcb10e817b64c14b090c949) for [Hockey Dynasty](https://dynasty.blipit.net/). The [published tag](https://github.com/gumlark/blipit-dynasty/releases/tag/v0.2.0) identifies the tested main merge. The [release review](https://github.com/gumlark/blipit-dynasty/pull/8) tracks CI, the production workflow, final source SHA and live browser checks. Verify the [custom domain](https://dynasty.blipit.net/version.json) and [project alias](https://blipit-ice.vercel.app/version.json) against that tag. The deployment branch contains a generated snapshot with its own commit ID.
