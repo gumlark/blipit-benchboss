@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { stickArm } from "./stickArms";
+import { stickArm, stickArms } from "./stickArms";
 
 it("wraps opposite palms around a level shaft, with both wrists behind it", () => {
   // Lay the stick horizontally to distinguish palms down and up without
@@ -15,5 +15,25 @@ it("wraps opposite palms around a level shaft, with both wrists behind it", () =
     expect(guide.wrist[2]).toBeLessThan(0.34);
     expect(top.elbow[0] * shot).toBeLessThan(0);
     expect(guide.elbow[0] * shot).toBeGreaterThan(0);
+  }
+});
+
+it("mirrors both arms through a forehand to backhand sweep without reversing the palms", () => {
+  const grip = { upper: 0.03, lower: 0.26 };
+  for (const x of [-0.64, -0.2, 0, 0.2, 0.64]) {
+    const left = stickArms(1, [-0.2, 1.1, 0.45], [x, 0.04, 0.74], grip);
+    const right = stickArms(-1, [0.2, 1.1, 0.45], [-x, 0.04, 0.74], grip);
+    for (const [a, b] of [
+      [left.handL, right.handR],
+      [left.handR, right.handL],
+      [left.palmL, right.palmR],
+      [left.palmR, right.palmL],
+    ]) {
+      expect(a[0]).toBeCloseTo(-b[0], 6);
+      expect(a[1]).toBeCloseTo(b[1], 6);
+      expect(a[2]).toBeCloseTo(b[2], 6);
+    }
+    expect(left.palmL[0]).toBeGreaterThan(0);
+    expect(left.palmR[0]).toBeLessThan(0);
   }
 });

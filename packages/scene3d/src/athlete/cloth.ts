@@ -191,6 +191,7 @@ export function uniform(s: Suit) {
     "neck_01",
     navy,
   );
+  const sleeves = w.indexCount;
   for (const side of ["l", "r"] as const) {
     const upper = ("upperarm_" + side) as BoneName,
       lower = ("lowerarm_" + side) as BoneName;
@@ -296,6 +297,7 @@ export function uniform(s: Suit) {
       w.add(taper, lower, navy);
     }
   }
+  return sleeves;
 }
 export function hands(s: Suit) {
   for (const mirror of [false, true]) {

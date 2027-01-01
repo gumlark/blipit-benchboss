@@ -74,7 +74,10 @@ for (const hand of ["L", "R"] as const)
     ]) {
       const { crown, toe } = move(action);
       const shaft = toe.clone().sub(crown).normalize();
-      for (const [id, sign] of [["l", 1], ["r", -1]] as const) {
+      for (const [id, sign] of [
+        ["l", 1],
+        ["r", -1],
+      ] as const) {
         const glove = body.skeleton.getBoneByName("hand_" + id + "_glove")!;
         const thumb = new Vector3(sign, 0, 0).applyQuaternion(glove.quaternion);
         expect(thumb.dot(shaft)).toBeCloseTo(1, 5);

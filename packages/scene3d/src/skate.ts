@@ -242,15 +242,19 @@ export function skating({
   const grip = { upper: 0.036 / reach, lower: limit((0.036 + gap) / reach, 0.15, 0.37) };
   // Officials, goalies and seated players have their own arm poses.
   const freeWrist = (k: number): Vec3 =>
-    seated ? [k * 0.221, 0.658, 0.35] :
-    [k * (0.28 + 0.066 * effort), drop + 0.084 + k * sweep, 0.154 + k * sweep * 2];
+    seated
+      ? [k * 0.221, 0.658, 0.35]
+      : [k * (0.28 + 0.066 * effort), drop + 0.084 + k * sweep, 0.154 + k * sweep * 2];
   const arms = skater ? stickArms(s, crown, toe, grip) : undefined;
+  const idleHand = (side: number): Vec3 => {
+    if (!goalie) return [-0.24 * side, -0.74, 0.67];
+    return side === s ? [0.18 * side, -0.95, 0.21] : [0.63 * side, 0.75, 0.25];
+  };
   const body: BodyPose = {
     pelvis,
     pelvisRot: [0.02 * edge + 0.09 * power * Math.cos(t), tilt * 0.25, 0.09 * edge - 0.17 * carve],
     chestRot: [
-      (skater ? -s * (0.13 + 0.22 * swing + 0.07 * set) : 0) -
-        0.15 * power * Math.cos(t),
+      (skater ? -s * (0.13 + 0.22 * swing + 0.07 * set) : 0) - 0.15 * power * Math.cos(t),
       tilt * 0.75,
       0.16 * edge - 0.314 * carve - 0.03 * swing - (skater ? s * 0.085 : 0),
     ],
@@ -261,12 +265,8 @@ export function skating({
     ],
     handL: arms?.handL ?? freeWrist(1),
     handR: arms?.handR ?? freeWrist(-1),
-    handDirL: arms?.handDirL ?? (goalie ? (s === 1 ? [0.18, -0.95, 0.21] : [0.63, 0.75, 0.25]) : [-0.24, -0.74, 0.67]),
-    handDirR: arms?.handDirR ?? (goalie
-      ? s === -1
-        ? [-0.18, -0.95, 0.21]
-        : [-0.63, 0.75, 0.25]
-      : [0.24, -0.74, 0.67]),
+    handDirL: arms?.handDirL ?? idleHand(1),
+    handDirR: arms?.handDirR ?? idleHand(-1),
     palmL: arms?.palmL ?? (goalie ? [0, 0.1, -s] : [-1, 0, 0]),
     palmR: arms?.palmR ?? (goalie ? [0, 0.1, s] : [1, 0, 0]),
     // Butterfly rotation brings the knees down and inward while the skates

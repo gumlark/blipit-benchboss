@@ -8,7 +8,7 @@ export function portraitGrip(hand: Player["hand"], body: BodyPose) {
   const side = hand === "L" ? 1 : -1;
   const crown: Vec3 = [-side * 0.25, 1.196, 0.406];
   const toe: Vec3 = [side * 0.587, 0.041, 0.646];
-  const length = Math.hypot(toe[0]-crown[0],toe[1]-crown[1],toe[2]-crown[2]);
+  const length = Math.hypot(toe[0] - crown[0], toe[1] - crown[1], toe[2] - crown[2]);
   const grip = { upper: 0.04 / length, lower: 0.373 / length };
   return {
     crown,

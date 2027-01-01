@@ -94,9 +94,10 @@ export function athlete(
     build: (p.build - 3) * 0.42,
     muscle: ((p.muscle ?? 3) - 2) * 0.3,
   };
-  uniform(suit);
   hair(suit);
   legs(suit);
+  // Keep the sleeves and gloves contiguous for the on-ice eye camera.
+  const sleeves = uniform(suit);
   const pads = goalie ? keeperPads(suit) : undefined;
   if (pads) root.add(...pads.meshes);
   const bindCatcher = goalie ? gloves(suit) : undefined;
@@ -211,5 +212,16 @@ export function athlete(
     stick.poseGrip?.(delta);
     return "hit" in stride ? stride.hit : undefined;
   };
-  return { root, pose, head, height, stick, equipment, feet, footYaw };
+  return {
+    root,
+    pose,
+    head,
+    height,
+    stick,
+    equipment,
+    feet,
+    footYaw,
+    geometry: body.geometry,
+    sleeves,
+  };
 }

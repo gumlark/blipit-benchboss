@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { PerspectiveCamera, Vector3 } from "three";
+import { BufferGeometry, Object3D, PerspectiveCamera, Vector3 } from "three";
 import { frame, start, step, type Frame } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
 import { CameraDirector, selectCamera } from "@blipit/sports-core/stage";
@@ -30,7 +30,14 @@ function rig() {
   const target = new EventTarget() as HTMLCanvasElement;
   target.removeAttribute = () => {};
   const director = new CameraDirector(camera, target, view.adapter, () => {});
-  const hands = handCam(camera);
+  const hands = handCam();
+  const model = {
+    head: new Object3D(),
+    root: new Object3D(),
+    geometry: new BufferGeometry(),
+    sleeves: 120,
+  };
+  model.geometry.setDrawRange(0, 240);
   let last: Frame | undefined;
   return (f: Frame, station = selected, reduced = true, replay = false) => {
     const eyes = new Map<number, Eyes>();
@@ -43,11 +50,18 @@ function rig() {
     if (id === undefined) throw Error("The selected eye camera lost its subject");
     const person = eyes.get(id)!;
     const attached = view.attached(id, person);
-    hands(attached ? person.player : undefined, teams[0].players[0], teams[0]);
+    hands();
+    expect(model.geometry.drawRange).toEqual({ start: 0, count: 240 });
+    expect(model.head.visible).toBe(true);
+    if (attached) hands(model, person.player);
     return {
       id,
       attached,
-      gear: camera.children[0].visible,
+      gear:
+        model.root.visible &&
+        !model.head.visible &&
+        model.geometry.drawRange.start === 120 &&
+        model.geometry.drawRange.count === 120,
       pose: [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov],
     };
   };

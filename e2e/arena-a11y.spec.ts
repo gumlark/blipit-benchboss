@@ -42,8 +42,17 @@ test(
     const choose = async (name: string) => {
       const compact = !(await station.isVisible());
       if (compact) await activate("Broadcast settings");
-      await station.selectOption(name);
+      const label =
+        name === "First skater"
+          ? await station
+              .locator("option")
+              .filter({ hasText: / #\d+ · / })
+              .first()
+              .innerText()
+          : name;
+      await station.selectOption(label);
       if (compact) await activate("Close broadcast settings");
+      return label;
     };
     await choose("Seat · center");
     await expect(canvas).toHaveAccessibleName(/Stands.*arrow keys.*plus or minus.*Home/, {
@@ -71,6 +80,18 @@ test(
     await choose("Seat · goal");
     await expect(canvas).toHaveAccessibleName(/Stands.*arrow keys/);
     await expect(canvas).not.toHaveAttribute("aria-description");
+    // Switch from the real goalie equipment to a named skater and back
+    // to the broadcast. The camera name and rendered view must follow.
+    const views = new Set<string>();
+    for (const subject of ["Home goalie", "First skater"]) {
+      const count = await draws();
+      const name = await choose(subject);
+      await expect(canvas).toHaveAccessibleName("Rink · " + name);
+      await expect(canvas).toHaveAttribute("data-shot", name);
+      await expect.poll(draws).toBeGreaterThan(count);
+      views.add((await canvas.screenshot()).toString("base64"));
+    }
+    expect(views.size).toBe(2);
     await choose("Wide");
     await expect(canvas).toHaveJSProperty("tabIndex", -1);
     await expect(canvas).toHaveAccessibleName("Rink · Wide");

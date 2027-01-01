@@ -47,7 +47,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
   const crowd = rink(scene, teams, stage.invalidate);
   const lights = arenaLighting(scene, crowd.crowd);
   const scoreboard = board(scene, teams);
-  const hands = handCam(camera);
+  const hands = handCam();
   if (!camera.parent) scene.add(camera);
   const faces = new Faces();
   const staff = benchStaff(teams, faces, stage.invalidate);
@@ -233,6 +233,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const duel = exchange(f);
     group.visible = !duel;
     eyes.clear();
+    hands();
     effects.begin(changed ? previous : current, current, detail.effects && !jumped);
     for (let i = 0; i < 44; i++) {
       const fighter = i === duel?.a.i ? duel.a : i === duel?.b.i ? duel.b : undefined;
@@ -386,7 +387,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
     const person = focus !== undefined ? eyes.get(focus) : undefined;
     const attached = focus !== undefined && person && view.attached(focus, person);
     const pov = attached ? squad.get(focus) : undefined;
-    if (pov) pov.root.visible = false;
+    if (pov) hands(pov, person?.player);
     const looking = focus !== undefined || mode.startsWith("Seat");
     scoreboard(crossing ? previous : f, looking || mode === "Free");
     const crowded = f.players.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < 3 && a.i !== p.owner);
@@ -418,12 +419,6 @@ function broadcast(stage: Venue, preferences: () => Props) {
         Math.max(180, canvas.clientHeight);
       locator.scale.setScalar(Math.max(0.31, pixel * 7.5));
     }
-    hands(
-      attached ? person.player : undefined,
-      pov?.p,
-      attached ? teams[person.player.side] : undefined,
-      reduced ? 0 : f.tick,
-    );
     return true;
   });
   return () => {
