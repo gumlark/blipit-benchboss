@@ -74,3 +74,22 @@ test(
     await unobstructed(play);
   },
 );
+
+test(
+  "Swap stays visible when text grows after keyboard focus",
+  { tag: "@accessibility" },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.goto("/exhibition/new");
+    const goalie = page.getByRole("combobox", { name: "Starting goalie", exact: true }).first();
+    const swap = page.getByRole("button", { name: "Swap home and away", exact: true });
+    await expect(goalie).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await goalie.press("Tab");
+    await expect(swap).toBeFocused();
+    await unobstructed(swap);
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await unobstructed(swap);
+    await expect(swap).toBeFocused();
+  },
+);

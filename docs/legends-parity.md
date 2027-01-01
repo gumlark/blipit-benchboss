@@ -186,3 +186,7 @@ Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [
 ## Player editing
 
 Bench Boss now names the wearer of a conflicting number and offers a trade. A compact player selector complements Previous and Next on small screens. Both roles have individual file transfer, appearance editing and a live uniform preview. Bench Boss files use hockey positions, handedness and rating limits. Baseball files and career records do not transfer.
+
+## Exhibition keyboard focus
+
+On /exhibition/new, tab from Starting goalie to Swap home and away and enlarge text to 200% at 320 × 680. Swap should retain focus with its top and bottom edges unobstructed. See `e2e/exhibition-layout.spec.ts`.
