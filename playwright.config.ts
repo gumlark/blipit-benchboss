@@ -8,7 +8,8 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4173",
     screenshot: "only-on-failure",
-    trace: "retain-on-failure",
+    // Keep DOM snapshots and the separate failure screenshot. Avoid continuous frame capture.
+    trace: { mode: "retain-on-failure", screenshots: false },
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
   projects: [

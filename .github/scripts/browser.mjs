@@ -1,3 +1,4 @@
+import { summarize } from "./browser-timing.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -10,7 +11,8 @@ export function selection(suite, profile) {
     "--project=" + profile,
     suite === "accessibility" ? "--grep" : "--grep-invert",
     "@accessibility",
-    "--reporter=line,json",
+    ...(suite === "accessibility" ? ["--workers=2"] : []),
+    "--reporter=line,json,./.github/scripts/browser-timing.mjs",
   ];
 }
 
@@ -24,8 +26,12 @@ export function verifyInventory(inventory, report, suite, profile) {
   for (const spec of inventory.suites.flatMap(specs)) {
     const accessible = spec.tags.includes("accessibility") || spec.title.includes("@accessibility");
     if (accessible !== (suite === "accessibility")) continue;
-    if (!spec.id || expected.has(spec.id) || spec.tests.length !== 1 ||
-        spec.tests[0].projectName !== profile)
+    if (
+      !spec.id ||
+      expected.has(spec.id) ||
+      spec.tests.length !== 1 ||
+      spec.tests[0].projectName !== profile
+    )
       throw new Error("Invalid inventory: " + spec.title);
     expected.set(spec.id, spec.title);
   }
@@ -41,8 +47,12 @@ export function verify(report, profile) {
   const tests = report.suites.flatMap(specs).flatMap((spec) => spec.tests);
   if (!tests.length || report.errors.length) throw new Error("Missing or broken browser run");
   for (const test of tests) {
-    if (test.projectName !== profile || test.status !== "expected" ||
-        test.expectedStatus !== "passed" || test.results.at(-1)?.status !== "passed")
+    if (
+      test.projectName !== profile ||
+      test.status !== "expected" ||
+      test.expectedStatus !== "passed" ||
+      test.results.at(-1)?.status !== "passed"
+    )
       throw new Error("Unexpected browser outcome: " + JSON.stringify(test.annotations));
   }
   return tests.length;
@@ -66,6 +76,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     "playwright-report/inventory.json",
   );
   const report = run(args, "playwright-report/results.json");
+  summarize(report, suite, profile);
   verifyInventory(inventory, report, suite, profile);
   const count = verify(report, profile);
   console.log(count, suite, "checks passed on", profile);

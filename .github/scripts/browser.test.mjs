@@ -56,3 +56,37 @@ test("one green result cannot conceal missing, duplicate or misrouted tests", ()
   assert.throws(() => check(a, a), /duplicate/);
   assert.throws(() => check(a, c), /Unexpected/);
 });
+
+import { timing } from "./browser-timing.mjs";
+
+test("bounded accessibility concurrency keeps gameplay serial and retries disabled", () => {
+  for (const device of ["desktop", "phone"]) {
+    assert.ok(selection("accessibility", device).includes("--workers=2"));
+    assert.ok(!selection("gameplay", device).some((arg) => arg.startsWith("--workers")));
+    assert.ok(!selection("accessibility", device).some((arg) => arg.startsWith("--retries")));
+  }
+});
+
+test("parallel wall time stays separate from summed attempts, including retries", () => {
+  const result = timing({
+    suites: [
+      {
+        specs: [],
+        suites: [
+          {
+            specs: [
+              {
+                file: "radio.spec.ts",
+                line: 7,
+                tests: [{ results: [{ duration: 2200 }, { duration: 1100 }] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    stats: { duration: 3000 },
+  });
+  assert.match(result, /2 attempts, 3.0s elapsed, 3.3s summed/);
+  assert.match(result, /radio.spec.ts:7 .*2.2[\s\S]*1.1/);
+});
