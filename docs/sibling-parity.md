@@ -1,4 +1,4 @@
-# Legends and Hockey Dynasty
+# Legends and Bench Boss Hockey
 
 Each game owns its code and its own copy of these notes. Compare the current sibling revision before changing a shared flow. Update the source revision, paths, observable behavior and verification when it ships. The owner plans a separate review for a private GitHub npm package. This project does not publish packages to a registry.
 
