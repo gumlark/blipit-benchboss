@@ -91,8 +91,8 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     const radio = (name: string) => p.getByRole("radio", { name, exact: true });
     await radio("Watch only").press("ArrowRight");
     await expect(p.getByRole("radio", { name: /^Away \(/ })).toBeChecked();
-    await radio("Evening").press("ArrowRight");
-    await expect(radio("Night")).toBeChecked();
+    await p.keyboard.press("Tab");
+    await expect(radio("3D")).toBeFocused();
     await expect(radio("3D")).toBeChecked();
     await radio("3D").press("ArrowLeft");
     await expect(radio("Classic")).toBeChecked();
@@ -113,7 +113,7 @@ test.describe("Accessibility", { tag: "@accessibility" }, () => {
     await p.getByLabel("Announcers").selectOption("Off");
     await expect(p.getByRole("heading", { name: "Offline broadcast" })).toHaveCount(0);
     await radio("Classic").check();
-    await expect(radio("Night")).toBeChecked();
+    await expect(p.getByRole("radio", { name: /^Away \(/ })).toBeChecked();
     await button(p, "Drop the puck").click();
     await button(p, "Press high").click();
     await button(p, "Pause").click();

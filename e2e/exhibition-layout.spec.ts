@@ -28,6 +28,7 @@ test(
     const swap = byName("Swap home and away");
     const play = byName("Drop the puck");
     await expect(play).toBeEnabled();
+    await expect(page.getByRole("radiogroup", { name: "Time of day" })).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     for (const control of [away, home, goalies.first(), goalies.last(), swap, play])
       await unobstructed(control);

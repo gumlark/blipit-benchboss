@@ -2,6 +2,8 @@
 
 See the [January screen plan](ui-parity.md) for the presentation-only pass. The hockey simulation remains on hold.
 
+Picture settings show Bright, Standard and Dim for 3D arena lighting. Existing Matinee, Evening and Night preferences still load, with Evening shown as Standard by default.
+
 ## Current checkpoint
 
 **Keep new hockey development paused until baseball physics is validated.** [PR 3](https://github.com/gumlark/blipit-benchboss/pull/3) merged at 7866e6b, [PR 5](https://github.com/gumlark/blipit-benchboss/pull/5) at e99231b and [PR 4](https://github.com/gumlark/blipit-benchboss/pull/4) at 03f69c8. [PR 6](https://github.com/gumlark/blipit-benchboss/pull/6) merged at 8108bfa with the stride, runner, shot release, portrait framing, cover, flight order and cage changes. [PR 7](https://github.com/gumlark/blipit-benchboss/pull/7) merged at 232144e with the game-wide Beta label. See [release 0.2.0](https://github.com/gumlark/blipit-benchboss/pull/8) for deployment checks, [production history](deployments.md) and [swarm status](swarm-status.md).
