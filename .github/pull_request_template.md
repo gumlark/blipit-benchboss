@@ -8,7 +8,7 @@
 
 ## Testing
 
-<!-- Give commands and results. Include seeds for simulation changes, and browser, viewport and observations for visual changes. -->
+<!-- Give commands, results, relevant integrations, the deliberate fault that failed, and the passing rerun. Include seeds for simulation changes, and browser, viewport and observations for visual changes. -->
 
 ## Accessibility
 

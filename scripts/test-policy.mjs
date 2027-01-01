@@ -1,0 +1,28 @@
+// Hockey adaptation of Legends' testTimes.ts and check-spec-sizes.mjs.
+export const integration = (file) => /\.integration\.test\.tsx?$/.test(file);
+export const limit = (file) => (integration(file) ? 60_000 : 45_000);
+
+export function checkSpec(path, source) {
+  const lines = source.trimEnd().split("\n").length;
+  if (lines >= 900) throw new Error(path + " needs splitting (" + lines + " lines)");
+  if (lines >= 500) console.warn("Consider splitting", path, lines);
+}
+
+export function slowFiles(files) {
+  return files
+    .map(({ filepath, result }) => ({ file: filepath, ms: result?.duration ?? 0 }))
+    .sort((a, b) => b.ms - a.ms);
+}
+
+export default class TestTimes {
+  onFinished(files = []) {
+    const times = slowFiles(files);
+    for (const { file, ms } of times.slice(0, 5))
+      console.log("Slowest:", Math.round(ms), "ms", file);
+    for (const { file, ms } of times) {
+      if (ms <= limit(file)) continue;
+      console.error(file, "exceeded", limit(file), "ms. Reduce the work or reuse a saved fixture.");
+      if (process.env.CI) process.exitCode = 1;
+    }
+  }
+}

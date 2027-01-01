@@ -1,9 +1,10 @@
+import { chooseWinterSeed } from "./fixtures/exhibition";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true }).first();
 async function start(p: Page, manage = false) {
   await p.goto("/exhibition/new");
-  await p.getByLabel("Game seed").fill("winter0");
+  await chooseWinterSeed(p);
   if (manage) await p.getByRole("radio", { name: /^Away \(/ }).check();
   await p.getByRole("radio", { name: "Classic", exact: true }).check();
   await button(p, "Drop the puck").click();

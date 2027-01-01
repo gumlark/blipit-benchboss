@@ -30,7 +30,16 @@ jobs:
       - run: node .yarn/releases/yarn-4.19.0.cjs lint
       - run: node .yarn/releases/yarn-4.19.0.cjs workspace @blipit/sports-core build
       - run: node .yarn/releases/yarn-4.19.0.cjs typecheck
-      - run: node .yarn/releases/yarn-4.19.0.cjs test:coverage
+      - name: Check test boundaries
+        run: node --test .github/scripts/test-policy.test.mjs
+      - name: Draft unit coverage
+        if: github.event.pull_request.draft
+        timeout-minutes: 10
+        run: node .yarn/releases/yarn-4.19.0.cjs test:coverage --exclude '**/*.integration.test.*'
+      - name: Full unit and integration coverage
+        if: ${{ !github.event.pull_request.draft }}
+        timeout-minutes: 25
+        run: node .yarn/releases/yarn-4.19.0.cjs test:coverage
       - run: node .yarn/releases/yarn-4.19.0.cjs build
       - uses: actions/upload-artifact@v4
         if: always() && !cancelled()

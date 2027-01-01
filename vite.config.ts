@@ -86,9 +86,16 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["packages/*/src/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
-      exclude: ["**/*.test.ts", "**/dist/**"],
+      exclude: ["**/*.test.ts", "**/*.test.tsx", "**/dist/**"],
       reporter: ["text-summary", "html", "json-summary"],
     },
-    include: ["packages/*/src/**/*.test.ts", "src/**/*.test.ts", "fixtures/**/*.test.ts"],
+    isolate: true,
+    setupFiles: ["./fixtures/unit-guard.ts"],
+    reporters: ["default", "./scripts/test-policy.mjs"],
+    include: [
+      "packages/*/src/**/*.test.{ts,tsx}",
+      "src/**/*.test.{ts,tsx}",
+      "fixtures/**/*.test.{ts,tsx}",
+    ],
   },
 });
