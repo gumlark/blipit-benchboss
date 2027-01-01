@@ -4,6 +4,14 @@ The CI workflow checks pushes to main, pull requests and manual runs. Draft pull
 
 Four browser jobs run the same production build inside the Playwright 1.58.2 Noble container. Each device profile runs accessibility and the remaining journeys separately so one failure leaves the other three results available. Each job retains its own traces. When upgrading @playwright/test, change the image tag to the matching version in the same pull request. Browser diagnostics are retained for seven days on failure. The build artifact expires after one day. The coverage artifact expires after seven days. These workflows have read-only repository access or no token permissions and contain no deployment steps.
 
+## Test selection and evidence
+
+CI deliberately runs every unit and fixture test, including for documentation changes. On ready PRs, main and manual runs it also runs every journey once per device. The two suites use complementary Playwright filters on @accessibility. Keep the tag on changed accessibility flows. No path shortcut can satisfy a required browser check. CI rejects focused tests. An empty run, a skipped test, a flaky result or an unexpected device fails the browser job. Look for results.json, screenshots, traces and attached axe violations in its failure artifact.
+
+Use a seeded unit test close to the owning package. Mock time, storage and expensive rendering at the boundary, restore mocks after each test and keep unit files isolated. Reserve fixtures/ for cross-package contracts such as the Core consumer and the in-memory release CLI. For persistence, start from a known seed in a fresh browser context, save through the UI, reload and compare resumed state. See e2e/game.spec.ts and e2e/library-isolation.spec.ts. Exercise the service worker with the production build and offline context, including reconnection. Review visible changes on both devices. There is no shared screenshot baseline to regenerate.
+
+The main build at run 52044665332 measured 72.26% statements and lines, 70.18% functions and 90.64% branches. V8 enforces floors of 70%, 68% and 88% respectively across the existing source set. Review the HTML report before changing a floor. CI caches Yarn archives only and always installs immutably. Update the pinned Yarn file, configuration, commands and lock together. Review action updates alongside the runner and Node requirements.
+
 ## Running the checks locally
 
 Use Node 24 from .nvmrc and the pinned Yarn release from the repository root. The workspace build, typecheck and coverage commands cover the same steps as packages:check with coverage enabled. Running both would repeat the suite.
@@ -18,6 +26,8 @@ node .yarn/releases/yarn-4.19.0.cjs test:coverage
 node .yarn/releases/yarn-4.19.0.cjs build
 node .yarn/releases/yarn-4.19.0.cjs e2e
 ```
+
+Run `node --test .github/scripts/*.test.mjs` for deployment mocks and browser selection. For one CI lane use `node .github/scripts/browser.mjs accessibility phone` or substitute gameplay and desktop. These require the same browser environment as e2e.
 
 Run the last command in the matching Playwright environment with the built dist directory available. Validate workflow syntax with `actionlint .github/workflows/*.yml`.
 
@@ -43,7 +53,7 @@ Two active GitHub rulesets on main block deletion and force pushes for everyone 
 
 The preview job checks out only deployment tooling from main and re-reads the PR state and exact head. It uses the GitHub token and never executes the PR checkout in the deployment job. Consider same-repository writers trusted. Forks cannot get a preview. A scheduled sweep removes stale preview refs missed by events, for example after a skipped CI run. To retry, run **Preview** on main with the PR number. Without a number it only cleans up. With a number the current label is still required.
 
-The original vercel.json allows only main. Synthetic commits made by GitHub Actions preserve the app, install and build commands and rewrites, omit .github, stamp the original source and enable just the intended branch. The exact branch is `preview/pr-N` or `production`. Each update appends to that branch without rewriting history. Only generated preview branches belong under this prefix. No Vercel access token is stored in GitHub. Keep Vercel connected to gumlark/blipit-dynasty with production tracking **production** and staging tracking **main**.
+The original vercel.json allows only main. Synthetic commits made by GitHub Actions preserve the app, install and build commands and rewrites, omit .github, stamp the original source and enable just the intended branch. The exact branch is `preview/pr-N` or `production`. Each update appends to that branch without rewriting history. Only generated preview branches belong under this prefix. No Vercel access token is stored in GitHub. Keep Vercel connected to gumlark/blipit-benchboss with production tracking **production** and staging tracking **main**.
 
 ### Production
 

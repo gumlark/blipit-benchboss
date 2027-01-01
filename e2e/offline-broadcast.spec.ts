@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/runtime";
 test(
   "a missing recording leaves Classic installed and the broadcast can resume or be removed",
   { tag: "@accessibility" },
