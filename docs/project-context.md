@@ -12,6 +12,6 @@ Use the narrowest role that matches the task. A role is a checklist unless the h
 
 ## Evidence
 
-Start small. For engine work use a fixed draw key and seed, check [invariants](../packages/engine/src/invariants.test.ts) and separate rare samples from impossible states. Keep dates, storage, audio and rendering at the boundary. Mock expensive collaborators in unit tests and restore them. Use fixtures for real integration contracts. For saves, compare the same roster, seed and decisions before and after reload. For service workers test the production build offline and after reconnecting.
+Start small. For engine work use a fixed draw key and seed, check [engine](../packages/engine/src/) invariants with `yarn test packages/engine/src/invariants` and separate rare samples from impossible states. Keep dates, storage, audio and rendering at the boundary. Mock expensive collaborators in unit tests and restore them. Use fixtures for real integration contracts. For saves, compare the same roster, seed and decisions before and after reload. For service workers test the production build offline and after reconnecting.
 
 Record the revision, exact command, project, seed, steps, expected behavior, actual result, evidence and untested devices. Use synthetic saves only. Keep failures small and remove temporary recordings after review. Never commit credentials or personal data. Only the lead pushes. Require separate authorization for publishing, label changes, merges or release operations.
