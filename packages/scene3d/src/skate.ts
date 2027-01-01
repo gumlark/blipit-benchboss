@@ -88,16 +88,16 @@ function stickTargets(
     );
     const crown: Vec3 = [
       topX,
-      limit(blade[1] + rise, drop + 0.248 + 0.094 * reach, drop + 0.405),
+      limit(blade[1] + rise, drop + 0.232 + 0.083 * reach, drop + 0.274 + 0.066 * reach),
       topZ,
     ];
     return { crown, toe: blade };
   }
-  const side = s * (0.603 - 0.51 * swing) + sweep;
+  const side = s * (0.603 - 0.401 * swing) + sweep;
   const lift = 0.041 + 0.405 * swing;
-  const y = drop + 0.253 + 0.087 * swing + 0.12 * Math.abs(centre);
+  const y = drop + 0.253 + 0.202 * swing + 0.12 * Math.abs(centre);
   const width = Math.sqrt(Math.max(0, length ** 2 - (lift - y) ** 2 - 0.214 ** 2));
-  const x = limit(-s * (0.217 - 0.123 * swing) + centre * 0.82, side - width, side + width);
+  const x = limit(-s * (0.227 + 0.049 * swing) + centre * 0.82, side - width, side + width);
   const crown: Vec3 = [x, y, z];
   const arc = Math.sqrt(Math.max(0, length ** 2 - (side - x) ** 2 - (lift - y) ** 2));
   const toe: Vec3 = [side, lift, z + (portrait ? 0.2 : arc)];
@@ -230,16 +230,24 @@ export function skating({
     set && faceoff && !blade
       ? join(stick.toe, [-s * 0.179, 0.039, faceoff.depth - 0.218], set)
       : stick.toe;
-  const crown = set ? join(stick.crown, [-s * 0.323, 1.153, 0.461], set) : stick.crown;
+  const crown = set ? join(stick.crown, [-s * 0.294, 1.068, 0.494], set) : stick.crown;
   const reach = Math.hypot(toe[0] - crown[0], toe[1] - crown[1], toe[2] - crown[2]);
   // The butt stays in the steering glove. The lower glove slides up as
   // the blade reaches away, then braces farther down for a draw or shot.
   const extension = limit((Math.hypot(toe[0], toe[2]) - 0.65) / 0.58, 0, 1);
   const pressure = release?.pressure ?? swing;
+  const backhand = limit((-s * toe[0] - 0.04) / 0.38, 0, 1);
   const gap = pose
     ? 0.327
-    : between(0.353 - 0.097 * extension + 0.082 * pressure - 0.033 * check, 0.455, set);
-  const grip = { upper: 0.036 / reach, lower: limit((0.036 + gap) / reach, 0.15, 0.37) };
+    : between(
+        0.353 - 0.113 * backhand - 0.097 * extension + 0.082 * pressure - 0.033 * check,
+        0.455,
+        set,
+      );
+  const grip = {
+    upper: 0.036 / reach,
+    lower: limit((0.036 + gap) / reach, 0.15, between(0.43, 0.48, set)),
+  };
   // Officials, goalies and seated players have their own arm poses.
   const freeWrist = (k: number): Vec3 =>
     seated
@@ -254,7 +262,7 @@ export function skating({
     pelvis,
     pelvisRot: [0.02 * edge + 0.09 * power * Math.cos(t), tilt * 0.25, 0.09 * edge - 0.17 * carve],
     chestRot: [
-      (skater ? -s * (0.13 + 0.22 * swing + 0.07 * set) : 0) - 0.15 * power * Math.cos(t),
+      (skater ? -s * (0.13 + 0.22 * swing + 0.16 * set) : 0) - 0.15 * power * Math.cos(t),
       tilt * 0.75,
       0.16 * edge - 0.314 * carve - 0.03 * swing - (skater ? s * 0.085 : 0),
     ],
