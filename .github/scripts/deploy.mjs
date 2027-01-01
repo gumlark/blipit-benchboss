@@ -4,7 +4,7 @@ import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-const repo = "gumlark/blipit-dynasty";
+const repo = "gumlark/blipit-benchboss";
 const marker = "<!-- preview-link -->";
 const origin = "https://blipit-ice.vercel.app";
 const shaPattern = /^[a-f0-9]{40}$/;
