@@ -82,9 +82,9 @@ const controls = new Map([
   ["home-resume-exhibition", "resume_exhibition"],
   ["home-resume-league-game", "resume_league"],
 ] as const);
-const controlNames = Array.from(controls.keys());
+type Control = Parameters<typeof controls.get>[0];
 export function actionFor(id: string) {
-  return controls.get(id as (typeof controlNames)[number]);
+  return controls.get(id as Control);
 }
 export function summary(managed: number, view: "Classic" | "Radio" | "3D", league: boolean) {
   return {
