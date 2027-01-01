@@ -4,11 +4,7 @@ import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-// Forks can import the helpers for tests. The CLI requires an exact match below.
-const allowed = ["gumlark/blipit-dynasty", "gumlark/blipit-benchboss"];
-export const repo = allowed.includes(process.env.GITHUB_REPOSITORY)
-  ? process.env.GITHUB_REPOSITORY
-  : allowed[0];
+const repo = "gumlark/blipit-benchboss";
 const marker = "<!-- preview-link -->";
 const origin = "https://blipit-ice.vercel.app";
 const shaPattern = /^[a-f0-9]{40}$/;

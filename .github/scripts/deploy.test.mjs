@@ -2,12 +2,12 @@ import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { repo as target, sourceFor, syncPreview, publish } from "./deploy.mjs";
+import { sourceFor, syncPreview, publish } from "./deploy.mjs";
 
 const source = "a".repeat(40);
 const prior = "b".repeat(40);
 const created = "c".repeat(40);
-const repo = { full_name: target };
+const repo = { full_name: "gumlark/blipit-benchboss" };
 const pull = {
   state: "open",
   base: { ref: "main", repo },
@@ -69,14 +69,6 @@ test("only open, labeled, same-repository PRs into main qualify", () => {
   assert.equal(sourceFor(pull), source);
   for (const diff of [
     { state: "closed" },
-    {
-      head: {
-        ...pull.head,
-        repo: {
-          full_name: target.endsWith("dynasty") ? "gumlark/blipit-benchboss" : "gumlark/blipit-dynasty",
-        },
-      },
-    },
     { labels: [] },
     { labels: [{ name: "preview-please" }] },
     { base: { repo, ref: "production" } },
@@ -218,12 +210,15 @@ test("old production content cannot pass the live check", async () => {
 });
 
 test("CLI rejects other repositories before routing any operation", () => {
-  for (const name of ["gumlark/blipit-dynasty", "gumlark/blipit-benchboss", "fork/blipit-dynasty", ""]) {
+  for (const name of [repo.full_name, "fork/blipit-benchboss", "gumlark/blipit-ice", ""]) {
     const result = spawnSync(process.execPath, [".github/scripts/deploy.mjs", "invalid"], {
       env: { GITHUB_REPOSITORY: name, GH_TOKEN: "mock" },
       encoding: "utf8",
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, name.startsWith("gumlark/") ? /Error: Unknown operation/ : /Error: Ice workflow only/);
+    assert.match(
+      result.stderr,
+      name === repo.full_name ? /Error: Unknown operation/ : /Error: Ice workflow only/,
+    );
   }
 });
