@@ -14,7 +14,7 @@ export function Footer({ go, update }: { go: (to: string) => void; update?: Reac
       contact={local("/contact")}
       help={{ ...local("/help"), icon: <Icon name="help" /> }}
       feedback={{
-        href: "https://github.com/gumlark/blipit-dynasty/issues/new",
+        href: "https://github.com/gumlark/blipit-benchboss/issues/new",
         icon: <Icon name="contact" />,
       }}
     />

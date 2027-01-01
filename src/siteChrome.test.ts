@@ -50,7 +50,7 @@ it("marks league games as part of Leagues and preserves update controls next to 
   expect(footer.match(/<a\b/g)).toHaveLength(6);
   expect(footer).toContain('href="/help/whats-new"');
   expect(footer).toContain("<button>Install update</button>");
-  expect(footer).toContain('href="https://github.com/gumlark/blipit-dynasty/issues/new"');
+  expect(footer).toContain('href="https://github.com/gumlark/blipit-benchboss/issues/new"');
 });
 
 function renderLeagues({ leagues }: ReturnType<typeof homeLeagues>) {

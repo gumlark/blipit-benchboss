@@ -273,9 +273,15 @@
   background: #081d32;
   border-bottom: 1px solid var(--edge);
 }
+.telecast :is(.tv-panel, .transport) :is(button, a, input, select):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
 .tv-panel > header h2 {
   margin: 0;
-  font-size: 1.06rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 1.25rem/1.15 var(--heading);
 }
 .tv-panel h3 {
   font-size: 0.85rem;
@@ -771,5 +777,14 @@
   }
   .telecast[data-panel] .blipit-more select {
     grid-column: auto;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  main.wrap:has(.watch.tv) {
+    padding-block-start: 0.4rem;
+  }
+  .game:has(.watch.tv) {
+    gap: 0.4rem;
   }
 }

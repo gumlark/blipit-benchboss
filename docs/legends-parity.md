@@ -1,5 +1,7 @@
 # BlipIt Bench Boss Hockey parity matrix
 
+See the [January screen plan](ui-parity.md) for the presentation-only pass. The hockey simulation remains on hold.
+
 ## Integration hold · December 26
 
 Both the default 3D broadcast with captions and the hockey equipment and face revisions passed the protected PR gates. Existing explicit viewing preferences remain local. Hockey uses its own skating, net and cylinder contacts. Shared Core 0.9.0 sphere and capsule queries do not model a flat puck. Hockey physics adoption is paused until the baseball trial is evaluated. See [verification notes](swarm-status.md).
