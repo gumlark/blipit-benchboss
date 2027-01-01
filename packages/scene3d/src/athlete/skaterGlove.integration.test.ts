@@ -166,6 +166,7 @@ for (const hand of ["L", "R"] as const)
     const upper = body.skeleton.getBoneByName(hand === "L" ? "hand_r_glove" : "hand_l_glove")!;
     const lower = body.skeleton.getBoneByName(hand === "L" ? "hand_l_glove" : "hand_r_glove")!;
     const previous = new Vector3();
+    const previousOrientation = lower.quaternion.clone();
     const swing: number[] = [];
     for (let i = 0; i <= 48; i++) {
       const loose = Math.min(i / 12, 1, (48 - i) / 12);
@@ -177,10 +178,19 @@ for (const hand of ["L", "R"] as const)
       const gap = lower.position.clone().sub(crown).cross(shaft).length();
       if (loose === 1) {
         expect(gap).toBeGreaterThan(0.23);
+        // The free arm pumps with the palm facing the ribs. A downward
+        // thumb and an outward palm require an inverted wrist.
+        const outward = hand === "L" ? 1 : -1;
+        const back = new Vector3(0, 0, 1).applyQuaternion(lower.quaternion);
+        expect(outward * back.x).toBeGreaterThan(0.45);
+        const thumb = new Vector3(outward, 0, 0).applyQuaternion(lower.quaternion);
+        expect(Math.max(thumb.y, thumb.z)).toBeGreaterThan(0.4);
         swing.push(lower.position.z);
       }
       if (!loose) expect(gap).toBeLessThan(0.001);
       if (i) expect(previous.distanceTo(lower.position)).toBeLessThan(0.12);
+      if (i) expect(previousOrientation.angleTo(lower.quaternion)).toBeLessThan(0.65);
+      previousOrientation.copy(lower.quaternion);
       previous.copy(lower.position);
     }
     expect(Math.max(...swing) - Math.min(...swing)).toBeGreaterThan(0.27);

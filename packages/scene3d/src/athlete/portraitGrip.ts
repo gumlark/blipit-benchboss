@@ -6,10 +6,10 @@ import { stickArms } from "./stickArms";
 // hang beside the ribs. The shaft has the same two grips as a moving carry.
 export function portraitGrip(hand: Player["hand"], body: BodyPose) {
   const side = hand === "L" ? 1 : -1;
-  const crown: Vec3 = [-side * 0.243, 1.184, 0.389];
-  const toe: Vec3 = [side * 0.78, 0.041, 0.639];
+  const crown: Vec3 = [-side * 0.23, 1.184, 0.405];
+  const toe: Vec3 = [side * 0.695, 0.041, 0.586];
   const length = Math.hypot(toe[0] - crown[0], toe[1] - crown[1], toe[2] - crown[2]);
-  const grip = { upper: 0.04 / length, lower: 0.427 / length };
+  const grip = { upper: 0.04 / length, lower: 0.432 / length };
   return {
     crown,
     toe,

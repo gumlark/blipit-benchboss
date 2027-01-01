@@ -419,7 +419,15 @@ export function skaterGloves(s: Suit) {
           arm.subVectors(wrist, elbow).normalize();
           y.normalize().lerp(arm, t).normalize();
           grip.position.copy(wrist).addScaledVector(y, 0.086);
-          x.lerp(arm.set(0, -side * 0.8, side * 0.6), t).normalize();
+          // As the forearm swings, the free palm faces the ribs and
+          // the thumb leads. Pass through the underhand grip on release
+          // so opposite axes never flip the wrist across the handle.
+          const roll = smooth(t);
+          arm.set(side, -0.32, 0);
+          arm.crossVectors(y, arm).normalize();
+          x.lerp(arm, roll);
+          x.x += 2.4 * roll * (1 - roll);
+          x.projectOnPlane(y).normalize();
         }
       }
       z.crossVectors(x, y).normalize();
