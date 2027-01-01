@@ -10,7 +10,7 @@ const open = async (page: Page, name: string) => {
     name === "Settings"
       ? button(banner, name)
       : banner.getByRole("link", {
-          name: name === "Home" ? "BlipIt Hockey Dynasty Home · Beta" : name,
+          name: name === "Home" ? "BlipIt Bench Boss Hockey Home · Beta" : name,
           exact: true,
         });
   const more = button(banner, "More pages and settings");

@@ -24,7 +24,7 @@ test("find rules, manage help, return, open credits and contact", async ({ page 
   await page.goto("/contact");
   await expect(main.getByRole("link", { name: "hello@gumlark.com" })).toHaveAttribute(
     "href",
-    /^mailto:hello@gumlark\.com\?subject=BlipIt%20Hockey%20Dynasty/,
+    /^mailto:hello@gumlark\.com\?subject=BlipIt%20Bench%20Boss%20Hockey/,
   );
   await expect(main.getByRole("heading", { name: /Report a bug/ })).toBeVisible();
   const issue = main.getByRole("link", { name: "A play or call looks wrong" });

@@ -58,7 +58,7 @@ test.describe("Installed app identity", () => {
       await page.evaluate(() => sessionStorage.setItem("ice:current", "original-game"));
       await link.focus();
       const [tab] = await Promise.all([context.waitForEvent("page"), page.keyboard.press("Enter")]);
-      await expect(tab.getByRole("heading", { name: "Return to Hockey Dynasty" })).toBeVisible();
+      await expect(tab.getByRole("heading", { name: "Return to Bench Boss Hockey" })).toBeVisible();
       expect(await tab.evaluate(() => window.opener === null)).toBe(true);
       expect(await tab.evaluate(() => sessionStorage.getItem("ice:current"))).toBeNull();
       const scan = new AxeBuilder({ page: tab });
@@ -106,8 +106,8 @@ test.describe("Installed app identity", () => {
           scope: "/",
           id: "/",
           display: "standalone",
-          name: "BlipIt Hockey Dynasty Beta" + (testing ? " · Staging" : ""),
-          short_name: testing ? "Staging Beta · Dynasty" : "Dynasty Beta",
+          name: "BlipIt Bench Boss Hockey Beta" + (testing ? " · Staging" : ""),
+          short_name: testing ? "Staging Beta · Bench Boss" : "Bench Boss Beta",
         });
         for (const size of [192, 512])
           expect(tile.icons).toContainEqual(
@@ -122,7 +122,9 @@ test.describe("Installed app identity", () => {
           if (path !== "/") await page.goto(host + path);
           if (path === "/help") await expect(page).toHaveTitle(/How to Play/);
           await expect(page).toHaveTitle(
-            testing ? /^Staging · .*Hockey Dynasty Beta$/ : /^(?!.*Staging).*Hockey Dynasty Beta$/,
+            testing
+              ? /^Staging · .*Bench Boss Hockey Beta$/
+              : /^(?!.*Staging).*Bench Boss Hockey Beta$/,
           );
           await expect(page.getByRole("complementary", { name: "Environment" })).toHaveCount(
             testing ? 1 : 0,
@@ -130,7 +132,7 @@ test.describe("Installed app identity", () => {
           if (testing) {
             await expect(page.locator("meta[name='apple-mobile-web-app-title']")).toHaveAttribute(
               "content",
-              "Staging Beta · Dynasty",
+              "Staging Beta · Bench Boss",
             );
             await expect(page.locator(".staging-label")).toBeVisible();
           }
@@ -168,5 +170,5 @@ test("installed shell reopens Help and recovery offline including the launch til
   });
   expect(ready).toBe(true);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Hockey Dynasty Home/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Bench Boss Hockey Home/ })).toBeVisible();
 });

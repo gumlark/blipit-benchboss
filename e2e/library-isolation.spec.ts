@@ -34,7 +34,7 @@ test(
     const ready = page.waitForEvent("download");
     await page.getByRole("link", { name: "Download backup" }).click();
     const file = await ready;
-    await page.getByLabel("Open a Dynasty backup (.blipit)").setInputFiles({
+    await page.getByLabel("Open a Bench Boss backup (.blipit)").setInputFiles({
       name: file.suggestedFilename(),
       mimeType: "application/octet-stream",
       buffer: await readFile(await file.path()),

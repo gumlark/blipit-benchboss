@@ -1,7 +1,7 @@
 {
-  "name": "BlipIt Hockey Dynasty Beta · Staging",
-  "short_name": "Staging Beta · Dynasty",
-  "description": "Staging build of BlipIt Hockey Dynasty. Test saves stay on this site.",
+  "name": "BlipIt Bench Boss Hockey Beta · Staging",
+  "short_name": "Staging Beta · Bench Boss",
+  "description": "Staging build of BlipIt Bench Boss Hockey. Test saves stay on this site.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

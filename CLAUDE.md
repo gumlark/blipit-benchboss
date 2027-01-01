@@ -1,6 +1,6 @@
-# BlipIt Hockey Dynasty developer guide
+# BlipIt Bench Boss Hockey developer guide
 
-Start with AGENTS.md and README.md. The public game name is BlipIt Hockey Dynasty. Keep the repository, app ID, on-device keys and Vercel project stable. This is a fictional, self-playing and coachable game.
+Start with AGENTS.md and README.md. The public game name is BlipIt Bench Boss Hockey. Keep the repository, app ID, on-device keys and Vercel project stable. This is a fictional, self-playing and coachable game.
 
 Use Node 24, the pinned Yarn release, React 19, Vite, TypeScript and Vitest. Follow docs/ci.md for Docker Playwright tests. Run the production build before testing the PWA. Changes to the game clock, rules or decisions should include seeded tests. Keep presentation, browser time and sound outside the engine. Use draw(seed, key) for repeatable decisions.
 
