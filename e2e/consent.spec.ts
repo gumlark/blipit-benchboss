@@ -155,8 +155,11 @@ const question = (page: Page) => page.getByTestId("recording-question").filter({
 async function settings(page: Page) {
   const header = page.getByRole("banner");
   const more = header.getByRole("button", { name: "More pages and settings" });
-  if (await more.isVisible()) await more.click();
-  await header.getByRole("button", { name: "Settings", exact: true }).press("Enter");
+  const target = header.getByRole("button", { name: "Settings", exact: true });
+  // On reload the game opens storage before mounting the responsive header.
+  await expect(more.or(target).first()).toBeVisible();
+  if (!(await target.isVisible())) await more.click();
+  await target.press("Enter");
   const change = header.getByRole("button", { name: /Recording: / });
   await change.press("Enter");
   return change;

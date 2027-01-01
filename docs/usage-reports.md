@@ -1,6 +1,6 @@
 # Bench Boss usage reports
 
-**Shipping is disabled.** The shared [privacy notice](https://gumlark.com/privacy) and profile service are separate from game activation. No reporting provider, prompt, browser identifier, profile service or replay starts in the normal game or recovery page. The four switches in `integrations/usage/build.ts` are source constants. A URL or saved preference cannot turn them on.
+The production game uses the shared BlipIt [privacy notice](https://gumlark.com/privacy) and profile service. Only eligible visits on https://benchboss.blipit.net can send reports. The recovery page is excluded. The four switches in `integrations/usage/build.ts` control the release. Recording still requires a fresh OK and a valid receipt.
 
 ## Reporting choices
 
