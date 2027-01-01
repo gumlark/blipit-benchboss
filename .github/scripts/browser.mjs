@@ -58,25 +58,43 @@ export function verify(report, profile) {
   return tests.length;
 }
 
+// Print diagnostics even for failed attempts. Missing or corrupt JSON must never
+// mask the original nonzero status or make a successful process pass unverified.
+export function finishRun(status, read, reportTiming) {
+  try {
+    const report = read();
+    reportTiming?.(report);
+    return report;
+  } finally {
+    if (status !== 0) process.exitCode = status ?? 1;
+  }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [suite, profile] = process.argv.slice(2);
   const args = selection(suite, profile);
-  function run(options, output) {
+  function run(options, output, reportTiming) {
     rmSync(output, { force: true });
     const result = spawnSync(process.execPath, [".yarn/releases/yarn-4.19.0.cjs", ...options], {
       env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
       stdio: "inherit",
     });
     if (result.error) throw result.error;
+    const report = finishRun(
+      result.status,
+      () => JSON.parse(readFileSync(output, "utf8")),
+      reportTiming,
+    );
     if (result.status !== 0) process.exit(result.status ?? 1);
-    return JSON.parse(readFileSync(output, "utf8"));
+    return report;
   }
   const inventory = run(
     ["e2e", "--project=" + profile, "--list", "--reporter=json"],
     "playwright-report/inventory.json",
   );
-  const report = run(args, "playwright-report/results.json");
-  summarize(report, suite, profile);
+  const report = run(args, "playwright-report/results.json", (data) =>
+    summarize(data, suite, profile),
+  );
   verifyInventory(inventory, report, suite, profile);
   const count = verify(report, profile);
   console.log(count, suite, "checks passed on", profile);

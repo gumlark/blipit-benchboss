@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selection, verify, verifyInventory } from "./browser.mjs";
+import { finishRun, selection, verify, verifyInventory } from "./browser.mjs";
 
 test("each title runs in exactly one suite per device", () => {
   for (const profile of ["desktop", "phone"]) {
@@ -89,4 +89,22 @@ test("parallel wall time stays separate from summed attempts, including retries"
   });
   assert.match(result, /2 attempts, 3.0s elapsed, 3.3s summed/);
   assert.match(result, /radio.spec.ts:7 .*2.2[\s\S]*1.1/);
+});
+
+test("failed Playwright jobs report available timings and keep failing", () => {
+  const original = process.exitCode;
+  try {
+    const diagnostics = [];
+    finishRun(
+      2,
+      () => ({ duration: 90000 }),
+      (report) => diagnostics.push(report.duration),
+    );
+    assert.deepEqual(diagnostics, [90000]);
+    assert.equal(process.exitCode, 2);
+    assert.throws(() => finishRun(null, () => JSON.parse("")), SyntaxError);
+    assert.equal(process.exitCode, 1);
+  } finally {
+    process.exitCode = original;
+  }
 });
