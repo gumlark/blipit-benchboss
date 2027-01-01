@@ -151,6 +151,14 @@ test(
     await page.locator("#game-seed").fill("private-seed");
     await expect.poll(() => events.join(" ")).toContain("/exhibition/new");
     await expect.poll(() => events.join(" ")).toContain("$snapshot");
+    const playerId = await page.evaluate(() => window.blipitReport?.browserProfileId?.());
+    expect(playerId).toBeTruthy();
+    expect(events.join(" ")).toContain(playerId!);
+    await page.reload();
+    await expect
+      .poll(() => page.evaluate(() => window.blipitReport?.browserProfileId?.()))
+      .toBe(playerId);
+    await expect(banner).toHaveCount(0);
     const change = await settings(page);
     await banner.locator("[data-answer=off]").press("Enter");
     await expect(change).toBeFocused();
@@ -201,6 +209,7 @@ test(
 );
 for (const [label, origin] of [
   ["automation", site],
+  ["unrecognized path", site + "/unknown/private-name"],
   ["staging", "https://staging.benchboss.blipit.net"],
   ["preview", "https://review.vercel.app"],
   ["off", site + "/?count=off"],

@@ -35,7 +35,7 @@ function environment(win: Window) {
 }
 
 export function mountReports(win: Window, gates: Gates) {
-  if (!gates.enabled || !environment(win)) return;
+  if (!gates.enabled || !environment(win) || !routeFor(win.location.pathname)) return;
   const pageOf = (path: string) => routeFor(path)?.path ?? null;
   const filter = startVisits(win, {
     host: win.location.hostname,
@@ -87,6 +87,7 @@ export function mountReports(win: Window, gates: Gates) {
   // to reviewed public addresses and stop before any private route can be sent.
   const mayRecord = (r: Reporter) =>
     gates.recording &&
+    r.strictReplay === true &&
     !!profile(r) &&
     r.canRecord?.() === true &&
     !win.location.search &&
