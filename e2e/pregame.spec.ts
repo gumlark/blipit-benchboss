@@ -66,6 +66,10 @@ test(
   "Radio introduces both lineups before the opening faceoff without loading the arena",
   { tag: "@accessibility" },
   async ({ page }) => {
+    // Run every 200 ms production tick. fastForward would fire an interval only once.
+    // Keep the clock running between chapters so real UI and audio can settle.
+    await page.clock.install();
+    const advance = (beats: number) => page.clock.runFor(beats * 200);
     const rendering: string[] = [];
     page.on("request", (request) => {
       const path = new URL(request.url()).pathname;
@@ -77,6 +81,7 @@ test(
     const clubs = await lineup.allTextContents();
     expect(clubs).toHaveLength(2);
     await expect(clock).toHaveText("20:00");
+    await advance(40);
     await expect(card).toHaveAttribute("data-chapter", "goalies", { timeout: 25000 });
     await button(page, "Pause").press("Enter");
     await expect(lineup).toHaveCount(2);
@@ -94,6 +99,7 @@ test(
     await expect(lineup.first()).toContainText(backup);
     await button(page, "Resume").press("Enter");
     for (const [index, chapter] of ["away", "home"].entries()) {
+      await advance(index === 0 ? 35 : 55);
       await expect(card).toHaveAttribute("data-chapter", chapter, { timeout: 25000 });
       await expect(card.locator("strong")).toHaveText(clubs[index].trim() + " starters");
       await expect(lineup).toHaveCount(5);
@@ -110,9 +116,11 @@ test(
         await audit(page);
       }
     }
+    await advance(55);
     await expect(card).toHaveAttribute("data-chapter", "handoff", { timeout: 25000 });
     await expect(card.getByRole("status")).toContainText("Opening faceoff");
     await expect(clock).toHaveText("20:00");
+    await advance(23);
     await expect(card).toHaveCount(0);
     await button(page, "Keep current").press("Enter");
     await expect(clock).toHaveText(/^19:/);
