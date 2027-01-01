@@ -1,3 +1,4 @@
+import { draw, goal } from "../test/events";
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import type { GameEvent } from "@blipit/engine";
@@ -16,10 +17,8 @@ import {
   teamScore,
 } from "./lexicon";
 
-
 const [away, home] = makeLeague("studio");
 const fixture = () => start(away, home, "studio");
-import { draw, goal } from "./testEvents";
 const manifest = JSON.parse(
   readFileSync(new URL("../../../public/voices/manifest.json", import.meta.url), "utf8"),
 ) as VoiceManifest;

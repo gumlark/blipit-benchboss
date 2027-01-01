@@ -1,24 +1,38 @@
-import {expect,it} from "vitest";
-import type {Game,GameEvent} from "@blipit/engine";
-import {createWriter,location} from "./writer";
-import {analysis,calls,goalieCalls,surname} from "./lexicon";
-import {draw,goal} from "./testEvents";
-import {foley} from "./arena";
+import { expect, it } from "vitest";
+import type { Game, GameEvent } from "@blipit/engine";
+import { createWriter, location } from "./writer";
+import { analysis, calls, goalieCalls, surname } from "./lexicon";
+import { draw, goal } from "../test/events";
+import { foley } from "./arena";
 
 // A writer reads names and event context. It never needs a live match.
-function club(name:string) {
- return {name,players:Array.from({length:20},(_,i)=>({name:name+" Skater"+i}))} satisfies {
- name: Game["teams"][number]["name"];
- players: Pick<Game["teams"][number]["players"][number],"name">[];
- };
+function club(name: string) {
+  return {
+    name,
+    players: Array.from({ length: 20 }, (_, i) => ({ name: name + " Skater" + i })),
+  } satisfies {
+    name: Game["teams"][number]["name"];
+    players: Pick<Game["teams"][number]["players"][number], "name">[];
+  };
 }
-const away=club("Snow"), home=club("Frost");
-function fixture():Game {
- const context={
- seed:"studio",goals:[],events:[{...draw,kind:"start",tick:0,period:1,clock:1200}],
- stats:[],active:[[],[]],strength:[5,5],phase:"faceoff",shots:[0,0]
- } satisfies Pick<Game,"seed"|"goals"|"events"|"stats"|"active"|"strength"|"phase"|"shots">;
- return {...context,teams:[away,home]} as Game;
+const away = club("Snow"),
+  home = club("Frost");
+function fixture(): Game {
+  const context = {
+    seed: "studio",
+    goals: [],
+    events: [{ ...draw, kind: "start", tick: 0, period: 1, clock: 1200 }],
+    stats: [],
+    active: [[], []],
+    strength: [5, 5],
+    phase: "faceoff",
+    shots: [0, 0],
+  } satisfies Pick<
+    Game,
+    "seed" | "goals" | "events" | "stats" | "active" | "strength" | "phase" | "shots"
+  >;
+  const teams = [away, home] as Game["teams"];
+  return { ...context, teams } as Game;
 }
 it("orients radio by period, uses the faceoff winner and event clock", () => {
   const game = fixture();

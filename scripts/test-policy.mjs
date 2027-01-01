@@ -29,3 +29,19 @@ export default class TestTimes {
     }
   }
 }
+
+export function checkUnit(path, source) {
+  if (integration(path)) return;
+  if (
+    /(?:from\s+|import\s*(?:\(\s*)?|require\s*\(\s*)["'](?:three(?:\/[^"']*)?|@dimforge\/rapier[^"']*|fake-indexeddb(?:\/[^"']*)?)["']/.test(
+      source,
+    )
+  )
+    throw new Error(path + " loads a real renderer, physics engine or database");
+  if (
+    /\bsimulate\s*\(|\bimport\s*\{[^}]*\bsimulate\b|\b(?:for|while)\s*\([^)]*\.phase\s*[!=]==?\s*["']final["']/.test(
+      source,
+    )
+  )
+    throw new Error(path + " runs a full match. Use small events or an integration test.");
+}

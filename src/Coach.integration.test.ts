@@ -15,14 +15,7 @@ import {
   type Game,
 } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
-import {
-  plans,
-  planChange,
-  gamePlan,
-  answerDecision,
-  applyAIRisk,
-  Bench,
-} from "./Coach";
+import { plans, planChange, gamePlan, answerDecision, applyAIRisk, Bench } from "./Coach";
 import { defaults } from "./store";
 
 const [away, home] = makeLeague();

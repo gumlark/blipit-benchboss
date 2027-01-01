@@ -1,5 +1,5 @@
-import {afterEach, expect,it,vi} from "vitest";
-import {createNarrator} from "@blipit/sports-core/sound";
+import { afterEach, expect, it, vi } from "vitest";
+import { createNarrator } from "@blipit/sports-core/sound";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -46,14 +46,17 @@ it("an urgent call replaces a live one, then hands off to color without retainin
   narrator.dispose();
 });
 it("ignores a missing pack, sends the exact caption to local speech and cancels when muted", async () => {
-  const speak = vi.fn(),
-    cancel = vi.fn(),
+  const speak = vi.fn<SpeechSynthesis["speak"]>(),
+    cancel = vi.fn<SpeechSynthesis["cancel"]>(),
     caption = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404 })),
+  );
   vi.stubGlobal("speechSynthesis", {
     speak,
     cancel,
-    resume: vi.fn(),
+    resume: vi.fn<SpeechSynthesis["resume"]>(),
     getVoices: () => [{ localService: true, name: "Guy", lang: "en-US" }],
   });
   vi.stubGlobal(
