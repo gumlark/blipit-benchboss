@@ -67,8 +67,10 @@ test(
   { tag: "@accessibility" },
   async ({ page }) => {
     // Run every 200 ms production tick. fastForward would fire an interval only once.
-    // Keep the clock running between chapters so real UI and audio can settle.
-    await page.clock.install();
+    // Pause before opening so slow assertions and axe cannot consume the 23-beat handoff.
+    const start = Date.now();
+    await page.clock.install({ time: start });
+    await page.clock.pauseAt(start + 60000);
     const advance = (beats: number) => page.clock.runFor(beats * 200);
     const rendering: string[] = [];
     page.on("request", (request) => {
@@ -113,15 +115,26 @@ test(
           "#15",
           "#16",
         ]);
+        // Axe schedules its own timers. Let those run while the actual Pause control
+        // holds the lineup, then freeze time again before resuming the introduction.
+        await button(page, "Pause").press("Enter");
+        await expect(button(page, "Resume")).toBeVisible();
+        await page.clock.resume();
         await audit(page);
+        await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60000);
+        await expect(card).toHaveAttribute("data-chapter", "away");
+        await button(page, "Resume").press("Enter");
       }
     }
     await advance(55);
     await expect(card).toHaveAttribute("data-chapter", "handoff", { timeout: 25000 });
     await expect(card.getByRole("status")).toContainText("Opening faceoff");
     await expect(clock).toHaveText("20:00");
-    await advance(23);
+    await advance(22);
+    await expect(card).toHaveAttribute("data-chapter", "handoff");
+    await advance(1);
     await expect(card).toHaveCount(0);
+    await page.clock.resume();
     await button(page, "Keep current").press("Enter");
     await expect(clock).toHaveText(/^19:/);
     const unit = page.locator(".watch .grid .card").first();
