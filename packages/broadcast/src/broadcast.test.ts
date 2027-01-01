@@ -316,3 +316,55 @@ it("reads late whistles, an extended shift and a power play from event context",
   game.players = [{ slot: 0, shift: 305, energy: 0.2 }] as Game["players"];
   expect(analysis.tired).toContain(createWriter()(pass, game, "Radio")[0].parts[0]);
 });
+
+it("distinguishes special goals from ordinary leads and multi-goal wins", () => {
+  const game = fixture();
+  for (const [type, topic] of [
+    ["PP", "power"],
+    ["EN", "empty"],
+    ["EV", "lead"],
+  ] as const) {
+    game.goals = [
+      { type, player: goal.player, period: goal.period, clock: goal.clock, helpers: [] },
+    ];
+    expect(calls[topic]).toContain(createWriter()(goal, game, "TV")[0].parts[2]);
+  }
+  expect(analysis.goal).toContain(
+    createWriter()({ ...goal, score: [4, 1] }, game, "Radio")[1].parts[0],
+  );
+});
+it("distinguishes a pressure intermission, a fight and an equal-strength penalty", () => {
+  const game = fixture();
+  game.shots = [15, 5];
+  const line = (kind: GameEvent["kind"], text = "") =>
+    createWriter()({ ...draw, kind, tick: 105, text }, game, "TV");
+  expect(analysis.pressure).toContain(line("intermission")[1].parts[0]);
+  expect(analysis.fight).toContain(line("penalty", "Fighting")[1].parts[0]);
+  const penalty = line("penalty", "2 min High sticking");
+  expect(calls.high).toContain(penalty[0].parts[2]);
+  expect(analysis.penalty).toContain(penalty[1].parts[0]);
+  expect(calls.offside).toContain(line("whistle", "no goal")[0].parts[1]);
+  expect(analysis.traffic).toContain(line("save", "through traffic")[1].parts[0]);
+});
+it("gives location, timing and keeper details when radio listeners cannot see the play", () => {
+  const game = fixture();
+  const line = (patch: Partial<GameEvent>) => createWriter()({ ...draw, ...patch }, game, "Radio");
+  expect(line({ kind: "whistle", clock: 5 })[0].parts.join(" ")).toContain("five seconds left");
+  expect(calls.close).toContain(line({ kind: "shot", x: 75 })[0].parts[1]);
+  expect(calls.shot).toContain(line({ kind: "shot", x: 75, y: 14 })[0].parts[1]);
+  expect(line({ kind: "takeaway", player: 38 })).toEqual([]);
+  const bank = line({ kind: "dump", player: 38, x: 70, tick: 111 });
+  expect(goalieCalls.bank).toContain(bank[0].parts[1]);
+  expect(analysis.keeper).toContain(bank[1].parts[0]);
+  for (const [x, topic] of [
+    [0, "neutral"],
+    [95, "behind"],
+    [50, "defending"],
+  ] as const)
+    expect(analysis[topic]).toContain(line({ kind: "pass", x, tick: 110 })[0].parts[0]);
+  const carry = line({ kind: "carry", side: 1, player: 21, x: 30, y: 14 })[0];
+  expect(carry.parts[0]).toBe(home.name + ".");
+  expect(carry.fallback).toEqual(expect.arrayContaining(calls.hosts));
+  expect(calls.attack).toContain(carry.parts.at(-2));
+  expect(calls.right).toContain(carry.parts.at(-1));
+});

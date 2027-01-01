@@ -69,3 +69,31 @@ it("preserves new-club seed identities and refuses unsafe replacement counters",
     fill({ ...next, players: next.players.slice(0, 22), playerSerial: Number.MAX_SAFE_INTEGER }),
   ).toThrow(/serial/);
 });
+
+it("rejects ambiguous identity, rating, starter and lineup edits before lock", () => {
+  const team = makeTeam("contract");
+  const other = { ...team, id: "other", name: " " + team.name.toUpperCase() + " " };
+  expect(validate(team, [other])).toContain("Choose a unique team name.");
+  expect(validate(team, [team])).toEqual([]);
+  expect(() => swap(team, 0, 999)).toThrow("Choose two players.");
+  expect(() => swap(team, 12, 0)).toThrow();
+  team.players[1].id = team.players[0].id;
+  team.players[1].number = team.players[0].number;
+  team.players[2].number = 100;
+  team.players[3].shot = 0;
+  team.starter = 17;
+  const unit = Object.values(team.units)[0];
+  unit[1] = unit[0];
+  const errors = validate(team);
+  expect(errors).toEqual(
+    expect.arrayContaining([
+      "Shirt numbers must be unique.",
+      "A player cannot occupy two slots.",
+      "Give each player a name and number from 0 to 99.",
+      "Select a starting goalie.",
+      expect.stringContaining("rating budget"),
+      expect.stringContaining("distinct dressed skaters"),
+    ]),
+  );
+  expect(() => lock(team)).toThrow("Shirt numbers must be unique.");
+});
