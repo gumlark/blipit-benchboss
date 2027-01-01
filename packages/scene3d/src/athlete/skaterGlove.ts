@@ -237,17 +237,26 @@ function sew(s: Suit, side: number, anchor: number) {
     );
   }
 
-  // A leather saddle wraps into the index crotch. The split outer guard
-  // protects the thumb while its tip closes across the curled fingers.
+  // Only the guide hand has an open saddle in the portrait. Its thumb
+  // lies across the shaft at the index finger, leaving room to slide.
+  const guide = near && side === (p.hand === "L" ? 1 : -1);
   add(
     loft(
-      [
-        [-88, 15, 17, -22, 38],
-        [-53, 22, 21, -26, 51],
-        [-32, 21, 17, -40, 44],
-        [-11, 20, 14, -55, 31],
-        [6, 11, 10, -57, 13],
-      ],
+      guide
+        ? [
+            [-88, 15, 17, -26, 34],
+            [-53, 22, 21, -33, 39],
+            [-32, 20, 16, -43, 48],
+            [-8, 18, 14, -51, 52],
+            [18, 11, 10, -51, 55],
+          ]
+        : [
+            [-88, 15, 17, -22, 38],
+            [-53, 22, 21, -26, 51],
+            [-32, 21, 17, -40, 44],
+            [-11, 20, 14, -55, 31],
+            [6, 11, 10, -57, 13],
+          ],
       8,
       0.72,
     ),
@@ -255,12 +264,19 @@ function sew(s: Suit, side: number, anchor: number) {
   );
   add(
     loft(
-      [
-        [-96, 12, 16, -19, 57],
-        [-85, 18, 24, -21, 63],
-        [-58, 20, 26, -24, 65],
-        [-47, 16, 19, -29, 65],
-      ],
+      guide
+        ? [
+            [-96, 12, 16, -31, 38],
+            [-85, 18, 24, -39, 42],
+            [-58, 20, 24, -44, 48],
+            [-44, 16, 19, -48, 51],
+          ]
+        : [
+            [-96, 12, 16, -19, 57],
+            [-85, 18, 24, -21, 63],
+            [-58, 20, 26, -24, 65],
+            [-47, 16, 19, -29, 65],
+          ],
       8,
       0.48,
     ),
@@ -268,13 +284,21 @@ function sew(s: Suit, side: number, anchor: number) {
   );
   add(
     loft(
-      [
-        [-48, 15, 15, -37, 64],
-        [-38, 19, 20, -46, 61],
-        [-17, 21, 18, -59, 43],
-        [3, 20, 15, -61, 20],
-        [11, 11, 10, -60, 12],
-      ],
+      guide
+        ? [
+            [-46, 15, 15, -51, 52],
+            [-36, 20, 19, -55, 55],
+            [-8, 21, 18, -60, 60],
+            [17, 19, 15, -60, 62],
+            [26, 11, 10, -53, 60],
+          ]
+        : [
+            [-48, 15, 15, -37, 64],
+            [-38, 19, 20, -46, 61],
+            [-17, 21, 18, -59, 43],
+            [3, 20, 15, -61, 20],
+            [11, 11, 10, -60, 12],
+          ],
       8,
       0.63,
     ),
@@ -317,7 +341,7 @@ export function skaterGloves(s: Suit) {
     body: SkinnedMesh,
     crown: Vec3,
     toe: Vec3,
-    contacts: { upper: number; lower: number; portrait?: boolean },
+    contacts: { upper: number; lower: number; portrait?: { upper: Vec3; lower: Vec3 } },
     seated: boolean,
     dropped?: Object3D,
   ) {
@@ -359,7 +383,7 @@ export function skaterGloves(s: Suit) {
           // Wrap over the knob and cup the lower shaft from underneath.
           // Mirror the thumb axis so both thumbs lead toward the blade.
           if (side === lower) x.negate();
-          y.set(-lower * 0.68, -0.52, 0.62);
+          y.fromArray(side === lower ? contacts.portrait.lower : contacts.portrait.upper);
         } else if (s.near && side !== lower) {
           // The top glove follows the solved wrist, not the elbow. A
           // forward offset here can show the palm through the forearm.

@@ -70,6 +70,26 @@ for (const hand of ["L", "R"] as const) {
       const back = new Vector3(0, 0, 1).applyQuaternion(bone.quaternion);
       const upper = (hand === "L") === (side === "r");
       expect(upper ? back.z : -back.z).toBeGreaterThan(0.68);
+      const fingers = new Vector3(0, 1, 0).applyQuaternion(bone.quaternion);
+      if (upper) {
+        expect(back.z).toBeGreaterThan(0.92);
+        expect(fingers.y).toBeLessThan(-0.44);
+      } else {
+        // The guide hand reaches under the shaft with the thumb above it.
+        expect(fingers.z).toBeGreaterThan(0.67);
+        expect(back.y).toBeLessThan(-0.5);
+        // The exposed thumb cap closes over the index edge, not the middle
+        // of a clenched fist. Sample the guard outside the curled fingers.
+        const { position, skinIndex } = mesh.geometry.attributes;
+        const anchor = mesh.skeleton.bones.indexOf(bone);
+        const cap: number[] = [];
+        for (let i = 0; i < position.count; i++) {
+          if (skinIndex.getX(i) === anchor && position.getY(i) > 0 && position.getZ(i) < -0.063)
+            cap.push(position.getX(i) * (side === "l" ? 1 : -1));
+        }
+        expect(cap.length).toBeGreaterThan(0);
+        expect(Math.min(...cap)).toBeGreaterThan(0.032);
+      }
       const along = new Vector3(side === "l" ? 1 : -1, 0, 0).applyQuaternion(bone.quaternion);
       expect(
         along.dot(new Vector3(...pose.toe).sub(new Vector3(...pose.crown)).normalize()),

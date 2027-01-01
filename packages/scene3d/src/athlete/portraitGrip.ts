@@ -5,14 +5,32 @@ import type { BodyPose, Vec3 } from "@blipit/sports-core/stage";
 // Standing for the editor. Match strides, releases and puck contacts are independent.
 export function portraitGrip(hand: Player["hand"], body: BodyPose) {
   const side = hand === "L" ? 1 : -1;
-  const crown: Vec3 = [-side * 0.253, 1.266, 0.347];
-  const toe: Vec3 = [side * 0.455, 0.041, 0.718];
+  const crown: Vec3 = [-side * 0.29, 1.23, 0.32];
+  const toe: Vec3 = [side * 0.51, 0.041, 0.66];
   const shaft = new Vector3(...toe).sub(new Vector3(...crown));
   const length = shaft.length();
   shaft.normalize();
-  // The knob rests against the little finger. Fingers wrap over the top
-  // and under the lower grip, with both wrists behind their palms.
-  const grip = { upper: 0.04 / length, lower: 0.322 / length, portrait: true };
+  // Roll each glove around the shaft separately. The upper knuckles
+  // drape over the butt, and the guide hand reaches under the stick.
+  const axis = shaft.clone().multiplyScalar(-side);
+  const down = new Vector3(-axis.y, axis.x, 0).normalize();
+  function frame(roll: number, upper: boolean) {
+    const fingers = down.clone().applyAxisAngle(axis, roll);
+    const palm = axis
+      .clone()
+      .cross(fingers)
+      .multiplyScalar(upper ? -1 : 1);
+    return { fingers: fingers.toArray(), palm: palm.toArray() };
+  }
+  const steering = frame(Math.PI / 12, true);
+  const support = frame(Math.PI / 4, false);
+  const grip = {
+    upper: 0.04 / length,
+    lower: 0.344 / length,
+    portrait: { upper: steering.fingers, lower: support.fingers },
+  };
+  const left = side === 1 ? support : steering;
+  const right = side === 1 ? steering : support;
   function wrist(station: number, approach: Vector3): Vec3 {
     const palm = new Vector3(...crown).addScaledVector(shaft, station * length);
     return palm.addScaledVector(approach.projectOnPlane(shaft).normalize(), -0.086).toArray();
@@ -26,6 +44,10 @@ export function portraitGrip(hand: Player["hand"], body: BodyPose) {
     grip,
     body: {
       ...body,
+      handDirL: left.fingers,
+      handDirR: right.fingers,
+      palmL: left.palm,
+      palmR: right.palm,
       handL: side === 1 ? guide : top,
       handR: side === 1 ? top : guide,
       elbowL: side === 1 ? body.elbowL : elbow,
