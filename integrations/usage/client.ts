@@ -3,6 +3,7 @@ import { startVisits, maskText, maskAttribute, type Reporter } from "@gumlark/bl
 import { installUsage, control, count, type Notice } from "../../src/usage";
 import { eligible, routeFor } from "../../src/usagePolicy";
 import { mountChoice } from "./choice";
+import * as webAnalytics from "@vercel/analytics";
 import { version } from "../../package.json";
 
 // Public ingestion token from BlipIt project 838286. Never used for reading data.
@@ -132,18 +133,17 @@ export function mountReports(win: Window, gates: Gates) {
     count(win.document.fullscreenElement ? "broadcast_fullscreen" : "broadcast_windowed");
   const failure = () => count("script_error");
   const rejected = () => count("promise_error");
-  let web: typeof import("@vercel/analytics") | undefined;
+  let web: typeof webAnalytics | undefined;
+  let hasScreen = false;
   async function configureWeb() {
-    if (!gates.vercel || !permitted()) return;
-    const module = await import("@vercel/analytics");
-    if (web || !permitted()) return;
-    module.inject({
+    if (!gates.vercel || web || !permitted()) return;
+    webAnalytics.inject({
       framework: "react",
       disableAutoTrack: true,
       beforeSend: (event) => (permitted() ? filter(event) : null),
     });
-    web = module;
-    webPage();
+    web = webAnalytics;
+    if (hasScreen) webPage();
   }
   function webPage() {
     if (route && permitted()) web?.pageview({ path: route.path, route: route.path });
@@ -151,6 +151,7 @@ export function mountReports(win: Window, gates: Gates) {
   function report(item: Notice) {
     if (item.kind === "page") {
       route = item.route;
+      hasScreen = true;
       syncReplay();
       if (win.navigator.onLine) reporter.waitForPage?.(route.path);
       shared("screen_viewed", { screen: route.screen });

@@ -22,6 +22,33 @@ async function intercept(context: BrowserContext, automated = false) {
   const events: string[] = [];
   const calls: string[] = [];
   const unexpected: string[] = [];
+  let pending: Promise<void> | undefined;
+  let release: (() => void) | undefined;
+  const holdLease = () => {
+    pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+  };
+  const resumeLease = () => {
+    release?.();
+    pending = undefined;
+  };
+  const collect = (body: Buffer) => {
+    const decoded = body[0] === 31 && body[1] === 139 ? gunzipSync(body) : body;
+    const raw = decoded.toString();
+    const json = raw.startsWith("eyJ") ? Buffer.from(raw,"base64").toString() : raw;
+    const payload=JSON.parse(json);
+    for(const event of payload.batch ?? [payload])events.push(JSON.stringify(event));
+  };
+  // Chromium can omit a Blob body from an intercepted beacon. Collect its exact
+  // bytes before dispatch. The network route below still covers fetch and XHR.
+  await context.exposeFunction("receiveBeacon", (url: string, bytes: number[]) => {
+    if (new URL(url, site).origin !== "https://e.gumlark.com") {
+      unexpected.push(url);
+      return;
+    }
+    collect(Buffer.from(bytes));
+  });
   await context.route("**/*", async (route) => {
     const req = route.request();
     const u = new URL(req.url());
@@ -60,15 +87,16 @@ async function intercept(context: BrowserContext, automated = false) {
         decodeURIComponent(cookies.find((c) => c.name === key)?.value ?? "");
       const player = JSON.parse(value("blipit_player") || "{}");
       const binding = createHash("sha256").update(value("blipit_id")).digest("hex");
+      await pending;
       return route.fulfill({
         headers,
         json: { checkedAt: Date.now() - 1000, expiresAt: player.at + 365 * 86400000, binding },
       });
     }
     if (u.origin === "https://e.gumlark.com") {
+      if(u.pathname.endsWith("/config"))return route.fulfill({headers,json:{sessionRecording:{endpoint:"/s/"}}});
       const body = req.postDataBuffer();
-      if (body)
-        events.push((body[0] === 31 && body[1] === 139 ? gunzipSync(body) : body).toString());
+      if (body) collect(body);
       return route.fulfill({ headers, json: { status: 1 } });
     }
     unexpected.push(u.origin);
@@ -76,15 +104,25 @@ async function intercept(context: BrowserContext, automated = false) {
   });
   // Simulate the supported client only after all networking is intercepted.
   await context.addInitScript((human) => {
+    navigator.sendBeacon = (url, body) => {
+      const sink = window as unknown as {
+        receiveBeacon: (url: string, bytes: number[]) => Promise<void>;
+      };
+      void new Response(body)
+        .arrayBuffer()
+        .then((buffer) => sink.receiveBeacon(String(url), Array.from(new Uint8Array(buffer))));
+      return true;
+    };
     if (human) {
       Object.defineProperty(navigator, "webdriver", { value: false });
+      Object.defineProperty(navigator, "userAgentData", { value: undefined });
       Object.defineProperty(navigator, "userAgent", {
         value: "Mozilla/5.0 Chrome/140.0 Safari/537.36",
       });
     }
     localStorage.setItem("blipit:gameCounts", JSON.stringify({ answer: "yes", at: Date.now() }));
   }, !automated);
-  return { events, calls, unexpected };
+  return { events, calls, unexpected, holdLease, resumeLease };
 }
 async function webFilter(page: Page) {
   return page.evaluate(() => {
@@ -147,7 +185,7 @@ test(
     await expect(banner).toHaveCount(0);
     await expect.poll(() => calls).toContain("/api/lease");
     await expect.poll(() => page.evaluate(() => window.blipitReport?.canRecord?.())).toBe(true);
-    await page.getByTestId("home-new-game-button").click();
+    await page.getByRole("button", { name: "New Exhibition Game", exact: true }).click();
     await page.locator("#game-seed").fill("private-seed");
     await expect.poll(() => events.join(" ")).toContain("/exhibition/new");
     await expect.poll(() => events.join(" ")).toContain("$snapshot");
@@ -159,6 +197,7 @@ test(
       .poll(() => page.evaluate(() => window.blipitReport?.browserProfileId?.()))
       .toBe(playerId);
     await expect(banner).toHaveCount(0);
+    await expect.poll(()=>webFilter(page)).toBeDefined();
     const change = await settings(page);
     await banner.locator("[data-answer=off]").press("Enter");
     await expect(change).toBeFocused();
@@ -172,7 +211,9 @@ test(
       .getByRole("banner")
       .getByRole("link", { name: /Hockey Home/ })
       .click();
-    await expect(page.getByTestId("home-new-game-button")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "New Exhibition Game", exact: true }),
+    ).toBeVisible();
     expect(events.length).toBe(before);
     expect(events.join(" ")).not.toMatch(/private-name|private-attribute|private-seed/);
     expect(unexpected).toEqual([]);
@@ -227,7 +268,9 @@ for (const [label, origin] of [
         label === "DNT",
       );
     await page.goto(origin);
-    await expect(page.getByTestId("home-new-game-button")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "New Exhibition Game", exact: true }),
+    ).toBeVisible();
     await expect(question(page)).toHaveCount(0);
     expect(events).toEqual([]);
     expect(calls).toEqual([]);
@@ -249,7 +292,7 @@ test("shared withdrawal stops reporting in an open tab", async ({ page, context 
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect.poll(() => page.evaluate(() => window.blipitReport?.canSend())).toBe(false);
   const before = events.length;
-  await page.getByTestId("home-new-game-button").click();
+  await page.getByRole("button", { name: "New Exhibition Game", exact: true }).click();
   await expect(page.locator("#game-seed")).toBeVisible();
   expect(events.length).toBe(before);
 });
@@ -259,7 +302,9 @@ test("withdraw on offline launch and deliver only withdrawal after reconnect", a
 }) => {
   const { events, calls } = await intercept(context);
   await page.goto(site);
-  await question(page).locator("[data-answer=yes]").press("Enter");
+  await expect.poll(()=>events.some(payload=>JSON.parse(payload).event==="$pageview")).toBe(true);
+  await question(page).locator("[data-answer=yes]").click();
+      await expect(question(page)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.blipitReport?.canRecord())).toBe(true);
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true }),
@@ -280,3 +325,56 @@ test("withdraw on offline launch and deliver only withdrawal after reconnect", a
   expect(events).toEqual([]);
   expect(await page.evaluate(() => window.blipitReport?.canSend())).toBe(false);
 });
+
+for (const withdraw of [false, true]) {
+  test(
+    withdraw
+      ? "discard a pending landing view on withdrawal"
+      : "send one landing view after a delayed lease",
+    async ({ page, context }) => {
+      const { events, calls, holdLease, resumeLease } = await intercept(context);
+      await page.goto(site);
+      await expect.poll(()=>events.some(payload=>JSON.parse(payload).event==="$pageview")).toBe(true);
+  await question(page).locator("[data-answer=yes]").click();
+      await expect(question(page)).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => window.blipitReport?.canRecord())).toBe(true);
+      holdLease();
+      calls.length = 0;
+      const landingViews = () =>
+        events.filter(
+          (payload) =>
+            JSON.parse(payload).event === "$pageview" &&
+            payload.includes("/exhibition/new") &&
+            !payload.includes("$pageleave") &&
+            !payload.includes("$snapshot"),
+        );
+      try {
+        await page.goto(site + "/exhibition/new");
+        await expect(page.locator("#game-seed")).toBeVisible();
+        await expect.poll(() => calls).toContain("/api/lease");
+        expect(landingViews()).toHaveLength(0);
+        if (withdraw) {
+          await settings(page);
+          await question(page).locator("[data-answer=off]").press("Enter");
+        }
+      } finally {
+        resumeLease();
+      }
+      if (withdraw) {
+        await expect.poll(() => calls).toContain("/api/withdraw");
+        expect(await page.evaluate(() => window.blipitReport?.canSend())).toBe(false);
+      } else {
+        await expect.poll(() => page.evaluate(() => window.blipitReport?.canRecord())).toBe(true);
+        await expect.poll(landingViews).toHaveLength(1);
+      }
+      await page
+        .getByRole("banner")
+        .getByRole("link", { name: /Hockey Home/ })
+        .click();
+      await expect(
+        page.getByRole("button", { name: "New Exhibition Game", exact: true }),
+      ).toBeVisible();
+      expect(landingViews()).toHaveLength(withdraw ? 0 : 1);
+    },
+  );
+}

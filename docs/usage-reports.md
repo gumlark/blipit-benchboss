@@ -1,6 +1,6 @@
 # Bench Boss usage reports
 
-**Shipping is disabled.** The public privacy notice excludes hockey. No reporting provider, prompt, browser identifier, profile service or replay starts in the normal game or recovery page. The four switches in `integrations/usage/build.ts` are source constants. A URL or saved preference cannot turn them on.
+**Shipping is disabled.** The shared [privacy notice](https://gumlark.com/privacy) and profile service are separate from game activation. No reporting provider, prompt, browser identifier, profile service or replay starts in the normal game or recovery page. The four switches in `integrations/usage/build.ts` are source constants. A URL or saved preference cannot turn them on.
 
 ## What the review build exercises
 
@@ -14,7 +14,7 @@ The review build inserts the provider before the game mounts. It uses BlipIt pro
 
 A past counts answer cannot authorize replay. Recording also requires the shared strict masking policy and an exact public path without query, fragment or dynamic identifier. No custom hockey recording transport is used. A player who changes their mind can open Settings. Escape dismisses Settings’ question without changing a prior answer.
 
-Only the production HTTPS origin is eligible. Exclude offline play, previews, staging, automation, known bots, privacy signals and excluded tabs. Vercel receives filtered page views only. Use a known route template for each page, including team, league and game paths. Discard unknown routes, query strings, fragments and free text.
+Only the production HTTPS origin is eligible. On offline launch, allow a change in Settings and queue withdrawal for reconnection. Drop offline events. Exclude previews, staging, automation, known bots, privacy signals and excluded tabs. Vercel receives filtered page views only. Use a known route template for each page, including team, league and game paths. Discard unknown routes, query strings, fragments and free text.
 
 | Surface                     | Allowed reports                                                                                                           |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -39,3 +39,11 @@ yarn playwright test --config integrations/usage/playwright.config.ts --workers=
 The tests serve only local files, block service workers, intercept all requests before navigation and use synthetic profile responses. Check desktop and phone choices, keyboard return, zoom, accessibility, withdrawal, privacy and payloads. Repeat on the published packages before activation.
 
 Activation requires accurate public disclosure, approval for the production host and profile service, published dependencies pinned in the workspace lockfile, verification of the proxy, privacy and cross-host withdrawal safeguards, and separate owner approval. Recheck the production browser profiles, offline behavior and manual accessibility before enabling. Keep all gates closed until those checks pass.
+
+## Release handoff
+
+For an approved activation, set `enabled`, `profiles`, `recording` and `vercel` together in the shipping configuration. The recording question describes both returning recognition and replay. Do not ship it with a partial configuration. Keep the approval and package checks above. To disable the integration, restore all four switches to false and rebuild through the normal release workflow.
+
+Suggested player note for the activation release
+
+> You can choose whether to share masked recordings of your visits. Open Settings to change your answer or stop all reporting across BlipIt games. No thanks leaves anonymous visit counts on.

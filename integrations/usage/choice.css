@@ -29,3 +29,14 @@ html:has(.usage-home) {
 .usage-home {
   flex: none;
 }
+.usage-home .blipit-consent :is(button, a, .consent-links),
+.usage-settings .blipit-consent :is(button, a, .consent-links) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.blipit-consent-host .blipit-consent button[aria-label="Close"] {
+  margin-inline-end: 0;
+}

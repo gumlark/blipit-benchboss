@@ -1,7 +1,7 @@
 import { shipping, usagePlugin } from "./integrations/usage/build";
 import { releasesIn } from "./scripts/release";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -23,7 +23,7 @@ const arenaManifest: Plugin = {
     const chunks = Object.keys(bundle)
       .filter((path) => /^assets\/(arena|three)-.*\.js$/.test(path))
       .map((path) => "/" + path);
-    const people = readdirSync("public/people", { recursive: true })
+    const people = readdirSync("public/people", { recursive: true, encoding: "utf8" })
       .filter((path) => /\.(bin|glb|webp)$/.test(path))
       .map((path) => "/people/" + path.replaceAll("\\", "/"));
     this.emitFile({
@@ -42,7 +42,7 @@ const audio = readdirSync("public/voices")
     const bytes = readFileSync("public" + path);
     return { path, bytes: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") };
   });
-export default defineConfig({
+const config = {
   define: { __ICE_AUDIO__: JSON.stringify(audio), __ICE_RELEASES__: JSON.stringify(releases) },
   plugins: [
     usagePlugin(shipping),
@@ -71,7 +71,7 @@ export default defineConfig({
       input: { index: "index.html", recover: "recover.html" },
       output: {
         onlyExplicitManualChunks: true,
-        manualChunks(id) {
+        manualChunks(id: string) {
           if (id.includes("/node_modules/three/")) return "three";
           if (
             (id.includes("/packages/scene3d/src/") &&
@@ -95,4 +95,5 @@ export default defineConfig({
     },
     include: ["packages/*/src/**/*.test.ts", "src/**/*.test.ts", "fixtures/**/*.test.ts"],
   },
-});
+};
+export default defineConfig(config);
