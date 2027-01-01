@@ -21,6 +21,8 @@ Dress 12 forwards, 6 defensemen, and 2 goalies. The rest of that club’s list a
 
 ## Checks
 
+Follow [testing rules](docs/testing.md). Start with one unit and typed mocks. Prove each new check fails when broken. Run affected integrations and browser or visual checks locally where available. Mark ready as soon as applicable local verification passes, without waiting for hosted CI. Keep required merge gates.
+
 `yarn test` and `yarn typecheck` must pass.
 
 Skills for agents are in `.agents/skills/`. `CLAUDE.md` is the longer map of the repo.
