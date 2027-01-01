@@ -146,10 +146,17 @@ export function orient(
   const ahead = range * Math.cos(bearing - m.yaw);
   // A cross-ice pass can also arrive from behind. Give the receiver a
   // fraction of a stride to cushion the pass out in front of the skates.
-  const near = limit((5.5 - range) / 3.1, 0, 1) * limit((ahead - 0.25) / 0.65, 0, 1);
+  const near = limit((5.5 - range) / 2.5, 0, 1) * limit((ahead - 0.25) / 0.65, 0, 1);
   const arrival = near * near * (3 - 2 * near);
+  // Only a new reception needs the approach. A carrier can turn over
+  // the puck without letting go, even when it crosses behind a skate.
+  let control = 0;
+  if (p.owner === a.i) {
+    if (m.support.control === 1 || (snap && range < 3)) control = 1;
+    else control = snap ? arrival : Math.min(arrival, m.support.control + seconds * 6.25);
+  }
   m.support = {
-    control: snap ? arrival : Math.min(arrival, m.support.control + seconds * 6.25),
+    control,
     loose: adapt(m.support.loose, Number(loose), loose ? 8 : 14),
     reach: adapt(m.support.reach, reach, 9),
     lane: adapt(m.support.lane, Math.sin(bearing - m.yaw), 8),

@@ -140,22 +140,12 @@ it("releases the carrying pose even if the shot action outlasts contact", () => 
   expect(m.yaw).toBeCloseTo(travel, 4);
 });
 
-it("waits for the goalie8 pass to come within reach before locking the guide hand", () => {
-  const game = start(away, home, "goalie8");
-  while (game.tick < 27) step(game);
-  const before = frame(game);
-  step(game);
-  const flying = frame(game);
-  step(game);
-  const receiving = frame(game);
-  step(game);
-  const carried = frame(game);
-  const id = receiving.puck.owner;
-  expect(id).toBe(2);
-  expect(flying.puck.owner).toBe(-1);
+// Drive the same orientation, grip and blade target on every interpolated
+// frame, including the first frame after a replay seek.
+function carrierPose(game: ReturnType<typeof start>, id: number) {
   const p = info(game, id);
   const m = strideState(id);
-  const at = (f: Frame, dt: number, snap = false) => {
+  return (f: Frame, dt: number, snap = false) => {
     const a = f.players.find((v) => v.i === id)!;
     const aim = orient(m, a, f, dt, snap);
     const distance = (Math.hypot(f.puck.x - a.x, f.puck.y - a.y) * 0.3048 * 72) / p.height;
@@ -191,6 +181,21 @@ it("waits for the goalie8 pass to come within reach before locking the guide han
       crown,
     };
   };
+}
+it("waits for the goalie8 pass to come within reach before locking the guide hand", () => {
+  const game = start(away, home, "goalie8");
+  while (game.tick < 27) step(game);
+  const before = frame(game);
+  step(game);
+  const flying = frame(game);
+  step(game);
+  const receiving = frame(game);
+  step(game);
+  const carried = frame(game);
+  const id = receiving.puck.owner;
+  expect(id).toBe(2);
+  expect(flying.puck.owner).toBe(-1);
+  const at = carrierPose(game, id);
   at(before, 0, true);
   const waiting = at(flying, 0.2);
   const first = at(sample(flying, receiving, 0), 0);
@@ -213,4 +218,29 @@ it("waits for the goalie8 pass to come within reach before locking the guide han
   }
   expect(last.loose).toBe(0);
   expect(last.toe).toEqual(last.heel);
+});
+
+it("keeps the established winter0 carry through a tight turn and a fresh replay seek", () => {
+  const game = start(away, home, "winter0");
+  const id = 2;
+  while (game.tick < 143) step(game);
+  const at = carrierPose(game, id);
+  const seek = carrierPose(game, id);
+  let before = frame(game);
+  at(before, 0, true);
+  while (game.tick < 151) {
+    step(game);
+    const after = frame(game);
+    for (let i = 1; i <= 12; i++) {
+      const f = sample(before, after, i / 12);
+      const live = at(f, 1 / 60);
+      if (f.tick < 150) continue;
+      expect(f.puck.owner).toBe(id);
+      for (const pose of [live, seek(f, 0, true)]) {
+        expect(pose.loose).toBe(0);
+        expect(pose.toe, "heel at tick " + f.tick).toEqual(pose.heel);
+      }
+    }
+    before = after;
+  }
 });
