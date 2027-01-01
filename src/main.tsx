@@ -1,3 +1,5 @@
+import * as usage from "./usage";
+import { UsageChoice } from "./UsageChoice";
 import { BetaNote } from "./BetaNote";
 import { channels } from "./channelLevels";
 import {
@@ -392,6 +394,9 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     [settings, show] = React.useState(false),
     [headerOpen, setHeaderOpen] = React.useState(false);
   const [guidePath, readGuide] = React.useState<string>();
+  React.useEffect(() => {
+    usage.screen(guidePath ?? path);
+  }, [path, guidePath]);
   const closeGuide = React.useCallback(() => readGuide(undefined), []);
   const [question, ask] = React.useState<{
     title: string;
@@ -456,6 +461,25 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   const update = (x: Partial<Prefs>) => {
     const next = { ...prefs, ...x };
     preferences(next);
+    if (next.quality !== prefs.quality) usage.count("broadcast_quality_changed");
+    if (next.view !== prefs.view)
+      usage.count(
+        next.view === "3D"
+          ? "view_broadcast"
+          : next.view === "Classic"
+            ? "view_classic"
+            : "view_radio",
+      );
+    if (next.audio.mode !== prefs.audio.mode)
+      usage.count(
+        next.audio.mode === "Off"
+          ? "sound_off"
+          : next.audio.mode === "Radio"
+            ? "sound_radio"
+            : "sound_tv",
+      );
+    if (next.captions !== prefs.captions)
+      usage.count(next.captions ? "captions_on" : "captions_off");
     if (!writePrefs(next)) warn("Settings will last for this visit only.");
   };
   const go = (to: string, replace = false) => {
@@ -480,14 +504,18 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     change({ teams: store.savedTeams() });
   };
   const saveSeason = async (s: Season) => {
+    const before = store.data.seasons.find((item) => item.id === s.id);
     const saved = await write("season:" + s.id, s);
     if (!saved) return;
+    if (!before) usage.leagueUsage("league_started", saved);
+    if (!before?.champion && saved.champion) usage.leagueUsage("league_finished", saved);
     change({ seasons: [saved, ...store.data.seasons.filter((x) => x.id !== saved.id)] });
     return saved;
   };
   const remove = async (id: string) => {
     try {
       await store.put("slot:" + id);
+      usage.count("save_deleted");
       change({ slots: store.data.slots.filter((x) => x.game.id !== id) });
     } catch (e) {
       warn(
@@ -501,8 +529,12 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     slot.time = Date.now();
     change({ slots: [slot, ...store.data.slots.filter((x) => x.game.id !== slot.game.id)] });
     return store.put("slot:" + slot.game.id, slot).then(
-      () => true,
+      () => {
+        if (explicit) usage.count("save_created");
+        return true;
+      },
       (e: unknown) => {
+        usage.count("save_failed");
         if (e instanceof LibraryConflict) (conflict ?? warn)(e.message);
         else if (!explicit)
           warn("Could not save on this device. Free some space and try again before leaving.");
@@ -571,6 +603,8 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
     } catch {
       warn("To resume after reload, open Saves.");
     }
+    if (old) usage.count("game_resumed");
+    else usage.gameUsage("game_started", game.managed, prefs.view, !!seasonId);
     go(seasonId ? "/game/league/" + game.id : "/game");
   };
   const leagueGame = path.match(/^\/game\/league\/([^/]+)$/)?.[1];
@@ -618,6 +652,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
             }
           } else if (!(await save(active))) return;
           record(b, active.game.teams, active.seasonId);
+          usage.gameUsage("game_finished", active.game.managed, prefs.view, !!active.seasonId);
         }}
         rematch={() => {
           setRematch(active.game);
@@ -634,7 +669,9 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
         id={path.split("/")[2] || ""}
         save={async (team) => {
           const teams = [team, ...store.data.teams.filter((t) => t.id !== team.id)];
+          const existing = store.data.teams.some((item) => item.id === team.id);
           await commitTeams(teams);
+          usage.count(existing ? "editor_saved" : "editor_created");
         }}
         remove={(id) => commitTeams(data.teams.filter((t) => t.id !== id))}
         go={go}
@@ -789,6 +826,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
         go={navigate}
         update={worker && <Updates worker={worker} slot={active} save={save} store={store} />}
       />
+      {path === "/" && !headerOpen && !settings && !question && <UsageChoice />}
       {question && (
         <ConfirmWindow
           title={question.title}
@@ -840,6 +878,7 @@ function Root() {
       })
       .catch((e) => {
         console.error(e);
+        usage.count("storage_failed");
         error(true);
       });
     if (import.meta.env.PROD && "serviceWorker" in navigator)
