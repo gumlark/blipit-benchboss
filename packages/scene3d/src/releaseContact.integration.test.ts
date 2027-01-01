@@ -139,3 +139,78 @@ it("releases the carrying pose even if the shot action outlasts contact", () => 
   }
   expect(m.yaw).toBeCloseTo(travel, 4);
 });
+
+it("waits for the goalie8 pass to come within reach before locking the guide hand", () => {
+  const game = start(away, home, "goalie8");
+  while (game.tick < 27) step(game);
+  const before = frame(game);
+  step(game);
+  const flying = frame(game);
+  step(game);
+  const receiving = frame(game);
+  step(game);
+  const carried = frame(game);
+  const id = receiving.puck.owner;
+  expect(id).toBe(2);
+  expect(flying.puck.owner).toBe(-1);
+  const p = info(game, id);
+  const m = strideState(id);
+  const at = (f: Frame, dt: number, snap = false) => {
+    const a = f.players.find((v) => v.i === id)!;
+    const aim = orient(m, a, f, dt, snap);
+    const distance = (Math.hypot(f.puck.x - a.x, f.puck.y - a.y) * 0.3048 * 72) / p.height;
+    const heel = skaterHeel(
+      p.hand,
+      Math.sin(aim) * distance,
+      Math.cos(aim) * distance,
+      p.height / 72,
+    );
+    const { body, grip, toe, crown } = skating({
+      t: m.gait,
+      edge: m.edge,
+      drive: m.drive,
+      backward: m.backward,
+      yaw: m.yaw,
+      aim,
+      hand: p.hand,
+      pace: Math.min(1, m.speed / 21),
+      swing: 0,
+      support: m.support,
+      blade: f.puck.owner === id ? heel : undefined,
+      goalie: false,
+      official: false,
+      butterfly: 0,
+      check: 0,
+    });
+    return {
+      distance,
+      guide: new Vector3(...jointsOf(body).hand_r),
+      loose: grip.loose,
+      heel,
+      toe,
+      crown,
+    };
+  };
+  at(before, 0, true);
+  const waiting = at(flying, 0.2);
+  const first = at(sample(flying, receiving, 0), 0);
+  expect(first.distance).toBeGreaterThan(3);
+  expect(waiting.loose).toBeGreaterThan(0.8);
+  // A change of discrete owner at the same instant cannot move either hand.
+  expect(first.guide.distanceTo(waiting.guide)).toBeLessThan(0.001);
+  expect(first.crown).toEqual(waiting.crown);
+  expect(first.toe).toEqual(waiting.toe);
+  let last = first;
+  for (const [a, b] of [
+    [flying, receiving],
+    [receiving, carried],
+  ]) {
+    for (let i = 1; i <= 12; i++) {
+      const next = at(sample(a, b, i / 12), 1 / 60);
+      expect(next.guide.distanceTo(last.guide)).toBeLessThan(0.16);
+      last = next;
+    }
+  }
+  expect(last.loose).toBe(0);
+  expect(last.toe).toEqual(last.heel);
+});

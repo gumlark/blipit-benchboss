@@ -12,7 +12,7 @@ export type Stride = {
   swing: number;
   blade?: Vec3;
   /** Guide-arm release, defensive reach and puck direction across the body. */
-  support?: { loose: number; reach: number; lane: number };
+  support?: { loose: number; reach: number; lane: number; control?: number };
   /** Heel at release and how much of the contact pose remains. */
   release?: { heel: Vec3; contact: number; pressure: number };
   goalie: boolean;
@@ -82,7 +82,8 @@ function stickTargets(
   if (blade) {
     const forward = limit((blade[2] - 0.64) * 1.7, 0, 1);
     const across = s * blade[0];
-    const forehand = limit((across + 0.13) / 0.33, 0, 1);
+    const sweepWidth = 0.56 - 0.23 * limit((blade[2] - 0.4) / 0.25, 0, 1);
+    const forehand = limit(1 + (across - 0.21) / sweepWidth, 0, 1);
     const close = forehand * limit((0.64 - across) / 0.32, 0, 1) * (1 - forward);
     const shift = -s * 0.17 * close;
     const inside = centre + s * 0.019;
@@ -231,8 +232,9 @@ export function skating({
   const left = stride(1),
     right = stride(-1);
   const sweep = Math.sin(t) * (skater && !pose ? 0.112 * power : 0.054 * effort);
-  const available = skater && !pose && !blade && !release && !set;
-  const loose = available && support ? support.loose : 0;
+  const control = blade ? (set || release ? 1 : (support?.control ?? 1)) : 0;
+  const available = skater && !pose && !release && !set;
+  const loose = available && support ? support.loose * (1 - control) : 0;
   const probe = support?.reach ?? 0;
   const free = goalie
     ? {
@@ -250,28 +252,24 @@ export function skating({
         loose,
         probe,
         support?.lane ?? 0,
-        blade,
+        control === 1 ? blade : undefined,
       );
   // Continue from the actual point of release. A pass sweeps along the
   // ice, while a shot allows more lift and shoulder rotation.
   let stick = free;
-  if (release && !blade && release.contact > 0) {
-    const start = stickTargets(
-      s,
-      drop,
-      tilt,
-      -sweep,
-      load + 0.135 * carve,
-      0,
-      0,
-      0,
-      0,
-      release.heel,
-    );
+  const weight = blade ? control : (release?.contact ?? 0);
+  const heel = blade ?? release?.heel;
+  if (skater && heel && weight > 0 && (!blade || weight < 1)) {
+    const contact = stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, 0, 0, 0, 0, heel);
+    const crown = join(free.crown, contact.crown, weight);
+    const toe = join(free.toe, contact.toe, weight);
+    // Sweep around the skates on reception. A straight chord across the
+    // body collapses the shaft when the puck crosses from the far side.
+    const bow = blade ? Math.min(0.48, Math.abs(contact.toe[0] - free.toe[0]) * 0.42) : 0;
     stick = {
-      shift: start.shift * release.contact,
-      toe: join(free.toe, start.toe, release.contact),
-      crown: join(free.crown, start.crown, release.contact),
+      shift: contact.shift * weight,
+      toe: bow ? [toe[0], toe[1], toe[2] + 4 * weight * (1 - weight) * bow] : toe,
+      crown,
     };
   }
   if (stick.shift) {

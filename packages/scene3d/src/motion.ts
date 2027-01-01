@@ -5,7 +5,7 @@ const end = (a: Actor, f: Frame) =>
   (a.side + (f.approach?.kind === "shootout" ? 1 : f.period)) % 2 ? 1 : -1;
 export const strideState = (i: number) => ({
   yaw: 0,
-  support: { loose: 0, reach: 0, lane: 0 },
+  support: { loose: 0, reach: 0, lane: 0, control: 0 },
   backward: 0,
   drive: 0,
   speed: 0,
@@ -140,7 +140,16 @@ export function orient(
   const sprint =
     available && !backwards ? limit((speed - 11) / 5, 0, 1) * limit((range - 6) / 8, 0, 1) : 0;
   const loose = Math.max(reach, sprint) > (m.support.loose > 0.5 ? 0.36 : 0.65);
+  // sample() reports the next owner even at the start of an incoming pass.
+  // Close the guide over the last few feet of visible travel, independently
+  // of playback speed. A normal carry is about two feet from the skates.
+  const ahead = range * Math.cos(bearing - m.yaw);
+  // A cross-ice pass can also arrive from behind. Give the receiver a
+  // fraction of a stride to cushion the pass out in front of the skates.
+  const near = limit((5.5 - range) / 3.1, 0, 1) * limit((ahead - 0.25) / 0.65, 0, 1);
+  const arrival = near * near * (3 - 2 * near);
   m.support = {
+    control: snap ? arrival : Math.min(arrival, m.support.control + seconds * 6.25),
     loose: adapt(m.support.loose, Number(loose), loose ? 8 : 14),
     reach: adapt(m.support.reach, reach, 9),
     lane: adapt(m.support.lane, Math.sin(bearing - m.yaw), 8),
