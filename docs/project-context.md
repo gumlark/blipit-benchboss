@@ -1,6 +1,6 @@
 # Bench Boss Hockey project context
 
-Start with [AGENTS.md](../AGENTS.md) for contribution and accessibility rules and [CI](ci.md) for testing and release boundaries. The GitHub project is gumlark/blipit-benchboss. Keep the existing app and storage identities and maniator/blipit-ice deployment. Public credits use gumlark.
+Start with [AGENTS.md](../AGENTS.md) for contribution and accessibility rules and [CI](ci.md) for testing and release boundaries. The only authoritative GitHub repository is gumlark/blipit-benchboss. Treat references to the former repository in older deployment fixtures or guides as stale. Verify the current workflow guards and API target agree before any authorized deployment. Keep the existing app and storage identities and maniator/blipit-ice deployment. Public credits use gumlark.
 
 ## Choosing a reviewer
 

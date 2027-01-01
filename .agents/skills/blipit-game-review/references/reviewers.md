@@ -2,9 +2,9 @@
 
 Use the local SKILL.md files as reviewer checklists. Each perspective is fictional.
 
-## Pick two or three
+## Choose perspectives
 
-Take the row that fits the change. The first name leads. Docs, tooling, and tests get nobody. A small change gets one or two. A full review gets up to three for each part that changed.
+Take the row that fits the change. The first name leads. Docs, tooling, and tests get nobody. A small change gets one or two. A broader review gets two or three perspectives per affected area.
 
 | Change | Reviewers |
 | --- | --- |
