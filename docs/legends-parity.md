@@ -1,4 +1,4 @@
-# BlipIt Hockey Dynasty parity matrix
+# BlipIt Bench Boss Hockey parity matrix
 
 See the [January screen plan](ui-parity.md) for the presentation-only pass. The hockey simulation remains on hold.
 

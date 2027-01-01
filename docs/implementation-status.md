@@ -30,7 +30,7 @@ Node 24.24.0 with pinned Yarn install, node node_modules/vitest/vitest.mjs run (
 
 ## Integration through a6d9c7e
 
-- The title is BlipIt Hockey Dynasty. Package IDs, database keys, Vercel project and repository retain Ice. Contact is hello@gumlark.com. Existing historical commits are preserved.
+- The title is BlipIt Bench Boss Hockey. Package IDs, database keys and the existing Vercel project stay unchanged. The repository remains gumlark/blipit-dynasty. Contact is hello@gumlark.com. Existing historical commits are preserved.
 - Integrated validated shootouts, TV controls on the rink, stats drilldowns, streak ordering on reload and interruption-safe calls. Five simulation sweeps in docs/realism.md. See docs/ci.md for browser commands. Local checks with Node 24, yarn lint, yarn typecheck and yarn test passed 168 tests. Browser checks use the Playwright container and one worker to avoid parallel software renderer contention.
 - Additional priorities after this push are human body geometry, skating, stick reach, screen captures and an editor comparison against the updated read-only master 00d250f25aeab8eeb336a0cc2c6f962565f20f8f. Keep investigating the longest recorded shifts.
 
