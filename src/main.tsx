@@ -461,6 +461,7 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
   const update = (x: Partial<Prefs>) => {
     const next = { ...prefs, ...x };
     preferences(next);
+    if (next.quality !== prefs.quality) usage.count("broadcast_quality_changed");
     if (next.view !== prefs.view)
       usage.count(
         next.view === "3D"

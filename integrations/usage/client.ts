@@ -1,16 +1,16 @@
 import { createAnalytics } from "@gumlark/blipit-core/analytics";
-import { createConsent } from "@gumlark/blipit-core/consent";
-import type { VisitEvent, VisitSource } from "@gumlark/blipit-core/posthog";
+import { startVisits, maskText, maskAttribute, type Reporter } from "@gumlark/blipit-core/visits";
 import { installUsage, control, count, type Notice } from "../../src/usage";
 import { eligible, routeFor } from "../../src/usagePolicy";
 import { mountChoice } from "./choice";
 import { version } from "../../package.json";
 
-// Public ingestion token from the BlipIt project (838286). No read credentials.
+// Public ingestion token from BlipIt project 838286. Never used for reading data.
 const project = {
   token: "phc_pC9XQ76zTjScuCgCTkqQwDXkstPrCjUSwqikErRgNnn9",
   server: "https://e.gumlark.com",
 };
+export type Gates = { enabled: boolean; profiles: boolean; recording: boolean; vercel: boolean };
 
 function environment(win: Window) {
   try {
@@ -34,108 +34,128 @@ function environment(win: Window) {
   }
 }
 
-// Deliberately outside the shipped entry points until policy and server approval.
-export function mountCounts(win: Window) {
-  if (!environment(win)) return;
-  const consent = createConsent(win, { mode: "counts", enabled: true });
-  let stopped = false;
-  let sequence = 0;
-  let visitor = "";
-  let visit = "";
+export function mountReports(win: Window, gates: Gates) {
+  if (!gates.enabled || !environment(win)) return;
+  const pageOf = (path: string) => routeFor(path)?.path ?? null;
+  const filter = startVisits(win, {
+    host: win.location.hostname,
+    project,
+    game: "benchboss",
+    version,
+    enabled: gates.enabled,
+    profiles: gates.profiles,
+    recording: gates.profiles && gates.recording,
+    pageOf,
+  });
+  const active = win.blipitReport;
+  if (!active || active.isTest || active.environment !== "production") return;
+  const reporter: Reporter = active;
   let route = routeFor(win.location.pathname);
-  let deliver: ((event: VisitEvent) => void) | undefined;
-  let connected = false;
-  const allowed = () =>
+  let stopped = false;
+  const permitted = () =>
     !stopped &&
-    consent.read() === "yes" &&
     environment(win) === "production" &&
     !!route &&
-    !!routeFor(win.location.pathname);
-  const send = (event: string, details: object) => {
-    if (!deliver || !visitor || !route || !allowed()) return;
-    deliver({
-      event,
-      distinct_id: visitor,
-      properties: {
-        ...details,
-        app: "benchboss",
-        sport: "hockey",
-        environment: "production",
-        version,
-        $session_id: visit,
-        $pathname: route.path,
-        $current_url: "https://benchboss.blipit.net" + route.path,
-      },
-    });
-  };
-  const source: VisitSource = Object.assign(
-    (name: string) => {
-      if (name === "$pageview") send("$pageview", {});
-    },
-    {
-      project,
-      canSend: () => !!visitor && allowed(),
-      attach(fn: (event: VisitEvent) => void) {
-        deliver = fn;
-      },
-      follow() {},
-      visit: "",
-      tabId: "",
-    },
-  );
-  Object.defineProperties(source, { visit: { get: () => visit }, tabId: { get: () => visitor } });
+    !!pageOf(win.location.pathname) &&
+    reporter.canSend();
+  const totals = new Map<string, number>();
+  function send(name: string, properties: object) {
+    if (!permitted() || !route) return;
+    const prior = totals.get(name) ?? 0;
+    if (prior >= 1000) return;
+    totals.set(name, prior + 1);
+    reporter(
+      name,
+      { ...properties, app: "benchboss", sport: "hockey", environment: "production" },
+      route.path,
+    );
+  }
   const shared = createAnalytics({
     app: "benchboss",
-    enabled: allowed,
+    enabled: permitted,
     send: ({ name, details }) => send(name === "screen_viewed" ? "$pageview" : name, details),
   });
-  const page = () => {
-    if (route) shared("screen_viewed", { screen: route.screen });
-  };
-  async function refresh() {
-    const revision = ++sequence;
-    visitor = visit = "";
-    source.onForget?.();
-    if (!allowed()) return;
-    if (!connected) {
-      const { createPostHogClient } = await import("@gumlark/blipit-core/posthog");
-      if (revision !== sequence || !allowed()) return;
-      createPostHogClient({
-        page: () => "https://benchboss.blipit.net" + (route?.path ?? "/"),
-      }).connect(source);
-      connected = true;
+  let sdk:
+    | ReturnType<typeof import("@gumlark/blipit-core/posthog").createPostHogClient<Reporter>>
+    | undefined;
+  let recordingAs: string | undefined;
+  const canSend = reporter.canSend;
+  reporter.canSend = () => !stopped && !!pageOf(win.location.pathname) && canSend();
+  const profile = (r: Reporter) =>
+    gates.profiles && r.answer === "yes" && permitted() ? r.browserProfileId?.() : undefined;
+  // A recorder can serialize document metadata outside element masks. Restrict it
+  // to reviewed public addresses and stop before any private route can be sent.
+  const mayRecord = (r: Reporter) =>
+    gates.recording &&
+    !!profile(r) &&
+    r.canRecord?.() === true &&
+    !win.location.search &&
+    !win.location.hash &&
+    route?.path === win.location.pathname;
+  function syncReplay() {
+    if (!sdk) return;
+    if (recordingAs && (!mayRecord(reporter) || recordingAs !== reporter.tabId)) {
+      recordingAs = undefined;
+      sdk.stopRecording();
     }
-    if (revision !== sequence || !allowed()) return;
-    visitor = win.crypto.randomUUID();
-    visit = win.crypto.randomUUID();
-    page();
-    const timing = win.performance.getEntriesByType("navigation")[0];
-    if (timing && timing.duration > 0)
-      count(
-        timing.duration < 1000 ? "load_fast" : timing.duration < 3000 ? "load_medium" : "load_slow",
-      );
+    if (!recordingAs && mayRecord(reporter)) {
+      const tab = reporter.tabId;
+      recordingAs = tab;
+      void sdk
+        .startRecording(reporter)
+        .catch(() => false)
+        .then((started) => {
+          if (!started && recordingAs === tab) recordingAs = undefined;
+        });
+    }
   }
-  const update = () => {
-    void refresh().catch(() => {
-      visitor = visit = "";
+  // Core owns the bounded pending queue and clears it on withdrawal.
+  async function connect() {
+    const { createPostHogClient } = await import("@gumlark/blipit-core/posthog");
+    if (stopped) return;
+    sdk = createPostHogClient<Reporter>({
+      page: () => win.location.origin + (route?.path ?? "/"),
+      browserProfileId: profile,
+      replay: { maskText, maskAttribute, allowed: (r) => recordingAs === r.tabId && mayRecord(r) },
     });
-  };
-  const unsubscribe = consent.subscribe(update);
+    sdk.connect(reporter);
+    syncReplay();
+  }
   const click = (event: MouseEvent) => {
     if (!(event.target instanceof Element) || !event.isTrusted) return;
     const target = event.target.closest("button[data-testid],a[data-testid]");
     if (target) control(target.getAttribute("data-testid") ?? "");
   };
+  const fullscreen = () =>
+    count(win.document.fullscreenElement ? "broadcast_fullscreen" : "broadcast_windowed");
   const failure = () => count("script_error");
   const rejected = () => count("promise_error");
+  let web: typeof import("@vercel/analytics") | undefined;
+  async function configureWeb() {
+    if (!gates.vercel || !permitted()) return;
+    const module = await import("@vercel/analytics");
+    if (web || !permitted()) return;
+    module.inject({
+      framework: "react",
+      disableAutoTrack: true,
+      beforeSend: (event) => (permitted() ? filter(event) : null),
+    });
+    web = module;
+    webPage();
+  }
+  function webPage() {
+    if (route && permitted()) web?.pageview({ path: route.path, route: route.path });
+  }
   function report(item: Notice) {
     if (item.kind === "page") {
       route = item.route;
-      if (visitor) page();
-      else if (allowed()) update();
+      syncReplay();
+      reporter.waitForPage?.(route.path);
+      shared("screen_viewed", { screen: route.screen });
+      webPage();
       return;
     }
-    if (!visitor || !allowed()) return;
+    if (!permitted()) return;
     switch (item.kind) {
       case "action":
         if (item.code === "editor_saved" || item.code === "editor_created")
@@ -160,21 +180,36 @@ export function mountCounts(win: Window) {
   }
   const detach = installUsage({
     report,
-    mount: (host, settings) => mountChoice(host, settings, consent),
+    mount: (host, settings) => mountChoice(host, settings, reporter),
+  });
+  const unsubscribe = reporter.subscribe(() => {
+    syncReplay();
+    if (!web) void configureWeb().catch(() => {});
   });
   win.addEventListener("click", click, true);
+  win.document.addEventListener("fullscreenchange", fullscreen);
   win.addEventListener("error", failure);
   win.addEventListener("unhandledrejection", rejected);
-  update();
+  const loaded = () => {
+    const timing = win.performance.getEntriesByType("navigation")[0];
+    if (timing && timing.duration > 0)
+      count(
+        timing.duration < 1000 ? "load_fast" : timing.duration < 3000 ? "load_medium" : "load_slow",
+      );
+  };
+  if (win.document.readyState === "complete") loaded();
+  else win.addEventListener("pageshow", loaded, { once: true });
+  void connect().catch(() => {});
+  void configureWeb().catch(() => {});
   return () => {
     stopped = true;
-    sequence++;
-    detach();
     unsubscribe();
-    consent.dispose();
-    source.onForget?.();
+    detach();
+    sdk?.stopRecording();
     win.removeEventListener("click", click, true);
+    win.document.removeEventListener("fullscreenchange", fullscreen);
     win.removeEventListener("error", failure);
     win.removeEventListener("unhandledrejection", rejected);
+    win.removeEventListener("pageshow", loaded);
   };
 }

@@ -1,25 +1,41 @@
-# Bench Boss usage reports · inactive
+# Bench Boss usage reports
 
-The public game collects nothing. Keep that promise until the studio policy and server explicitly cover hockey and a separate activation is approved. The game has no production import of integrations/usage/client.ts. No provider, question, profile, browser identifier, replay or network queue starts in the shipped game. The optional adapter is deliberately outside the game build. It imports Core, without vendoring a banner or adding another SDK.
+**Shipping is disabled.** The public privacy notice excludes hockey. No reporting provider, prompt, browser identifier, profile service or replay starts in the normal game or recovery page. The four switches in `integrations/usage/build.ts` are source constants. A URL or saved preference cannot turn them on.
 
-## What a future approved build can count
+## What the review build exercises
 
-The reference is Legends ad8a5d5, especially docs/analytics.md, docs/broadcast/analytics.md, the shared analytics policy and the recording client. Baseball's recording and cross-visit profile permissions do not apply. Project 838286 uses the BlipIt ingestion host e.gumlark.com. Reports say benchboss, hockey, production and the release version.
+The review build inserts the provider before the game mounts. It uses BlipIt project 838286 via e.gumlark.com. Core owns eligibility, visit and choice state, event delivery, profile leases and recorder masking. The shared components package supplies the recording question, styles and controls. Settings reopens the same question.
 
-| Surface                                                          | Projection                                                                              | Excluded                                                                          |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Home, settings, guide, reports, saves, stats, editor and leagues | Page template, allowlisted control, studio link                                         | Raw routes, search text, form content, external destinations                      |
-| Team editor and saves                                            | Create or edit after a successful write, explicit save, deletion, failure               | Names, rosters, game data and files                                               |
-| League                                                           | Start and first championship transition, club count and scheduled days                  | League ID, standings, results and seed                                            |
-| Exhibition and live play                                         | New game, resume, final result committed, manager on or off, league or exhibition, view | Play events, scores, player names and save contents                               |
-| Broadcast and sound                                              | Classic, 3D or Radio, commentary mode, captions                                         | Audio, volume levels, device names and recordings                                 |
-| Reliability                                                      | Fixed error category and coarse navigation duration under 1 s, under 3 s or longer      | Exceptions, stack traces, resources, raw timings from the game, click diagnostics |
+| Choice                                        | Visit and action counts       | Returning recognition and replay                                                         |
+| --------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
+| Unanswered, No thanks or Close                | Anonymous                     | Disabled                                                                                 |
+| OK                                            | Enabled                       | Requires fresh hockey permission, an active profile lease and the corresponding switches |
+| Don’t count me here or on another BlipIt host | Stop, discard pending reports | Stop and withdraw                                                                        |
 
-Core validates shared screens, links, saved teams and completed seasons. Hockey-specific events avoid guessing a baseball engine or league source. Unlisted controls do nothing. Reports never drive the game. Recovery is isolated. No analytics script is loaded from the backup page.
+A past counts answer cannot authorize replay. Recording also requires the shared strict masking policy and an exact public path without query, fragment or dynamic identifier. No custom hockey recording transport is used. A player who changes their mind can open Settings. Escape dismisses Settings’ question without changing a prior answer.
 
-## Activation gates
+Only the production HTTPS origin is eligible. Exclude offline play, previews, staging, automation, known bots, privacy signals and excluded tabs. Vercel receives filtered page views only. Use a known route template for each page, including team, league and game paths. Discard unknown routes, query strings, fragments and free text.
 
-1. Get explicit policy and server approval. Verify production project, allowed origin, anonymous processing, proxy cookie and IP handling, and withdrawal across games. Keep recording and browser profiles disabled.
-2. Require a published Core release with counts support for benchboss and the shared consent component. Typecheck the separate adapter against the exact release and its pinned PostHog peers. Commit only published dependencies and their lockfile. Use the packaged candidate for isolated checks. Never commit a local resolution.
-3. Only then connect mountCounts before React mounts. Only https://benchboss.blipit.net with a current local yes may send. No, Close, off, missing permission, privacy signals, automated visits, count=off, staging, previews, unknown paths and offline use must not send. No retry. A new grant starts fresh in memory. Use the shared component in Settings to revise the choice.
-4. Recheck the intercepted-request tests, keyboard, narrow and zoom layouts, both production browser profiles, screen reader behavior and the full release checks before requesting activation. Never use live player or test data for verification.
+| Surface                     | Allowed reports                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Navigation, help and footer | Known screen, fixed control or link code                                                                                  |
+| Teams, saves and leagues    | Create, edit, delete, failure, start or completion and bounded league totals                                              |
+| Exhibition and league games | Start, resume, completion, view, competition and manager on or off                                                        |
+| Broadcast and sound         | Open, module load under two seconds or longer, failure, quality change, menu, replay, fullscreen, sound mode and captions |
+| Reliability                 | Fixed error category and navigation duration under one second, under three seconds or longer                              |
+
+Never add names, typed values, seeds, save contents, roster data, raw addresses, exception messages or stack traces. Reporting failures must leave game and storage behavior unchanged.
+
+## Local verification and activation
+
+Keep the candidate outside the game's installed dependencies. In a disposable checkout, unpack the matching Core and components archives under `integrations/usage/node_modules/@gumlark` alongside pinned peers posthog-js 1.467.6, @posthog/core 1.74.2 and @vercel/analytics 2.0.1. Do not publish or serve the review build. From the repository root run
+
+```sh
+yarn tsc -p integrations/usage/tsconfig.json
+yarn vite build --config integrations/usage/review.config.ts
+yarn playwright test --config integrations/usage/playwright.config.ts --workers=1
+```
+
+The tests serve only local files, block service workers, intercept all requests before navigation and use synthetic profile responses. Check desktop and phone choices, keyboard return, zoom, accessibility, withdrawal, privacy and payloads. Repeat on the published packages before activation.
+
+Activation requires accurate public disclosure, approval for the production host and profile service, published dependencies pinned in the workspace lockfile, verification of the proxy, privacy and cross-host withdrawal safeguards, and separate owner approval. Recheck the production browser profiles, offline behavior and manual accessibility before enabling. Keep all gates closed until those checks pass.

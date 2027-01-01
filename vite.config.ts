@@ -1,3 +1,4 @@
+import { shipping, usagePlugin } from "./integrations/usage/build";
 import { releasesIn } from "./scripts/release";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
@@ -44,6 +45,7 @@ const audio = readdirSync("public/voices")
 export default defineConfig({
   define: { __ICE_AUDIO__: JSON.stringify(audio), __ICE_RELEASES__: JSON.stringify(releases) },
   plugins: [
+    usagePlugin(shipping),
     react(),
     arenaManifest,
     VitePWA({

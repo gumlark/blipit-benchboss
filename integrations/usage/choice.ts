@@ -1,17 +1,17 @@
 import { bindConsent, consentMarkup } from "@gumlark/blipit-components/consent";
 import "@gumlark/blipit-components/consent.css";
-import type { createConsent } from "@gumlark/blipit-core/consent";
+import type { Reporter } from "@gumlark/blipit-core/visits";
 import "./choice.css";
 
-type Choice = ReturnType<typeof createConsent>;
+type Choice = Reporter;
 
 export function mountChoice(host: HTMLElement, settings: boolean, choice: Choice) {
   const question = document.createElement("div");
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.setAttribute("aria-expanded", "false");
-  question.innerHTML = consentMarkup({ mode: "counts" });
-  const close = question.querySelector<HTMLButtonElement>('[data-answer="no"]');
+  question.innerHTML = consentMarkup({ mode: "recording" });
+  const close = question.querySelector<HTMLButtonElement>('button[aria-label="Close"]');
   host.className = settings ? "usage-settings" : "usage-home";
   if (settings) host.append(trigger);
   host.append(question);
@@ -21,8 +21,11 @@ export function mountChoice(host: HTMLElement, settings: boolean, choice: Choice
   };
   const resize = new ResizeObserver(size);
   const update = () => {
-    const value = choice.read();
-    trigger.textContent = "Usage counts: " + (value === "yes" ? "on" : "off") + " · Change";
+    const value = choice.answer;
+    trigger.textContent =
+      "Recording: " +
+      (value === "yes" ? "allowed" : value === "off" ? "all reporting off" : "off") +
+      " · Change";
     trigger.setAttribute("aria-expanded", String(expanded));
     question.hidden = settings ? !expanded : value !== undefined;
     size();
@@ -34,10 +37,11 @@ export function mountChoice(host: HTMLElement, settings: boolean, choice: Choice
     else document.getElementById("ice-main")?.focus({ preventScroll: true });
   };
   const answer = (value: "yes" | "no" | "off") => {
-    choice.write(value);
+    choice.setAnswer(value);
     collapse();
   };
   const unbind = bindConsent(question, answer);
+  choice.readAnswer();
   const unsubscribe = choice.subscribe(update);
   trigger.onclick = () => {
     expanded = !expanded;
