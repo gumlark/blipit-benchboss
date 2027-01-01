@@ -55,7 +55,7 @@ const names = new Map<string, string>();
 for (const id of crests) {
   for (const word of [id.toLowerCase(), ...aliases[id].split(" ")]) names.set(word, id);
 }
-const words = (name: string) =>
+const words = (name: string): string[] =>
   name
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

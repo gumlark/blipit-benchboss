@@ -23,6 +23,7 @@ it.each([
   ["Victory Wave", "", "Wave"],
   ["Ice Cream Waffles", "", "Waffle"],
   ["Compass", "", "Peaks"],
+  ["", "", "Peaks"],
 ])("matches %s by whole words before city", (name, city, expected) =>
   expect(crestFor(name, city)).toBe(expected),
 );
