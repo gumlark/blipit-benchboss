@@ -18,7 +18,7 @@ permissions: {}
 
 jobs:
   candidate:
-    if: github.repository == 'gumlark/blipit-dynasty' && !github.event.deleted
+    if: github.repository == 'gumlark/blipit-benchboss' && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:

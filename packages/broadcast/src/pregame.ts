@@ -31,11 +31,11 @@ export function pregameCues(game: Game, step: PregameStep, changed = false, brie
     return [];
   const club = (side: number) => game.teams[side].name + ".";
   if (step === "welcome") {
-    const greeting = calls.start[indexFrom(game.seed, calls.start.length)];
-    if (brief) return [lead([greeting, club(0), club(1)], [greeting])];
+    const either = [...calls.visitors, ...calls.hosts];
+    if (brief) return [lead([club(0), club(1)], either)];
     return [
       { speaker: "pa", parts: publicAddress.start, priority: 1 },
-      lead([greeting, calls.away[0], club(0), calls.home[0], club(1)], [greeting]),
+      lead([calls.away[0], club(0), calls.home[0], club(1)], either),
     ];
   }
   if (step === "handoff") {
