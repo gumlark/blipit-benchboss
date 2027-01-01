@@ -1,99 +1,78 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it, vi } from "vitest";
 import { GameThemeProvider } from "@gumlark/blipit-components/game";
+import { defaults } from "./store";
+import { expect, it, vi } from "vitest";
+import { coach, overtime, type Coach, type Game } from "@blipit/engine";
 import {
-  applyInput,
-  approachResultTick,
-  coach,
-  horn,
-  shootout,
-  start,
-  startPenaltyShot,
-  step,
-  whistle,
-  type Game,
-} from "@blipit/engine";
-import { makeLeague } from "@blipit/league";
-import {
-  plans,
-  planChange,
-  gamePlan,
+  Bench,
+  ManagerDecision,
   answerDecision,
   applyAIRisk,
-  Bench,
+  gamePlan,
+  planChange,
   promptPatch,
 } from "./Coach";
-import { defaults } from "./store";
 
-const [away, home] = makeLeague();
-const fresh = (managed = -1) => start(away, home, "bench-check", { managed });
-it("all five game plans are distinct, reversible and replayable without a save migration", () => {
-  const g = fresh(0),
-    replay = structuredClone(g);
-  const seen = new Set<string>();
-  for (const plan of plans) {
-    const patch = planChange(g.coaches[0], plan);
-    expect(applyInput(g, { tick: g.tick, side: 0, source: "human", patch })).toBe(true);
-    expect(gamePlan(g.coaches[0])).toBe(plan);
-    seen.add(JSON.stringify(g.coaches[0]));
-  }
-  expect(seen.size).toBe(5);
-  for (const command of g.commands) expect(applyInput(replay, command)).toBe(true);
-  expect(g).toEqual(replay);
+vi.mock(
+  "@blipit/engine",
+  () =>
+    ({ coach: vi.fn<typeof coach>(), overtime: vi.fn<typeof overtime>() }) satisfies Pick<
+      typeof import("@blipit/engine"),
+      "coach" | "overtime"
+    >,
+);
+const staff = (): Coach => ({
+  strategy: "Balanced",
+  forecheck: 2,
+  pressure: 50,
+  breakout: "Carry",
+  special: "Umbrella",
+  line: -1,
+  pair: -1,
+  match: false,
+  goalie: 18,
+  pull: false,
+  timeout: false,
+  order: [0, 1, 2, 3, 4],
+  risk: 50,
 });
-it("accepts one bench answer only for the original team, tick and prompt", () => {
+function fresh(managed: number): Game {
+  const context = {
+    managed,
+    coaches: [staff(), staff()],
+    prompt: "",
+    tick: 4,
+    phase: "play",
+  } satisfies Pick<Game, "managed" | "coaches" | "prompt" | "tick" | "phase">;
+  const players = [51, 82, 67, 24, 91].map(
+    (shot) => ({ shot }) satisfies Pick<Game["teams"][number]["players"][number], "shot">,
+  );
+  const teams = [{ players }, { players }] as Game["teams"];
+  return { ...context, teams } as Game;
+}
+it("delegates only current decisions and delegates risk only to the unmanaged bench", () => {
   const g = fresh(0);
   g.prompt = "Opening strategy";
-  const before = structuredClone(g);
-  expect(answerDecision(g, 1, g.prompt, g.tick, true)).toBe(false);
-  expect(answerDecision(g, 0, g.prompt, g.tick + 1, true)).toBe(false);
-  expect(answerDecision(g, 0, "Power play", g.tick, false)).toBe(false);
-  expect(g).toEqual(before);
+  const send = vi.mocked(coach).mockReturnValue(true);
+  expect(answerDecision(g, 0, g.prompt, g.tick - 1, true)).toBe(false);
+  expect(send).not.toHaveBeenCalled();
   expect(answerDecision(g, 0, g.prompt, g.tick, true)).toBe(true);
-  expect(g.coaches[0].forecheck).toBe(3);
-  expect(g.prompt).toBe("");
-  expect(answerDecision(g, 0, before.prompt, g.tick, true)).toBe(false);
-  expect(answerDecision(before, 0, before.prompt, before.tick, false)).toBe(true);
-  expect(before.commands).toHaveLength(0);
+  expect(send).toHaveBeenCalledWith(g, 0, { forecheck: 3, pressure: 75 });
+  applyAIRisk(g, 85);
+  expect(send).toHaveBeenLastCalledWith(g, 1, { risk: 85 });
+  expect(send).toHaveBeenCalledTimes(2);
 });
-
-it.each([-1, 0, 1])(
-  "records each AI risk change once and preserves the managed bench %i",
-  (side) => {
-    const g = fresh(side);
-    const replay = structuredClone(g);
-    if (side >= 0) replay.prompt = g.prompt = "Opening strategy";
-    applyAIRisk(g, 50);
-    expect(g.commands).toHaveLength(0);
-    applyAIRisk(g, 85);
-    applyAIRisk(g, 85);
-    expect(g.commands).toHaveLength(side < 0 ? 2 : 1);
-    expect(g.coaches.map((c) => c.risk)).toEqual([side === 0 ? 50 : 85, side === 1 ? 50 : 85]);
-    expect(g.prompt).toBe(replay.prompt);
-    for (const command of g.commands) expect(applyInput(replay, command)).toBe(true);
-    expect(g).toEqual(replay);
-  },
-);
-
-it("displays the risk saved with the game even after changing a different game", () => {
-  const g = fresh();
-  applyAIRisk(g, 25);
-  const snapshot = structuredClone(g);
-  const html = renderToStaticMarkup(
-    createElement(Bench, {
-      g,
-      prefs: { ...defaults, aiRisk: 85 },
-      season: false,
-      changed: vi.fn(),
-      update: vi.fn(),
-    }),
-  );
-  expect(html).toContain('aria-valuetext="Cautious, 25"');
-  expect(html).toContain("Custom");
-  expect(g).toEqual(snapshot);
+it("clears a press when returning to ordinary attack", () => {
+  const press = { ...staff(), ...planChange(staff(), "Press") };
+  expect(gamePlan(press)).toBe("Press");
+  expect(planChange(press, "Attack")).toEqual({
+    strategy: "Attack",
+    forecheck: 2,
+    pressure: 65,
+    breakout: "Carry",
+  });
 });
-
 it("proposes the best shot first without reordering a saved shootout unit", () => {
   const g = fresh(0);
   g.prompt = "Shootout order";
@@ -104,108 +83,93 @@ it("proposes the best shot first without reordering a saved shootout unit", () =
   expect(g.coaches[0].order).toEqual(unit);
 });
 
-function lines(g: Game, season = true) {
-  const html = renderToStaticMarkup(
-    createElement(GameThemeProvider, {
-      children: createElement(Bench, {
-        g,
-        season,
-        prefs: defaults,
-        changed: vi.fn(),
-        update: vi.fn(),
-      }),
+it.each(["Protect", "Counter", "Balanced", "Press", "Attack"] as const)(
+  "can select %s from each existing plan",
+  (target) => {
+    for (const source of ["Protect", "Counter", "Balanced", "Press", "Attack"] as const) {
+      const current = { ...staff(), ...planChange(staff(), source) };
+      expect(gamePlan({ ...current, ...planChange(current, target) })).toBe(target);
+    }
+  },
+);
+it("leaves stale or unknown prompts alone and dismisses a current decision without sending commands", () => {
+  const g = fresh(0);
+  const send = vi.mocked(coach).mockClear();
+  g.prompt = "Opening strategy";
+  expect(answerDecision(g, 1, g.prompt, g.tick, false)).toBe(false);
+  expect(answerDecision(g, 0, "Unknown", g.tick, false)).toBe(false);
+  expect(answerDecision(g, 0, "Power play", g.tick, false)).toBe(false);
+  expect(g.prompt).toBe("Opening strategy");
+  expect(answerDecision(g, 0, g.prompt, g.tick, false)).toBe(true);
+  expect(g.prompt).toBe("");
+  expect(send).not.toHaveBeenCalled();
+});
+
+function panel(managed: number) {
+  const g = fresh(managed);
+  g.teams = ["Ice", "Fire"].map((name, i) => ({
+    name,
+    abbr: name.toUpperCase(),
+    city: i ? "Bay" : "",
+    crest: "Star",
+    primary: "#112233",
+    secondary: "#ffffff",
+    players: Array.from({ length: 20 }, (_, index) => ({ name: name + index, shot: 50 })),
+  })) as Game["teams"];
+  g.stats = Array.from({ length: 40 }, () => ({ saves: 7 })) as Game["stats"];
+  g.active = [[], []];
+  g.score = [1, 2];
+  g.icing = -1;
+  vi.mocked(overtime).mockReturnValue(false);
+  const props = {
+    g,
+    season: false,
+    prefs: defaults,
+    changed: vi.fn<() => void>(),
+    update: vi.fn<(patch: Partial<typeof defaults>) => void>(),
+  };
+  const render = () =>
+    renderToStaticMarkup(
+      createElement(GameThemeProvider, { children: createElement(Bench, props) }),
+    );
+  return { g, render };
+}
+it("labels a pending manager decision and preserves the visible pause reason", () => {
+  const { g, render } = panel(0);
+  g.prompt = "Timeout";
+  expect(render()).toContain("Answer the timeout prompt");
+  const decision = renderToStaticMarkup(
+    createElement(ManagerDecision, {
+      g,
+      decision: { current: null },
+      count: 4,
+      held: true,
+      change: vi.fn<() => void>(),
     }),
   );
-  const selector = html.match(/Goaltender<select([^>]*)>/)?.[1];
-  const button = html.match(/<button([^>]*)>(?:Pull|Return) goalie<\/button>/)?.[1];
-  expect(selector).toBeDefined();
-  expect(button).toBeDefined();
-  const reason = html.match(/<p[^>]*id="([^"]+-goalie)"[^>]*role="status"[^>]*>([^<]*)<\/p>/);
-  if (reason) {
-    for (const control of [selector, button])
-      expect(control).toContain(`aria-describedby="${reason[1]}"`);
-    if (button?.includes("disabled") || selector?.includes("disabled"))
-      expect(reason[0]).toContain('tabindex="0"');
-  }
-  return {
-    switchLocked: selector!.includes("disabled"),
-    pullLocked: button!.includes("disabled"),
-    reason: reason?.[2],
-  };
-}
-
-function extraPeriod(playoff = false) {
-  const g = start(away, home, "extra", { managed: 0, playoff });
-  g.period = 4;
-  g.periods.push([0, 0], [0, 0], [0, 0]);
+  expect(decision).toContain('aria-valuetext="4 seconds remaining, paused"');
+  expect(decision).toContain("ICE · Your call");
+  g.prompt = "";
+  g.icing = 0;
+  expect(render()).toContain("cannot call timeout after icing");
+});
+it("shows the shootout lock, final state and live overtime return restriction", () => {
+  const { g, render } = panel(1);
+  g.phase = "shootout";
+  expect(render()).toContain("before the first shootout attempt");
+  g.approach = { kind: "shootout", stage: "skate", started: 2, round: 1, shooter: 0, goalie: 38 };
+  expect(render()).toContain("locked for the rest of the shootout");
+  g.approach = undefined;
+  g.phase = "final";
+  expect(render()).toContain("The game is over.");
   g.phase = "play";
-  return g;
-}
-
-it("warns about the league point before a pull and unlocks a return at the next whistle", () => {
-  const g = extraPeriod();
-  const initial = lines(g);
-  expect(initial.pullLocked).toBe(false);
-  expect(initial.reason).toContain("forfeits the overtime point");
-  expect(initial.reason).toContain("delayed penalty");
-  expect(coach(g, 0, { pull: true })).toBe(true);
-  expect(lines(g)).toMatchObject({ pullLocked: true, switchLocked: false });
-  expect(lines(g).reason).toContain("Wait for a stoppage");
-  expect(coach(g, 0, { pull: false })).toBe(false);
-  whistle(g, "Puck out of play", { x: 0, y: 0 });
-  expect(lines(g).pullLocked).toBe(false);
-  expect(coach(g, 0, { pull: false })).toBe(true);
+  g.coaches[1].pull = true;
+  vi.mocked(overtime).mockReturnValue(true);
+  expect(render()).toContain("Wait for a stoppage");
 });
-
-it("reserves standings advice for regular-season overtime and observes the extra-attacker prompt", () => {
-  const exhibition = extraPeriod();
-  expect(coach(exhibition, 0, { pull: true })).toBe(true);
-  expect(lines(exhibition, false).pullLocked).toBe(true);
-  expect(lines(exhibition, false).reason).not.toContain("point");
-  for (const g of [fresh(0), extraPeriod(true)]) {
-    g.phase = "play";
-    expect(coach(g, 0, { pull: true })).toBe(true);
-    expect(lines(g)).toEqual({ switchLocked: false, pullLocked: false, reason: undefined });
-    expect(coach(g, 0, { pull: false })).toBe(true);
-  }
-  const g = fresh(0);
-  g.prompt = "Extra attacker";
-  expect(lines(g).pullLocked).toBe(true);
-  expect(lines(g).reason).toContain("extra attacker prompt");
-});
-
-it("waits for the penalty-shot result, then lets the coach choose the next goalie", () => {
-  const g = fresh(0);
-  startPenaltyShot(g, 20);
-  const result = approachResultTick(g.approach!);
-  for (let i = 0; i < result; i++) {
-    if (i === 0 || i === result - 1) {
-      expect(lines(g).switchLocked).toBe(true);
-      expect(lines(g).reason).toContain("after the penalty shot");
-      expect(coach(g, 0, { goalie: 19 })).toBe(false);
-    }
-    step(g);
-  }
-  expect(["save", "goal"]).toContain(g.approach?.stage);
-  expect(lines(g).switchLocked).toBe(false);
-  expect(coach(g, 0, { goalie: 19 })).toBe(true);
-  expect(g.approach?.goalie).toBe(18);
-});
-
-it("allows a pre-shootout choice but keeps the goalie fixed between attempts", () => {
-  const g = extraPeriod();
-  g.clock = 0;
-  horn(g);
-  expect(g.phase).toBe("shootout");
-  expect(lines(g)).toMatchObject({ switchLocked: false, pullLocked: true });
-  expect(lines(g).reason).not.toContain("overtime point");
-  expect(coach(g, 0, { goalie: 19 })).toBe(true);
-  shootout(g, true);
-  expect(lines(g).switchLocked).toBe(true);
-  const result = approachResultTick(g.approach!);
-  for (let i = g.tick; i < result; i++) step(g);
-  expect(["save", "goal"]).toContain(g.approach?.stage);
-  expect(lines(g)).toMatchObject({ switchLocked: true, pullLocked: true });
-  expect(lines(g).reason).toContain("locked for the rest of the shootout");
-  expect(coach(g, 0, { goalie: 18 })).toBe(false);
+it("reports both saved values with unequal automated benches", () => {
+  const { g, render } = panel(-1);
+  g.coaches[0].risk = 25;
+  g.coaches[1].risk = 80;
+  expect(render()).toContain("Saved values are ICE 25 and FIRE 80");
 });

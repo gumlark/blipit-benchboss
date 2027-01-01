@@ -64,5 +64,5 @@ it("keeps license attribution and bug reporting accessible from standalone URLs"
   expect(screen("/contact")).toContain(
     "mailto:hello@gumlark.com?subject=BlipIt%20Bench%20Boss%20Hockey",
   );
-  expect(screen("/contact")).toContain('href="https://github.com/gumlark/blipit-dynasty"');
+  expect(screen("/contact")).toContain('href="https://github.com/gumlark/blipit-benchboss"');
 });

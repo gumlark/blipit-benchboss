@@ -4,7 +4,7 @@
 
 The [updated consumer inventory](shared-interface.md) supersedes the original UI import counts below. The published components supply the game theme, navigation, career card, dialogs, controls and studio intro. The game imports TV behavior from the TV package. The former local idle and shortcut implementations have been removed.
 
-`fixtures/core-consumer.test.ts` enforces declared React, Three.js and `@gumlark/blipit-components` imports in the local workspace. It exercises a second host's nested routes and baseball rows. The [relay example](../fixtures/relay.tsx) continues to supply separate timing data. No hockey engine or club references are required by either consumer.
+`fixtures/core-imports.integration.test.ts` enforces declared React, Three.js and `@gumlark/blipit-components` imports in the local workspace. `fixtures/core-consumer.integration.test.ts` exercises a second host's nested routes and baseball rows. The [relay example](../fixtures/relay.tsx) continues to supply separate timing data. No hockey engine or club references are required by either consumer.
 
 ## Original local workspace audit
 
@@ -28,7 +28,7 @@ I scanned the imports of all 45 production TypeScript modules with the TypeScrip
 | `/studio`   |              6 |                             2 |
 | `/style`    |              2 |                             1 |
 
-There were 43 distinct application and workspace consumer files under `src` and `packages`, excluding tests, sports-core itself and build output. Static imports cannot detect embedded routing assumptions. The original `AppHeader` mapped every `/game/league/…` to `/leagues`, overriding a host route with a more specific match. Ice now supplies that alias at the application boundary. The [third fixture](../fixtures/core-consumer.test.ts) checks the dependency boundary, a host that owns both paths and a baseball card with zero at bats, two seasons, a career total and an extra statistic. It uses only the public UI API for rendering.
+There were 43 distinct application and workspace consumer files under `src` and `packages`, excluding tests, sports-core itself and build output. Static imports cannot detect embedded routing assumptions. The original `AppHeader` mapped every `/game/league/…` to `/leagues`, overriding a host route with a more specific match. Ice now supplies that alias at the application boundary. The [third fixture](../fixtures/core-consumer.integration.test.ts) checks a host that owns both paths and a baseball card with zero at bats, two seasons, a career total and an extra statistic. It uses only the public UI API for rendering.
 
 ### Consumer examples
 
@@ -41,8 +41,8 @@ There were 43 distinct application and workspace consumer files under `src` and 
 | `/stage`        | Scene lifecycle, camera selection, actor tracking, view filters, look and free controls, lighting, rigs, wardrobe, faces, crowd, solver and resource disposal  | `packages/scene3d/src/director.ts` adapts the rink to the shared director. Relay exercises independent runners, rigs and camera inputs.                                                             |
 | `/studio`       | Default Gumlark intro with caller-supplied storage key, home path, sound URL, volume and motion preference                                                     | `src/main.tsx` supplies application preferences and its own key. The relay tests check the browser-only import.                                                                                     |
 
-- [Relay fixture](../fixtures/relay.tsx) and [11 consumer tests](../fixtures/relay.test.ts) use the package's public paths without importing the engine, league, app, broadcast or arena. They include server-rendered forms, immutable capture history, offline captions, missing names, an outfit in a headless Three.js scene and frame resolution recovery.
-- [Five director tests](../fixtures/director.test.ts) exercise station precedence, inserts, seeks, framing, input handoff and disposal. The runner camera test uses a Three.js perspective camera and simulated browser inputs. It does not produce a WebGL image.
+- [Relay fixture](../fixtures/relay.tsx) and [11 consumer tests](../fixtures/relay.integration.test.ts) use the package's public paths without importing the engine, league, app, broadcast or arena. They include server-rendered forms, immutable capture history, offline captions, missing names, an outfit in a headless Three.js scene and frame resolution recovery.
+- [Five director tests](../fixtures/director.integration.test.ts) exercise station precedence, inserts, seeks, framing, input handoff and disposal. The runner camera test uses a Three.js perspective camera and simulated browser inputs. It does not produce a WebGL image.
 - A temporary Chromium harness measured the relay header at widths 300, 320, 340, 360, 375, 390, 680, 800, 900, 1024 and 1360px. All fit without horizontal scrolling. Five sections and settings fit directly from 360px in that fixture. Narrower widths exposed the remaining routes in **More sections**. Keyboard dismissal, outside click, save on Enter, whitespace rejection, slider arrows and mute restoration worked. Actual fit depends on brand and item count.
 - The production game preview then passed six setup, audio and manager journey checks across 1360px desktop and 390px touch profiles. Phone captures were inspected with the game wordmark, settings and save controls. These browser observations came from an earlier run. The follow-up used source checks, in-memory bundles and Vitest.
 

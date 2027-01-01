@@ -159,3 +159,66 @@ describe("competition rules", () => {
     },
   );
 });
+
+it("applies each standings tiebreaker ahead of later criteria and keeps a seeded draw independent of fixture order", () => {
+  const past = { ...build(), seed: "ice-year" };
+  // Construct two controlled records against different opponents. Cases list goals for, against,
+  // and, for extra time, OT or SO. The stronger tiebreak must beat the larger goals-for total.
+  type Line = [number, number, ("OT" | "SO")?];
+  function pair(a: Line[], b: Line[], seed = past.seed) {
+    const games = [a, b].flatMap((lines, team) =>
+      lines.map(([gf, ga, extra], i) => ({
+        ...past.games[i],
+        away: team,
+        home: team + 2,
+        box: {
+          ...testBox(past, past.games[i]),
+          score: [gf, ga],
+          period: extra ? 4 : 3,
+          shootout: extra
+            ? [Number(extra === "SO" && gf > ga), Number(extra === "SO" && gf < ga)]
+            : [0, 0],
+        },
+      })),
+    );
+    const rank = () =>
+      standings({ ...past, games, seed })
+        .filter((r) => r.team < 2)
+        .map((r) => r.team);
+    const result = rank();
+    games.reverse();
+    expect(rank()).toEqual(result);
+    return result;
+  }
+  const cases: [Line[], Line[]][] = [
+    [
+      [[1, 0]],
+      [
+        [8, 0],
+        [0, 1],
+      ],
+    ], // fewer games
+    [[[1, 0]], [[8, 7, "OT"]]], // regulation wins
+    [[[1, 0, "OT"]], [[8, 7, "SO"]]], // non-shootout wins
+    [
+      [
+        [1, 0, "SO"],
+        [0, 9],
+      ],
+      [
+        [7, 8, "OT"],
+        [7, 8, "SO"],
+      ],
+    ], // all wins
+    [[[4, 0]], [[8, 7]]], // differential
+    [[[4, 3]], [[3, 2]]], // goals for
+  ];
+  for (const [a, b] of cases) {
+    expect(pair(a, b)).toEqual([0, 1]);
+    expect(pair(b, a)).toEqual([1, 0]);
+  }
+  const first = pair([[2, 1]], [[2, 1]]);
+  expect(pair([[2, 1]], [[2, 1]])).toEqual(first);
+  expect(first).toEqual([0, 1]);
+  expect(pair([[2, 1]], [[2, 1]], "cold-year")).toEqual([1, 0]);
+});

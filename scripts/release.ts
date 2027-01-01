@@ -122,7 +122,6 @@ export const reachesPlayers = (file: string): boolean => {
       "vercel.json",
       "scripts/arena-files.mjs",
       "scripts/build-voices.mjs",
-      "scripts/slice_voices.py",
       "scripts/render-voices.py",
     ].includes(file)
   );

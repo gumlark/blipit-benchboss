@@ -1208,6 +1208,7 @@ __metadata:
     "@blipit/engine": "workspace:*"
     "@blipit/league": "workspace:*"
     "@blipit/sports-core": "workspace:*"
+    "@gumlark/blipit-voices": "https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-voices-0.13.2.tgz"
   languageName: unknown
   linkType: soft
 
@@ -1246,6 +1247,7 @@ __metadata:
   resolution: "@blipit/sports-core@workspace:packages/sports-core"
   dependencies:
     "@gumlark/blipit-components": "https://github.com/gumlark/blipit-core/releases/download/v0.7.0/gumlark-blipit-components-0.7.0.tgz"
+    "@gumlark/blipit-voices": "https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-voices-0.13.2.tgz"
     react: "npm:^19.2.0"
     styled-components: "npm:^6.3.10"
     three: "npm:^0.188.0"
@@ -1963,6 +1965,13 @@ __metadata:
   peerDependencies:
     react: ">=18 <20"
   checksum: 10c0/53356a9cea5ec62fa3d6deb7d1913de4a7d43ef482bb3092c5e2a04c35d33e2014ef6d350efea5913c06af13066ab35f789cb65472daf85a205537c7b3a19d88
+  languageName: node
+  linkType: hard
+
+"@gumlark/blipit-voices@https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-voices-0.13.2.tgz":
+  version: 0.13.2
+  resolution: "@gumlark/blipit-voices@https://github.com/gumlark/blipit-core/releases/download/v0.13.2/gumlark-blipit-voices-0.13.2.tgz"
+  checksum: 10c0/3cfd70481e855f87f3446fbb37d102f3e9048e7117ef43cfb950d1b7821fdefb0e9a9e030ce06cbe7a6a0bb12dc7f55ad5985018455ebf78fe75d9a7e8876736
   languageName: node
   linkType: hard
 

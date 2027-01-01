@@ -218,7 +218,7 @@ function List(props: SeasonProps) {
     );
   };
   return (
-    <div className="stack">
+    <div className="stack league-hub">
       <Hub.HubHeading>
         <h1>Leagues</h1>
         <PrimaryButton onClick={() => go("/leagues/new")}>

@@ -5,7 +5,7 @@ The league is invented. Judge it against how hockey is played, not against a rea
 ## Points
 
 - A regulation win is 2 points. A regulation loss is 0.
-- An overtime or shootout win is 2. The loser gets 1. That is not a baseball loss.
+- An overtime or shootout win is 2. The loser gets 1.
 - A shootout win adds one goal on the scoreboard only. It is not added to the team's goal column.
 
 ## Impossible states: always Blocking
@@ -33,8 +33,8 @@ Read the log from the opening faceoff to the horn. Would a beat writer believe i
 One game proves little about goals or save percentage. From ordinary hockey, a team scores about 3 goals, takes the high 20s in shots, and draws a few penalties. Report a gap of half again or more, and confirm it over more games.
 
 ```bash
-yarn workspace @blipit/engine test
-yarn workspace @blipit/league test
+yarn test packages/engine/src
+yarn test packages/league/src
 ```
 
 ## Same seed, same game

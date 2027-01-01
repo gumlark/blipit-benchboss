@@ -1,5 +1,7 @@
 # Blipit Ice progress
 
+See the [January screen plan](ui-parity.md) for the presentation-only pass. The hockey simulation remains on hold.
+
 ## Current checkpoint
 
 **Keep new hockey development paused until baseball physics is validated.** [PR 3](https://github.com/gumlark/blipit-benchboss/pull/3) merged at 7866e6b, [PR 5](https://github.com/gumlark/blipit-benchboss/pull/5) at e99231b and [PR 4](https://github.com/gumlark/blipit-benchboss/pull/4) at 03f69c8. [PR 6](https://github.com/gumlark/blipit-benchboss/pull/6) merged at 8108bfa with the stride, runner, shot release, portrait framing, cover, flight order and cage changes. [PR 7](https://github.com/gumlark/blipit-benchboss/pull/7) merged at 232144e with the game-wide Beta label. See [release 0.2.0](https://github.com/gumlark/blipit-benchboss/pull/8) for deployment checks, [production history](deployments.md) and [swarm status](swarm-status.md).
@@ -99,3 +101,11 @@ Published development work on [draft PR 3](https://github.com/gumlark/blipit-ben
 - 91f78cb passed 94 desktop and phone accessibility cases. df18f72 passed both GitHub gameplay jobs. The first accessibility run of that revision found the mobile Swap action and the TV Skip intro name. The local run also hit a warmup clock timeout.
 - 224637e and 6582ac3 include those fixes plus focus, full-body reset, Ctrl+wheel and landscape editor behavior. Verified with Yarn 4.19.0 on Node 24, `yarn workspace @blipit/sports-core build`, `yarn typecheck`, `yarn lint`, `yarn test` (544), `yarn format:check`, a production build, then eight desktop and phone container cases for pregame, portrait and setup. Native Chrome comparisons sampled the actual rendered portrait before and after each action. The phone and desktop update test used two production builds and successfully resumed the same game after a service worker change.
 - The initial Core 0.6 source check at 9efde05 passed all 14 native browser cases for directory navigation, all 16 topics, credits, contact, reader focus, 200% text, an in-game coaching prompt, frozen clock, query restoration and Save over More. This is preliminary integration evidence. Do not commit temporary package paths. Verify the signed-off archives, repeat the production build, both Playwright projects and review the draft before a preview.
+
+## Shared voice playback
+
+Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [private rehearsal](audio.md#shared-player-and-private-hockey-rehearsal). Jules, Mara and the PA keep their offline banks.
+
+## Player editor
+
+The player editor imports and exports individual Bench Boss player files. An import gets a fresh identity, takes an available number and enters the normal draft and rating checks. The preview now poses the skater separately from the match and fits the stick to the ice. See [editor checks](editor-audit.md).

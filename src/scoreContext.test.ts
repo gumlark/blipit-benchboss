@@ -32,3 +32,25 @@ it("presents the ordered shooters without mutating existing event histories", ()
   );
   expect(e.text).toBe("FRB · order 0,1,3,2,4");
 });
+
+it("distinguishes intermission, sudden death and penalty shots while leaving invalid orders alone", () => {
+  const f = frame(g);
+  expect(scoreContext({ ...f, phase: "intermission" }, g, false)).toBe("Break");
+  expect(scoreContext({ ...f, attempts: [3, 3] }, g, false)).toBe("Sudden death");
+  const attempt = {
+    ...f,
+    approach: {
+      kind: "penaltyShot",
+      shooter: 1,
+      goalie: 38,
+      round: 1,
+      started: 5,
+      stage: "setup",
+    } as const,
+  };
+  expect(scoreContext(attempt, g, false)).toBe("Penalty shot");
+  expect(scoreContext(attempt, g, false, true)).toBe("");
+  const event = { ...g.events[0], kind: "coach" as const, side: 0, text: "order 0,18,2" };
+  expect(eventLabel(g, event)).toBe(event.text);
+  expect(eventLabel(g, { ...event, side: -1 })).toBe(event.text);
+});
