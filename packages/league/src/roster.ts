@@ -1,8 +1,9 @@
+import { crests } from "@blipit/sports-core/crestIds";
 import { faceOptions } from "./faces";
 import { fnv1a } from "@blipit/sports-core/hash";
 import { skills, type Skill, type Position, type Player, type Team, type Units } from "./types";
 export const positions: Position[] = ["C", "LW", "RW", "D", "G"];
-export const crests = ["Peaks", "Bolt", "Star", "Wing", "Crown", "Wave", "Moon", "Pine"];
+
 export const budget = 320,
   cap = 96;
 export const coreSkills = (p: Pick<Player, "position">): Skill[] =>
@@ -125,7 +126,7 @@ export function makeTeam(seed: string, index = 0, theme = "Classic", parity = 80
     city,
     name,
     abbr: (city.slice(0, 2) + name[0]).toUpperCase(),
-    crest: crests[i % 8],
+    crest: crests[style * 16 + i],
     primary,
     secondary: ["#fbd460", "#a7ebfc", "#f5eee2", "#63ecd0"][i % 4],
     home: primary,
