@@ -338,6 +338,7 @@ function broadcast(stage: Venue, preferences: () => Props) {
             t: model.gait,
             seated: isBench,
             drive: model.drive,
+            support: model.support,
             backward: model.backward,
             pace: limit(moving / 21, 0, 1),
             edge: model.edge,

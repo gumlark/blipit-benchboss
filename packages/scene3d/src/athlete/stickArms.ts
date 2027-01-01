@@ -12,7 +12,11 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
   // second points forward. The heel is always below the knob, so this
   // basis stays continuous when a backhand sweeps through the midline.
   const span = Math.hypot(x, y);
-  const across = -side * (upper ? 0.315 : 0.4 + (0.29 * Math.abs(y)) / span);
+  const across =
+    -side *
+    (upper
+      ? 0.315 + 0.24 * Math.min(1, Math.max(0, z - 0.23) * 2.6)
+      : 0.4 + (0.29 * Math.abs(y)) / span);
   const forward = Math.sqrt(1 - across * across);
   const a = (-y * across - (x * z * forward) / length) / span;
   const b = (x * across - (y * z * forward) / length) / span;
@@ -29,7 +33,10 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
   ];
   // Bend down and out on the player's own side. The upper arm hangs by
   // the ribs, the lower arm reaches further across the front of the hips.
-  const elbow: Vec3 = upper ? [side * 0.53, -1, -0.33] : [side, -0.7, -0.49];
+  const flare = Math.min(1, Math.max(0, side * knob[0] - 0.28) * 4);
+  const elbow: Vec3 = upper
+    ? [side * (0.53 + 0.68 * flare), -1, -0.33 - 0.47 * flare]
+    : [side, -0.7, -0.49];
   return { wrist, elbow, fingers, palm };
 }
 
@@ -37,10 +44,24 @@ export function stickArms(
   shot: number,
   knob: Vec3,
   heel: Vec3,
-  grip: { upper: number; lower: number },
+  grip: { upper: number; lower: number; loose?: number },
+  swingArm?: Vec3,
 ) {
   const upper = stickArm(-shot, true, knob, heel, grip.upper);
   const lower = stickArm(shot, false, knob, heel, grip.lower);
+  if (grip.loose && swingArm) {
+    // Peel the sliding glove away to the outside before pumping the arm.
+    const t = grip.loose;
+    const blend = (from: Vec3, to: Vec3): Vec3 => [
+      from[0] + t * (to[0] - from[0]),
+      from[1] + t * (to[1] - from[1]),
+      from[2] + t * (to[2] - from[2]),
+    ];
+    lower.wrist = blend(lower.wrist, swingArm);
+    lower.elbow = blend(lower.elbow, [shot * 0.58, -0.58, -1]);
+    lower.fingers = blend(lower.fingers, [-shot * 0.19, -0.59, 0.78]);
+    lower.palm = blend(lower.palm, [-shot, 0, 0]);
+  }
   const left = shot === 1 ? lower : upper;
   const right = shot === 1 ? upper : lower;
   return {

@@ -5,6 +5,7 @@ const end = (a: Actor, f: Frame) =>
   (a.side + (f.approach?.kind === "shootout" ? 1 : f.period)) % 2 ? 1 : -1;
 export const strideState = (i: number) => ({
   yaw: 0,
+  support: { loose: 0, reach: 0, lane: 0 },
   backward: 0,
   drive: 0,
   speed: 0,
@@ -124,6 +125,26 @@ export function orient(
     m.drive = adapt(m.drive, drive, 7);
     if (!bench && !snap) m.gait += seconds * (m.speed + speed) * 0.228 * (0.43 + 0.57 * m.drive);
   }
+  // A retreating defender probes the passing lane. A forward on a break
+  // pumps the guide arm, then gets it back onto the shaft as the puck nears.
+  const available =
+    !possession &&
+    !bench &&
+    !goalie &&
+    !official &&
+    a.action !== "faceoff" &&
+    a.action !== "shoot" &&
+    a.action !== "pass";
+  const cover = available && defending && p.owner >= 0 && (a.slot >= 12 || range < 13);
+  const reach = cover ? limit((23 - range) / 11, 0, 1) * limit((range - 3) / 4, 0, 1) : 0;
+  const sprint =
+    available && !backwards ? limit((speed - 11) / 5, 0, 1) * limit((range - 6) / 8, 0, 1) : 0;
+  const loose = Math.max(reach, sprint) > (m.support.loose > 0.5 ? 0.36 : 0.65);
+  m.support = {
+    loose: adapt(m.support.loose, Number(loose), loose ? 8 : 14),
+    reach: adapt(m.support.reach, reach, 9),
+    lane: adapt(m.support.lane, Math.sin(bearing - m.yaw), 8),
+  };
   m.speed = speed;
   return angle(bearing - m.yaw);
 }

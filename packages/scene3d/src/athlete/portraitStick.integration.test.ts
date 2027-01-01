@@ -25,6 +25,7 @@ for (const hand of ["L", "R"] as const) {
     });
   it("keeps the " + hand + " shot steering hand in line with the forearm", () => {
     const { body, crown, toe, grip } = portraitGrip(hand, rest(false).body);
+    expect(Math.abs(toe[0] - crown[0]) * (grip.lower - grip.upper)).toBeGreaterThan(0.24);
     const joints = jointsOf(body);
     const axis = new Vector3(...toe).sub(new Vector3(...crown)).normalize();
     for (const side of ["l", "r"] as const) {

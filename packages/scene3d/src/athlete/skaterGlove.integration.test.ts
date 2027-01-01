@@ -159,3 +159,29 @@ it("drops the same pair onto the ice and brings them back for bench and live shi
   move({ pace: 0, pose: true });
   expect(Math.min(...vertices.map((v) => v.y))).toBeGreaterThan(0.7);
 });
+
+for (const hand of ["L", "R"] as const)
+  it(`releases the ${hand} guide glove and rejoins without losing the knob through a stride`, () => {
+    const { move, body } = fitting(hand, false);
+    const upper = body.skeleton.getBoneByName(hand === "L" ? "hand_r_glove" : "hand_l_glove")!;
+    const lower = body.skeleton.getBoneByName(hand === "L" ? "hand_l_glove" : "hand_r_glove")!;
+    const previous = new Vector3();
+    const swing: number[] = [];
+    for (let i = 0; i <= 48; i++) {
+      const loose = Math.min(i / 12, 1, (48 - i) / 12);
+      const { crown, toe } = move({ t: (Math.PI * i) / 24, support: { loose, reach: 0, lane: 0 } });
+      const shaft = toe.clone().sub(crown).normalize();
+      expect(upper.position.distanceTo(crown.clone().addScaledVector(shaft, 0.036))).toBeLessThan(
+        0.001,
+      );
+      const gap = lower.position.clone().sub(crown).cross(shaft).length();
+      if (loose === 1) {
+        expect(gap).toBeGreaterThan(0.23);
+        swing.push(lower.position.z);
+      }
+      if (!loose) expect(gap).toBeLessThan(0.001);
+      if (i) expect(previous.distanceTo(lower.position)).toBeLessThan(0.12);
+      previous.copy(lower.position);
+    }
+    expect(Math.max(...swing) - Math.min(...swing)).toBeGreaterThan(0.27);
+  });

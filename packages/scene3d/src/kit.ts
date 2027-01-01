@@ -207,7 +207,10 @@ export function athlete(
     stick.group.scale.y = delta.subVectors(b, a).length();
     stick.group.quaternion.setFromUnitVectors(up, delta.normalize());
     stick.blade.position.copy(b);
-    stick.blade.rotation.y = portrait || goalie ? stick.portraitYaw : skaterBladeYaw(p.hand);
+    const yaw = skaterBladeYaw(p.hand);
+    const turn = stride.grip.loose;
+    stick.blade.rotation.y =
+      portrait || goalie ? stick.portraitYaw : yaw + turn * (Math.atan2(delta.x, delta.z) - yaw);
     stick.poseGrip?.(delta);
     return "hit" in stride ? stride.hit : undefined;
   };

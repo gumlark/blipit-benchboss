@@ -341,7 +341,7 @@ export function skaterGloves(s: Suit) {
     body: SkinnedMesh,
     crown: Vec3,
     toe: Vec3,
-    contacts: { upper: number; lower: number },
+    contacts: { upper: number; lower: number; loose?: number },
     seated: boolean,
     dropped?: Object3D,
   ) {
@@ -380,6 +380,15 @@ export function skaterGloves(s: Suit) {
         grip.position.lerpVectors(top, end, side === lower ? contacts.lower : contacts.upper);
         x.subVectors(end, top).normalize().multiplyScalar(side);
         y.subVectors(grip.position, wrist);
+        if (side === lower && contacts.loose) {
+          // The returning glove follows the actual forearm. Only close
+          // its channel over the shaft at the end of the recovery.
+          const t = contacts.loose;
+          arm.subVectors(wrist, elbow).normalize();
+          y.normalize().lerp(arm, t).normalize();
+          grip.position.copy(wrist).addScaledVector(y, 0.086);
+          x.lerp(arm.set(0, -side * 0.8, side * 0.6), t).normalize();
+        }
       }
       z.crossVectors(x, y).normalize();
       y.crossVectors(z, x);

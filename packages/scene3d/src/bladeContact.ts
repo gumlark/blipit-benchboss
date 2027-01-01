@@ -23,7 +23,9 @@ const slope = curve / (end[0] - start[0]);
 const normal = 1 / Math.hypot(1, slope);
 const bevel = Math.SQRT1_2 ** bladeExponent;
 const heelY = 0.039;
-const station = 0.148;
+// Receive on the inside half of the taped face, leaving room to cup
+// the puck with the curved toe and keep the heel outside the skates.
+const station = 0.096;
 
 /** Puck position in the skater's local metres. Height is the rig scale
  * (inches / 72). The puck stays regulation size while the equipment scales. */

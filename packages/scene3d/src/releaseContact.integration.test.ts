@@ -65,7 +65,7 @@ it.each([
           z = Math.cos(bearing) * d;
         const heel = skaterHeel(hand, x, z, height);
         const release = followThrough({ tick, shot: action === "shoot", heel }, f.tick);
-        const { toe, body } = skating({
+        const { toe, body, crown, grip } = skating({
           t: m.gait,
           edge: m.edge,
           drive: m.drive,
@@ -81,6 +81,14 @@ it.each([
           butterfly: 0,
           check: 0,
         });
+        // At contact, the top hand leads from outside the hip and the
+        // guide braces across the body. Reject a short upright pole.
+        if (i === steps) {
+          const run = (toe[0] - crown[0]) * (hand === "L" ? 1 : -1);
+          expect(run * (grip.lower - grip.upper)).toBeGreaterThan(0.23);
+          expect(Math.hypot(toe[2] - crown[2], run)).toBeGreaterThan(0.72);
+          expect(Math.hypot(toe[2] - crown[2], run, toe[1] - crown[1])).toBeGreaterThan(1.27);
+        }
         const puck = new Vector3(x, (puckShoulder.y * 0.3048) / height, z).sub(new Vector3(...toe));
         const gap = distanceToBlade(blade.geometry, puck) * height - puckShoulder.radius * 0.3048;
         expect(Math.abs(gap), "metres at " + f.tick).toBeLessThan(0.00015);

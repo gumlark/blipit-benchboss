@@ -11,6 +11,8 @@ export type Stride = {
   aim: number;
   swing: number;
   blade?: Vec3;
+  /** Guide-arm release, defensive reach and puck direction across the body. */
+  support?: { loose: number; reach: number; lane: number };
   /** Heel at release and how much of the contact pose remains. */
   release?: { heel: Vec3; contact: number; pressure: number };
   goalie: boolean;
@@ -60,9 +62,9 @@ function skatingBoot(k: number, phase: number, push: number, turn: number, rever
   return { position, attitude };
 }
 
-// A free stick sweeps forward on an arc. When handling the puck, its heel is
-// fixed by the simulation instead. Slide the top hand across the body and let
-// the shaft rise on a close carry, keeping the hands within reach.
+// Solve from the ice up on a carry. The match puck determines the heel.
+// Shift the weight onto the outside skate for a close forehand instead of
+// dragging both fists over the disc. Leave room for a crossing backhand.
 function stickTargets(
   s: number,
   drop: number,
@@ -70,38 +72,55 @@ function stickTargets(
   sweep: number,
   centre: number,
   swing: number,
-  portrait: boolean,
+  loose: number,
+  reach: number,
+  lane: number,
   blade?: Vec3,
 ) {
   const length = 1.39;
-  const z = 0.354 + lean * 0.237 - 0.038 * swing;
+  const z = 0.325 + lean * 0.218;
   if (blade) {
     const forward = limit((blade[2] - 0.64) * 1.7, 0, 1);
-    const across = limit((blade[0] - centre) * 2.8, -1, 1);
-    const reach = limit((Math.abs(blade[0] - centre) - 0.41) * 1.8 + forward, forward, 1);
-    // Keep the steering arm on its own side until the puck crosses the
-    // body. Bringing the knob in on a backhand keeps the guide arm in reach.
-    const topX = centre - s * (0.12 - 0.075 * reach) - (0.145 - 0.08 * reach) * across;
-    const topZ = z + 0.015 - 0.106 * forward;
+    const across = s * blade[0];
+    const forehand = limit((across + 0.13) / 0.33, 0, 1);
+    const close = forehand * limit((0.64 - across) / 0.32, 0, 1) * (1 - forward);
+    const shift = -s * 0.17 * close;
+    const inside = centre + s * 0.019;
+    const outside = shift + centre * 0.41 - s * (0.408 - 0.14 * forward);
+    const topX = between(inside, outside, forehand);
+    const topZ = z + 0.055 - 0.09 * forward;
     const rise = Math.sqrt(
       Math.max(0, length ** 2 - (blade[0] - topX) ** 2 - (blade[2] - topZ) ** 2),
     );
     const crown: Vec3 = [
       topX,
-      limit(blade[1] + rise, drop + 0.232 + 0.083 * reach, drop + 0.274 + 0.066 * reach),
+      limit(blade[1] + rise, drop + 0.222 + 0.084 * forward, drop + 0.271 + 0.086 * forward),
       topZ,
     ];
-    return { crown, toe: blade };
+    return { crown, toe: blade, shift };
   }
-  const side = s * (0.603 - 0.401 * swing) + sweep;
-  const lift = 0.041 + 0.405 * swing;
-  const y = drop + 0.253 + 0.202 * swing + 0.12 * Math.abs(centre);
-  const width = Math.sqrt(Math.max(0, length ** 2 - (lift - y) ** 2 - 0.214 ** 2));
-  const x = limit(-s * (0.227 + 0.049 * swing) + centre * 0.82, side - width, side + width);
-  const crown: Vec3 = [x, y, z];
-  const arc = Math.sqrt(Math.max(0, length ** 2 - (side - x) ** 2 - (lift - y) ** 2));
-  const toe: Vec3 = [side, lift, z + (portrait ? 0.2 : arc)];
-  return { crown, toe };
+
+  // With one hand the shaft can point out into the lane. With two, sweep
+  // it diagonally across the hips, driving the blade forward on release.
+  const stride = s * sweep;
+  const lift = 0.039 + 0.405 * swing + loose * (1 - reach) * (0.11 + 0.65 * stride);
+  const height =
+    drop +
+    0.243 +
+    0.211 * swing +
+    0.11 * Math.abs(centre) +
+    loose * (0.034 - 0.053 * reach - 0.38 * stride);
+  const crown: Vec3 = [
+    centre * 0.78 - s * (0.313 - 0.041 * swing - loose * (0.117 + 0.04 * reach)),
+    height,
+    z + loose * (0.06 + 0.066 * reach - 0.78 * stride),
+  ];
+  const radius = Math.sqrt(length ** 2 - (height - lift) ** 2);
+  const hold = s * (1.22 - 0.82 * swing + 0.94 * stride);
+  const steer = s * (0.46 - 0.35 * reach) + lane * (0.29 + 0.5 * reach) + sweep;
+  const arc = between(hold, steer, loose);
+  const toe: Vec3 = [crown[0] + Math.sin(arc) * radius, lift, crown[2] + Math.cos(arc) * radius];
+  return { crown, toe, shift: 0 };
 }
 /**
  * Angles relative to the athlete, forward +Z, scale in metres. Phase comes from distance travelled.
@@ -114,6 +133,7 @@ export function skating({
   aim,
   swing,
   blade,
+  support,
   release,
   goalie,
   official,
@@ -171,7 +191,7 @@ export function skating({
               0.765,
               set,
             );
-  const pelvis: Vec3 = [
+  let pelvis: Vec3 = [
     skater ? load + 0.042 * carve : 0.058 * effort * Math.sin(t) - edge * 0.045,
     drop + Math.cos(2 * t) * (skater ? 0.033 * power : 0.018 * effort),
     seated ? 0 : -0.07 - 0.034 * effort,
@@ -211,18 +231,54 @@ export function skating({
   const left = stride(1),
     right = stride(-1);
   const sweep = Math.sin(t) * (skater && !pose ? 0.112 * power : 0.054 * effort);
+  const available = skater && !pose && !blade && !release && !set;
+  const loose = available && support ? support.loose : 0;
+  const probe = support?.reach ?? 0;
   const free = goalie
-    ? { crown: [s * 0.323, drop + 0.166, 0.398] as Vec3, toe: [s * 0.219, 0.045, 0.797] as Vec3 }
-    : stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, swing, !!pose, blade);
+    ? {
+        crown: [s * 0.323, drop + 0.166, 0.398] as Vec3,
+        toe: [s * 0.219, 0.045, 0.797] as Vec3,
+        shift: 0,
+      }
+    : stickTargets(
+        s,
+        drop,
+        tilt,
+        -sweep,
+        load + 0.135 * carve,
+        swing,
+        loose,
+        probe,
+        support?.lane ?? 0,
+        blade,
+      );
   // Continue from the actual point of release. A pass sweeps along the
   // ice, while a shot allows more lift and shoulder rotation.
   let stick = free;
   if (release && !blade && release.contact > 0) {
-    const start = stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, 0, false, release.heel);
+    const start = stickTargets(
+      s,
+      drop,
+      tilt,
+      -sweep,
+      load + 0.135 * carve,
+      0,
+      0,
+      0,
+      0,
+      release.heel,
+    );
     stick = {
+      shift: start.shift * release.contact,
       toe: join(free.toe, start.toe, release.contact),
       crown: join(free.crown, start.crown, release.contact),
     };
+  }
+  if (stick.shift) {
+    const shift = ([x, y, z]: Vec3): Vec3 => [x + stick.shift, y, z];
+    pelvis = shift(pelvis);
+    left.position = shift(left.position);
+    right.position = shift(right.position);
   }
   // Set both blades just outside the landing puck. As soon as a skater
   // wins the draw, the live puck takes precedence over the presentation.
@@ -240,11 +296,15 @@ export function skating({
   const gap = pose
     ? 0.327
     : between(
-        0.353 - 0.113 * backhand - 0.097 * extension + 0.082 * pressure - 0.033 * check,
+        Math.max(
+          0.24,
+          0.388 - 0.162 * backhand - 0.147 * extension + 0.072 * pressure - 0.033 * check,
+        ),
         0.455,
         set,
       );
   const grip = {
+    loose,
     upper: 0.036 / reach,
     lower: limit((0.036 + gap) / reach, 0.15, between(0.43, 0.48, set)),
   };
@@ -253,7 +313,12 @@ export function skating({
     seated
       ? [k * 0.221, 0.658, 0.35]
       : [k * (0.28 + 0.066 * effort), drop + 0.084 + k * sweep, 0.154 + k * sweep * 2];
-  const arms = skater ? stickArms(s, crown, toe, grip) : undefined;
+  const swingArm: Vec3 = [
+    pelvis[0] + s * (0.384 + 0.084 * probe),
+    drop + 0.076 + Math.abs(sweep) - 0.035 * probe,
+    0.214 + s * sweep * 1.64 * (1 - probe) + 0.04 * probe,
+  ];
+  const arms = skater ? stickArms(s, crown, toe, grip, swingArm) : undefined;
   const idleHand = (side: number): Vec3 => {
     if (!goalie) return [-0.24 * side, -0.74, 0.67];
     return side === s ? [0.18 * side, -0.95, 0.21] : [0.63 * side, 0.75, 0.25];
@@ -264,7 +329,7 @@ export function skating({
     chestRot: [
       (skater ? -s * (0.13 + 0.22 * swing + 0.16 * set) : 0) - 0.15 * power * Math.cos(t),
       tilt * 0.75,
-      0.16 * edge - 0.314 * carve - 0.03 * swing - (skater ? s * 0.085 : 0),
+      0.16 * edge - 0.314 * carve - 0.03 * swing - (skater ? s * (0.085 + 0.073 * pressure) : 0),
     ],
     headRot: [
       limit(aim, -0.83, 0.83),
