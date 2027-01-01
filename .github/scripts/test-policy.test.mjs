@@ -51,3 +51,13 @@ test("keep large browser journeys split and real 3D out of unit imports", () => 
       );
   }
 });
+
+test("only draft coverage excludes integrations and selects unit floors", () => {
+  const workflow = readFileSync(".github/workflows/ci.yml", "utf8").replaceAll("\r\n", "\n");
+  const draft = workflow.split("- name: Draft unit coverage")[1].split("- name: Full unit")[0];
+  assert.match(draft, /if: github.event.pull_request.draft\n/);
+  assert.match(draft, /HOCKEY_UNIT_COVERAGE: "1"/);
+  assert.match(draft, /--exclude '\*\*\/\*\.integration\.test\.\*'/);
+  assert.equal(workflow.split("HOCKEY_UNIT_COVERAGE").length, 2);
+  assert.match(workflow, /if: \$\{\{ !github.event.pull_request.draft \}\}\n +timeout-minutes: 25\n +run: node .* test:coverage\n/);
+});

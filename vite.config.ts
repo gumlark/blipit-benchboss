@@ -85,7 +85,11 @@ export default defineConfig({
   test: {
     allowOnly: !process.env.CI,
     coverage: {
-      thresholds: { statements: 70, lines: 70, functions: 68, branches: 88 },
+      // The draft job excludes real simulations, databases and models.
+      thresholds:
+        process.env.HOCKEY_UNIT_COVERAGE === "1"
+          ? { statements: 40, lines: 40, functions: 59, branches: 88 }
+          : { statements: 70, lines: 70, functions: 68, branches: 88 },
       provider: "v8",
       include: ["packages/*/src/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
       exclude: ["**/*.test.ts", "**/*.test.tsx", "**/dist/**"],

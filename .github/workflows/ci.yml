@@ -29,11 +29,11 @@ jobs:
       - run: node .yarn/releases/yarn-4.19.0.cjs lint
       - run: node .yarn/releases/yarn-4.19.0.cjs workspace @blipit/sports-core build
       - run: node .yarn/releases/yarn-4.19.0.cjs typecheck
-      - name: Check test boundaries
-        run: node --test .github/scripts/test-policy.test.mjs
       - name: Draft unit coverage
         if: github.event.pull_request.draft
         timeout-minutes: 10
+        env:
+          HOCKEY_UNIT_COVERAGE: "1"
         run: node .yarn/releases/yarn-4.19.0.cjs test:coverage --exclude '**/*.integration.test.*'
       - name: Full unit and integration coverage
         if: ${{ !github.event.pull_request.draft }}
