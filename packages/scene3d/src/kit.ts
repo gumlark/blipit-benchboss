@@ -96,8 +96,7 @@ export function athlete(
   };
   hair(suit);
   legs(suit);
-  // Keep the sleeves and gloves contiguous for the on-ice eye camera.
-  const sleeves = uniform(suit);
+  uniform(suit);
   const pads = goalie ? keeperPads(suit) : undefined;
   if (pads) root.add(...pads.meshes);
   const bindCatcher = goalie ? gloves(suit) : undefined;
@@ -221,7 +220,5 @@ export function athlete(
     equipment,
     feet,
     footYaw,
-    geometry: body.geometry,
-    sleeves,
   };
 }

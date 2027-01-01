@@ -1,37 +1,31 @@
 import type { Actor } from "@blipit/engine";
-import type { BufferGeometry, Object3D } from "three";
+import { Vector3, type Object3D } from "three";
 
 type Subject = {
   root: Object3D;
   head: Object3D;
-  geometry: BufferGeometry;
-  sleeves: number;
 };
 
-// A player looking down sees the same animated arms, gloves and blade as
-// the broadcast. Hide the head and torso around the eye without parenting
-// a second, unrelated stick to the lens. Restore before posing the next frame.
+// Use the visor, not the point above the skates. When a skater leans or a
+// goalie drops, that fixed point would look down on disconnected sleeves.
+export function visorPosition(head: Object3D) {
+  return head.localToWorld(new Vector3(0, 0.024, 0.114));
+}
+
+// Leave the whole sweater and both arms attached. Hide only the parts
+// around the eye and restore them before posing the next frame.
 export function handCam() {
-  let previous: Subject | undefined;
-  let start = 0,
-    count = 0;
+  let previous: Object3D | undefined;
   return (model?: Subject, actor?: Actor) => {
-    if (previous) {
-      previous.head.visible = true;
-      previous.geometry.setDrawRange(start, count);
-      previous = undefined;
-    }
+    if (previous) previous.visible = true;
+    previous = undefined;
     if (!model || !actor) return;
     if (actor.i >= 40 || actor.action === "bench" || actor.action === "fight") {
       // Arena recomputes root visibility from the lineup each frame.
       model.root.visible = false;
       return;
     }
-    previous = model;
-    const { geometry, head, sleeves } = model;
-    head.visible = false;
-    start = geometry.drawRange.start;
-    count = geometry.drawRange.count;
-    geometry.setDrawRange(sleeves, start + count - sleeves);
+    previous = model.head;
+    previous.visible = false;
   };
 }

@@ -16,7 +16,7 @@ import { athlete } from "./kit";
 import { keeperRead } from "./athlete/goalie";
 import { benchStaff } from "./benchStaff";
 import { board } from "./screen";
-import { handCam } from "./firstPerson";
+import { handCam, visorPosition } from "./firstPerson";
 import { limit } from "./skate";
 import { exchange, official, called, penaltyBox } from "./crew";
 import { rink } from "./rink";
@@ -229,6 +229,9 @@ function broadcast(stage: Venue, preferences: () => Props) {
       mode === "Wide" || mode === "Overhead" ? 2 : mode === "Director" ? 1.45 : 1.12,
     );
     ring.material.color.set(hot ? 0xdb402f : 0x004b7a);
+    const station = coverage(f, mode, reduced, lastReplay, f.tick - drawTick);
+    const resolve = view.adapter.subjects?.get(station);
+    const viewer = typeof resolve === "function" ? resolve(f) : resolve;
     const active = new Map(f.players.map((a) => [a.i, a]));
     const duel = exchange(f);
     group.visible = !duel;
@@ -370,14 +373,17 @@ function broadcast(stage: Venue, preferences: () => Props) {
       }
       if (shade.visible)
         for (let i = 0; i < 2; i++) effects.foot(root, model.feet[i], model.footYaw[i]);
-      eyes.set(i, { center: new Vector3(a.x, model.height * 5.18, a.y), player: a });
+      const center =
+        i === viewer && i < 40 && !isBench && !fighter
+          ? visorPosition(model.head)
+          : new Vector3(a.x, model.height * 5.18, a.y);
+      eyes.set(i, { center, player: a });
     }
     const inNet = goalPuck(f, current.tick);
     if (inNet) group.position.set(inNet.x, inNet.y, inNet.z);
     if (drop) group.position.set(drop.x, drop.height, drop.z);
     puck.visible = !!drop || !heldByGoalie(f);
     effects.finish(f.tick, group.position);
-    const station = coverage(f, mode, reduced, lastReplay, f.tick - drawTick);
     if (canvas.dataset.shot !== station) canvas.dataset.shot = station;
     const priorEnd = end;
     const keeperX = f.approach ? f.players.find((a) => a.i === f.approach?.goalie)?.x : undefined;
