@@ -8,7 +8,7 @@ export * from "./stage/skeleton";
 export * from "./stage/solver";
 export * from "./stage/types";
 export type { Vec3 } from "./stage/coordinates";
-export { crestPath } from "./crests";
+export { crestLayers, crestPath } from "./crests";
 export * from "./stage/crowd";
 export { pick, seedOf } from "./stage/scenery";
 export * from "./stage/Director";

@@ -1,6 +1,6 @@
 import * as React from "react";
 export { CareerCard, type CardColumn, type CardRow } from "./CareerCard";
-import { crestPath } from "./crests";
+import { crestLayers } from "./crests";
 export { useMediaQuery } from "./media";
 import { ModalShell } from "@gumlark/blipit-components/game";
 export { AppHeader, SaveName } from "./controls";
@@ -38,14 +38,19 @@ export function Crest({
 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="47" stroke={secondary} strokeWidth="5" fill={primary} />
-      <path
-        transform="translate(10,10) scale(.8)"
-        fill="#fff"
-        stroke="#0a1b32"
-        strokeWidth="2"
-        d={crestPath(name)}
-      />
+      {crestLayers(name, primary, secondary, size <= 32).map(
+        ({ path, color, width, x, y, scale }, index) => (
+          <path
+            transform={scale === 1 ? undefined : `translate(${x} ${y}) scale(${scale})`}
+            key={index}
+            d={path}
+            fill={width ? "none" : color}
+            stroke={width ? color : "none"}
+            strokeWidth={width}
+            strokeLinejoin="round"
+          />
+        ),
+      )}
     </svg>
   );
 }

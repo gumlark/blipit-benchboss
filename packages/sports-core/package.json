@@ -8,6 +8,7 @@
     "build": "node ../../node_modules/typescript/bin/tsc -p tsconfig.json"
   },
   "exports": {
+    "./crestIds": "./src/crestIds.ts",
     "./hash": "./src/hash.ts",
     "./quality": "./src/quality.ts",
     "./ui": "./src/ui.tsx",

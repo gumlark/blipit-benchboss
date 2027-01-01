@@ -3,7 +3,7 @@ const channel = (hex: string, at: number): number => {
   return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 };
 
-const luminance = (color: string): number => {
+export const luminance = (color: string): number => {
   const hex = color.replace("#", "");
   const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex;
   if (!/^[0-9a-f]{6}/i.test(full)) return 0;
