@@ -287,6 +287,17 @@ export function Gear({
           </button>
         ))}
       </div>
+      <div className="row" role="group" aria-label="Inspect equipment">
+        {goalie && (
+          <>
+            <button onClick={() => focus("catcher")}>View catcher</button>
+            <button onClick={() => focus("blocker")}>View blocker</button>
+          </>
+        )}
+        {!goalie && <button onClick={() => focus("grip")}>View top hand</button>}
+        <button onClick={() => focus("blade")}>View blade</button>
+        <button onClick={() => focus("full")}>Full kit</button>
+      </div>
       <Swatches label={name + " color"} value={player[item]} change={setColor} />
       <button type="button" disabled={!player[item]} onClick={() => setColor()}>
         {player[item] ? "Use team default" : "Using team default"}
@@ -296,7 +307,7 @@ export function Gear({
         value={player.tape}
         change={(tape) => {
           change({ tape });
-          focus("gloves");
+          focus("blade");
         }}
       />
     </>

@@ -9,7 +9,7 @@ type Props = {
   player: Player;
   away: boolean;
   surface: React.HTMLAttributes<HTMLElement> & { ref: React.RefCallback<HTMLElement> };
-  focus: "head" | "chest" | "gloves" | "skates" | "full";
+  focus: "head" | "chest" | "gloves" | "skates" | "full" | "catcher" | "blocker" | "blade" | "grip";
   turn: number;
   scale: number;
   onError: (message: string) => void;
@@ -39,11 +39,26 @@ export function Portrait(props: Props) {
     scene.fog = new Fog(0x142b42, 15, 38);
     stage.setQuality("High");
     camera.fov = 31;
-    lightStage(scene);
+    // Match the editor's studio lighting to the figure (world units are feet).
+    const { key, fill, rim } = lightStage(scene, 0xd9eeff);
+    stage.renderer.shadowMap.enabled = true;
+    key.position.set(-4, 9, 6);
+    key.intensity = 2.25;
+    key.castShadow = true;
+    key.target.position.set(0, 3, 0);
+    scene.add(key.target);
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 19 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.bias = -0.00035;
+    key.shadow.normalBias = 0.018;
+    fill.intensity = 1.8;
+    rim.intensity = 1.65;
     const floor = new Mesh(
       new PlaneGeometry(90, 90),
-      new MeshPhongMaterial({ color: 0x517287, shininess: 40 }),
+      new MeshPhongMaterial({ color: 0x8eabbd, shininess: 65 }),
     );
+    floor.receiveShadow = true;
     floor.rotation.x = -Math.PI / 2;
     const line = new Mesh(
       new RingGeometry(2.75, 2.81, 64),
@@ -82,6 +97,12 @@ export function Portrait(props: Props) {
         }
         model = athlete(team, player, away, faces, stage.invalidate, false, true);
         scene.add(model.root);
+        model.root.traverse((node) => {
+          if (node instanceof Mesh && !node.material.transparent) {
+            node.castShadow = true;
+            node.receiveShadow = true;
+          }
+        });
         model.pose({
           aim: 0,
           t: 0,
@@ -101,24 +122,35 @@ export function Portrait(props: Props) {
       last = state;
       model.root.rotation.y = turn;
       const height = model.height;
-      const [aim, distance, lift] = {
+      const keeper = player.position === "G";
+      const side = player.hand === "L" ? 1 : -1;
+      // Follow the equipment through a turn, including the opposite blocker
+      // on full-right goalies. Positions are relative to a six-foot player.
+      const [aim, distance, lift, x = 0, z = 0] = {
         head: player.position === "G" ? [5.13, 3.9, 0.045] : [5.37, 3.35, 0.03],
         chest: [4.25, 6.45, 0.18],
-        gloves: [3.29, 7.28, 0.51],
-        skates: [0.98, 6.1, 1.16],
-        full: [2.99, 15.75, 0.68],
+        gloves: keeper ? [3.44, 13.9, 0.42, 0, 1.2] : [3.29, 8.5, 0.51, 0, 0.96],
+        catcher: [3.93, 5.5, 0.24, side * 1.56, 1.32],
+        blocker: [3.4, 6.5, 0.26, -side * 1.18, 1.48],
+        grip: [4.04, 3.1, 2.25, -side * 0.77, 1.17],
+        blade: [0.26, keeper ? 7.2 : 6.9, 0.48, keeper ? 0 : side * 1.95, keeper ? 2.54 : 2.58],
+        skates: keeper ? [1.24, 11.6, 1.12, 0, 0.55] : [0.98, 7.8, 1.16, 0, 0.25],
+        full: [camera.aspect > 1.15 ? 2.68 : 2.92, 15.75, 0.68, keeper ? 0 : side * 0.32, 0.28],
       }[focus];
       const goal = aim * height;
+      const center = (x * Math.cos(turn) + z * Math.sin(turn)) * height;
+      const depth = focus === "grip" ? (z * Math.cos(turn) - x * Math.sin(turn)) * height : 0;
       camera.position.set(
-        0,
-        goal + lift,
-        (distance * height * Math.max(1, 0.69 / camera.aspect)) / scale,
+        center,
+        goal + (lift * height) / scale,
+        depth + (distance * height * Math.max(1, 0.69 / camera.aspect)) / scale,
       );
-      camera.lookAt(0, goal, 0);
+      camera.lookAt(center, goal, depth);
       camera.updateProjectionMatrix();
       return true;
     });
     return () => {
+      key.shadow.dispose();
       faces.dispose();
       stage.dispose();
     };
@@ -126,6 +158,14 @@ export function Portrait(props: Props) {
   return (
     <canvas
       {...surface}
+      aria-description={
+        props.player.position === "G"
+          ? "Goalie with a " +
+            (props.player.hand === "L" ? "left" : "right") +
+            " catcher and opposite blocker holding the stick."
+          : (props.player.hand === "L" ? "Left" : "Right") +
+            " shot with the opposite hand at the top of the stick."
+      }
       ref={bind}
       style={{ ...style, display: "block", width: "100%", height: "100%", aspectRatio: "4/5" }}
     />

@@ -13,6 +13,7 @@ import { skaterGloves } from "./athlete/skaterGlove";
 import { legs, keeperPads } from "./athlete/skates";
 import { runnerTracking } from "./runnerTracking";
 import { skaterBladeYaw } from "./bladeContact";
+import { portraitGrip } from "./athlete/portraitGrip";
 import { shaft } from "./athlete/stick";
 import { sweater } from "./athlete/weave";
 import { black, smooth, white, type Suit } from "./athlete/shape";
@@ -112,7 +113,7 @@ export function athlete(
   root.add(body);
   body.computeBoundingSphere();
   if (body.boundingSphere) body.boundingSphere.radius += 1.8;
-  const stick = shaft(p, goalie),
+  const stick = shaft(p, goalie, portrait),
     equipment = new Group();
   equipment.add(stick.group, stick.blade);
   root.add(equipment);
@@ -150,6 +151,7 @@ export function athlete(
       head.remove(fallback);
       fallback.material.dispose();
       mesh.name = name;
+      if (portrait) mesh.castShadow = mesh.receiveShadow = true;
       head.add(mesh);
       refresh();
     })
@@ -167,7 +169,9 @@ export function athlete(
   const track = !goalie && !official ? runnerTracking() : undefined;
   const pose = (params: Stride, dt = 0, snap = true) => {
     const fighting = params.fight !== undefined && !official && !goalie;
-    const poseResult = skating(params);
+    const stride = skating(params);
+    const poseResult =
+      portrait && !goalie && !official ? portraitGrip(p.hand, stride.body) : stride;
     const { body: stance, crown, toe } = poseResult;
     track?.(
       stance,
@@ -196,11 +200,14 @@ export function athlete(
     if (official) return;
     a.fromArray(crown);
     b.fromArray(toe);
+    // The high ready stance can raise the match stick. In the editor,
+    // rest the actual curved sole on the ice while keeping the blocker fixed.
+    if (portrait) b.y = stick.restHeight;
     stick.group.position.copy(a);
     stick.group.scale.y = delta.subVectors(b, a).length();
     stick.group.quaternion.setFromUnitVectors(up, delta.normalize());
     stick.blade.position.copy(b);
-    stick.blade.rotation.y = goalie ? (p.hand === "L" ? 1.406 : -1.406) : skaterBladeYaw(p.hand);
+    stick.blade.rotation.y = portrait || goalie ? stick.portraitYaw : skaterBladeYaw(p.hand);
     stick.poseGrip?.(delta);
     return "hit" in poseResult ? poseResult.hit : undefined;
   };

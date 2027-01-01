@@ -74,7 +74,92 @@ function keeperGrip(p: Player, shaft: Mesh) {
   };
 }
 
-export function shaft(p: Player, goalie: boolean) {
+// Shape the heel in the plane of the blade, following the live shaft
+// toward the ice. The paddle comes in at a different pitch and lie.
+function fitHeel(
+  geometry: ReturnType<typeof loft>,
+  goalie: boolean,
+  yaw: number,
+  direction: Vector3,
+) {
+  const axis = direction.clone().applyAxisAngle(new Vector3(0, 1, 0), -yaw);
+  const positions = geometry.attributes.position;
+  // Distance back up the shaft, station on the blade, width, depth, bend.
+  const sections = [
+    [0.105, 0, goalie ? 0.017 : 0.011, goalie ? 0.042 : 0.017, 0],
+    [0.073, 0, goalie ? 0.016 : 0.011, goalie ? 0.042 : 0.019, 0.06],
+    [0.045, 0, goalie ? 0.015 : 0.011, goalie ? 0.041 : 0.023, 0.18],
+    [0.022, 0, 0.012, goalie ? 0.04 : 0.026, 0.4],
+    [0.007, 0.005, 0.011, goalie ? 0.042 : 0.029, 0.72],
+    [0, 0.019, 0.01, goalie ? 0.043 : 0.032, 0.93],
+  ];
+  const rounded = (x: number) => Math.sign(x) * Math.abs(x) ** 0.43;
+  sections.forEach(([back, station, width, depth, turn], row) => {
+    const tangent = axis
+      .clone()
+      .lerp(new Vector3(0, 0, 1), turn)
+      .normalize();
+    const lateral = new Vector3(1, 0, 0).projectOnPlane(tangent).normalize();
+    const vertical = tangent.clone().cross(lateral);
+    const center = axis.clone().multiplyScalar(-back);
+    center.z += station;
+    center.y -= turn * 0.003;
+    for (let i = 0; i < 16; i++) {
+      const theta = (i * Math.PI) / 8;
+      const v = center
+        .clone()
+        .addScaledVector(lateral, width * rounded(Math.sin(theta)))
+        .addScaledVector(vertical, -depth * rounded(Math.cos(theta)));
+      positions.setXYZ(row * 16 + i, v.x, v.y, v.z);
+    }
+  });
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+}
+
+// Stations along the blade, in metres. The toe curls toward the forehand.
+// A keeper lists the catching hand, so the blocker is on the opposite side.
+function tapedBlade(p: Player, goalie: boolean) {
+  const bend = (p.hand === "L" ? 1 : -1) * (goalie ? -1 : 1);
+  const length = goalie ? 0.375 : 0.303;
+  // Six sections are fitted once the arm rig supplies the handle direction.
+  const rings: Ring[] = Array.from({ length: 6 }, (_, i) => [i * 0.004, 0.01, 0.025]);
+  const edge = goalie ? 0.051 : 0.04;
+  // Slightly raised overlap every 19 mm, with a shallow rocker at the heel and toe.
+  for (let station = 0.032; station < length - 0.019; station += 0.019) {
+    for (const seam of [0, 0.001, 0.003]) {
+      const t = (station + seam) / length;
+      const radius = (goalie ? 0.046 : 0.035) + 0.002 * t;
+      const rise = 0.005 * Math.max(0, 1 - 4 * t) ** 2 + 0.009 * Math.max(0, 4 * t - 3) ** 2;
+      rings.push([
+        station + seam,
+        0.009 - 0.0045 * t + (seam === 0.001 ? 0.0006 : 0),
+        radius,
+        edge - radius - rise,
+        bend * (goalie ? 0.015 : 0.034) * t ** 2.6,
+        seam === 0.001 ? 0.81 : 1,
+      ]);
+    }
+  }
+  for (const [inset, depth] of [
+    [0.014, 0.03],
+    [0.006, 0.024],
+    [0.001, 0.015],
+    [0, 0.005],
+  ]) {
+    rings.push([
+      length - inset,
+      0.007,
+      depth * (goalie ? 1.25 : 1),
+      -0.004,
+      bend * (goalie ? 0.015 : 0.034) * (1 - inset / length) ** 2.6,
+    ]);
+  }
+  return loft(rings, 16, 0.52).rotateX(Math.PI / 2);
+}
+
+export function shaft(p: Player, goalie: boolean, portrait = false) {
   const paint = p.stick ?? black;
   const layers: (Ring & { 5?: number })[] = [
     [-0.076, 0.016, 0.018],
@@ -120,13 +205,54 @@ export function shaft(p: Player, goalie: boolean) {
       [0.985, 0.018, 0.011],
       [1, 0.008, 0.008],
     );
-  const shape = loft(layers, 8, 0.41);
+  if (portrait && !goalie) {
+    // The end stop sits just beyond the little finger, with a wrapped
+    // handle, rectangular carbon shaft and taper into the hosel.
+    layers.splice(
+      0,
+      layers.length,
+      [-0.029, 0.016, 0.018],
+      [-0.018, 0.016, 0.018],
+      [-0.016, 0.013, 0.016],
+      [0.068, 0.013, 0.016],
+      [0.07, 0.012, 0.015],
+      [0.29, 0.012, 0.015],
+      [0.3, 0.012, 0.015],
+      [0.31, 0.012, 0.015],
+      [0.49, 0.012, 0.015],
+      [0.5, 0.012, 0.015],
+      [0.51, 0.012, 0.015],
+      [0.83, 0.011, 0.014],
+      [0.915, 0.009, 0.015],
+      [0.94, 0.009, 0.015],
+    );
+  }
+  if (portrait && goalie) {
+    layers.splice(9, layers.length - 9, [0.92, 0.038, 0.013], [0.935, 0.032, 0.012]);
+    // Contrasting chevrons on the paddle follow its flat face.
+    layers.splice(
+      8,
+      0,
+      ...[0.22, 0.23, 0.27, 0.28, 0.305, 0.315, 0.68, 0.69, 0.7, 0.71].map((y): Ring => [
+        y,
+        0.043,
+        0.016,
+      ]),
+    );
+  }
+  const shape = loft(layers, 8, 0.41, (point, i) => {
+    const y = layers[i][0];
+    if (portrait && goalie && y >= 0.22 && y <= 0.71) point.y += Math.abs(point.x) * 0.75;
+  });
   tint(shape, (i) => {
     const y = layers[Math.floor(i / 8)][0];
     if (goalie) {
       if (y < -0.448 || y >= 0.949) return p.tape;
+      if (portrait && ((y >= 0.23 && y <= 0.27) || y === 0.305 || y === 0.69 || y === 0.7))
+        return paint;
       return y >= 0.04 ? white : paint;
     }
+    if (portrait) return y < 0.07 ? p.tape : y === 0.3 || y === 0.5 ? "#a2b6c6" : paint;
     return y < 0.07
       ? p.tape
       : (y >= 0.208 && y < 0.228) || (y >= 0.36 && y < 0.37)
@@ -137,20 +263,35 @@ export function shaft(p: Player, goalie: boolean) {
   // Mirror the curve itself as well as the yaw. Keep the keeper profile intact.
   const bend = !goalie && p.hand === "R" ? -1 : 1;
   const [station, width, depth, drop, offset] = middleBlade[1];
-  const curve = loft(
-    [
-      goalie ? [-0.021, 0.015, 0.027, 0] : [-0.015, 0.013, 0.023, 0],
-      goalie ? [0.013, 0.017, 0.034, 0.002] : [0.013, 0.014, 0.032, 0.002],
-      middleBlade[0],
-      [station, width, depth, drop, bend * offset],
-      [0.245, 0.012, 0.036, 0.002, bend * 0.014],
-      [0.287, 0.011, 0.034, -0.002, bend * 0.03],
-      [0.3, 0.009, 0.021, -0.008, bend * 0.034],
-    ],
-    8,
-    bladeExponent,
-  ).rotateX(Math.PI / 2);
-  if (goalie) curve.scale(1, 1.36, 1.22);
-  const blade = new Mesh(curve, new MeshPhongMaterial({ color: p.tape, shininess: 11 }));
-  return { group, blade, poseGrip: goalie ? keeperGrip(p, group) : undefined };
+  const curve = portrait
+    ? tapedBlade(p, goalie)
+    : loft(
+        [
+          goalie ? [-0.021, 0.015, 0.027, 0] : [-0.015, 0.013, 0.023, 0],
+          goalie ? [0.013, 0.017, 0.034, 0.002] : [0.013, 0.014, 0.032, 0.002],
+          middleBlade[0],
+          [station, width, depth, drop, bend * offset],
+          [0.245, 0.012, 0.036, 0.002, bend * 0.014],
+          [0.287, 0.011, 0.034, -0.002, bend * 0.03],
+          [0.3, 0.009, 0.021, -0.008, bend * 0.034],
+        ],
+        8,
+        bladeExponent,
+      ).rotateX(Math.PI / 2);
+  if (goalie && !portrait) curve.scale(1, 1.36, 1.22);
+  const blade = new Mesh(
+    curve,
+    new MeshPhongMaterial({ color: p.tape, vertexColors: portrait, shininess: 11 }),
+  );
+  if (portrait) curve.computeBoundingBox();
+  const restHeight = portrait ? 0.001 - curve.boundingBox!.min.y : 0;
+  const portraitYaw = (p.hand === "L" ? 1 : -1) * (goalie ? 1.406 : 1.11);
+  const fingers = goalie ? keeperGrip(p, group) : undefined;
+  const poseGrip = portrait
+    ? (direction: Vector3) => {
+        fingers?.(direction);
+        fitHeel(curve, goalie, portraitYaw, direction);
+      }
+    : fingers;
+  return { group, blade, restHeight, portraitYaw, poseGrip };
 }

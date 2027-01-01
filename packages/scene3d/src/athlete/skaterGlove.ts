@@ -355,9 +355,15 @@ export function skaterGloves(s: Suit) {
         const t = side === lower ? contacts.lower : contacts.upper;
         grip.position.lerpVectors(top, end, t);
         x.subVectors(top, end).normalize().multiplyScalar(lower);
-        y.subVectors(grip.position, elbow);
-        y.y -= 0.055;
-        y.z += 0.058;
+        if (s.near && side !== lower) {
+          // The top glove follows the solved wrist, not the elbow. A
+          // forward offset here can show the palm through the forearm.
+          y.subVectors(grip.position, wrist);
+        } else {
+          y.subVectors(grip.position, elbow);
+          y.y -= 0.055;
+          y.z += 0.058;
+        }
       }
       z.crossVectors(x, y).normalize();
       y.crossVectors(z, x);
