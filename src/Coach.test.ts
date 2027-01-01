@@ -1,10 +1,26 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { GameThemeProvider } from "@gumlark/blipit-components/game";
+import { defaults } from "./store";
 import { expect, it, vi } from "vitest";
-import { coach, type Coach, type Game } from "@blipit/engine";
-import { answerDecision, applyAIRisk, gamePlan, planChange, promptPatch } from "./Coach";
+import { coach, overtime, type Coach, type Game } from "@blipit/engine";
+import {
+  Bench,
+  ManagerDecision,
+  answerDecision,
+  applyAIRisk,
+  gamePlan,
+  planChange,
+  promptPatch,
+} from "./Coach";
 
 vi.mock(
   "@blipit/engine",
-  () => ({ coach: vi.fn<typeof coach>() }) satisfies Pick<typeof import("@blipit/engine"), "coach">,
+  () =>
+    ({ coach: vi.fn<typeof coach>(), overtime: vi.fn<typeof overtime>() }) satisfies Pick<
+      typeof import("@blipit/engine"),
+      "coach" | "overtime"
+    >,
 );
 const staff = (): Coach => ({
   strategy: "Balanced",
@@ -87,4 +103,73 @@ it("leaves stale or unknown prompts alone and dismisses a current decision witho
   expect(answerDecision(g, 0, g.prompt, g.tick, false)).toBe(true);
   expect(g.prompt).toBe("");
   expect(send).not.toHaveBeenCalled();
+});
+
+function panel(managed: number) {
+  const g = fresh(managed);
+  g.teams = ["Ice", "Fire"].map((name, i) => ({
+    name,
+    abbr: name.toUpperCase(),
+    city: i ? "Bay" : "",
+    crest: "Star",
+    primary: "#112233",
+    secondary: "#ffffff",
+    players: Array.from({ length: 20 }, (_, index) => ({ name: name + index, shot: 50 })),
+  })) as Game["teams"];
+  g.stats = Array.from({ length: 40 }, () => ({ saves: 7 })) as Game["stats"];
+  g.active = [[], []];
+  g.score = [1, 2];
+  g.icing = -1;
+  vi.mocked(overtime).mockReturnValue(false);
+  const props = {
+    g,
+    season: false,
+    prefs: defaults,
+    changed: vi.fn<() => void>(),
+    update: vi.fn<(patch: Partial<typeof defaults>) => void>(),
+  };
+  const render = () =>
+    renderToStaticMarkup(
+      createElement(GameThemeProvider, { children: createElement(Bench, props) }),
+    );
+  return { g, render };
+}
+it("labels a pending manager decision and preserves the visible pause reason", () => {
+  const { g, render } = panel(0);
+  g.prompt = "Timeout";
+  expect(render()).toContain("Answer the timeout prompt");
+  const decision = renderToStaticMarkup(
+    createElement(ManagerDecision, {
+      g,
+      decision: { current: null },
+      count: 4,
+      held: true,
+      change: vi.fn<() => void>(),
+    }),
+  );
+  expect(decision).toContain('aria-valuetext="4 seconds remaining, paused"');
+  expect(decision).toContain("ICE · Your call");
+  g.prompt = "";
+  g.icing = 0;
+  expect(render()).toContain("cannot call timeout after icing");
+});
+it("shows the shootout lock, final state and live overtime return restriction", () => {
+  const { g, render } = panel(1);
+  g.phase = "shootout";
+  expect(render()).toContain("before the first shootout attempt");
+  g.approach = { kind: "shootout", stage: "skate", started: 2, round: 1, shooter: 0, goalie: 38 };
+  expect(render()).toContain("locked for the rest of the shootout");
+  g.approach = undefined;
+  g.phase = "final";
+  expect(render()).toContain("The game is over.");
+  g.phase = "play";
+  g.coaches[1].pull = true;
+  vi.mocked(overtime).mockReturnValue(true);
+  expect(render()).toContain("Wait for a stoppage");
+});
+it("reports both saved values with unequal automated benches", () => {
+  const { g, render } = panel(-1);
+  g.coaches[0].risk = 25;
+  g.coaches[1].risk = 80;
+  expect(render()).toContain("Saved values are ICE 25 and FIRE 80");
 });

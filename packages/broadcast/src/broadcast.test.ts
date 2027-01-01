@@ -303,7 +303,7 @@ it("counts only earlier goals for a hat trick and recognizes a comeback", () => 
 it("reads late whistles, an extended shift and a power play from event context", () => {
   const game = fixture();
   const [lead, comment] = createWriter()(
-    { ...draw, period: 3, clock: 8, kind: "whistle", tick: 110 },
+    { ...draw, score: [2, 1], period: 3, clock: 8, kind: "whistle", tick: 110 },
     game,
     "TV",
   );
