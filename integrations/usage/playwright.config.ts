@@ -1,8 +1,9 @@
 import { defineConfig } from "@playwright/test";
 import game from "../../playwright.config";
+process.env.BENCH_REVIEW_ARTIFACT="1";
 export default defineConfig({
   ...game,
-  testDir: ".",
+  testDir: "../../e2e",
   testMatch: "consent.spec.ts",
   webServer: undefined,
   outputDir: "../../test-results/usage-checks",
