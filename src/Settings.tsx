@@ -1,3 +1,4 @@
+import { UsageChoice } from "./UsageChoice";
 import { BetaNote } from "./BetaNote";
 import * as React from "react";
 import { tabId, useTabs } from "@gumlark/blipit-components/game";
@@ -266,6 +267,7 @@ export function Settings({
   return (
     <div className="stack ice-settings" data-testid="broadcast-settings">
       <BetaNote>We’re still tuning gameplay. Your progress is stored on this device.</BetaNote>
+      <UsageChoice settings />
       <h3>Sound</h3>
       {mix}
       <h3>Commentary</h3>

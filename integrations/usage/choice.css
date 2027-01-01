@@ -1,0 +1,25 @@
+.usage-settings {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.usage-settings .blipit-consent-host:not([hidden]) {
+  position: static;
+  max-height: none;
+  padding: 0.75rem;
+  margin-block-start: 0.5rem;
+}
+.usage-home:has(> [hidden]) {
+  display: none;
+}
+.usage-home .blipit-consent-host:not([hidden]),
+.usage-settings .blipit-consent-host:not([hidden]) {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--line);
+  overflow-wrap: anywhere;
+}
+.usage-settings button:focus-visible,
+.usage-home :is(button, a):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
