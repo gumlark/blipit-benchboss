@@ -66,3 +66,25 @@ it("proposes the best shot first without reordering a saved shootout unit", () =
   expect(proposed).toEqual([...unit].sort((a, b) => rating(b) - rating(a)));
   expect(g.coaches[0].order).toEqual(unit);
 });
+
+it.each(["Protect", "Counter", "Balanced", "Press", "Attack"] as const)(
+  "can select %s from each existing plan",
+  (target) => {
+    for (const source of ["Protect", "Counter", "Balanced", "Press", "Attack"] as const) {
+      const current = { ...staff(), ...planChange(staff(), source) };
+      expect(gamePlan({ ...current, ...planChange(current, target) })).toBe(target);
+    }
+  },
+);
+it("leaves stale or unknown prompts alone and dismisses a current decision without sending commands", () => {
+  const g = fresh(0);
+  const send = vi.mocked(coach).mockClear();
+  g.prompt = "Opening strategy";
+  expect(answerDecision(g, 1, g.prompt, g.tick, false)).toBe(false);
+  expect(answerDecision(g, 0, "Unknown", g.tick, false)).toBe(false);
+  expect(answerDecision(g, 0, "Power play", g.tick, false)).toBe(false);
+  expect(g.prompt).toBe("Opening strategy");
+  expect(answerDecision(g, 0, g.prompt, g.tick, false)).toBe(true);
+  expect(g.prompt).toBe("");
+  expect(send).not.toHaveBeenCalled();
+});

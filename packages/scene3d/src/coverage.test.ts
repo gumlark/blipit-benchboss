@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
-import { frame, start, type Frame } from "@blipit/engine";
-import { makeLeague } from "@blipit/league";
+import type { Frame } from "@blipit/engine";
 import { cameraEnd, resetShot, coverage, replayAngle } from "./coverage";
 it("locks reverse cameras across center and cuts on line-up before the puck drops", () => {
   expect(cameraEnd(-1, 9)).toBe(-1);
@@ -11,8 +10,15 @@ it("locks reverse cameras across center and cuts on line-up before the puck drop
   expect(resetShot(whistle, lineup)).toBe(true);
   expect(resetShot(lineup, { ...lineup, tick: 7, wait: 3 })).toBe(false);
 });
-const [away, home] = makeLeague();
-const fresh = frame(start(away, home, "coverage"));
+const fresh: Frame = {
+  period: 1,
+  tick: 0,
+  clock: 1200,
+  score: [0, 0],
+  players: [],
+  event: "",
+  puck: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, owner: -1 },
+};
 const shot = (tick: number, event: string, x = 78): Frame => ({
   ...fresh,
   phase: "play",

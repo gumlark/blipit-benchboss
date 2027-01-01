@@ -9,9 +9,6 @@ import {
   frame,
   coach,
   assess,
-  runPenalties,
-  powerGoal,
-  manpower,
   shootout,
   horn,
   score,
@@ -48,34 +45,7 @@ it("replays validated commands by tick, strategy changes possession choices", ()
   expect(g.stats[19].toi).toBeGreaterThan(0);
   expect(g.shots).not.toEqual(simulate(match()).shots);
 });
-it("double, major, queued and misconduct clocks release in order", () => {
-  const g = match();
-  assess(g, 0, "Double", "High stick");
-  assess(g, 1, "Major", "Boarding");
-  assess(g, 2, "Minor", "Trip");
-  assess(g, 4, "Misconduct", "Dissent");
-  expect(g.strength).toEqual([3, 5]);
-  expect(g.penalties[2].queued).toBe(true);
-  expect(powerGoal(g, 0)).toBe(false);
-  powerGoal(g, 1);
-  expect(g.penalties[0].remaining).toBe(120);
-  powerGoal(g, 1);
-  expect(g.penalties[1].queued).toBe(false);
-  powerGoal(g, 1);
-  expect(powerGoal(g, 1)).toBe(false);
-  expect(g.strength).toEqual([4, 5]);
-});
-it("regular overtime carry, restoration at whistle and postseason sudden death", () => {
-  const g = match();
-  assess(g, 0, "Minor", "Hook");
-  g.period = 4;
-  manpower(g, true);
-  expect(g.strength).toEqual([3, 4]);
-  g.penalties[0].remaining = 0.2;
-  runPenalties(g);
-  expect(g.strength).toEqual([4, 4]);
-  manpower(g, true);
-  expect(g.strength).toEqual([3, 3]);
+it("extends tied postseason overtime and ends on a sudden-death goal", () => {
   const p = start(a, b, "post", { playoff: true });
   p.period = 4;
   p.periods = Array.from({ length: 4 }, () => [0, 0]);

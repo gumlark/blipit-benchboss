@@ -20,7 +20,7 @@ const away = club("Snow"),
 function fixture(): Game {
   const context: Pick<
     Game,
-    "seed" | "goals" | "events" | "stats" | "active" | "strength" | "phase" | "shots"
+    "seed" | "goals" | "events" | "stats" | "active" | "strength" | "phase" | "shots" | "rules"
   > = {
     seed: "studio",
     goals: [],
@@ -30,6 +30,7 @@ function fixture(): Game {
     strength: [5, 5],
     phase: "faceoff",
     shots: [0, 0],
+    rules: { version: 1, periodSeconds: 1200, otSeconds: 300, playoff: false },
   };
   const teams = [away, home] as Game["teams"];
   return { ...context, teams } as Game;
@@ -180,4 +181,96 @@ it("produces non-silent, unclipped rink effects", () => {
     expect(peak).toBeLessThan(1);
     expect(wave.at(-1)).toBeCloseTo(0);
   }
+});
+
+it.each([
+  ["no goal - interference", "disallowed"],
+  ["frozen", "freeze"],
+  ["off-side", "offside"],
+  ["icing", "icing"],
+  ["high stick", "high"],
+  ["hand pass", "hand"],
+  ["interference", "interference"],
+  ["over the glass", "out"],
+  ["other", "whistle"],
+] as const)("explains a %s whistle", (text, topic) => {
+  const [lead] = createWriter()({ ...draw, kind: "whistle", text, tick: 110 }, fixture(), "TV");
+  expect(calls[topic]).toContain(lead.parts[0]);
+  if (topic === "disallowed") expect(calls.interference).toContain(lead.parts[1]);
+});
+it.each([
+  ["10 min", "misconduct"],
+  ["5 min", "major"],
+  ["4 min", "double"],
+  ["2 min", "minor"],
+  ["infraction", "penalty"],
+] as const)("names the %s penalty and cause", (text, topic) => {
+  const game = fixture();
+  game.strength = [4, 5];
+  const [lead, color] = createWriter()(
+    { ...draw, kind: "penalty", tick: 110, text: text + " hooking" },
+    game,
+    "Radio",
+  );
+  expect(calls[topic]).toContain(lead.parts[1]);
+  expect(calls.hooking).toContain(lead.parts[2]);
+  expect(analysis.advantage).toContain(color.parts[0]);
+});
+it.each([
+  ["pull true", "pull"],
+  ["timeout true", "timeout"],
+  ["goalie 19", "goalie"],
+  ["pull false", "goalie"],
+  ["change lines", "coach"],
+] as const)("calls a bench change for %s", (text, topic) => {
+  const [lead] = createWriter()({ ...draw, kind: "coach", text }, fixture(), "Radio");
+  expect(calls[topic]).toContain(lead.parts[1]);
+});
+it.each([
+  ["final", [1, 0], "shutout"],
+  ["final", [2, 1], "final"],
+  ["intermission", [0, 0], "even"],
+  ["intermission", [3, 1], "intermission"],
+] as const)("describes the %s score %j", (kind, score, topic) => {
+  const [, color, pa] = createWriter()({ ...draw, kind, score: [...score] }, fixture(), "Radio");
+  expect(analysis[topic]).toContain(color.parts[0]);
+  expect(pa.speaker).toBe("pa");
+});
+it.each([
+  [true, 5, "playoff"],
+  [false, 5, "sudden"],
+  [false, 3, "overtime"],
+] as const)(
+  "matches playoff %s and %i skaters to the overtime call",
+  (playoff, strength, topic) => {
+    const game = fixture();
+    game.rules.playoff = playoff;
+    game.strength = [strength, strength];
+    const [, color] = createWriter()({ ...draw, kind: "overtime" }, game, "Radio");
+    expect(analysis[topic]).toContain(color.parts[0]);
+  },
+);
+it("keeps penalty shot conversions for the goal call and distinguishes shootout outcomes", () => {
+  const game = fixture();
+  const writer = createWriter();
+  expect(writer({ ...draw, kind: "penaltyShot", text: "scores!" }, game, "TV")).toEqual([]);
+  for (const [text, topic] of [
+    ["scores!", "scored"],
+    ["saved", "miss"],
+  ] as const)
+    expect(calls[topic]).toContain(
+      writer({ ...draw, kind: "shootout", text }, game, "TV")[0].parts[1],
+    );
+  expect(calls.shootout).toContain(
+    writer({ ...draw, kind: "shootout", player: -1 }, game, "TV")[0].parts[0],
+  );
+});
+it("suppresses commentary for duplicate stoppages and keeps the home PA in Off mode", () => {
+  const game = fixture();
+  const writer = createWriter();
+  expect(writer({ ...draw, kind: "whistle", text: "Start of period" }, game, "TV")).toEqual([]);
+  expect(writer({ ...draw, kind: "release", text: "first minor" }, game, "Radio")).toEqual([]);
+  expect(writer({ ...goal, side: 1 }, game, "Off").map((line) => line.speaker)).toEqual(["pa"]);
+  expect(writer(goal, game, "Off")).toEqual([]);
+  expect(writer({ ...goal, side: 1 }, game, "Off", true)).toEqual([]);
 });

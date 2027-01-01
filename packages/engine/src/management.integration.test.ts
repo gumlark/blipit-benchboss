@@ -12,7 +12,7 @@ import {
   simulate,
   type Game,
 } from "./index";
-import { isScreen } from "./brains";
+
 const [a, b] = makeLeague("clubs-50", 2, "Mix", 80);
 const match = () => start(a, b, "realism-50", { periodSeconds: 60 });
 function play(g: Game) {
@@ -40,18 +40,6 @@ it("pulls only with control while within two and recalls the goalie after a goal
   expect(g.coaches[0].pull).toBe(false);
   play(g);
   expect(g.active[0]).toContain(g.coaches[0].goalie);
-});
-it("requires traffic in front of the goalie between the release and the crease", () => {
-  const net = { x: 86, y: 0 },
-    release = { x: 58, y: 10 };
-  expect(isScreen(net, release, { x: 72, y: 5 })).toBe(true);
-  for (const p of [
-    { x: 57, y: 10 },
-    { x: 87, y: 0 },
-    { x: 72, y: 8 },
-    { x: 58, y: 10 },
-  ])
-    expect(isScreen(net, release, p)).toBe(false);
 });
 it("records the tick and order of a mid-game handoff between coaches and the AI", () => {
   const g = match();

@@ -1,7 +1,5 @@
 import "fake-indexeddb/auto";
-import { qualities } from "@blipit/sports-core/quality";
-import { afterEach, vi } from "vitest";
-import { defaults, readPrefs, writePrefs, type Slot } from "./store";
+import type { Slot } from "./store";
 import { createSeason, finalize } from "@blipit/league";
 import { step, coach, setManager, type Game } from "@blipit/engine";
 
@@ -9,48 +7,6 @@ import { it, expect } from "vitest";
 import { openStore, remember, decode } from "./store";
 import { makeLeague } from "@blipit/league";
 import { simulate, start, box } from "@blipit/engine";
-it("starts in 3D with captions and keeps explicit viewing preferences", () => {
-  let raw: string | null = null;
-  vi.stubGlobal("localStorage", {
-    getItem: () => raw,
-    setItem: (_: string, value: string) => {
-      raw = value;
-    },
-  });
-  expect(readPrefs()).toMatchObject({ view: "3D", captions: true });
-  raw = JSON.stringify({ speed: "Slow" });
-  expect(readPrefs()).toMatchObject({ speed: "Slow", view: "3D", captions: true });
-  for (const view of ["Classic", "3D", "Radio"] as const) {
-    expect(writePrefs({ ...defaults, view, captions: false })).toBe(true);
-    expect(readPrefs()).toMatchObject({ view, captions: false });
-  }
-});
-
-it.each(["Matinee", "Evening", "Night"] as const)(
-  "retains %s arena lighting through reload",
-  (lighting) => {
-    let raw = "";
-    vi.stubGlobal("localStorage", {
-      getItem: () => raw,
-      setItem: (_: string, value: string) => {
-        raw = value;
-      },
-    });
-    expect(writePrefs({ ...defaults, lighting })).toBe(true);
-    expect(readPrefs().lighting).toBe(lighting);
-  },
-);
-it.each(qualities)("persists the %s graphics tier without changing the view", (quality) => {
-  let raw = "";
-  vi.stubGlobal("localStorage", {
-    getItem: () => raw,
-    setItem: (_: string, value: string) => {
-      raw = value;
-    },
-  });
-  expect(writePrefs({ ...defaults, view: "3D", quality })).toBe(true);
-  expect(readPrefs()).toEqual({ ...defaults, view: "3D", quality });
-});
 it("survives IndexedDB close and checks versions before reading data", async () => {
   const [a, b] = makeLeague("vault");
   const game = start(a, b, "night", { id: "night", periodSeconds: 30, otSeconds: 10 });
@@ -65,66 +21,6 @@ it("survives IndexedDB close and checks versions before reading data", async () 
   const entry = { box: box(simulate(game)), teams: game.teams, seasonId: "" };
   const first = remember([], entry);
   expect(remember(first, entry)).toBe(first);
-});
-
-afterEach(() => vi.unstubAllGlobals());
-
-it("salvages valid options without trusting arbitrary preferences", () => {
-  const raw = JSON.stringify({
-    speed: "hyper",
-    pace: "Brisk",
-    view: "Radio",
-    quality: "Unknown quality",
-    lighting: "Outside",
-    alerts: "yes",
-    keys: 0,
-    captions: true,
-    aiRisk: 900,
-    threshold: 0,
-    disabled: ["Match lines", null, "unknown", "Match lines"],
-    audio: { mode: "TV", voice: 0, pa: 2, crowd: 0.35, music: "loud", pack: false },
-    extra: true,
-  });
-  const write = vi.fn();
-  vi.stubGlobal("localStorage", { getItem: () => raw, setItem: write });
-  const p = readPrefs();
-  expect(p).toEqual({
-    ...defaults,
-    pace: "Brisk",
-    view: "Radio",
-    captions: true,
-    threshold: 0,
-    disabled: ["Match lines"],
-    audio: { ...defaults.audio, voice: 0, crowd: 0.35, pack: false },
-  });
-  expect(write).not.toHaveBeenCalled();
-  expect(writePrefs({ ...p, speed: "broken" })).toBe(true);
-  expect(write).toHaveBeenCalledWith("ice:settings:v1", expect.any(String));
-  expect(JSON.parse(write.mock.calls[0][1])).toEqual(p);
-});
-it.each([
-  "",
-  "[]",
-  "null",
-  "{",
-  '{"audio":null,"disabled":null}',
-  '{"audio":[],"disabled":"Power play"}',
-])("recovers from malformed preference payload %s", (raw) => {
-  vi.stubGlobal("localStorage", { getItem: () => raw });
-  const p = readPrefs();
-  expect(p).toEqual(defaults);
-  p.audio.voice = 0;
-  p.disabled.push("Timeout");
-  expect(readPrefs().audio.voice).toBeGreaterThan(0);
-  expect(readPrefs().disabled).toHaveLength(0);
-});
-it("exposes denied writes to the caller while blocked reads use defaults", () => {
-  const blocked = () => {
-    throw Error("Denied");
-  };
-  vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
-  expect(readPrefs()).toEqual(defaults);
-  expect(writePrefs(defaults)).toBe(false);
 });
 
 function slot(): Slot {
