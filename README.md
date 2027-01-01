@@ -1,6 +1,6 @@
-# BlipIt Hockey Dynasty
+# BlipIt Bench Boss Hockey
 
-Watch a fictional hockey league, coach a team, or start an exhibition. The app runs on your device, with a common simulation for Classic, 3D, Radio and season play. The GitHub repository is gumlark/blipit-dynasty. The Vercel project retains the blipit-ice name.
+Watch a fictional hockey league, coach a team, or start an exhibition. The app runs on your device, with a common simulation for Classic, 3D, Radio and season play. The GitHub repository is gumlark/blipit-benchboss. The Vercel project retains the blipit-ice name.
 
 ## Run it
 
@@ -38,3 +38,9 @@ Use the repository's [browser test environment](docs/ci.md) for the last command
 | src                                 | React shell, RxDB storage, Classic, TV controls, editor, management and league views                  |
 
 Read the [identity guide](docs/identity.md), [Legends comparison](docs/legends-parity.md), [work log](docs/implementation-status.md) and [release history](docs/deployments.md) before changing the game. Code is GPL-3.0-only. Retain original notices, audio provenance and the [Rocketbox asset license](public/people/LICENSE-rocketbox.txt).
+
+## License
+
+[GPL-3.0-only](LICENSE) © [Gumlark](https://gumlark.com/)
+
+The license doesn't cover the names and logos of BlipIt, Bench Boss Hockey and Gumlark. You are welcome to copy, change and share the game under the GPL, but please give your copy a name and a logo of its own.

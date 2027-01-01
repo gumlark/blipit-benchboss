@@ -198,8 +198,7 @@ function write(
   const chance = (oneIn: number) => indexFrom(game.seed + "|" + tick + "|" + kind, oneIn) === 0;
   switch (kind) {
     case "start":
-      // Two seconds until the opening draw. The first draw establishes possession.
-      facts.push(label("start"));
+      // No spoken opening. The first draw establishes possession.
       importance = 1;
       break;
     case "final":
