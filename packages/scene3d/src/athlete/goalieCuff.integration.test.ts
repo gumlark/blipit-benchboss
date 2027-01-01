@@ -48,12 +48,26 @@ function triangles(mesh: Mesh) {
   return faces;
 }
 
+// Group adjacent faces for the current pose only. Rebuild after every skin transform.
+// A ray or triangle missing the whole padded group cannot hit any member.
+function groups(faces: Triangle[]) {
+  const result = [];
+  for (let i = 0; i < faces.length; i += 32) {
+    const chunk = faces.slice(i, i + 32);
+    const bounds = new Box3();
+    for (const { a, b, c } of chunk) bounds.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+    result.push({ bounds: bounds.expandByScalar(1e-9), chunk, offset: i });
+  }
+  return result;
+}
+
 // Test edges in both directions. A ray down the shaft alone misses the
 // paddle's wide edges where they pass the bottom of the blocking board.
 function intersects(a: Triangle[], b: Triangle[]) {
   const ray = new Ray(),
     hit = new Vector3(),
     bounds = new Box3();
+  const batches = groups(b);
   const boxes = b.map((t) => new Box3().setFromPoints([t.a, t.b, t.c]));
   function cuts(t: Triangle, other: Triangle) {
     for (const [p, q] of [
@@ -71,8 +85,11 @@ function intersects(a: Triangle[], b: Triangle[]) {
   }
   for (const t of a) {
     bounds.setFromPoints([t.a, t.b, t.c]);
-    for (let i = 0; i < b.length; i++) {
-      if (bounds.intersectsBox(boxes[i]) && (cuts(t, b[i]) || cuts(b[i], t))) return true;
+    for (const batch of batches) {
+      if (!bounds.intersectsBox(batch.bounds)) continue;
+      for (let i = batch.offset; i < batch.offset + batch.chunk.length; i++) {
+        if (bounds.intersectsBox(boxes[i]) && (cuts(t, b[i]) || cuts(b[i], t))) return true;
+      }
     }
   }
   return false;
@@ -98,27 +115,32 @@ function checkGrip(
   expect(intersects(handle, cloth), name + " clips sleeve").toBe(false);
   expect(intersects(curled, guard), name + " detached fingers").toBe(true);
   expect(intersects(curled, handle), name + " clips fingers").toBe(false);
+  const fingers = groups(curled),
+    grip = groups(handle);
   const x = new Vector3(1, 0, 0).applyQuaternion(group.quaternion);
   for (let j = 0; j < 4; j++) {
     const center = end.clone().addScaledVector(axis, -0.012 - 0.024 * j);
     for (let i = 0; i < 8; i++) {
       const ray = new Ray(center, x.clone().applyAxisAngle(axis, (i * Math.PI) / 4));
-      const gap = surfaces(ray, curled).inner - surfaces(ray, handle).outer;
+      const gap = surfaces(ray, fingers).inner - surfaces(ray, grip).outer;
       expect(gap, name + " finger " + j).toBeGreaterThanOrEqual(0);
       expect(gap, name + " finger " + j).toBeLessThan(0.001);
     }
   }
 }
 
-function surfaces(ray: Ray, triangles: Triangle[]) {
+function surfaces(ray: Ray, batches: ReturnType<typeof groups>) {
   const p = new Vector3();
   let inner = Infinity,
     outer = -Infinity;
-  for (const { a, b, c } of triangles) {
-    if (!ray.intersectTriangle(a, b, c, false, p)) continue;
-    const distance = ray.origin.distanceTo(p);
-    inner = Math.min(inner, distance);
-    outer = Math.max(outer, distance);
+  for (const batch of batches) {
+    if (!ray.intersectsBox(batch.bounds)) continue;
+    for (const { a, b, c } of batch.chunk) {
+      if (!ray.intersectTriangle(a, b, c, false, p)) continue;
+      const distance = ray.origin.distanceTo(p);
+      inner = Math.min(inner, distance);
+      outer = Math.max(outer, distance);
+    }
   }
   return { inner, outer };
 }
@@ -127,8 +149,8 @@ function checkOpening(
   name: string,
   wrist: Vector3,
   axis: Vector3,
-  glove: Triangle[],
-  cloth: Triangle[],
+  glove: ReturnType<typeof groups>,
+  cloth: ReturnType<typeof groups>,
 ) {
   const right = (Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0))
     .cross(axis)
@@ -250,7 +272,8 @@ for (const hand of ["L", "R"] as const)
             body.applyBoneTransform(i, p.fromBufferAttribute(position, i));
           const wrist = wristBone.getWorldPosition(new Vector3()),
             axis = elbowBone.getWorldPosition(new Vector3()).sub(wrist).normalize();
-          checkOpening(name, wrist, axis, glove, cloth);
+          const equipment = groups(glove);
+          checkOpening(name, wrist, axis, equipment, groups(cloth));
 
           const rotation = wristBone.getWorldQuaternion(new Quaternion());
           const fingers = vec(REST_HANDS[side].direction).applyQuaternion(rotation).normalize();
@@ -263,7 +286,7 @@ for (const hand of ["L", "R"] as const)
           if (stick) {
             checkGrip(name, stick, vec(pose.crown), vec(pose.toe), glove, cloth);
             if (save.piece === "blocker" && !cover) {
-              const contact = surfaces(new Ray(hit, facing), glove).inner;
+              const contact = surfaces(new Ray(hit, facing), equipment).inner;
               expect(contact, name).toBeGreaterThan(0.025);
               expect(contact, name).toBeLessThan(0.039);
             }

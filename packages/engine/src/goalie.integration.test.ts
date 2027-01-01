@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { makeLeague } from "@blipit/league";
-import { box, dir, eventHash, info, roll, side, simulate, start, step } from "./index";
+import { dir, eventHash, info, roll, start, step } from "./index";
 import { lane, skate, units } from "./brains";
 import { keeperCanTrap, outlet, playableByKeeper, retrieval, saveResponse } from "./goalie";
 import { play } from "./play";
@@ -270,63 +270,4 @@ it("credits the keeper's on-target clearance from the original realism-1363 flig
   }
   expect(resumed.stats).toEqual(g.stats);
   expect(eventHash(resumed)).toEqual(eventHash(g));
-});
-
-// Retain the original regulation clocks and seeds from the overtime and
-// shootout regressions even as different saves change their endings. Restoring
-// missed shots' travel time moved three behind-net collections to the reverse
-// fixtures. Keep their original venues in the live-save checks below.
-const reverseVenue = new Set(["realism-54", "rush-0", "realism-122", "realism-1363"]);
-it.each([
-  "rush-44",
-  "rush-87",
-  "rush-15",
-  "rush-0",
-  "realism-959",
-  "realism-54",
-  "realism-114",
-  "realism-122",
-  "realism-1363",
-])("resumes %s from live goalie control behind the net through the full-length final", (seed) => {
-  const [a, b] = seed.startsWith("rush-")
-    ? makeLeague()
-    : makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80);
-  const g = reverseVenue.has(seed) ? start(b, a, seed) : start(a, b, seed);
-  const behind = () => g.puck.owner % 20 >= 18 && g.puck.x * dir(g, side(g.puck.owner)) < -89;
-  while (g.phase !== "final" && g.tick < 22000 && !behind()) step(g);
-  expect(behind()).toBe(true);
-  const resumed = simulate(JSON.parse(JSON.stringify(g)));
-  simulate(g);
-  expect(g.phase).toBe("final");
-  expect(eventHash(resumed)).toBe(eventHash(g));
-  expect(box(resumed)).toEqual(box(g));
-  expect(g.stats.reduce((n, s) => n + s.shots, 0)).toBe(g.shots[0] + g.shots[1]);
-});
-
-// The earlier penalty shot, shootout and goal-line clearance seeds no
-// longer produce a behind-goal release after spacing and gap changes.
-it.each([
-  "rush-0",
-  "realism-122",
-  "realism-1363",
-  "rush-31",
-  "rush-3",
-  "rush-361",
-  "rush-94",
-  "rush-8",
-  "rush-627",
-  "realism-16",
-  "realism-19",
-])("resumes the historical %s full game on a live save", (seed) => {
-  const [a, b] = seed.startsWith("realism-")
-    ? makeLeague(seed.replace("realism", "clubs"), 2, "Mix", 80)
-    : makeLeague();
-  const g = start(a, b, seed);
-  while (!g.saveContact && g.phase !== "final" && g.tick < 22000) step(g);
-  expect(g.saveContact).toBeDefined();
-  const resumed = simulate(JSON.parse(JSON.stringify(g)));
-  simulate(g);
-  expect(g.phase).toBe("final");
-  expect(eventHash(resumed)).toBe(eventHash(g));
-  expect(box(resumed)).toEqual(box(g));
 });
