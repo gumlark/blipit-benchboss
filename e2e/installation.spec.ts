@@ -11,11 +11,12 @@ test.describe("Installed app identity", () => {
     async ({ page, baseURL, context }) => {
       const stage = "https://staging.benchboss.blipit.net";
       const prod = "https://benchboss.blipit.net";
+      const preview = "https://review.vercel.app";
       let status = 503;
       let probes = 0;
       await context.route("**/*", async (route) => {
         const u = new URL(route.request().url());
-        if (![stage, prod].includes(u.origin)) return route.abort();
+        if (![stage, prod, preview].includes(u.origin)) return route.abort();
         if (u.pathname === "/version.json") {
           probes++;
           return route.fulfill({
@@ -30,12 +31,22 @@ test.describe("Installed app identity", () => {
         await route.fulfill({ response });
       });
       const link = page.getByRole("link", { name: "Sign in for updates (new tab)" });
-      await page.goto(prod + "/recover.html");
-      await expect(page.locator("link[rel=manifest]")).toHaveCount(1);
+      const environment = page.getByRole("complementary", { name: "Environment" });
+      for (const host of [prod, preview]) {
+        await page.goto(host + "/recover.html");
+        await expect(page.locator("link[rel=manifest]")).toHaveCount(1);
+        await expect(page.locator("link[rel=manifest]")).toHaveAttribute(
+          "href",
+          /\/manifest\.webmanifest$/,
+        );
+        await expect(environment).toHaveCount(0);
+        await expect(link).toHaveCount(0);
+      }
       expect(probes).toBe(0);
       const unavailable = page.waitForResponse(stage + "/version.json");
       await page.goto(stage + "/recover.html");
       await (await unavailable).finished();
+      await expect(environment).toHaveText("Staging · Test saves stay on this site");
       await expect(link).toHaveCount(0);
       const resume = async (next: number) => {
         status = next;
@@ -50,6 +61,11 @@ test.describe("Installed app identity", () => {
         }
       }
       await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(link).toHaveAttribute("target", "_blank");
+      const signIn = new URL((await link.getAttribute("href"))!, stage);
+      expect(signIn.origin).toBe(stage);
+      expect(signIn.pathname).toBe("/staging-sign-in.html");
+      expect(signIn.searchParams.get("at")).toMatch(/^\d+$/);
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
       expect(
@@ -74,7 +90,8 @@ test.describe("Installed app identity", () => {
       await link.focus();
       await resume(200);
       await expect(link).toHaveCount(0);
-      await expect(page.locator(".staging-label")).toBeFocused();
+      await expect(environment).toBeFocused();
+      await expect(environment).toHaveText("Staging · Test saves stay on this site");
     },
   );
   test(

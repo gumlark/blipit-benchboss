@@ -8,6 +8,8 @@ afterEach(() => {
 
 it.each([
   ["benchboss.blipit.net", false],
+  ["review.vercel.app", false],
+  ["next.benchboss.blipit.net", false],
   ["staging.benchboss.blipit.net", true],
   ["staging.benchboss.blipit.net.example", false],
   ["dynasty.blipit.net", false],
