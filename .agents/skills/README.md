@@ -1,16 +1,9 @@
-# Agent skills
+# Bench Boss Hockey skills
 
-This is the same skill set as `gumlark/blipit-legends` on `master` (`72cc960`): BMAD, GDS, and the Blipit game review.
+Start with [project context](../../docs/project-context.md). Read the matching SKILL.md and local customization if present. Generic BMAD and GDS templates may describe optional generated workspaces. Check that they exist before using them. Do not initialize a framework or install tools for a review.
 
-Generic workflow skills (planning, stories, architecture, tests) are unchanged except that the product name is Blipit Ice.
+- For player experience use blipit-game-review and its [reviewer map](blipit-game-review/references/reviewers.md).
+- For an existing recording use blipit-video-review. For pose and contact use blipit-motion-review. For simulation distributions use blipit-realism-audit.
+- For implementation and review use bmad-agent-dev and bmad-code-review. For game-specific planning use gds-playtest-plan and gds-test-design.
 
-The people who judge the sport were retuned for hockey:
-
-| Legends | Ice |
-| --- | --- |
-| `bmad-agent-baseball-manager` (Buck) | `bmad-agent-hockey-coach` |
-| `bmad-agent-umpire` (Gil) | `bmad-agent-referee` |
-| `bmad-agent-major-leaguer` (Dez) | `bmad-agent-first-liner` |
-| `bmad-agent-minor-leaguer` (Wes) | `bmad-agent-call-up` |
-
-The league is invented. Do not send these agents looking for NHL clubs or an MLB box score. Hockey points are 2 for a win and 1 for an overtime or shootout loss.
+The hockey coach, referee, first-liner and call-up own sport-specific perspectives. No baseball simulator, Rapier runtime or separate 3D deployment is assumed.

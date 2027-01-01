@@ -23,7 +23,7 @@ it("keeps production imports inside sports-core or its declared React, Three and
         const dep = resolve(dirname(path), name);
         if (dep.startsWith(resolve(root, "src") + sep)) continue;
       } else if (
-        ["react", "three", "@gumlark/blipit-components"].some(
+        ["react", "three", "@gumlark/blipit-components", "@gumlark/blipit-voices"].some(
           (dep) =>
             Object.hasOwn(pkg.dependencies, dep) && (name === dep || name.startsWith(dep + "/")),
         )

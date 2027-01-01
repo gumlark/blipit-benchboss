@@ -1,3 +1,4 @@
+import { chooseWinterSeed } from "./fixtures/exhibition";
 import { expect, test, type Page } from "@playwright/test";
 
 type Notice = {
@@ -35,7 +36,7 @@ async function launch(p: Page, enable = false) {
     await expect(button(p, "Disable decision alerts")).toBeVisible();
     await button(p, "Close").click();
   }
-  await p.getByLabel("Game seed").fill("winter0");
+  await chooseWinterSeed(p);
   await p.getByRole("radio", { name: /^Away \(/ }).check();
   await p.getByRole("radio", { name: "Classic", exact: true }).check();
   await button(p, "Drop the puck").click();

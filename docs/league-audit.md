@@ -3,7 +3,7 @@
 The reference for L1–L14 is [the parity matrix](legends-parity.md). This audit distinguishes match data checks from interaction tests. Run from the repository root with Node 24.
 
 ```sh
-yarn vitest run packages/league/src/continuity.test.ts packages/league/src/season.test.ts packages/league/src/roster.test.ts src/cardHistory.test.ts src/Records.test.ts src/store.test.ts src/synchronizedSeason.test.ts src/recoverHistory.test.ts
+yarn vitest run packages/league/src/continuity.integration.test.ts packages/league/src/season.test.ts packages/league/src/roster.test.ts src/cardHistory.test.ts src/Records.test.ts src/store.integration.test.ts src/synchronizedSeason.integration.test.ts src/recoverHistory.integration.test.ts
 ```
 
 ## Seeded competition

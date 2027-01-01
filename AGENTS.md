@@ -1,4 +1,4 @@
-# Blipit Ice
+# Bench Boss Hockey
 
 Hockey, not baseball. Same idea as Legends: the game is a pure function, the page is a client.
 
@@ -21,9 +21,11 @@ Dress 12 forwards, 6 defensemen, and 2 goalies. The rest of that club’s list a
 
 ## Checks
 
+Follow [testing rules](docs/testing.md). Start with one unit and typed mocks. Prove each new check fails when broken. Run affected integrations and browser or visual checks locally where available. Mark ready as soon as applicable local verification passes, without waiting for hosted CI. Keep required merge gates.
+
 `yarn test` and `yarn typecheck` must pass.
 
-Skills for agents are in `.agents/skills/`. `CLAUDE.md` is the longer map of the repo.
+Use [project context](docs/project-context.md) for skill routing, testing and evidence. Skills for agents are in `.agents/skills/`. `CLAUDE.md` is the longer map of the repo.
 
 ## Accessibility is part of every code review
 
@@ -33,9 +35,9 @@ Check keyboard-only operation, logical focus order and restoration, visible focu
 
 ## Integration and releases
 
-Use short-lived branches and pull requests into main. Only the lead pushes and merges. Make separate conventional commits for meaningful units, aiming for 10–20 minutes of active development when changes are ready. Integrate regularly through the protected branch. Never force-push, discard work, bypass checks or use administrator overrides for routine merges. Keep docs/swarm-status.md, docs/legends-parity.md and docs/implementation-status.md current.
+Use short-lived branches and pull requests into main. Only the lead pushes and merges. Delegated reviews stay local unless explicitly authorized. Make separate conventional commits for meaningful units, aiming for 10–20 minutes of active development when changes are ready. Integrate regularly through the protected branch. Never force-push, discard work, bypass checks or use administrator overrides for routine merges. Keep docs/swarm-status.md, docs/legends-parity.md and docs/implementation-status.md current.
 
-Open a draft pull request as soon as the first coherent branch commit is pushed. Keep the same draft current with each meaningful push, including the latest tested commit, checks, pending work, material risks and preview status. Keep it in draft while implementation and verification continue.
+Open a draft pull request as soon as the first coherent branch commit is pushed. Keep the same draft current with each meaningful push, including the latest tested commit, checks, pending work, material risks and preview status. Keep it in draft while implementation and local verification continue. Once ready, request review promptly. Hosted checks can still be running. All required gates apply before merge.
 
 Use the owner's authenticated GitHub identity (maniator) and GitHub-provided private commit email for Ice commits. Public credits use gumlark, and feedback links use hello@gumlark.com. Keep the public mailbox out of Git author fields because Vercel requires a recognized account. Do not change global Git settings or rewrite history.
 
