@@ -304,7 +304,12 @@ function Setup({
               <select
                 id={s ? "home-club" : "away-club"}
                 value={t.id}
-                onChange={(e) => replace(s, pool.find((x) => x.id === e.target.value)!)}
+                onChange={(e) =>
+                  replace(
+                    s,
+                    pool.find((x) => x.id === e.target.value)!,
+                  )
+                }
               >
                 {pool.map((x) => (
                   <option key={x.id} value={x.id}>
