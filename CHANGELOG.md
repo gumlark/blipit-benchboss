@@ -1,5 +1,9 @@
 # What's new
 
+## 0.5.0
+
+- Choose whether to share masked recordings of your visits. Change your answer or stop all reporting in Settings. No thanks keeps anonymous visit counts on.
+
 ## 0.4.0
 
 - Find leagues, teams, saves and career stats together in Your locker room. The menu and footer fit narrow screens and show keyboard focus more clearly.
