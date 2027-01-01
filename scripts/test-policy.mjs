@@ -10,7 +10,10 @@ export function checkSpec(path, source) {
 
 export function slowFiles(files) {
   return files
-    .map(({ filepath, result }) => ({ file: filepath, ms: result?.duration ?? 0 }))
+    .map(({ filepath, result, collectDuration = 0, setupDuration = 0 }) => ({
+      file: filepath,
+      ms: collectDuration + setupDuration + (result?.duration ?? 0),
+    }))
     .sort((a, b) => b.ms - a.ms);
 }
 
