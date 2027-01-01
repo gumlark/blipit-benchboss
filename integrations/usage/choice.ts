@@ -17,7 +17,10 @@ export function mountChoice(host: HTMLElement, settings: boolean, choice: Choice
   host.append(question);
   let expanded = false;
   const size = () => {
-    if (!settings) host.style.height = question.offsetHeight + "px";
+    if (settings) return;
+    const height = question.offsetHeight + "px";
+    host.style.height = height;
+    document.documentElement.style.setProperty("--usage-height", height);
   };
   const resize = new ResizeObserver(size);
   const update = () => {
@@ -60,6 +63,7 @@ export function mountChoice(host: HTMLElement, settings: boolean, choice: Choice
   update();
   return () => {
     resize.disconnect();
+    if (!settings) document.documentElement.style.removeProperty("--usage-height");
     unsubscribe();
     unbind();
     host.removeEventListener("keydown", escape);

@@ -823,11 +823,11 @@ function App({ store, worker }: { store: Storage; worker?: ServiceWorker }) {
         {error && <StatusBanner variant="warn">{error}</StatusBanner>}
         <React.Suspense fallback={<p>Opening…</p>}>{page}</React.Suspense>
       </main>
-      {path === "/" && !headerOpen && !settings && !question && <UsageChoice />}
       <Footer
         go={navigate}
         update={worker && <Updates worker={worker} slot={active} save={save} store={store} />}
       />
+      {path === "/" && !headerOpen && !settings && !question && <UsageChoice />}
       {question && (
         <ConfirmWindow
           title={question.title}

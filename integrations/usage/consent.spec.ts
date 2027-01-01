@@ -138,6 +138,11 @@ test(
       label.title = "private-attribute";
       document.body.append(label);
     });
+    const footer = page.getByRole("contentinfo");
+    await footer.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    expect(
+      (await footer.boundingBox())!.y + (await footer.boundingBox())!.height,
+    ).toBeLessThanOrEqual((await banner.boundingBox())!.y);
     await banner.locator("[data-answer=yes]").press("Enter");
     await expect(banner).toHaveCount(0);
     await expect.poll(() => calls).toContain("/api/lease");
@@ -155,7 +160,10 @@ test(
     const before = events.length;
     await page.reload();
     await expect(page.getByRole("banner")).toBeVisible();
-    await page.getByTestId("header-home").click();
+    await page
+      .getByRole("banner")
+      .getByRole("link", { name: /Hockey Home/ })
+      .click();
     await expect(page.getByTestId("home-new-game-button")).toBeVisible();
     expect(events.length).toBe(before);
     expect(events.join(" ")).not.toMatch(/private-name|private-attribute|private-seed/);

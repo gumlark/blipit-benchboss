@@ -23,3 +23,9 @@
   outline: 3px solid var(--gold);
   outline-offset: -3px;
 }
+html:has(.usage-home) {
+  scroll-padding-block-end: var(--usage-height, 0px);
+}
+.usage-home {
+  flex: none;
+}

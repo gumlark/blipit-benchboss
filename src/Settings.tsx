@@ -256,6 +256,7 @@ export function Settings({
                 </div>
               </details>
               {controls}
+              <UsageChoice settings />
               <BetaNote>
                 Choose “Report a bug or idea” at the bottom of the page to send feedback.
               </BetaNote>
