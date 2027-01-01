@@ -25,7 +25,8 @@ const spec = journeys.get(task);
 for (const path of [yarn, spec, "playwright.config.ts"])
   if (!existsSync(root + path)) throw new Error("Missing " + path);
 const args = [yarn, "e2e", spec, "--project=" + project];
-if (mode === "--plan") console.log("node", ...args);
+if (task === "coach") args.push("--grep", "studio intro, live bench decisions, named save");
+if (mode === "--plan") console.log("node", ...args.map((arg) => arg.includes(" ") ? JSON.stringify(arg) : arg));
 else {
   if (!existsSync(root + "dist/index.html")) throw new Error("Run yarn build first");
   const run = spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" });
