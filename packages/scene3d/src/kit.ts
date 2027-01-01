@@ -209,7 +209,7 @@ export function athlete(
     stick.blade.position.copy(b);
     stick.blade.rotation.y = portrait || goalie ? stick.portraitYaw : skaterBladeYaw(p.hand);
     stick.poseGrip?.(delta);
-    return "hit" in poseResult ? poseResult.hit : undefined;
+    return "hit" in stride ? stride.hit : undefined;
   };
   return { root, pose, head, height, stick, equipment, feet, footYaw };
 }
