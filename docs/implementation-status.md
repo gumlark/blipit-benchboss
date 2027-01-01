@@ -105,3 +105,7 @@ Published development work on [draft PR 3](https://github.com/gumlark/blipit-ben
 ## Shared voice playback
 
 Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [private rehearsal](audio.md#shared-player-and-private-hockey-rehearsal). Jules, Mara and the PA keep their offline banks.
+
+## Player editor
+
+The player editor imports and exports individual Bench Boss player files. An import gets a fresh identity, takes an available number and enters the normal draft and rating checks. The preview now poses the skater separately from the match and fits the stick to the ice. See [editor checks](editor-audit.md).

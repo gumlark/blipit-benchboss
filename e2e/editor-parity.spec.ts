@@ -104,6 +104,115 @@ test("a saved automatic logo survives rename until reset, and TV uses the edited
   await expect(score.locator("svg circle")).toHaveAttribute("stroke", "#f3b933");
 });
 
+test(
+  "jersey trades and imported players survive undo and reopening",
+  { tag: "@accessibility" },
+  async ({ page, hasTouch }) => {
+    const press = (name: string) => button(page, name).press("Enter");
+    await press("Next");
+    await press("Next");
+    await press("Fill them for me");
+    await lineup(page).first().press("Enter");
+    const number = field(page, "Number");
+    await number.fill("2");
+    await expect(number).toHaveAttribute("aria-invalid", "true");
+    await page.getByRole("button", { name: /^Give #1 to / }).press("Enter");
+    await expect(number).toBeFocused();
+    await expect(number).toHaveAttribute("aria-invalid", "false");
+    await press("Undo");
+    await expect(number).toHaveAttribute("aria-invalid", "true");
+    await press("Redo");
+    await press("Next");
+    await expect(number).toHaveValue("1");
+    if (hasTouch)
+      await page.getByRole("combobox", { name: "Jump to player", exact: true }).selectOption("18");
+    else await page.locator(".club-shortlist button").nth(18).press("Enter");
+    await expect(page.getByRole("radiogroup", { name: "Catches" })).toBeVisible();
+    await field(page, "Player name").fill("Lou North");
+    const pending = page.waitForEvent("download");
+    await press("Export player");
+    const download = await pending;
+    await press("Done");
+    const file = field(page, "Player file");
+    await file.setInputFiles({
+      name: "bad.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("{}"),
+    });
+    await expect(page.getByText(/Choose a valid Bench Boss/)).toBeVisible();
+    await expect(lineup(page)).toHaveCount(23);
+    const chooser = page.waitForEvent("filechooser");
+    await press("Import player");
+    await (await chooser).setFiles(await download.path());
+    await expect(field(page, "Player name")).toHaveValue("Lou North");
+    await expect(number).toHaveValue("24");
+    await field(page, "Player name").fill("Lou West");
+    await press("Done");
+    const ids = await identities(page);
+    expect(new Set(ids).size).toBe(24);
+    await press("Save team");
+    await button(page, "Open Everest Polar Night").waitFor();
+    await page.reload();
+    await press("Open Everest Polar Night");
+    await press("Review 24 players");
+    expect(await identities(page)).toEqual(ids);
+    await lineup(page).last().press("Enter");
+    await expect(field(page, "Player name")).toHaveValue("Lou West");
+    await tab(page, "Ratings").press("Enter");
+    await expect(slider(page, "reflexes")).toBeDisabled();
+  },
+);
+
+for (const goalie of [false, true])
+  test(
+    goalie
+      ? "goalie gear inspection follows the catching hand"
+      : "skater grip and curve follow the shooting hand",
+    { tag: "@accessibility" },
+    async ({ page }) => {
+      await button(page, "Next").click();
+      await button(page, "Next").click();
+      await button(page, "Fill them for me").click();
+      await lineup(page)
+        .nth(goalie ? 18 : 0)
+        .click();
+      const canvas = page.locator(".club-portrait canvas");
+      await expect(canvas).toBeVisible();
+      for (const name of ["Left", "Right"]) {
+        await page
+          .getByRole("radiogroup", { name: goalie ? "Catches" : "Shoots" })
+          .getByRole("radio", { name })
+          .check();
+        await tab(page, "Gear").click();
+        const views = new Set<string>();
+        const angles = [
+          ...(goalie ? ["View catcher", "View blocker"] : ["View top hand"]),
+          "View blade",
+          "View curve",
+          "Full kit",
+        ];
+        for (const label of angles) {
+          await button(page, label).press("Enter");
+          await expect(canvas).toHaveAttribute(
+            "data-focus",
+            label === "Full kit"
+              ? "full"
+              : label === "View top hand"
+                ? "grip"
+                : label.split(" ")[1],
+          );
+          if (label === "View curve")
+            await expect(canvas).toHaveAccessibleDescription(
+              goalie ? /shallow goalie blade/ : /toe curling toward the forehand/,
+            );
+          views.add((await canvas.screenshot()).toString("base64"));
+        }
+        expect(views.size).toBe(angles.length);
+        await tab(page, "Info").click();
+      }
+    },
+  );
+
 test("partial fill undo keeps players, and correcting goalie ratings keeps customized pads", async ({
   page,
 }) => {
