@@ -83,7 +83,9 @@ export default defineConfig({
     },
   },
   test: {
+    allowOnly: !process.env.CI,
     coverage: {
+      thresholds: { statements: 70, lines: 70, functions: 68, branches: 88 },
       provider: "v8",
       include: ["packages/*/src/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
       exclude: ["**/*.test.ts", "**/dist/**"],
