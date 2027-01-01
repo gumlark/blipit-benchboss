@@ -1,5 +1,7 @@
 # Hockey Dynasty swarm
 
+See the [January screen plan](ui-parity.md) for the presentation-only pass. The hockey simulation remains on hold.
+
 ## Release 0.2.0 · December 26
 
 The owner authorized the production release after the beta label merged. The install auditor reviewed version selection, the production workflow and save continuity. The lead owns [release PR 8](https://github.com/gumlark/blipit-dynasty/pull/8), exact-source CI and live verification. The [beta checks](https://github.com/gumlark/blipit-dynasty/actions/runs/52041114816) passed on desktop and phone. The [prior main checks](https://github.com/gumlark/blipit-dynasty/actions/runs/52039853417) also passed. The remaining physics work stays paused.
