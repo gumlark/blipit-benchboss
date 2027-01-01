@@ -135,6 +135,27 @@ async function intercept(context: BrowserContext, automated = false) {
   }, !automated);
   return { events, calls, unexpected, holdLease, resumeLease };
 }
+// A held HTTP request exercises initial admission. For a renewal we need
+// headers to arrive first, then a route change while the receipt is being read.
+async function holdRenewal(page: Page) {
+  const release = await page.evaluateHandle(() => {
+    const { promise: body, resolve: resume } = Promise.withResolvers<void>();
+    const { promise: reading, resolve: started } = Promise.withResolvers<void>();
+    const read = Response.prototype.json;
+    Response.prototype.json = async function (this: Response) {
+      if (this.url === "https://profiles.blipit.net/api/lease") {
+        Response.prototype.json = read;
+        started();
+        await body;
+      }
+      return read.call(this);
+    };
+    window.dispatchEvent(new Event("focus"));
+    return reading.then(() => resume);
+  });
+  return () => release.evaluate((resume) => resume());
+}
+
 async function webFilter(page: Page) {
   return page.evaluate(() => {
     type Filter = (event: { type: string; url: string }) => unknown;
@@ -396,64 +417,70 @@ if (!shipping.enabled && !review) {
     expect(await page.evaluate(() => (window as VisitWindow).blipitReport?.canSend())).toBe(false);
   });
 
-  for (const withdraw of [false, true]) {
-    test(
-      withdraw
-        ? "discard a pending landing view on withdrawal"
-        : "send one landing view after a delayed lease",
-      async ({ page, context }) => {
-        const { events, calls, holdLease, resumeLease } = await intercept(context);
-        await page.goto(site);
-        await expect
-          .poll(() => events.some((payload) => JSON.parse(payload).event === "$pageview"))
-          .toBe(true);
-        await question(page).locator("[data-answer=yes]").click();
-        await expect(question(page)).toHaveCount(0);
+  for (const [label, renewal, withdraw] of [
+    ["send one landing view after a delayed lease", false, false],
+    ["discard a pending landing view on withdrawal", false, true],
+    ["send one pageview after lease renewal", true, false],
+    ["discard the pageview on withdrawal during lease renewal", true, true],
+  ] as const) {
+    test(label, renewal ? { tag: "@accessibility" } : {}, async ({ page, context }) => {
+      const { events, calls, unexpected, holdLease, resumeLease } = await intercept(context);
+      await page.goto(site);
+      await expect
+        .poll(() => events.some((payload) => JSON.parse(payload).event === "$pageview"))
+        .toBe(true);
+      await question(page).locator("[data-answer=yes]").click();
+      await expect(question(page)).toHaveCount(0);
+      await expect
+        .poll(() => page.evaluate(() => (window as VisitWindow).blipitReport?.canRecord()))
+        .toBe(true);
+      calls.length = 0;
+      if (!renewal) holdLease();
+      const resume = renewal ? await holdRenewal(page) : resumeLease;
+      const landingViews = () =>
+        events.filter(
+          (payload) =>
+            JSON.parse(payload).event === "$pageview" &&
+            payload.includes("/exhibition/new") &&
+            !payload.includes("$pageleave") &&
+            !payload.includes("$snapshot"),
+        );
+      try {
+        if (renewal) {
+          await page.getByRole("button", { name: "New Exhibition Game", exact: true }).click();
+        } else {
+          await page.goto(site + "/exhibition/new");
+        }
+        await expect(page.locator("#game-seed")).toBeVisible();
+        await expect.poll(() => calls).toContain("/api/lease");
+        expect(landingViews()).toHaveLength(0);
+        if (withdraw) {
+          await settings(page);
+          await question(page).locator("[data-answer=off]").press("Enter");
+        }
+      } finally {
+        await resume();
+      }
+      if (withdraw) {
+        await expect.poll(() => calls).toContain("/api/withdraw");
+        expect(await page.evaluate(() => (window as VisitWindow).blipitReport?.canSend())).toBe(
+          false,
+        );
+      } else {
         await expect
           .poll(() => page.evaluate(() => (window as VisitWindow).blipitReport?.canRecord()))
           .toBe(true);
-        holdLease();
-        calls.length = 0;
-        const landingViews = () =>
-          events.filter(
-            (payload) =>
-              JSON.parse(payload).event === "$pageview" &&
-              payload.includes("/exhibition/new") &&
-              !payload.includes("$pageleave") &&
-              !payload.includes("$snapshot"),
-          );
-        try {
-          await page.goto(site + "/exhibition/new");
-          await expect(page.locator("#game-seed")).toBeVisible();
-          await expect.poll(() => calls).toContain("/api/lease");
-          expect(landingViews()).toHaveLength(0);
-          if (withdraw) {
-            await settings(page);
-            await question(page).locator("[data-answer=off]").press("Enter");
-          }
-        } finally {
-          resumeLease();
-        }
-        if (withdraw) {
-          await expect.poll(() => calls).toContain("/api/withdraw");
-          expect(await page.evaluate(() => (window as VisitWindow).blipitReport?.canSend())).toBe(
-            false,
-          );
-        } else {
-          await expect
-            .poll(() => page.evaluate(() => (window as VisitWindow).blipitReport?.canRecord()))
-            .toBe(true);
-          await expect.poll(landingViews).toHaveLength(1);
-        }
-        await page
-          .getByRole("banner")
-          .getByRole("link", { name: /Hockey Home/ })
-          .click();
-        await expect(
-          page.getByRole("button", { name: "New Exhibition Game", exact: true }),
-        ).toBeVisible();
-        expect(landingViews()).toHaveLength(withdraw ? 0 : 1);
-      },
-    );
+        await expect.poll(landingViews).toHaveLength(1);
+      }
+      await page
+        .getByRole("banner")
+        .getByRole("link", { name: /Hockey Home/ })
+        .click();
+      await expect(
+        page.getByRole("button", { name: "New Exhibition Game", exact: true }),
+      ).toBeVisible();
+      expect(landingViews()).toHaveLength(withdraw ? 0 : 1);
+      expect(unexpected).toEqual([]);
+    });
   }
 }
