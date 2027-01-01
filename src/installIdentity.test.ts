@@ -7,6 +7,9 @@ afterEach(() => {
 });
 
 it.each([
+  ["benchboss.blipit.net", false],
+  ["staging.benchboss.blipit.net", true],
+  ["staging.benchboss.blipit.net.example", false],
   ["dynasty.blipit.net", false],
   ["staging.dynasty.blipit.net", true],
   ["staging.dynasty.blipit.net.example", false],
