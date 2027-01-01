@@ -3,10 +3,13 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 90000,
   expect: { timeout: 16000 },
+  forbidOnly: !!process.env.CI,
   workers: 1,
   use: {
     baseURL: "http://127.0.0.1:4173",
-    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    // Keep DOM snapshots and the separate failure screenshot. Avoid continuous frame capture.
+    trace: { mode: "retain-on-failure", screenshots: false },
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
   projects: [

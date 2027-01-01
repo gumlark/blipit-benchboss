@@ -23,4 +23,4 @@ Legends uses explicit disk reads and conflict retries in `src/storage/storedDocs
 
 ## Before any migration
 
-Copy into a separate versioned store, preserve unreadable rows, verify IDs, chronology, lineup order, totals and deterministic resume before switching. Keep the original recoverable through quota failure, interruption or a competing tab. Extend `src/store.test.ts`, `src/synchronizedSeason.test.ts`, `src/recoverHistory.test.ts` and `e2e/season-concurrency.spec.ts` with independent club edits, deleted slots, same-tick decisions, simultaneous enrollment and interrupted exhibition finals.
+Copy into a separate versioned store, preserve unreadable rows, verify IDs, chronology, lineup order, totals and deterministic resume before switching. Keep the original recoverable through quota failure, interruption or a competing tab. Extend `src/store.integration.test.ts`, `src/synchronizedSeason.integration.test.ts`, `src/recoverHistory.integration.test.ts` and `e2e/season-concurrency.spec.ts` with independent club edits, deleted slots, same-tick decisions, simultaneous enrollment and interrupted exhibition finals.

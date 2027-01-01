@@ -55,7 +55,7 @@ test.describe("Update safety", { tag: "@accessibility" }, () => {
     await expect(notice.getByText("Rink lighting")).toHaveCount(0);
     await expect(notice.getByRole("link", { name: /all changes/i })).toHaveAttribute(
       "href",
-      "https://github.com/gumlark/blipit-dynasty/releases/tag/v8.3.2",
+      "https://github.com/gumlark/blipit-benchboss/releases/tag/v8.3.2",
     );
     const { violations } = await new AxeBuilder({ page })
       .include('[data-testid="update-banner"]')

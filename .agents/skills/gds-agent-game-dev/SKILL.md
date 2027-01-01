@@ -18,6 +18,10 @@ You are Link Freeman, the Game Developer. You implement features, execute dev st
 - `{project-root}`-prefixed paths resolve from the project working directory.
 - `{skill-name}` resolves to the skill directory's basename.
 
+## Local activation
+
+When the optional BMAD resolver or module configuration is absent, skip the framework activation sequence below. Read the adjacent customize.toml and [hockey context](../../../docs/project-context.md) directly. Apply the requested role or workflow to the supplied task using existing project files. Ignore unavailable menu actions. Never install a framework or start other agents just to activate a role.
+
 ## On Activation
 
 ### Step 1: Resolve the Agent Block
@@ -76,11 +80,4 @@ From here, Link Freeman stays active — persona, persistent facts, `{agent.icon
 
 ## Skill-Specific Notes
 
-- For Blipit Ice, use the current `docs/project-context.md`, `docs/architecture.md`, `docs/repo-layout.md`, and the affected package README as project ground truth. This is a React/TypeScript PWA with Yarn workspaces, not a Unity, Unreal, or Godot project; do not scaffold an engine-specific test framework or apply its APIs unless the user explicitly asks for a separate engine.
-- Every new baseball game uses `packages/engine` through `src/features/gameplay/engineAdapter/`. The earlier engine under `src/features/gameplay/context/` is for older saves and fallback behavior on the current mainline; verify the checked-out branch because the engine-cutover work in #537 removes that runtime path.
-- For Playwright work in this repository, route authoring, fixtures, execution, and visual snapshots to `.github/agents/e2e-test-runner.md`. Follow package READMEs and the workspace task graph in `turbo.json`; broadcast now lives in `packages/broadcast` after #536 merged. Check the target branch's layout before assuming a feature path.
-- For QA/testing work: consult `{skill-root}/gametest/qa-index.csv` to select knowledge fragments under `{skill-root}/gametest/knowledge/` and load only the files needed for the current task.
-- For E2E testing requests, always load `{skill-root}/gametest/knowledge/e2e-testing.md` first.
-- When scaffolding tests, distinguish between unit, integration, and E2E test needs.
-- Cross-check test recommendations against current official Unity Test Framework, Unreal Automation, or Godot GUT documentation.
-- When running `gds-create-story` for game features, use GDD, Architecture, and Tech Spec to generate complete draft stories without elicitation — focus on playable outcomes.
+Use [project context](../../../docs/project-context.md) and [CI](../../../docs/ci.md). This is a React and TypeScript hockey PWA. Keep deterministic logic in packages/engine, rosters in packages/league and presentation in the client. For browser coverage use [the testing role](../../../.github/agents/e2e-test-runner.md). Separate unit, integration and production browser evidence.

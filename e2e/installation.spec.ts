@@ -9,8 +9,8 @@ test.describe("Installed app identity", () => {
     "a protected staging app can request sign-in without reopening the game",
     { tag: "@accessibility" },
     async ({ page, baseURL, context }) => {
-      const stage = "https://staging.dynasty.blipit.net";
-      const prod = "https://dynasty.blipit.net";
+      const stage = "https://staging.benchboss.blipit.net";
+      const prod = "https://benchboss.blipit.net";
       let status = 503;
       let probes = 0;
       await context.route("**/*", async (route) => {
@@ -81,8 +81,8 @@ test.describe("Installed app identity", () => {
     "staging keeps the existing app ID, identifies itself and isolates progress",
     { tag: "@accessibility" },
     async ({ page, baseURL, context }) => {
-      const stage = "https://staging.dynasty.blipit.net";
-      const prod = "https://dynasty.blipit.net";
+      const stage = "https://staging.benchboss.blipit.net";
+      const prod = "https://benchboss.blipit.net";
       await context.route("**/*", async (route) => {
         const u = new URL(route.request().url());
         if (![stage, prod].includes(u.origin)) return route.abort();

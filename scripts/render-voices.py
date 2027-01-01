@@ -85,10 +85,6 @@ def render(text, voice, speed):
     return pcm
 
  
-def key_of(text):
-    return re.sub(r"[^a-z0-9']+", " ", text.lower().replace("’", "'")).strip()
-
-
 def publish(lines, out):
     """Group clips for efficient offline caching. Never publish a partial manifest."""
     out.mkdir(exist_ok=True)
@@ -116,8 +112,7 @@ def publish(lines, out):
     for speaker, script in lines:
         voice, speed = styles[speaker]
         target = manifest["clips"].setdefault(speaker, {})
-        for text in script:
-            key = key_of(text)
+        for key, text in script:
             if key in target:
                 continue
             phrase = (text[0].upper() + text[1:]).replace("BlipIt", "Blip it")

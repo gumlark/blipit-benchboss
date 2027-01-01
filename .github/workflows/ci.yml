@@ -18,28 +18,36 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
-      - run: node --test .github/scripts/deploy.test.mjs
+      - uses: ./.github/actions/yarn-install
+      - run: node --test .github/scripts/*.test.mjs
+      - name: Lint workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml
       - run: node .yarn/releases/yarn-4.19.0.cjs format:check
       - run: node .yarn/releases/yarn-4.19.0.cjs lint
       - run: node .yarn/releases/yarn-4.19.0.cjs workspace @blipit/sports-core build
       - run: node .yarn/releases/yarn-4.19.0.cjs typecheck
-      - run: node .yarn/releases/yarn-4.19.0.cjs test:coverage
+      - name: Draft unit coverage
+        if: github.event.pull_request.draft
+        timeout-minutes: 10
+        env:
+          HOCKEY_UNIT_COVERAGE: "1"
+        run: node .yarn/releases/yarn-4.19.0.cjs test:coverage --exclude '**/*.integration.test.*'
+      - name: Full unit and integration coverage
+        if: ${{ !github.event.pull_request.draft }}
+        timeout-minutes: 25
+        run: node .yarn/releases/yarn-4.19.0.cjs test:coverage
       - run: node .yarn/releases/yarn-4.19.0.cjs build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && !cancelled()
         with:
           name: coverage
           path: coverage/
           if-no-files-found: ignore
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: success() && !github.event.pull_request.draft
         with:
           name: ice-build
@@ -62,24 +70,17 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.58.2-noble
       options: --ipc=host
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/yarn-install
+      - uses: actions/download-artifact@v7
         with:
           name: ice-build
           path: dist
-      - name: Accessibility
-        if: matrix.suite == 'accessibility'
-        run: node .yarn/releases/yarn-4.19.0.cjs test:a11y --project=${{ matrix.profile }}
-      - name: Gameplay, leagues and editor
-        if: matrix.suite == 'gameplay'
-        run: node .yarn/releases/yarn-4.19.0.cjs e2e --project=${{ matrix.profile }} --grep-invert '@accessibility'
-      - uses: actions/upload-artifact@v4
+      - name: Run and verify browser suite
+        run: node .github/scripts/browser.mjs ${{ matrix.suite }} ${{ matrix.profile }}
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: browser-failures-${{ matrix.profile }}-${{ matrix.suite }}
