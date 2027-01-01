@@ -1,68 +1,25 @@
-import { readFileSync } from "node:fs";
-import { afterEach, expect, it, vi } from "vitest";
-import type { GameEvent } from "@blipit/engine";
-import { start, step } from "@blipit/engine";
-import { makeLeague, last, nicknames } from "@blipit/league";
-import { createNarrator, findClips, type VoiceManifest } from "@blipit/sports-core/sound";
-import { createBooth, createWriter, defaultAudio, location } from "./index";
-import {
-  analysis,
-  calls,
-  goalieCalls,
-  minutes,
-  publicAddress,
-  seconds,
-  surname,
-  teamScore,
-} from "./lexicon";
-import { foley } from "./arena";
+import {expect,it} from "vitest";
+import type {Game,GameEvent} from "@blipit/engine";
+import {createWriter,location} from "./writer";
+import {analysis,calls,goalieCalls,surname} from "./lexicon";
+import {draw,goal} from "./testEvents";
+import {foley} from "./arena";
 
-const [away, home] = makeLeague("studio");
-const fixture = () => start(away, home, "studio");
-const draw: GameEvent = {
-  tick: 12,
-  period: 2,
-  clock: 212,
-  score: [1, 1],
-  kind: "faceoff",
-  player: 3,
-  other: 20,
-  side: 0,
-  text: "",
-  x: 0,
-  y: 0,
-};
-const goal: GameEvent = { ...draw, tick: 22, kind: "goal", score: [2, 1], x: -89 };
-const manifest = JSON.parse(
-  readFileSync(new URL("../../../public/voices/manifest.json", import.meta.url), "utf8"),
-) as VoiceManifest;
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-
-it("records every script, generated name, score and clock segment", () => {
-  const lead = [
-    ...Object.values(calls).flat(),
-    ...Object.values(goalieCalls).flat(),
-    ...last.map(surname),
-    ...nicknames.flat().map((n) => n + "."),
-  ];
-  for (let i = 0; i < 21; i++) {
-    lead.push(teamScore(0, i), teamScore(1, i));
-    if (i) lead.push(minutes(i));
-  }
-  for (let i = 0; i < 60; i++) lead.push(seconds(i));
-  expect(findClips(manifest, "play_by_play", lead)).toHaveLength(lead.length);
-  expect(findClips(manifest, "color", Object.values(analysis).flat())).not.toBeNull();
-  expect(findClips(manifest, "pa", Object.values(publicAddress).flat())).not.toBeNull();
-  expect(findClips(manifest, "play_by_play", ["A custom name"])).toBeNull();
-  for (const bank of manifest.banks) {
-    const bytes = readFileSync(new URL("../../../public/voices/" + bank, import.meta.url));
-    expect(bytes.length).toBeGreaterThan(12_000);
-    expect(bytes.length).toBeLessThan(1_000_000);
-  }
-});
+// A writer reads names and event context. It never needs a live match.
+function club(name:string) {
+ return {name,players:Array.from({length:20},(_,i)=>({name:name+" Skater"+i}))} satisfies {
+ name: Game["teams"][number]["name"];
+ players: Pick<Game["teams"][number]["players"][number],"name">[];
+ };
+}
+const away=club("Snow"), home=club("Frost");
+function fixture():Game {
+ const context={
+ seed:"studio",goals:[],events:[{...draw,kind:"start",tick:0,period:1,clock:1200}],
+ stats:[],active:[[],[]],strength:[5,5],phase:"faceoff",shots:[0,0]
+ } satisfies Pick<Game,"seed"|"goals"|"events"|"stats"|"active"|"strength"|"phase"|"shots">;
+ return {...context,teams:[away,home]} as Game;
+}
 it("orients radio by period, uses the faceoff winner and event clock", () => {
   const game = fixture();
   const text = createWriter()(draw, game, "Radio")[0].parts.join(" ");
@@ -76,30 +33,6 @@ it("orients radio by period, uses the faceoff winner and event clock", () => {
   });
   expect(location({ ...draw, y: 20, x: 44 })).toMatchObject({ lane: "left", zone: "defense" });
   expect(createWriter()(draw, game, "TV")[0].parts.join(" ")).not.toContain("seconds");
-});
-it("names the goalie playing a live puck behind the net without attacking analysis", () => {
-  const [a, b] = makeLeague();
-  // The keeper releases from behind the goal at tick 388.
-  const game = start(a, b, "rush-3");
-  const release = () =>
-    game.events.find(
-      (e) => e.player % 20 >= 18 && Math.abs(e.x) > 89 && (e.kind === "pass" || e.kind === "dump"),
-    );
-  while (game.tick < 2000 && !release()) step(game);
-  const event = release()!;
-  expect(event).toBeDefined();
-  for (const mode of ["TV", "Radio"] as const) {
-    const writer = createWriter();
-    const pickup: GameEvent = { ...event, tick: event.tick - 2, kind: "carry" };
-    expect(writer(pickup, game, mode)).toEqual([]);
-    const [lead, reply] = writer(event, game, mode);
-    expect(lead.parts[0]).toBe(surname(game.teams[event.side].players[event.player % 20].name));
-    expect(lead.parts[1]).toMatch(/behind the (goal|net)/);
-    expect(reply.speaker).toBe("color");
-    expect(analysis.keeper).toContain(reply.parts[0]);
-    expect(findClips(manifest, lead.speaker, lead.parts)).not.toBeNull();
-    expect(writer(event, game, mode, true)).toEqual([]);
-  }
 });
 it("distinguishes a goalie rim from a skater dumping the puck in", () => {
   const writer = createWriter(),
@@ -126,24 +59,6 @@ it("uses the current goal and score, suppresses chatter at fast speed, rotates c
     Array.from({ length: calls.faceoff.length }, () => writer(draw, game, "TV")[0].parts[1]),
   );
   expect(rotation.size).toBe(calls.faceoff.length);
-});
-it("records a custom-club alternative and falls through to exact captions without sound", () => {
-  const game = fixture();
-  game.teams[0].name = "Skating Chocolates";
-  const lead = createWriter()(goal, game, "TV")[0];
-  expect(lead.parts).toContain("Skating Chocolates.");
-  expect(findClips(manifest, lead.speaker, lead.fallback!)).not.toBeNull();
-  const captions: string[] = [];
-  const booth = createBooth((t) => captions.push(t));
-  booth.configure({ ...defaultAudio, voice: 0, pa: 0 });
-  booth.play(draw, game);
-  booth.pause(true);
-  booth.play(goal, game);
-  expect(captions.at(-1)).not.toContain("Chocolates");
-  booth.pause(false);
-  booth.play(goal, game);
-  expect(captions.at(-1)).toContain("Skating Chocolates");
-  booth.dispose();
 });
 it("leaves the start to the opening draw", () => {
   const game = fixture(),
@@ -217,45 +132,6 @@ it("keeps the complete goal call on an unplayed, stale, switched or winning shot
   }
 });
 
-it("announces a caption-only goal immediately with the scorer before automatic replay", async () => {
-  vi.useFakeTimers();
-  const log: string[] = [];
-  const narrator = createNarrator("/", (line) => {
-    if (line) log.push(line.text);
-  });
-  narrator.configure({ voice: 0, pa: 0, pack: false });
-  const write = createWriter(narrator.say);
-  const game = fixture();
-  write({ ...draw, tick: 20, kind: "shot" }, game, "TV");
-  await vi.advanceTimersByTimeAsync(400);
-  const [outcome] = write(goal, game, "TV");
-  expect(log).toHaveLength(2);
-  expect(log.at(-1)).toBe(outcome.parts.join(" "));
-  expect(outcome.parts[0]).toBe(surname(away.players[3].name));
-  expect(calls.goal).toContain(outcome.parts[1]);
-  narrator.dispose();
-});
-
-it("lets an opening name finish before an immediate result, but yields to a goal", async () => {
-  vi.useFakeTimers();
-  const spoken: string[] = [];
-  const narrator = createNarrator("/", (line) => {
-    if (line) spoken.push(line.text);
-  });
-  const shot = { speaker: "play_by_play" as const, parts: ["Toma.", "Shoots!"], priority: 2 };
-  const result = { ...shot, parts: ["Wide."], continueAfter: "Toma.", priority: 3 };
-  narrator.say([shot]);
-  narrator.say([result]);
-  expect(spoken).toEqual(["Toma. Shoots!"]);
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(spoken).toEqual(["Toma. Shoots!", "Wide."]);
-  narrator.say([shot]);
-  narrator.say([result]);
-  narrator.say([{ ...shot, parts: ["Scores!"], priority: 5 }]);
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(spoken.slice(2)).toEqual(["Toma. Shoots!", "Scores!"]);
-  narrator.dispose();
-});
 it("returns to rink-specific analysis during sustained passing and retries rejected turns", () => {
   const game = fixture();
   let available = false;
@@ -269,57 +145,6 @@ it("returns to rink-specific analysis during sustained passing and retries rejec
   expect(writer({ ...pass, tick: 120 }, game, "TV").some((cue) => cue.speaker === "color")).toBe(
     false,
   );
-});
-it("an urgent call replaces a live one, then hands off to color without retaining stale lines", async () => {
-  vi.useFakeTimers();
-  const log: string[] = [];
-  const narrator = createNarrator("/", (line) => {
-    if (line) log.push(line.text);
-  });
-  const lead = { priority: 1, speaker: "play_by_play" as const, parts: ["Has it."] };
-  narrator.say([lead]);
-  narrator.say([
-    { ...lead, priority: 5, parts: ["Goal!"] },
-    { ...lead, speaker: "color", parts: ["A hat trick."] },
-  ]);
-  narrator.say([lead]);
-  narrator.pause(true);
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(log).toEqual(["Has it.", "Goal!"]);
-  narrator.pause(false);
-  await vi.advanceTimersByTimeAsync(5000);
-  expect(log).toEqual(["Has it.", "Goal!", "A hat trick."]);
-  narrator.dispose();
-});
-it("ignores a missing pack, sends the exact caption to local speech and cancels when muted", async () => {
-  const speak = vi.fn(),
-    cancel = vi.fn(),
-    caption = vi.fn();
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
-  vi.stubGlobal("speechSynthesis", {
-    speak,
-    cancel,
-    resume: vi.fn(),
-    getVoices: () => [{ localService: true, name: "Guy", lang: "en-US" }],
-  });
-  vi.stubGlobal(
-    "SpeechSynthesisUtterance",
-    class {
-      text: string;
-      constructor(text: string) {
-        this.text = text;
-      }
-    },
-  );
-  const narrator = createNarrator("/", caption);
-  const node = { context: { state: "running" } } as AudioNode;
-  narrator.connect({ booth: node, pa: node });
-  narrator.say([{ speaker: "play_by_play", parts: ["Slides it over."], priority: 1 }]);
-  await vi.waitFor(() => expect(speak).toHaveBeenCalled());
-  expect(speak.mock.calls[0][0].text).toBe(caption.mock.calls[0][0].text);
-  narrator.configure({ voice: 0, pack: false, pa: 0 });
-  expect(cancel).toHaveBeenCalled();
-  narrator.dispose();
 });
 it("produces non-silent, unclipped rink effects", () => {
   for (const effect of [

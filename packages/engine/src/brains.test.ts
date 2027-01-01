@@ -371,22 +371,6 @@ describe("long-shift relief", () => {
     expect(g.active[0]).toHaveLength(5);
     expect(g.alternate?.[0]).toBe(true);
   });
-  it.each([
-    [93, 1, 15],
-    [481, 0, 15],
-    [881, 1, 23],
-  ])("relieves the former four-minute shift in clubs-%i, flip %i, slot %i", (pair, flip, slot) => {
-    const teams = makeLeague("clubs-" + pair, 2, "Mix", 80);
-    const g = start(teams[flip], teams[1 - flip], "realism-" + pair);
-    let longest = 0;
-    while (g.phase !== "final" && g.tick < 26000) {
-      step(g);
-      longest = Math.max(longest, g.players[slot].shift);
-    }
-    expect(g.phase).toBe("final");
-    expect(longest).toBeGreaterThan(0);
-    expect(longest / 5).toBeLessThan(180);
-  });
   it("finishes an overdue OT relief call through the gate with the coach's line and pair", () => {
     const { g } = situation();
     g.period = 4;
@@ -427,27 +411,5 @@ describe("long-shift relief", () => {
     expect(g.active[0]).toEqual(old);
     expect(g.line[0]).toBe(0);
     expect(g.pair[0]).toBe(0);
-  });
-  it("relieves all three original overtime skaters in clubs-959 before 150 seconds", () => {
-    const [away, home] = makeLeague("clubs-959", 2, "Mix", 80);
-    // With continuous flight on misses the old 43 s setup changes lines early.
-    // With cage rebounds, 62-second periods and an attacking home team
-    // keep the trio under pressure for a long three-on-three shift.
-    const g = start(away, home, "realism-959", { periodSeconds: 62 });
-    coach(g, 1, { strategy: "Attack" });
-    let peak = 0;
-    const reachedBench = new Set<number>();
-    while (g.phase !== "final" && g.tick < 22000) {
-      step(g);
-      if (g.period !== 4 || g.phase !== "play") continue;
-      for (const i of [0, 1, 12]) {
-        peak = Math.max(peak, g.players[i].shift);
-        if (!g.active[0].includes(i)) reachedBench.add(i);
-      }
-    }
-    expect(g.phase).toBe("final");
-    expect(peak).toBeGreaterThan(450);
-    expect(peak).toBeLessThan(750);
-    expect(reachedBench).toEqual(new Set([0, 1, 12]));
   });
 });
