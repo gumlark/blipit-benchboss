@@ -1,6 +1,6 @@
 {
   "name": "blipit-ice",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Self playing, talking hockey game.",
   "author": "gumlark <hello@gumlark.com>",

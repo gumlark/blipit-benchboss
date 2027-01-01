@@ -1,5 +1,9 @@
 # What's new
 
+## 0.4.0
+
+- Find leagues, teams, saves and career stats together in Your locker room. The menu and footer fit narrow screens and show keyboard focus more clearly.
+
 ## 0.3.0
 
 - The game is now called Bench Boss Hockey. Your saves, settings and installed app stay as they are.
