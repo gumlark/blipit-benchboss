@@ -1,3 +1,5 @@
+import { createStagingBanner } from "@gumlark/blipit-components/staging";
+import "@gumlark/blipit-components/staging.css";
 import { staging, pageTitle, installLabel } from "./installIdentity";
 const manifest = document.createElement("link");
 manifest.rel = "manifest";
@@ -15,20 +17,12 @@ document.head.append(apple);
 if (staging) {
   const icon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
   if (icon) icon.href = "/images/staging-180.png";
-  const label = document.createElement("aside");
-  label.className = "staging-label";
-  label.setAttribute("aria-label", "Environment");
-  label.setAttribute("aria-live", "polite");
-  label.tabIndex = -1;
-  label.textContent = "Staging · Test saves stay on this site";
-  document.body.prepend(label);
+  const { element, setSignIn } = createStagingBanner(document);
+  document.body.prepend(element);
 
   // A worker can still serve this shell offline after Vercel's login expires.
   // A failed worker update alone cannot distinguish that from a lost signal.
-  const login = document.createElement("a");
-  login.target = "_blank";
-  login.rel = "noopener noreferrer";
-  login.textContent = "Sign in for updates (new tab)";
+  let needsSignIn = false;
   let pending = false;
   const checkLogin = async () => {
     if (pending || document.hidden || !navigator.onLine) return;
@@ -43,13 +37,13 @@ if (staging) {
         signal: AbortSignal.timeout(10000),
       });
       if (result.type === "opaqueredirect" || result.status === 401 || result.status === 403) {
-        if (!login.isConnected) {
-          login.href = "/staging-sign-in.html?at=" + Date.now();
-          label.append(login);
+        if (!needsSignIn) {
+          setSignIn("/staging-sign-in.html?at=" + Date.now());
+          needsSignIn = true;
         }
-      } else if (result.ok && login.isConnected) {
-        if (document.activeElement === login) label.focus({ preventScroll: true });
-        login.remove();
+      } else if (result.ok && needsSignIn) {
+        setSignIn(null);
+        needsSignIn = false;
         // A new tab handles sign-in without reopening the match. Once this
         // tab resumes, use the ordinary update and checkpoint process.
         const registration = await navigator.serviceWorker?.getRegistration();
