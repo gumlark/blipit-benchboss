@@ -829,8 +829,22 @@ article.club-tile {
   .club-fields label:not(:where(.club-color *, .club-body-range *, .club-hand *, .club-visor)) {
     font-size: 0.82rem;
   }
+}
+.club-page .club-skip-lines {
+  display: none;
+}
+@media (max-width: 740px) {
+  /* A pinned footer can split a swap target. Keep it after the lineup
+     and offer a shortcut past the roster for keyboard and touch users. */
+  .club-page:has(.club-lines .club-person) > .club-actions {
+    position: static;
+  }
+  .club-page .club-skip-lines {
+    display: inline-flex;
+  }
   .club-person .club-grip {
-    min-width: 34px;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
@@ -1162,5 +1176,18 @@ article.club-tile {
   .club-kit i,
   .club-avatar {
     forced-color-adjust: none;
+  }
+}
+.club-page .club-picker {
+  display: none;
+}
+@media (max-width: 1000px) {
+  .club-page .club-picker {
+    display: grid;
+    min-width: 0;
+  }
+  .club-picker select {
+    width: 100%;
+    min-width: 0;
   }
 }

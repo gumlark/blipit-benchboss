@@ -8,6 +8,7 @@ import {
   Vector3,
   type Object3D,
 } from "three";
+import { portraitCage } from "./portraitCage";
 import type { Player } from "@blipit/league";
 
 type Point = [number, number, number];
@@ -88,6 +89,7 @@ export function helmet(
   official: boolean,
   portrait: boolean,
 ) {
+  let protector: Mesh | undefined;
   const shell = new Shell(),
     n = portrait ? 64 : 32;
   const charcoal = 0x141e2a,
@@ -256,6 +258,32 @@ export function helmet(
     }
   }
   if (goalie) {
+    if (portrait) {
+      for (const path of portraitCage()) shell.wire(steel, 2.9, path, 8);
+      // Clear suspended throat protector with a bound lower lip and three ties.
+      const shield = new Shell();
+      const guard = (u: number, v: number): Point => [
+        142 * sin(u),
+        -107 - 73 * v + 54 * u * u,
+        (168 + 21 * v) * cos(u) + 9,
+      ];
+      shield.sheet(6, 32, 0xafdafa, (i, j) => guard((j - 16) * 0.07, i / 6));
+      for (const v of [0, 1])
+        shield.wire(
+          0xf2fcff,
+          2.6,
+          arc(32, (t) => guard((t - 0.5) * 2.24, v)),
+        );
+      for (const side of [-1, 0, 1]) {
+        shell.wire(charcoal, 2.3, [
+          [side * 111, side ? -27 : -82, side ? 103 : 170],
+          guard(side * 0.94, 0.12),
+        ]);
+      }
+      const glass = shield.mesh(0.26);
+      glass.name = "Throat protector";
+      protector = glass;
+    }
     // Shell sweeps past the cheeks into a deep tapered chin cup.
     const cage = (t: number, y: number, offset = 0): Point => [
       sin(t) * (121 + offset),
@@ -268,22 +296,32 @@ export function helmet(
         return [sin(t) * (130 - i * 2), 52 - i * 31 + j * i * 1.4, 157 * cos(t) + i * 3];
       });
       shell.sheet(6, 2, trim, (i, j) => cage(d * (0.91 - i * 0.047 + j * 0.084), 42 - i * 26, 6));
-      for (const x of [0.085, 0.45, 0.77])
-        shell.wire(
-          steel,
-          3.3,
-          arc(4, (a) => cage(d * (x + 0.05 * a), 51 - 148 * a)),
-        );
+      if (portrait) {
+        // Clamp the outer rails to the cheek plates.
+        for (const y of [39, -73]) {
+          const a = d * (y > 0 ? 0.94 : 0.78);
+          shell.wire(charcoal, 7, [cage(a, y, 2), cage(a, y, 9)], 12);
+          shell.wire(steel, 4, [cage(a, y, 8), cage(a, y, 11)], 8);
+        }
+      }
+      if (!portrait)
+        for (const x of [0.085, 0.45, 0.77])
+          shell.wire(
+            steel,
+            3.3,
+            arc(4, (a) => cage(d * (x + 0.05 * a), 51 - 148 * a)),
+          );
     }
     shell.sheet(4, 12, color, (i, j) =>
       cage((j - 6) * 0.177, -85 - 13 * i + abs(j - 6) * 1.4, -i * 6),
     );
-    for (const y of [45, -19, -50, -80])
-      shell.wire(
-        steel,
-        3.4,
-        arc(12, (f) => cage((f - 0.5) * 2.04, y + 15 * (f - 0.5) ** 2, 2)),
-      );
+    if (!portrait)
+      for (const y of [45, -19, -50, -80])
+        shell.wire(
+          steel,
+          3.4,
+          arc(12, (f) => cage((f - 0.5) * 2.04, y + 15 * (f - 0.5) ** 2, 2)),
+        );
     shell.wire(
       trim,
       4,
@@ -308,5 +346,6 @@ export function helmet(
   }
   const hard = shell.mesh();
   hard.name = goalie ? "Goalie mask" : "Hockey helmet";
+  if (protector) hard.add(protector);
   head.add(hard);
 }

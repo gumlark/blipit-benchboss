@@ -182,3 +182,7 @@ The [current screen comparison](shared-interface.md) follows Legends PR 587. Cor
 ## Shared voice playback
 
 Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [private rehearsal](audio.md#shared-player-and-private-hockey-rehearsal). Jules, Mara and the PA keep their offline banks.
+
+## Player editing
+
+Bench Boss now names the wearer of a conflicting number and offers a trade. A compact player selector complements Previous and Next on small screens. Both roles have individual file transfer, appearance editing and a live uniform preview. Bench Boss files use hockey positions, handedness and rating limits. Baseball files and career records do not transfer.

@@ -74,6 +74,7 @@ test.describe("Editor accessibility", { tag: "@accessibility" }, () => {
   });
   test("appearance, lineup and unit selection stay keyboard accessible after saving", async ({
     page,
+    hasTouch,
   }) => {
     await button(page, "Next").press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
@@ -98,6 +99,12 @@ test.describe("Editor accessibility", { tag: "@accessibility" }, () => {
     await button(page, "Next").press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await audit(page, "lineup");
+    if (hasTouch) {
+      await button(page, "Jump to team actions").press("Enter");
+      await expect(button(page, "Cancel")).toBeFocused();
+      await expect(button(page, "Save team")).toBeInViewport();
+      await expect(page.locator(".club-actions")).toHaveCSS("position", "static");
+    }
     const looks = button(page, "New looks");
     await looks.press("Enter");
     await expect(page.getByRole("dialog")).toHaveAccessibleName("New looks for many");

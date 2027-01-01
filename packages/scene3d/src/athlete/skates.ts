@@ -1,4 +1,12 @@
-import { Color, Mesh, MeshPhongMaterial, Vector3, Matrix4, type BufferGeometry } from "three";
+import {
+  Color,
+  Mesh,
+  MeshPhongMaterial,
+  Vector3,
+  Matrix4,
+  BufferGeometry,
+  Float32BufferAttribute,
+} from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { jointsOf, type BodyPose, type BoneName, type Vec3 } from "@blipit/sports-core/stage";
 import { butterflyPad } from "./goalie";
@@ -188,6 +196,69 @@ export function legs(s: Suit) {
       ],
       "#363e49",
     );
+    if (near && !official) {
+      // Reinforced eye stays, heel counter and the seams of the toe cap.
+      for (const side of [-1, 1]) {
+        // Flat leather bindings lie on the boot. Only their outer face
+        // is visible, so use two triangles per segment instead of tubes.
+        const seam = (points: Vec3[], width: number, color: string) => {
+          const g = new BufferGeometry(),
+            vertices: number[] = [],
+            triangles: number[] = [];
+          points.forEach(([dx, y, dz], i) => {
+            const n = i * 2;
+            const normal = new Vector3((side * dx) / 0.075, 0.27, (dz - 0.045) / 0.16).normalize();
+            const tangent = new Vector3(...points[Math.min(points.length - 1, i + 1)]).sub(
+              new Vector3(...points[Math.max(0, i - 1)]),
+            );
+            tangent.x *= side;
+            const across = normal.cross(tangent).normalize().multiplyScalar(width);
+            for (const sign of [-1, 1])
+              vertices.push(
+                x + side * dx + sign * across.x,
+                y + sign * across.y,
+                z + dz + sign * across.z,
+              );
+            if (i) triangles.push(n - 2, n, n - 1, n - 1, n, n + 1);
+          });
+          g.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+          g.setIndex(triangles);
+          g.computeVertexNormals();
+          w.add(g, ankle, color);
+        };
+        seam(
+          [
+            [0.055, 0.068, 0.161],
+            [0.054, 0.103, 0.127],
+            [0.054, 0.146, 0.089],
+            [0.055, 0.18, 0.067],
+          ],
+          0.008,
+          "#263649",
+        );
+        seam(
+          [
+            [0.073, 0.044, 0.112],
+            [0.077, 0.05, 0.043],
+            [0.072, 0.064, -0.055],
+            [0.052, 0.102, -0.088],
+            [0.024, 0.145, -0.091],
+          ],
+          0.004,
+          "#485669",
+        );
+        seam(
+          [
+            [0.072, 0.041, 0.16],
+            [0.063, 0.056, 0.175],
+            [0.044, 0.066, 0.186],
+            [0, 0.072, 0.194],
+          ],
+          0.0025,
+          black,
+        );
+      }
+    }
     const offsets = near ? 7 : 4;
     for (let j = 0; j < offsets; j++) {
       const y = 0.077 + j * (0.096 / offsets),
@@ -443,6 +514,38 @@ export function keeperPads(s: Pick<Suit, "p" | "team" | "trim" | "near">) {
       ],
       s.trim,
     );
+    if (s.near) {
+      // Bound inner edge and raised cross-lacing at the boot break.
+      const cord = (path: Vec3[], radius: number, color: string) => {
+        const tube = piping(path, radius, 6);
+        tube.deleteAttribute("uv");
+        tint(tube, () => color);
+        shapes.push(tube);
+      };
+      cord(
+        [
+          [-k * 0.096, 0.043, 0.128],
+          [-k * 0.113, 0.124, 0.073],
+          [-k * 0.116, 0.18, 0.06],
+          [-k * 0.116, 0.37, 0.059],
+          [-k * 0.116, 0.51, 0.078],
+          [-k * 0.112, 0.62, 0.061],
+        ],
+        0.004,
+        s.trim,
+      );
+      for (const sign of [-1, 1]) {
+        cord(
+          [
+            [sign * 0.036, 0.038, 0.138],
+            [0, 0.053, 0.132],
+            [-sign * 0.036, 0.068, 0.12],
+          ],
+          0.004,
+          s.p.skateLaces ?? white,
+        );
+      }
+    }
     const face = mergeGeometries(shapes);
     for (const g of shapes) g.dispose();
     // Only the toe kick and the long binding can land first. Retain their

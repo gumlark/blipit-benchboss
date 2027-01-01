@@ -1,3 +1,4 @@
+import { count as reportAction, hasUsage } from "./usage";
 import { openFloating } from "./floating";
 import type { Panel } from "./TvMenu";
 import * as React from "react";
@@ -97,9 +98,18 @@ function Arena(props: RinkProps) {
   React.useEffect(() => {
     if (scene) return;
     let active = true;
+    const started = hasUsage() ? performance.now() : undefined;
     void loadRink().then(
       (m) => {
-        if (active) setScene(m);
+        if (active) {
+          setScene(m);
+          if (started !== undefined)
+            reportAction(
+              performance.now() - started < 2000
+                ? "broadcast_module_fast"
+                : "broadcast_module_slow",
+            );
+        }
       },
       () => {
         if (active) fail("Download 3D in Settings when online.");
@@ -207,6 +217,12 @@ export function Match({
     radio = p.view === "Radio",
     mode = tv ? p.pace : p.speed,
     instant = mode === "Instant";
+  React.useEffect(() => {
+    if (tv) reportAction("broadcast_opened");
+  }, [tv]);
+  React.useEffect(() => {
+    if (tv && replay) reportAction("broadcast_replay");
+  }, [tv, replay]);
   const { graphic, onGoalLine } = useTelecastFrame(f, tv);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)") || p.reduced;
   React.useEffect(() => {
@@ -242,6 +258,9 @@ export function Match({
     setFrame(frame(g));
     last.current.save(slot);
   }, [g, slot]);
+  React.useEffect(() => {
+    if (tv && panel) reportAction(panel === "settings" ? "broadcast_settings" : "broadcast_menu");
+  }, [tv, panel]);
   const pausedBeforeReplay = React.useRef(false);
   const highlightsButton = React.useRef<HTMLButtonElement>(null);
   const selectChapter = (i: number) => {
@@ -288,6 +307,7 @@ export function Match({
   };
   const onFail = React.useCallback(
     (msg: string) => {
+      reportAction("broadcast_failed");
       warn("3D unavailable. " + msg);
       update(switchView(last.current.prefs, "Classic"));
     },

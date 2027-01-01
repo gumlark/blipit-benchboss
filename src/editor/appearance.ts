@@ -2,7 +2,17 @@ import { faceOptions, type Player } from "@blipit/league";
 
 export const parts = ["Face", "Body", "Gear"] as const;
 export type Part = (typeof parts)[number];
-export type Focus = "head" | "chest" | "gloves" | "skates" | "full";
+export type Focus =
+  | "head"
+  | "chest"
+  | "gloves"
+  | "skates"
+  | "full"
+  | "catcher"
+  | "blocker"
+  | "blade"
+  | "grip"
+  | "curve";
 export const groups = ["Everyone", "Forwards", "Defense", "Goalies", "Scratches"] as const;
 export type Group = (typeof groups)[number];
 export type Change = { id: string; parts: Part[] };

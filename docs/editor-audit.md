@@ -25,3 +25,9 @@ The separate axe checks entered Ratings by keyboard and tabbed through to Skatin
 The previous save failure handler queued focus from an animation frame. Instrumenting production build 50 showed that it scheduled the frame while the alert was absent and the editor was still inert. The editor now focuses the alert in a React layout effect after the failure message and enabled controls have been committed. A failure count distinguishes retries with identical messages.
 
 Chrome focused the alert on all 16 simulated storage failures, eight in each profile. The user could still edit the name, reload the draft and save successfully. The original failed-storage scenario in [editor.spec.ts](../e2e/editor.spec.ts) also passed in both profiles with CPU throttled twofold. The standalone checks exercised the unchanged test callback. TypeScript, ESLint, Prettier and 13 editor unit tests passed.
+
+## Player files and equipment inspection
+
+Export a player from Info and import the JSON file from Lineup. Import adds a new player up to the 30-player limit. The player keeps the edited look and legal ratings, with a free jersey number if necessary. The club assigns a new identity. No saved career, roster slot or lock travels in the file. Existing players retain their locks. Undo and redo use the roster history.
+
+The Gear tab offers close views of the top hand on skaters, the catcher and blocker on goalies, and side and overhead views of the blade on both. The overhead view shows the toe curling toward the forehand, with a shallower curve on the goalie stick. The listed goalie hand catches. The other hand holds the paddle. The portrait uses the same clothing and face assets as the game with separate lighting, wrist targets and stick geometry. The in-game pose and puck contact logic are unchanged.
