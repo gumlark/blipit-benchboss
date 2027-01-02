@@ -1,10 +1,47 @@
 import { expect, it } from "vitest";
-import { Ray, Vector3 } from "three";
+import { Box3, Ray, Triangle, Vector3 } from "three";
 import { CharacterRig, Wardrobe } from "@blipit/sports-core/stage";
 import { makeTeam } from "@blipit/league";
 import { uniform } from "./cloth";
 import { skating } from "../skate";
 import { portraitGrip } from "./portraitGrip";
+
+// Only compare overlapping triangle bounds. A bent knee in front of the
+// sweater is legitimate, but neither surface should pierce the other.
+function checkCoverage(points: Vector3[], index: ArrayLike<number>, split: number, pose: string) {
+  const shorts: Triangle[] = [],
+    shirt: Triangle[] = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const tri = new Triangle(points[index[i]], points[index[i + 1]], points[index[i + 2]]);
+    (index[i] < split ? shorts : shirt).push(tri);
+  }
+  expect(shorts.length).toBeGreaterThan(100);
+  expect(shirt.length).toBeGreaterThan(100);
+  const bounds = (t: Triangle) => new Box3().setFromPoints([t.a, t.b, t.c]);
+  const pads = shorts.map(bounds);
+  const ray = new Ray(),
+    hit = new Vector3();
+  function pierces(start: Vector3, end: Vector3, face: Triangle) {
+    ray.origin.copy(start);
+    const length = ray.direction.subVectors(end, start).length();
+    ray.direction.normalize();
+    return (
+      ray.intersectTriangle(face.a, face.b, face.c, false, hit) && hit.distanceTo(start) <= length
+    );
+  }
+  const crosses = (a: Triangle, b: Triangle) =>
+    pierces(a.a, a.b, b) || pierces(a.b, a.c, b) || pierces(a.c, a.a, b);
+
+  for (const panel of shirt) {
+    const box = bounds(panel);
+    for (let i = 0; i < pads.length; i++) {
+      if (!box.intersectsBox(pads[i])) continue;
+
+      if (crosses(panel, shorts[i]) || crosses(shorts[i], panel))
+        throw new Error(`Sweater intersects pad at ${hit.toArray()} in ${pose}`);
+    }
+  }
+}
 
 const team = makeTeam("sweater");
 for (const near of [true, false])
@@ -65,40 +102,7 @@ for (const near of [true, false])
               .applyBoneTransform(i, point.fromBufferAttribute(position, i))
               .applyMatrix4(inverse),
           );
-          // Check the actual cloth surface against the pants. A bent knee
-          // can legitimately be closer to a camera than the hem without clipping.
-          const ray = new Ray(),
-            hit = new Vector3();
-          let crossings = 0,
-            checked = 0;
-          for (let k = 0; k < index.length; k += 3) {
-            if (index[k] < pants) continue;
-            for (let j = 0; j < 3; j++) {
-              const start = pts[index[k + j]],
-                end = pts[index[k + ((j + 1) % 3)]];
-              if (Math.min(start.y, end.y) > 0.22) continue;
-              ray.origin.copy(start);
-              const length = ray.direction.subVectors(end, start).length();
-              ray.direction.normalize();
-              checked++;
-              for (let m = 0; m < index.length && index[m] < pants; m += 3) {
-                const a = pts[index[m]],
-                  b = pts[index[m + 1]],
-                  c = pts[index[m + 2]];
-                if (
-                  Math.max(a.y, b.y, c.y) < Math.min(start.y, end.y) ||
-                  Math.min(a.y, b.y, c.y) > Math.max(start.y, end.y)
-                )
-                  continue;
-                if (ray.intersectTriangle(a, b, c, false, hit) && hit.distanceTo(start) <= length) {
-                  crossings++;
-                  break;
-                }
-              }
-            }
-          }
-          expect(crossings, `build ${build} pose ${frame}`).toBe(0);
-          expect(checked).toBeGreaterThan(100);
+          checkCoverage(pts, index, pants, `build ${build} pose ${frame}`);
         }
         body.geometry.dispose();
         body.material.dispose();

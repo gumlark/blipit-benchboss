@@ -63,7 +63,7 @@ function garment(s: Suit, name: Part, mirror = false) {
       const hip = smooth((y - 0.72) / 0.23);
       if (!s.official) {
         x = x * (1.115 - 0.138 * hip);
-        z = (z - 0.02) * (z>0.02 ? .86 : 1.28 - .30 * hip) + 0.02;
+        z = (z - 0.02) * (z > 0.02 ? 0.86 : 1.28 - 0.3 * hip) + 0.02;
         y = 0.868 + (y - 0.868) * (y < 0.868 ? 0.43 : 0.9);
       }
       shade = 0.96 + ny * 0.22 - hip * 0.21;
@@ -79,11 +79,11 @@ function garment(s: Suit, name: Part, mirror = false) {
     colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
     // The waistband stays inside the sweater. Blend into the moving thigh
     // below it instead of lifting the entire pad on the forward stride.
-    if (name==="pants_high") {
-      const belt = smooth((y-.69)/.205);
-      const left=smooth((x+.052)/.104);
-      skin.push(BONES.indexOf("pelvis"), BONES.indexOf("thigh_l"),BONES.indexOf("thigh_r"),0);
-      weights.push(belt,(1-belt)*left,(1-belt)*(1-left),0);
+    if (name === "pants_high") {
+      const belt = smooth((y - 0.69) / 0.205);
+      const left = smooth((x + 0.052) / 0.104);
+      skin.push(BONES.indexOf("pelvis"), BONES.indexOf("thigh_l"), BONES.indexOf("thigh_r"), 0);
+      weights.push(belt, (1 - belt) * left, (1 - belt) * (1 - left), 0);
       continue;
     }
     for (let j = 0; j < 4; j++) {

@@ -152,7 +152,7 @@ export function shoulder(s: Suit, side: "l" | "r") {
       v.copy(point);
       // The opening below the arm stays clear of the torso. The texture
       // wraps around the outside only, with a seam under the arm.
-      uv.push(0.5 - 0.034 * a, 1 - (120 + 610 * t) / 512);
+      uv.push(0.5 - 0.077 * Math.tanh(a), 1 - (125 + 460 * t) / 512);
     },
   );
   // Leave the ends tucked under the yoke and elbow. Omit the degenerate seam strip.
