@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Color, Vector3 } from "three";
 import { BONES, type BoneName } from "@blipit/sports-core/stage";
 import { along, black, joint, joints, loft, navy, smooth, tint, white, type Suit } from "./shape";
+import { shell, neckline, shoulder } from "./sweater";
 import garments from "./garments.json";
 
 type Part = keyof typeof garments.near;
@@ -31,7 +32,7 @@ function garment(s: Suit, name: Part, mirror = false) {
     trousers = name === "pants_high" || name === "pants";
   const fit = s.official ? 0.1 : s.build,
     size = s.official ? 0 : s.muscle;
-  const padding = s.official ? 0 : s.goalie ? 1.35 : 1;
+
   const stripeInk = new Color(s.trim),
     plainInk = new Color(0xffffff);
   for (let i = 0; i < count; i++) {
@@ -48,31 +49,21 @@ function garment(s: Suit, name: Part, mirror = false) {
       nz = v.getInt8(off + 8) / 127;
     let shade = 1;
     if (jersey) {
-      const chest = smooth((y - 1.08) / 0.27),
-        collar = smooth((y - 1.465) / 0.102);
-      const width =
-        (0.045 + padding * (0.12 + 0.025 * chest)) *
-        (1 - collar * (1 - smooth((Math.abs(x) - 0.07) / 0.095)));
+      // Officials retain the fitted striped shirt and shorter waist.
+      const collar = smooth((y - 1.465) / 0.102);
+      const width = 0.045 * (1 - collar * (1 - smooth((Math.abs(x) - 0.07) / 0.095)));
       x *= 1 + width * (1 - 0.67 * smooth((Math.abs(x) - 0.18) / 0.2));
       z = (z - 0.035) * (1 + width * 1.06) + 0.035;
       const lower = smooth((1.275 - y) / 0.245);
-      y -= lower * (0.02 + Math.min(1, padding) * 0.067);
-      y += smooth((Math.abs(x) - 0.07) / 0.13) * chest * 0.014 * padding;
-      // Overhang the hip pads. A loose hockey sweater flares below the waist.
+      y -= lower * 0.02;
       x *= 1 + 0.105 * lower;
       z += 0.018 * lower * (z > 0 ? 1 : -1);
-      if (!s.official && lower > 0) {
-        const radius = Math.hypot(x / 0.252, (z - 0.024) / 0.205);
-        const flare = 1 + Math.max(0, 1 / Math.max(0.66, radius) - 1) * lower;
-        x *= flare;
-        z = 0.024 + (z - 0.024) * flare;
-      }
       shade = 0.89 + ny * 0.23 + (nz > 0 ? 0.035 : 0) - 0.15 * lower;
     } else if (trousers) {
       const hip = smooth((y - 0.72) / 0.23);
       if (!s.official) {
         x = x * (1.115 - 0.138 * hip);
-        z = (z - 0.02) * (1.28 - 0.3 * hip) + 0.02;
+        z = (z - 0.02) * (z > 0.02 ? 0.86 : 1.28 - 0.3 * hip) + 0.02;
         y = 0.868 + (y - 0.868) * (y < 0.868 ? 0.43 : 0.9);
       }
       shade = 0.96 + ny * 0.22 - hip * 0.21;
@@ -86,12 +77,19 @@ function garment(s: Suit, name: Part, mirror = false) {
       trousers && !s.official && Math.abs(x) > 0.216 && Math.abs(z - 0.02) < 0.025 && y < 0.878;
     const tint = seam ? stripeInk : plainInk;
     colors.push(tint.r * shade, tint.g * shade, tint.b * shade);
+    // The waistband stays inside the sweater. Blend into the moving thigh
+    // below it instead of lifting the entire pad on the forward stride.
+    if (name === "pants_high") {
+      const belt = smooth((y - 0.69) / 0.205);
+      const left = smooth((x + 0.052) / 0.104);
+      skin.push(BONES.indexOf("pelvis"), BONES.indexOf("thigh_l"), BONES.indexOf("thigh_r"), 0);
+      weights.push(belt, (1 - belt) * left, (1 - belt) * (1 - left), 0);
+      continue;
+    }
     for (let j = 0; j < 4; j++) {
       const b = BONES[v.getUint8(off + 15 + j)];
       const label = (mirror ? b.replace(/_l$/, "_r") : b) as BoneName;
-      // Hockey pants finish above the knee, so no cuff follows the shin.
-      const bind = name === "pants_high" ? (label.replace("calf_", "thigh_") as BoneName) : label;
-      skin.push(BONES.indexOf(bind));
+      skin.push(BONES.indexOf(label));
       weights.push(v.getUint8(off + 19 + j) / 255);
     }
   }
@@ -119,7 +117,7 @@ function garment(s: Suit, name: Part, mirror = false) {
         }
         const out = smooth((Math.abs(x) - 0.206) / 0.075) * smooth((y - 1.215) / 0.09);
         const wide =
-          (1 - out) * Math.min(0.238, Math.max(-0.238, x / (s.goalie ? 1.26 : 1.16))) +
+          (1 - out) * Math.min(0.238, Math.max(-0.238, x / 1.16)) +
           out * Math.sign(x) * (0.25 - 0.48 * Math.abs(z - 0.029));
         uv[2 * i] = (front ? 0.25 : 0.75) + (front ? wide : -wide);
         uv[2 * i + 1] = Math.min(0.995, Math.max(0.072, 0.078 + (y - 0.84) * 1.22));
@@ -151,8 +149,8 @@ function garment(s: Suit, name: Part, mirror = false) {
 export function uniform(s: Suit) {
   const { w, official, base, accent, trim, team } = s;
   w.add(garment(s, official ? "pants" : "pants_high"), "pelvis", s.trousers);
-  w.add(garment(s, "jersey"), "spine_03", 0xffffff, { mapped: true });
-  w.add(garment(s, "collar"), "neck_01", official ? black : trim);
+  w.add(official ? garment(s, "jersey") : shell(s), "spine_03", 0xffffff, { mapped: true });
+  w.add(official ? garment(s, "collar") : neckline(s), "neck_01", official ? black : trim);
   // The collar sits below the jaw. Keep the upper rings inside the scan
   // even on narrow faces, so a turn cannot expose a patch on the cheek.
   const neck = loft(
@@ -192,6 +190,7 @@ export function uniform(s: Suit) {
     navy,
   );
   for (const side of ["l", "r"] as const) {
+    if (!official) shoulder(s, side);
     const upper = ("upperarm_" + side) as BoneName,
       lower = ("lowerarm_" + side) as BoneName;
     const elbow = joint(lower),
@@ -216,6 +215,12 @@ export function uniform(s: Suit) {
       [0.732, 0.087, 0.085, accent, 1],
       [0.745, 0.086, 0.084, base, 1],
       [0.84, 0.081, 0.083, base, 0.84],
+      ...(skater
+        ? ([
+            [0.855, 0.08, 0.081, base, 0.64],
+            [0.869, 0.077, 0.079, base, 1],
+          ] as [number, number, number, string, number][])
+        : []),
       skater ? [0.89, 0.061, 0.063, base, 1] : [0.92, 0.068, 0.071, base, 1],
       !official ? [0.934, 0.047, 0.049, base, 0.7] : [1, 0.059, 0.062, base, 0.7],
     ];
@@ -226,7 +231,8 @@ export function uniform(s: Suit) {
         // goalie's fixed-size wrist guard, even on the heaviest builds.
         const tuck = s.goalie ? smooth((t - 0.56) / 0.19) : 0;
         const cuff = tuck * (0.044 - 0.009 * smooth((t - 0.735) / 0.2));
-        const loose = size * (1 - tuck);
+        const blousing = official ? 1 : 1 + 0.12 * (1 - smooth((t - 0.37) / 0.18));
+        const loose = size * blousing * (1 - tuck);
         return [t, w * loose + cuff, d * loose + cuff];
       }),
       ends,
@@ -234,8 +240,9 @@ export function uniform(s: Suit) {
       (v, r, angle) => {
         const b = panels[r][0];
         const fold = 1 + (0.017 + 0.022 * Math.sin(Math.PI * b)) * Math.cos(5 * angle + b * 4);
-        v.x *= fold;
-        v.z *= fold;
+        const crease = official || b > 0.55 ? 1 : 1 + 0.041 * Math.cos(34 * b + 2 * angle);
+        v.x *= fold * crease;
+        v.z *= fold * crease;
       },
     );
     // Wrap a ring path around the bent elbow, rotating each cross-section along its tangent.
