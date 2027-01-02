@@ -109,3 +109,5 @@ Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [
 ## Player editor
 
 The player editor imports and exports individual Bench Boss player files. An import gets a fresh identity, takes an available number and enters the normal draft and rating checks. The preview now poses the skater separately from the match and fits the stick to the ice. See [editor checks](editor-audit.md).
+
+Player portraits and on-ice skaters share a shaped sweater with a folded hem, raised collar and separate shoulder panels. The waistband follows the pelvis while the leg openings follow the stride.

@@ -186,3 +186,5 @@ Hockey uses Core Voices for clip playback and bank keys. Walt and Jim remain a [
 ## Player editing
 
 Bench Boss now names the wearer of a conflicting number and offers a trade. A compact player selector complements Previous and Next on small screens. Both roles have individual file transfer, appearance editing and a live uniform preview. Bench Boss files use hockey positions, handedness and rating limits. Baseball files and career records do not transfer.
+
+The hockey sweater uses the shared Legends skeleton and print atlas with a hockey cut over padded pants. Officials retain their fitted striped shirts.
