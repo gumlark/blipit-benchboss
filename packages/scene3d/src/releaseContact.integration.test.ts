@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Triangle, Vector3, type BufferGeometry } from "three";
+import { Line3, Triangle, Vector3, type BufferGeometry } from "three";
 import { frame, info, start, step, type Frame } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
 import { jointsOf } from "@blipit/sports-core/stage";
@@ -65,7 +65,7 @@ it.each([
           z = Math.cos(bearing) * d;
         const heel = skaterHeel(hand, x, z, height);
         const release = followThrough({ tick, shot: action === "shoot", heel }, f.tick);
-        const { toe, body } = skating({
+        const { toe, body, crown, grip } = skating({
           t: m.gait,
           edge: m.edge,
           drive: m.drive,
@@ -81,6 +81,31 @@ it.each([
           butterfly: 0,
           check: 0,
         });
+        // At contact, the top hand leads from outside the hip and the
+        // guide braces across the body. Reject a short upright pole.
+        if (i === steps) {
+          const run = (toe[0] - crown[0]) * (hand === "L" ? 1 : -1);
+          // Leave space for the steering arm while the guide drives through
+          // the lane between the knees, clear of the opposite hip.
+          const guide = new Vector3(...crown).lerp(new Vector3(...toe), grip.lower);
+          expect((guide.x - body.pelvis[0]) * (hand === "L" ? 1 : -1)).toBeGreaterThan(-0.02);
+          expect(guide.z - body.pelvis[2]).toBeGreaterThan(0.5);
+          expect(run * (grip.lower - grip.upper)).toBeGreaterThan(0.23);
+          expect(Math.hypot(toe[2] - crown[2], run)).toBeGreaterThan(0.72);
+          expect(Math.hypot(toe[2] - crown[2], run, toe[1] - crown[1])).toBeGreaterThan(1.27);
+          const joints = jointsOf(body);
+          for (const left of [true, false]) {
+            const top = left !== (hand === "L");
+            const elbow = new Vector3(...(left ? joints.lowerarm_l : joints.lowerarm_r));
+            const wrist = new Vector3(...(left ? joints.hand_l : joints.hand_r));
+            const gripPoint = new Vector3(...crown).lerp(
+              new Vector3(...toe),
+              top ? grip.upper : grip.lower,
+            );
+            const forearm = wrist.clone().sub(elbow);
+            expect(forearm.angleTo(gripPoint.sub(wrist))).toBeLessThan(Math.PI / 9);
+          }
+        }
         const puck = new Vector3(x, (puckShoulder.y * 0.3048) / height, z).sub(new Vector3(...toe));
         const gap = distanceToBlade(blade.geometry, puck) * height - puckShoulder.radius * 0.3048;
         expect(Math.abs(gap), "metres at " + f.tick).toBeLessThan(0.00015);
@@ -130,4 +155,142 @@ it("releases the carrying pose even if the shot action outlasts contact", () => 
     orient(m, a, { ...after, tick: after.tick + i, puck }, 0.2, false);
   }
   expect(m.yaw).toBeCloseTo(travel, 4);
+});
+
+// Drive the same orientation, grip and blade target on every interpolated
+// frame, including the first frame after a replay seek.
+function carrierPose(game: ReturnType<typeof start>, id: number) {
+  const p = info(game, id);
+  const m = strideState(id);
+  return (f: Frame, dt: number, snap = false) => {
+    const a = f.players.find((v) => v.i === id)!;
+    const aim = orient(m, a, f, dt, snap);
+    const distance = (Math.hypot(f.puck.x - a.x, f.puck.y - a.y) * 0.3048 * 72) / p.height;
+    const heel = skaterHeel(
+      p.hand,
+      Math.sin(aim) * distance,
+      Math.cos(aim) * distance,
+      p.height / 72,
+    );
+    const { body, grip, toe, crown } = skating({
+      t: m.gait,
+      edge: m.edge,
+      drive: m.drive,
+      backward: m.backward,
+      yaw: m.yaw,
+      aim,
+      hand: p.hand,
+      pace: Math.min(1, m.speed / 21),
+      swing: 0,
+      support: m.support,
+      blade: f.puck.owner === id ? heel : undefined,
+      goalie: false,
+      official: false,
+      butterfly: 0,
+      check: 0,
+    });
+    return {
+      distance,
+      body,
+      puck: new Vector3(
+        Math.sin(aim) * distance,
+        (puckShoulder.y * 0.3048 * 72) / p.height,
+        Math.cos(aim) * distance,
+      ),
+      guide: new Vector3(...jointsOf(body).hand_r),
+      loose: grip.loose,
+      heel,
+      toe,
+      crown,
+    };
+  };
+}
+it("waits for the goalie8 pass to come within reach before locking the guide hand", () => {
+  const game = start(away, home, "goalie8");
+  while (game.tick < 27) step(game);
+  const before = frame(game);
+  step(game);
+  const flying = frame(game);
+  step(game);
+  const receiving = frame(game);
+  step(game);
+  const carried = frame(game);
+  const id = receiving.puck.owner;
+  expect(id).toBe(2);
+  expect(flying.puck.owner).toBe(-1);
+  const at = carrierPose(game, id);
+  at(before, 0, true);
+  const waiting = at(flying, 0.2);
+  const first = at(sample(flying, receiving, 0), 0);
+  expect(first.distance).toBeGreaterThan(3);
+  expect(waiting.loose).toBeGreaterThan(0.8);
+  // A change of discrete owner at the same instant cannot move either hand.
+  expect(first.guide.distanceTo(waiting.guide)).toBeLessThan(0.001);
+  expect(first.crown).toEqual(waiting.crown);
+  expect(first.toe).toEqual(waiting.toe);
+  let last = first;
+  for (const [a, b] of [
+    [flying, receiving],
+    [receiving, carried],
+  ]) {
+    for (let i = 1; i <= 12; i++) {
+      const next = at(sample(a, b, i / 12), 1 / 60);
+      expect(next.guide.distanceTo(last.guide)).toBeLessThan(0.16);
+      last = next;
+    }
+  }
+  expect(last.loose).toBe(0);
+  expect(last.toe).toEqual(last.heel);
+});
+
+it("keeps the established winter0 carry through a tight turn and a fresh replay seek", () => {
+  const game = start(away, home, "winter0");
+  const id = 2;
+  const p = info(game, id);
+  const { blade } = shaft(p, false);
+  blade.geometry.rotateY(skaterBladeYaw(p.hand));
+  while (game.tick < 143) step(game);
+  const at = carrierPose(game, id);
+  const seek = carrierPose(game, id);
+  let before = frame(game);
+  at(before, 0, true);
+  while (game.tick < 151) {
+    step(game);
+    const after = frame(game);
+    for (let i = 1; i <= 12; i++) {
+      const f = sample(before, after, i / 12);
+      const live = at(f, 1 / 60);
+      if (f.tick < 150) continue;
+      expect(f.puck.owner).toBe(id);
+      for (const pose of [live, seek(f, 0, true)]) {
+        expect(pose.loose).toBe(0);
+        expect(pose.toe, "heel at tick " + f.tick).toEqual(pose.heel);
+        const relative = pose.puck.clone().sub(new Vector3(...pose.toe));
+        const clearance =
+          (distanceToBlade(blade.geometry, relative) * p.height) / 72 -
+          puckShoulder.radius * 0.3048;
+        expect(Math.abs(clearance), "puck clearance at tick " + f.tick).toBeLessThan(0.00015);
+        const joints = jointsOf(pose.body);
+        const stick = new Line3(new Vector3(...pose.crown), new Vector3(...pose.toe));
+        for (const [ankle, knee, wrist, goal] of [
+          [joints.foot_l, joints.calf_l, joints.hand_l, pose.body.handL],
+          [joints.foot_r, joints.calf_r, joints.hand_r, pose.body.handR],
+        ]) {
+          expect(new Vector3(...wrist).distanceTo(new Vector3(...goal))).toBeLessThan(0.01);
+          // Measure the line of the shaft against the padded lower leg.
+          const shin = new Line3(new Vector3(...ankle), new Vector3(...knee));
+          for (let n = 0; n <= 10; n++) {
+            const pt = shin.at(n / 10, new Vector3());
+            expect(
+              stick.closestPointToPoint(pt, true, new Vector3()).distanceTo(pt),
+              "shin at tick " + f.tick,
+            ).toBeGreaterThan(0.1);
+          }
+        }
+      }
+    }
+    before = after;
+  }
+  blade.geometry.dispose();
+  blade.material.dispose();
 });

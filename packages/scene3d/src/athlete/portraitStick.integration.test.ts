@@ -25,12 +25,27 @@ for (const hand of ["L", "R"] as const) {
     });
   it("keeps the " + hand + " shot steering hand in line with the forearm", () => {
     const { body, crown, toe, grip } = portraitGrip(hand, rest(false).body);
+    expect(Math.abs(toe[0] - crown[0]) * (grip.lower - grip.upper)).toBeGreaterThan(0.24);
+    const guide = new Vector3(...crown).lerp(new Vector3(...toe), grip.lower);
+    // With the stick out front the guide should clear the midline onto its own side.
+    expect(guide.x * (hand === "L" ? 1 : -1)).toBeGreaterThan(0.025);
+    expect(guide.z).toBeGreaterThan(0.45);
     const joints = jointsOf(body);
     const axis = new Vector3(...toe).sub(new Vector3(...crown)).normalize();
     for (const side of ["l", "r"] as const) {
       const upper = (hand === "L") === (side === "r");
       const wrist = new Vector3(...joints[side === "l" ? "hand_l" : "hand_r"]);
       const elbow = new Vector3(...joints[side === "l" ? "lowerarm_l" : "lowerarm_r"]);
+      const shoulder = new Vector3(...joints[side === "l" ? "upperarm_l" : "upperarm_r"]);
+      // A hanging upper arm and a bent elbow should leave room between the
+      // steering glove and sweater. The lower arm reaches across the hips.
+      expect(elbow.y).toBeLessThan(shoulder.y - 0.16);
+      expect(elbow.z).toBeLessThan(wrist.z - 0.12);
+      expect(elbow.x * (side === "l" ? 1 : -1)).toBeGreaterThan(0.16);
+      if (upper) {
+        expect(Math.abs(wrist.x)).toBeLessThan(0.28);
+        expect(Math.abs(wrist.y - elbow.y)).toBeLessThan(0.09);
+      }
       const palm = new Vector3(...crown).lerp(new Vector3(...toe), upper ? grip.upper : grip.lower);
       const through = palm.sub(wrist);
       expect(through.length()).toBeCloseTo(0.086, 3);
@@ -41,7 +56,7 @@ for (const hand of ["L", "R"] as const) {
       }
     }
   });
-  it("shows the padded top backhand and an open lower palm for " + hand + " shots", () => {
+  it("aligns the steering and guide palms with the gloves for " + hand + " shots", () => {
     const team = makeTeam("portrait", 0),
       w = new Wardrobe(),
       rig = new CharacterRig();
@@ -69,7 +84,35 @@ for (const hand of ["L", "R"] as const) {
       const bone = mesh.skeleton.getBoneByName("hand_" + side + "_glove")!;
       const back = new Vector3(0, 0, 1).applyQuaternion(bone.quaternion);
       const upper = (hand === "L") === (side === "r");
-      expect(upper ? back.z : -back.z).toBeGreaterThan(0.68);
+      const palm = new Vector3(...(side === "l" ? pose.body.palmL : pose.body.palmR));
+      expect(back.dot(palm)).toBeCloseTo(-1, 5);
+      const fingers = new Vector3(0, 1, 0).applyQuaternion(bone.quaternion);
+      const joints = jointsOf(pose.body);
+      const arm = new Vector3(...joints[side === "l" ? "hand_l" : "hand_r"]).sub(
+        new Vector3(...joints[side === "l" ? "lowerarm_l" : "lowerarm_r"]),
+      );
+      expect(arm.angleTo(fingers)).toBeLessThan(Math.PI / 6);
+      if (upper) {
+        // The upper backhand faces up and in. A camera-facing backhand
+        // would force the fingers straight down and lift the elbow.
+        expect(back.y).toBeGreaterThan(0.5);
+        expect(fingers.z).toBeGreaterThan(0.92);
+      } else {
+        // The guide hand reaches under the shaft with the thumb above it.
+        expect(fingers.z).toBeGreaterThan(0.67);
+        expect(back.y).toBeLessThan(-0.5);
+        // The exposed thumb cap closes over the index edge, not the middle
+        // of a clenched fist. Sample the guard outside the curled fingers.
+        const { position, skinIndex } = mesh.geometry.attributes;
+        const anchor = mesh.skeleton.bones.indexOf(bone);
+        const cap: number[] = [];
+        for (let i = 0; i < position.count; i++) {
+          if (skinIndex.getX(i) === anchor && position.getY(i) > 0 && position.getZ(i) < -0.063)
+            cap.push(position.getX(i) * (side === "l" ? 1 : -1));
+        }
+        expect(cap.length).toBeGreaterThan(0);
+        expect(Math.min(...cap)).toBeGreaterThan(0.032);
+      }
       const along = new Vector3(side === "l" ? 1 : -1, 0, 0).applyQuaternion(bone.quaternion);
       expect(
         along.dot(new Vector3(...pose.toe).sub(new Vector3(...pose.crown)).normalize()),

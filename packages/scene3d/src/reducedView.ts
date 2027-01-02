@@ -42,7 +42,7 @@ export function reducedView(source: DirectorAdapter<Frame, number, Eyes>) {
     replay = inReplay;
     return cut;
   }
-  // The actor is hidden and the camera wears the gloves only while the
+  // Hide the helmet and face only while the
   // selected head still occupies this viewpoint. Distances are rink feet.
   function attached(id: number, eyes: Eyes) {
     if (!enabled) return true;

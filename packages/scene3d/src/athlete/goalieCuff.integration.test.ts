@@ -118,7 +118,16 @@ function checkGrip(
   const fingers = groups(curled),
     grip = groups(handle);
   const x = new Vector3(1, 0, 0).applyQuaternion(group.quaternion);
-  for (let j = 0; j < 4; j++) {
+  // The index extends along the face of the paddle. Check contact there
+  // and around each of the remaining three fingers on the handle.
+  const brace = new Ray(
+    end.clone().addScaledVector(axis, 0.064),
+    new Vector3(0, 0, -1).applyQuaternion(group.quaternion),
+  );
+  const indexGap = surfaces(brace, fingers).inner - surfaces(brace, grip).outer;
+  expect(indexGap, name + " index").toBeGreaterThanOrEqual(0);
+  expect(indexGap, name + " index").toBeLessThan(0.001);
+  for (let j = 1; j < 4; j++) {
     const center = end.clone().addScaledVector(axis, -0.012 - 0.024 * j);
     for (let i = 0; i < 8; i++) {
       const ray = new Ray(center, x.clone().applyAxisAngle(axis, (i * Math.PI) / 4));

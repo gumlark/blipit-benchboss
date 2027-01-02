@@ -23,7 +23,8 @@ function sew(s: Suit, side: number, anchor: number) {
   const binding = "#101724";
   const suede = "#d4b891";
   const gusset = "#292f3a";
-  const add = (g: BufferGeometry, color: string) => {
+  const guide = side === (p.hand === "L" ? 1 : -1);
+  const add = (g: BufferGeometry, color: string, part?: "fingers" | "thumb") => {
     // Mirror the pattern, including winding, so the thumb always opposes
     // the index finger. Only the heel of the palm flexes with the cuff.
     const a = g.attributes.position;
@@ -31,8 +32,20 @@ function sew(s: Suit, side: number, anchor: number) {
       weights: number[] = [];
     for (let i = 0; i < a.count; i++) {
       const bend = smooth((-a.getY(i) - 32) / 73);
-      skin.push(anchor, anchor + 1, 0, 0);
-      weights.push(1 - bend, bend, 0, 0);
+      // Keep the index web with the palm. Only the finger stalls and
+      // the thumb guard release as the guide comes off the handle.
+      if (guide && part) {
+        const thumb = part === "thumb";
+        const angle = Math.atan2(a.getY(i), a.getZ(i));
+        const flex = thumb
+          ? smooth((a.getY(i) + 72) / 54)
+          : smooth(((angle < -1 ? angle + 2 * Math.PI : angle) - 0.13) / 1.37);
+        skin.push(anchor, BONES.length + (thumb ? 5 : 4), 0, 0);
+        weights.push(1 - flex, flex, 0, 0);
+      } else {
+        skin.push(anchor, anchor + 1, 0, 0);
+        weights.push(1 - bend, bend, 0, 0);
+      }
     }
     g.setAttribute("skinIndex", new Float32BufferAttribute(skin, 4));
     g.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
@@ -200,18 +213,19 @@ function sew(s: Suit, side: number, anchor: number) {
         const angle = (v.y * Math.PI) / 180;
         v.set(x + v.x * size, v.z * Math.sin(angle), v.z * Math.cos(angle));
       });
-      add(piece, color);
+      add(piece, color, "fingers");
     };
     arc(
       [
-        [-17, 14, 9, 30],
-        [47, 15, 9, 30],
-        [98, 15, 9, 30],
-        [145, 14, 9, 30],
-        [extent + 5, 11, 7, 31],
+        [-17, 14, 11, 29],
+        [23, 15, 11, 28],
+        [65, 15, 11, 28],
+        [107, 15, 11, 28],
+        [149, 14, 11, 28],
+        [extent + 5, 11, 9, 28],
       ],
       gusset,
-      5,
+      4,
     );
     arc(
       [
@@ -237,48 +251,74 @@ function sew(s: Suit, side: number, anchor: number) {
     );
   }
 
-  // A leather saddle wraps into the index crotch. The split outer guard
-  // protects the thumb while its tip closes across the curled fingers.
+  // Leave an open saddle on the sliding hand in both views. Its thumb
+  // lies across the shaft at the index finger, leaving room to slide.
   add(
     loft(
-      [
-        [-88, 15, 17, -22, 38],
-        [-53, 22, 21, -26, 51],
-        [-32, 21, 17, -40, 44],
-        [-11, 20, 14, -55, 31],
-        [6, 11, 10, -57, 13],
-      ],
+      guide
+        ? [
+            [-88, 15, 17, -26, 34],
+            [-53, 22, 21, -33, 39],
+            [-32, 20, 16, -37, 48],
+            [-8, 18, 14, -40, 51],
+            [23, 11, 10, -44, 48],
+          ]
+        : [
+            [-88, 15, 17, -22, 38],
+            [-53, 22, 21, -26, 51],
+            [-32, 21, 17, -40, 44],
+            [-11, 20, 14, -55, 31],
+            [6, 11, 10, -57, 13],
+          ],
       8,
       0.72,
     ),
     suede,
+    "thumb",
   );
   add(
     loft(
-      [
-        [-96, 12, 16, -19, 57],
-        [-85, 18, 24, -21, 63],
-        [-58, 20, 26, -24, 65],
-        [-47, 16, 19, -29, 65],
-      ],
+      guide
+        ? [
+            [-96, 12, 16, -31, 38],
+            [-85, 18, 24, -39, 42],
+            [-58, 20, 24, -44, 48],
+            [-44, 16, 19, -48, 51],
+          ]
+        : [
+            [-96, 12, 16, -19, 57],
+            [-85, 18, 24, -21, 63],
+            [-58, 20, 26, -24, 65],
+            [-47, 16, 19, -29, 65],
+          ],
       8,
       0.48,
     ),
     shell,
+    "thumb",
   );
   add(
     loft(
-      [
-        [-48, 15, 15, -37, 64],
-        [-38, 19, 20, -46, 61],
-        [-17, 21, 18, -59, 43],
-        [3, 20, 15, -61, 20],
-        [11, 11, 10, -60, 12],
-      ],
+      guide
+        ? [
+            [-46, 15, 15, -51, 52],
+            [-36, 20, 19, -55, 55],
+            [-8, 21, 18, -55, 58],
+            [17, 18, 15, -54, 55],
+            [30, 11, 10, -46, 51],
+          ]
+        : [
+            [-48, 15, 15, -37, 64],
+            [-38, 19, 20, -46, 61],
+            [-17, 21, 18, -59, 43],
+            [3, 20, 15, -61, 20],
+            [11, 11, 10, -60, 12],
+          ],
       8,
       0.63,
     ),
     trim,
+    "thumb",
   );
 }
 
@@ -295,7 +335,15 @@ export function skaterGloves(s: Suit) {
     sew(s, side, BONES.length + 2 * n);
     return { side, index: BONES.indexOf(hand), grip, cuff };
   });
-  const anchors = parts.flatMap(({ grip, cuff }) => [grip, cuff]);
+  const fingers = new Bone(),
+    thumb = new Bone();
+  const guide = parts.find((part) => part.side === lower)!.grip;
+  const topHand = parts.find((part) => part.side !== lower)!.grip;
+  guide.add(fingers, thumb);
+  const roots = parts.flatMap(({ grip, cuff }) => [grip, cuff]);
+  const anchors = [...roots, fingers, thumb];
+  const pivot = new Vector3(0, 0.025, 0.022),
+    web = new Vector3(0, -0.054, -0.026);
   const basis = new Matrix4(),
     wrist = new Vector3(),
     elbow = new Vector3();
@@ -307,7 +355,7 @@ export function skaterGloves(s: Suit) {
     end = new Vector3();
   function bind(body: SkinnedMesh) {
     const { bones, boneInverses } = body.skeleton;
-    body.add(...anchors);
+    body.add(...roots);
     body.bind(
       new Skeleton([...bones, ...anchors], [...boneInverses, ...anchors.map(() => new Matrix4())]),
       new Matrix4(),
@@ -317,10 +365,18 @@ export function skaterGloves(s: Suit) {
     body: SkinnedMesh,
     crown: Vec3,
     toe: Vec3,
-    contacts: { upper: number; lower: number; portrait?: boolean },
+    contacts: { upper: number; lower: number; loose?: number },
     seated: boolean,
     dropped?: Object3D,
   ) {
+    // Open before pulling the glove away, then relax the fingers during
+    // the arm swing. The same path catches the shaft on the way back.
+    const loose = seated || dropped ? 0 : (contacts.loose ?? 0);
+    const open = smooth(loose / 0.21) * (1 - 0.32 * smooth((loose - 0.4) / 0.6));
+    fingers.rotation.x = 1.22 * open;
+    fingers.position.copy(pivot).applyQuaternion(fingers.quaternion).negate().add(pivot);
+    thumb.rotation.x = -0.64 * open;
+    thumb.position.copy(web).applyQuaternion(thumb.quaternion).negate().add(web);
     top.fromArray(crown);
     end.fromArray(toe);
 
@@ -350,24 +406,28 @@ export function skaterGloves(s: Suit) {
         grip.position.copy(wrist).addScaledVector(y.set(0.46 * side, 0.29, 0.88), 0.088);
         x.set(-side * 0.19, side, 0.24).normalize();
       } else {
-        // Same two contact points as skating(). The thumb at the top faces
-        // down the handle and the lower hand opposes it.
-        const t = side === lower ? contacts.lower : contacts.upper;
-        grip.position.lerpVectors(top, end, t);
-        x.subVectors(top, end).normalize().multiplyScalar(lower);
-        if (contacts.portrait) {
-          // Wrap over the knob and cup the lower shaft from underneath.
-          // Mirror the thumb axis so both thumbs lead toward the blade.
-          if (side === lower) x.negate();
-          y.set(-lower * 0.68, -0.52, 0.62);
-        } else if (s.near && side !== lower) {
-          // The top glove follows the solved wrist, not the elbow. A
-          // forward offset here can show the palm through the forearm.
-          y.subVectors(grip.position, wrist);
-        } else {
-          y.subVectors(grip.position, elbow);
-          y.y -= 0.055;
-          y.z += 0.058;
+        // The pattern is mirrored in sew(). Mirror its thumb axis too.
+        // Use the actual wrist behind the palm for the glove roll even when
+        // the lower hand slides during a pass or follows through on a shot.
+        grip.position.lerpVectors(top, end, side === lower ? contacts.lower : contacts.upper);
+        x.subVectors(end, top).normalize().multiplyScalar(side);
+        y.subVectors(grip.position, wrist);
+        if (side === lower && contacts.loose) {
+          // The returning glove follows the actual forearm. Only close
+          // its channel over the shaft at the end of the recovery.
+          const t = contacts.loose;
+          arm.subVectors(wrist, elbow).normalize();
+          y.normalize().lerp(arm, t).normalize();
+          grip.position.copy(wrist).addScaledVector(y, 0.086);
+          // As the forearm swings, the free palm faces the ribs and
+          // the thumb leads. Pass through the underhand grip on release
+          // so opposite axes never flip the wrist across the handle.
+          const roll = smooth(t);
+          arm.set(side, -0.32, 0);
+          arm.crossVectors(y, arm).normalize();
+          x.lerp(arm, roll);
+          x.x += 2.4 * roll * (1 - roll);
+          x.projectOnPlane(y).normalize();
         }
       }
       z.crossVectors(x, y).normalize();
@@ -381,5 +441,14 @@ export function skaterGloves(s: Suit) {
       cuff.quaternion.setFromUnitVectors(y, arm).multiply(grip.quaternion);
     }
   }
-  return { bind, pose };
+  // Keep the narrow edge under the steering hand as the shaft tilts.
+  // A shortest-arc rotation from +Y alone spins almost a full turn
+  // when the handle passes near vertical.
+  function alignHandle(handle: Object3D, direction: Vector3) {
+    z.set(0, 0, 1).applyQuaternion(topHand.quaternion);
+    x.crossVectors(direction, z).normalize();
+    z.crossVectors(x, direction);
+    handle.quaternion.setFromRotationMatrix(basis.makeBasis(x, direction, z));
+  }
+  return { bind, pose, alignHandle };
 }

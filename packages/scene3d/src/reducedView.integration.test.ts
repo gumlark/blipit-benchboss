@@ -1,12 +1,13 @@
 import { expect, it } from "vitest";
-import { PerspectiveCamera, Vector3 } from "three";
+import { Mesh, Object3D, PerspectiveCamera, Vector3 } from "three";
 import { frame, start, step, type Frame } from "@blipit/engine";
 import { makeLeague } from "@blipit/league";
-import { CameraDirector, selectCamera } from "@blipit/sports-core/stage";
+import { CameraDirector, CharacterRig, selectCamera } from "@blipit/sports-core/stage";
 import { actorView } from "./cameras";
 import { coverage, resetShot } from "./coverage";
 import { hockeyCameras, type Eyes } from "./director";
-import { handCam } from "./firstPerson";
+import { handCam, visorPosition } from "./firstPerson";
+import { skating } from "./skate";
 import { reducedView } from "./reducedView";
 
 const teams = makeLeague();
@@ -30,7 +31,11 @@ function rig() {
   const target = new EventTarget() as HTMLCanvasElement;
   target.removeAttribute = () => {};
   const director = new CameraDirector(camera, target, view.adapter, () => {});
-  const hands = handCam(camera);
+  const hands = handCam();
+  const sweater = new Mesh();
+  const model = { head: new Object3D(), root: new Object3D() };
+  model.root.add(sweater, model.head);
+  sweater.geometry.setDrawRange(0, 240);
   let last: Frame | undefined;
   return (f: Frame, station = selected, reduced = true, replay = false) => {
     const eyes = new Map<number, Eyes>();
@@ -43,15 +48,58 @@ function rig() {
     if (id === undefined) throw Error("The selected eye camera lost its subject");
     const person = eyes.get(id)!;
     const attached = view.attached(id, person);
-    hands(attached ? person.player : undefined, teams[0].players[0], teams[0]);
+    hands();
+    expect(sweater.geometry.drawRange).toEqual({ start: 0, count: 240 });
+    expect(model.head.visible).toBe(true);
+    if (attached) hands(model, person.player);
     return {
       id,
       attached,
-      gear: camera.children[0].visible,
+      gear:
+        model.root.visible &&
+        !model.head.visible &&
+        sweater.visible &&
+        sweater.geometry.drawRange.start === 0 &&
+        sweater.geometry.drawRange.count === 240,
       pose: [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov],
     };
   };
 }
+
+it("tracks the visor in rink coordinates as the goalie drops into the butterfly", () => {
+  const skater = new CharacterRig();
+  const root = new Object3D();
+  root.position.set(86, 0, -2);
+  root.rotation.y = -Math.PI / 2;
+  root.scale.setScalar(1 / 0.3048);
+  root.add(skater.root);
+  const head = skater.bone("head");
+  const eye = (butterfly: number) => {
+    skater.apply(
+      skating({
+        t: 0,
+        pace: 0,
+        yaw: 0,
+        edge: 0,
+        aim: 0,
+        swing: 0,
+        goalie: true,
+        official: false,
+        hand: "R",
+        butterfly,
+        check: 0,
+      }).body,
+    );
+    const center = visorPosition(head);
+    const joint = head.getWorldPosition(new Vector3());
+    expect(center.x).toBeLessThan(joint.x - 0.25);
+    expect(center.distanceTo(joint)).toBeGreaterThan(0.3);
+    expect(center.distanceTo(joint)).toBeLessThan(0.45);
+    return center;
+  };
+  const ready = eye(0);
+  expect(eye(1).y).toBeLessThan(ready.y - 0.65);
+});
 
 it("holds the eye, direction and lens throughout a live play and restores the moving athlete", () => {
   const show = rig();

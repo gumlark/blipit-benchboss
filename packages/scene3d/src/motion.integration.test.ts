@@ -94,3 +94,33 @@ it("builds one opaque helmet with an optional curved visor or a goalie cage", ()
       }
     }
 });
+
+it("tracks a passing lane with one hand, then recovers the guide before receiving", () => {
+  const f = frame(game);
+  const defender = {
+    ...f.players[0],
+    i: 12,
+    slot: 12,
+    side: 0 as const,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: -9,
+    action: "skate",
+  };
+  const m = strideState(defender.i);
+  f.puck = { ...f.puck, owner: 21, x: 4, y: 10 };
+  orient(m, defender, f, 0, true);
+  expect(m.support.reach).toBeGreaterThan(0.8);
+  expect(m.support.loose).toBe(1);
+  f.puck = { ...f.puck, owner: -1, x: 0, y: 4 };
+  const before = m.support.loose;
+  orient(m, defender, f, 0.025, false);
+  expect(m.support.loose).toBeLessThan(before);
+  expect(m.support.loose).toBeGreaterThan(0.5);
+  for (let i = 0; i < 10; i++) orient(m, defender, f, 0.025, false);
+  expect(m.support.loose).toBeLessThan(0.05);
+  orient(m, defender, { ...f, puck: { ...f.puck, owner: 12 } }, 0, true);
+  expect(m.support.loose).toBe(0);
+  expect(m.support.reach).toBe(0);
+});

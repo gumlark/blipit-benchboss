@@ -6,27 +6,24 @@ import { black, loft, navy, tint, white, type Ring } from "./shape";
 
 // The grip ends at the paddle shoulder. Each curved finger has an open
 // bore matched to the eight-sided taped handle, including its bevels.
-function keeperGrip(p: Player, shaft: Mesh, portrait: boolean) {
+function keeperGrip(p: Player, shaft: Mesh) {
   const side = p.hand === "L" ? -1 : 1;
-  const pieces = [];
-  if (portrait) {
-    // The index braces the broad face at the paddle shoulder.
-    const index = loft(
-      [
-        [-0.041, 0.014, 0.012, -0.03, -side * 0.037],
-        [-0.017, 0.019, 0.016, -0.032, -side * 0.028],
-        [0.009, 0.017, 0.014, -0.029, -side * 0.014],
-        [0.054, 0.014, 0.012, -0.027, side * 0.007],
-        [0.068, 0.011, 0.011, -0.026, side * 0.01],
-        [0.073, 0.006, 0.007, -0.026, side * 0.01],
-      ],
-      10,
-      0.72,
-    );
-    tint(index, (i) => (i >= 20 && i < 40 ? (p.gloves ?? white) : navy));
-    pieces.push(index);
-  }
-  for (let j = portrait ? 1 : 0; j < 4; j++) {
+  // The index braces the broad face at the paddle shoulder.
+  const index = loft(
+    [
+      [-0.041, 0.014, 0.012, -0.03, -side * 0.037],
+      [-0.017, 0.019, 0.016, -0.032, -side * 0.028],
+      [0.009, 0.017, 0.014, -0.031, -side * 0.014],
+      [0.064, 0.014, 0.012, -0.0282, 0],
+      [0.071, 0.011, 0.011, -0.028, side * 0.01],
+      [0.078, 0.006, 0.007, -0.027, side * 0.01],
+    ],
+    10,
+    0.72,
+  );
+  tint(index, (i) => (i >= 20 && i < 40 ? (p.gloves ?? white) : navy));
+  const pieces = [index];
+  for (let j = 1; j < 4; j++) {
     const y = -0.012 - j * 0.024;
     const finger = loft(
       [
@@ -48,20 +45,13 @@ function keeperGrip(p: Player, shaft: Mesh, portrait: boolean) {
   // The thumb locks over the index side. A flexible leather gusset
   // connects the curled fingers to the backhand behind the rigid board.
   const thumb = loft(
-    portrait
-      ? [
-          [-0.069, 0.014, 0.012, 0.016, -side * 0.025],
-          [-0.04, 0.017, 0.018, 0.026, -side * 0.028],
-          [-0.008, 0.017, 0.016, 0.028, -side * 0.019],
-          [0.019, 0.014, 0.012, 0.026, -side * 0.009],
-          [0.027, 0.009, 0.008, 0.026, -side * 0.006],
-        ]
-      : [
-          [-0.091, 0.009, 0.014, -0.018, -side * 0.028],
-          [-0.069, 0.016, 0.022, -0.024, -side * 0.038],
-          [-0.038, 0.017, 0.015, -0.034, -side * 0.028],
-          [-0.019, 0.014, 0.012, -0.041, -side * 0.008],
-        ],
+    [
+      [-0.069, 0.014, 0.012, 0.016, -side * 0.025],
+      [-0.04, 0.017, 0.018, 0.035, -side * 0.028],
+      [-0.008, 0.017, 0.016, 0.033, -side * 0.019],
+      [0.019, 0.014, 0.012, 0.03, -side * 0.009],
+      [0.027, 0.009, 0.008, 0.027, -side * 0.006],
+    ],
     8,
     0.65,
   );
@@ -196,9 +186,9 @@ function tapedBlade(p: Player, goalie: boolean) {
 export function shaft(p: Player, goalie: boolean, portrait = false) {
   const paint = p.stick ?? black;
   const layers: (Ring & { 5?: number })[] = [
-    [-0.076, 0.016, 0.018],
-    [-0.057, 0.016, 0.018],
-    [-0.055, 0.013, 0.016],
+    [-0.03, 0.016, 0.018],
+    [-0.018, 0.016, 0.018],
+    [-0.016, 0.013, 0.016],
     [0.069, 0.013, 0.016],
     [0.072, 0.012, 0.015],
     [0.203, 0.012, 0.015],
@@ -296,7 +286,7 @@ export function shaft(p: Player, goalie: boolean, portrait = false) {
   });
   const group = new Mesh(shape, new MeshPhongMaterial({ vertexColors: true, shininess: 67 }));
   // Mirror the curve itself as well as the yaw. Keep the keeper profile intact.
-  const bend = !goalie && p.hand === "R" ? -1 : 1;
+  const bend = !goalie && p.hand === "L" ? -1 : 1;
   const [station, width, depth, drop, offset] = middleBlade[1];
   const curve = portrait
     ? tapedBlade(p, goalie)
@@ -321,7 +311,7 @@ export function shaft(p: Player, goalie: boolean, portrait = false) {
   if (portrait) curve.computeBoundingBox();
   const restHeight = portrait ? 0.001 - curve.boundingBox!.min.y : 0;
   const portraitYaw = (p.hand === "L" ? 1 : -1) * (goalie ? 1.406 : 1.11);
-  const fingers = goalie ? keeperGrip(p, group, portrait) : undefined;
+  const fingers = goalie ? keeperGrip(p, group) : undefined;
   const poseGrip = portrait
     ? (direction: Vector3) => {
         fingers?.(direction);

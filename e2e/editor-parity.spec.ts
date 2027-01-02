@@ -178,12 +178,23 @@ for (const goalie of [false, true])
         .click();
       const canvas = page.locator(".club-portrait canvas");
       await expect(canvas).toBeVisible();
+      const grips = new Set<string>();
       for (const name of ["Left", "Right"]) {
         await page
           .getByRole("radiogroup", { name: goalie ? "Catches" : "Shoots" })
           .getByRole("radio", { name })
           .check();
         await tab(page, "Gear").click();
+        if (!goalie) {
+          await button(page, "Gloves").press("Enter");
+          await expect(canvas).toHaveAttribute("data-focus", "gloves");
+          await expect(canvas).toHaveAccessibleDescription(
+            name === "Left"
+              ? /right hand over the knob.*left hand under the shaft/
+              : /left hand over the knob.*right hand under the shaft/,
+          );
+          grips.add((await canvas.screenshot()).toString("base64"));
+        }
         const views = new Set<string>();
         const angles = [
           ...(goalie ? ["View catcher", "View blocker"] : ["View top hand"]),
@@ -210,6 +221,7 @@ for (const goalie of [false, true])
         expect(views.size).toBe(angles.length);
         await tab(page, "Info").click();
       }
+      if (!goalie) expect(grips.size).toBe(2);
     },
   );
 

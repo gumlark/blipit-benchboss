@@ -1,5 +1,6 @@
 import { releasePose, type PuckDrop } from "./puckDrop";
 import type { BodyPose, Vec3 } from "@blipit/sports-core/stage";
+import { stickArms } from "./athlete/stickArms";
 import { keeperPose, type Read } from "./athlete/goalie";
 
 export type Stride = {
@@ -10,6 +11,8 @@ export type Stride = {
   aim: number;
   swing: number;
   blade?: Vec3;
+  /** Guide-arm release, defensive reach and puck direction across the body. */
+  support?: { loose: number; reach: number; lane: number; control?: number };
   /** Heel at release and how much of the contact pose remains. */
   release?: { heel: Vec3; contact: number; pressure: number };
   goalie: boolean;
@@ -59,9 +62,9 @@ function skatingBoot(k: number, phase: number, push: number, turn: number, rever
   return { position, attitude };
 }
 
-// A free stick sweeps forward on an arc. When handling the puck, its heel is
-// fixed by the simulation instead. Slide the top hand across the body and let
-// the shaft rise on a close carry, keeping the hands within reach.
+// Solve from the ice up on a carry. The match puck determines the heel.
+// Shift the weight onto the outside skate for a close forehand instead of
+// dragging both fists over the disc. Leave room for a crossing backhand.
 function stickTargets(
   s: number,
   drop: number,
@@ -69,36 +72,75 @@ function stickTargets(
   sweep: number,
   centre: number,
   swing: number,
-  portrait: boolean,
+  loose: number,
+  reach: number,
+  lane: number,
   blade?: Vec3,
 ) {
   const length = 1.39;
-  const z = 0.256 + lean * 0.212 - 0.038 * swing;
+  const z = 0.325 + lean * 0.218;
   if (blade) {
     const forward = limit((blade[2] - 0.64) * 1.7, 0, 1);
-    const across = limit((blade[0] - centre) * 2.8, -1, 1);
-    const reach = limit((Math.abs(blade[0] - centre) - 0.41) * 1.8 + forward, forward, 1);
-    const topX = centre - (0.271 - 0.177 * reach) * across;
-    const topZ = z + 0.027 - 0.105 * forward;
+    const across = s * blade[0];
+    const sweepWidth = 0.56 - 0.23 * limit((blade[2] - 0.4) / 0.25, 0, 1);
+    const forehand = limit(1 + (across - 0.21) / sweepWidth, 0, 1);
+    const close = forehand * limit((0.64 - across) / 0.32, 0, 1) * (1 - forward);
+    // Make room for a close backhand by moving the weight off the puck
+    // and drawing the leading skate under the hips.
+    const tuck = limit((0.53 - blade[2]) / 0.45, 0, 1) * limit((-across - 0.08) / 0.16, 0, 1);
+    const shift = s * ((0.27 - 0.095 * limit((-across - 0.31) / 0.28, 0, 1)) * tuck - 0.17 * close);
+    const inside = centre + s * (0.019 + 0.222 * tuck);
+    // As the puck moves out in front, bring the knob with the shoulder.
+    // Otherwise the guide runs out of reach on the inside of a carve.
+    const outFront = limit((blade[2] - 0.4) / 0.13, 0, 1);
+    const outside =
+      shift + centre * (0.41 + 0.38 * outFront) - s * (0.342 - 0.055 * outFront - 0.04 * forward);
+    const topX = between(inside, outside, forehand);
+    const topZ = z - 0.14 * tuck + 0.055 + 0.021 * forehand - 0.064 * outFront - 0.026 * forward;
     const rise = Math.sqrt(
       Math.max(0, length ** 2 - (blade[0] - topX) ** 2 - (blade[2] - topZ) ** 2),
     );
     const crown: Vec3 = [
       topX,
-      limit(blade[1] + rise, drop + 0.248 + 0.094 * reach, drop + 0.405),
+      limit(
+        blade[1] + rise,
+        drop + 0.222 + 0.084 * forward + 0.025 * tuck,
+        drop + 0.271 + 0.086 * forward + 0.025 * tuck,
+      ),
       topZ,
     ];
-    return { crown, toe: blade };
+    return { crown, toe: blade, shift, tuck };
   }
-  const side = s * (0.603 - 0.51 * swing) + sweep;
-  const lift = 0.041 + 0.405 * swing;
-  const y = drop + 0.253 + 0.087 * swing + 0.12 * Math.abs(centre);
-  const width = Math.sqrt(Math.max(0, length ** 2 - (lift - y) ** 2 - 0.214 ** 2));
-  const x = limit(-s * (0.177 - 0.096 * swing) + centre * 0.82, side - width, side + width);
-  const crown: Vec3 = [x, y, z];
-  const arc = Math.sqrt(Math.max(0, length ** 2 - (side - x) ** 2 - (lift - y) ** 2));
-  const toe: Vec3 = [side, lift, z + (portrait ? 0.2 : arc)];
-  return { crown, toe };
+
+  // With one hand the shaft can point out into the lane. With two, sweep
+  // it diagonally across the hips, driving the blade forward on release.
+  const stride = s * sweep;
+  const lift = 0.039 + 0.405 * swing + loose * (1 - reach) * (0.11 + 0.65 * stride);
+  const height =
+    drop +
+    0.243 +
+    0.211 * swing +
+    0.11 * Math.abs(centre) +
+    loose * (0.034 - 0.053 * reach - 0.38 * stride);
+  const upright = limit((0.43 - lean) / 0.2, 0, 1);
+  const offset = -s * (0.266 - 0.062 * upright - 0.041 * swing - loose * (0.117 + 0.04 * reach));
+  const crown: Vec3 = [
+    centre * 0.78 + offset,
+    height,
+    z + loose * (0.06 + 0.066 * reach - 0.78 * stride),
+  ];
+  const radius = Math.sqrt(length ** 2 - (height - lift) ** 2);
+  const hold = s * (1.22 - 0.82 * swing + 0.94 * stride);
+  const steer = s * (0.46 - 0.35 * reach) + lane * (0.29 + 0.5 * reach) + sweep;
+  const arc = between(hold, steer, loose);
+  // Keep the two-handed sweep centered even as the weight transfers.
+  // Leave the one-handed probe and the shot free to follow the hips.
+  const track = 1 - (1 - loose) * (1 - swing);
+  const target = offset + Math.sin(arc) * radius + centre * 0.78 * track;
+  const width = 0.98 * radius;
+  const x = limit(target, crown[0] - width, crown[0] + width);
+  const toe: Vec3 = [x, lift, crown[2] + Math.sqrt(radius ** 2 - (x - crown[0]) ** 2)];
+  return { crown, toe, shift: 0, tuck: 0 };
 }
 /**
  * Angles relative to the athlete, forward +Z, scale in metres. Phase comes from distance travelled.
@@ -111,6 +153,7 @@ export function skating({
   aim,
   swing,
   blade,
+  support,
   release,
   goalie,
   official,
@@ -168,7 +211,7 @@ export function skating({
               0.765,
               set,
             );
-  const pelvis: Vec3 = [
+  let pelvis: Vec3 = [
     skater ? load + 0.042 * carve : 0.058 * effort * Math.sin(t) - edge * 0.045,
     drop + Math.cos(2 * t) * (skater ? 0.033 * power : 0.018 * effort),
     seated ? 0 : -0.07 - 0.034 * effort,
@@ -208,88 +251,129 @@ export function skating({
   const left = stride(1),
     right = stride(-1);
   const sweep = Math.sin(t) * (skater && !pose ? 0.112 * power : 0.054 * effort);
+  const control = blade ? (set || release ? 1 : (support?.control ?? 1)) : 0;
+  const available = skater && !pose && !release && !set;
+  const loose = available && support ? support.loose * (1 - control) : 0;
+  const probe = support?.reach ?? 0;
   const free = goalie
-    ? { crown: [s * 0.323, drop + 0.166, 0.398] as Vec3, toe: [s * 0.219, 0.045, 0.797] as Vec3 }
-    : stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, swing, !!pose, blade);
+    ? {
+        crown: [s * 0.323, drop + 0.166, 0.398] as Vec3,
+        toe: [s * 0.219, 0.045, 0.797] as Vec3,
+        shift: 0,
+        tuck: 0,
+      }
+    : stickTargets(
+        s,
+        drop,
+        tilt,
+        -sweep,
+        load + 0.135 * carve,
+        swing,
+        loose,
+        probe,
+        support?.lane ?? 0,
+        control === 1 ? blade : undefined,
+      );
   // Continue from the actual point of release. A pass sweeps along the
   // ice, while a shot allows more lift and shoulder rotation.
   let stick = free;
-  if (release && !blade && release.contact > 0) {
-    const start = stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, 0, false, release.heel);
+  const weight = blade ? control : (release?.contact ?? 0);
+  const heel = blade ?? release?.heel;
+  if (skater && heel && weight > 0 && (!blade || weight < 1)) {
+    const contact = stickTargets(s, drop, tilt, -sweep, load + 0.135 * carve, 0, 0, 0, 0, heel);
+    const crown = join(free.crown, contact.crown, weight);
+    const toe = join(free.toe, contact.toe, weight);
+    // Sweep around the skates on reception. A straight chord across the
+    // body collapses the shaft when the puck crosses from the far side.
+    const bow = blade ? Math.min(0.48, Math.abs(contact.toe[0] - free.toe[0]) * 0.42) : 0;
     stick = {
-      toe: join(free.toe, start.toe, release.contact),
-      crown: join(free.crown, start.crown, release.contact),
+      tuck: contact.tuck * weight,
+      shift: contact.shift * weight,
+      toe: bow ? [toe[0], toe[1], toe[2] + 4 * weight * (1 - weight) * bow] : toe,
+      crown,
     };
+  }
+  if (stick.shift || stick.tuck) {
+    const shift = ([x, y, z]: Vec3): Vec3 => [x + stick.shift, y, z - 0.14 * stick.tuck];
+    pelvis = shift(pelvis);
+    left.position = shift(left.position);
+    right.position = shift(right.position);
   }
   // Set both blades just outside the landing puck. As soon as a skater
   // wins the draw, the live puck takes precedence over the presentation.
   const toe =
     set && faceoff && !blade
-      ? join(stick.toe, [s * 0.179, 0.039, faceoff.depth - 0.218], set)
+      ? join(stick.toe, [-s * 0.179, 0.039, faceoff.depth - 0.218], set)
       : stick.toe;
-  const crown = set ? join(stick.crown, [-s * 0.438, 1.153, 0.332], set) : stick.crown;
+  const crown = set ? join(stick.crown, [-s * 0.294, 1.068, 0.494], set) : stick.crown;
   const reach = Math.hypot(toe[0] - crown[0], toe[1] - crown[1], toe[2] - crown[2]);
   // The butt stays in the steering glove. The lower glove slides up as
   // the blade reaches away, then braces farther down for a draw or shot.
   const extension = limit((Math.hypot(toe[0], toe[2]) - 0.65) / 0.58, 0, 1);
   const pressure = release?.pressure ?? swing;
+  const backhand = limit((-s * toe[0] - 0.04) / 0.38, 0, 1);
+  // Slide the guide up before the shaft stands upright in front of
+  // the hips. A wide shooting grip here would lock the elbow straight.
+  const crossover = limit((0.79 - s * (toe[0] - crown[0])) / 0.52, 0, 1) * weight;
   const gap = pose
     ? 0.327
-    : between(0.353 - 0.097 * extension + 0.082 * pressure - 0.033 * check, 0.455, set);
-  const grip = { upper: 0.036 / reach, lower: limit((0.036 + gap) / reach, 0.15, 0.37) };
-  const top = join(crown, toe, grip.upper);
-  const lower = join(crown, toe, grip.lower);
-  const wrist = (k: number): Vec3 => {
-    if (seated) return [k * 0.221, 0.658, 0.35];
-    if (official)
-      return [k * (0.28 + 0.066 * effort), drop + 0.084 + k * sweep, 0.154 + k * sweep * 2];
-    if (goalie && s !== k) return [k * 0.424, drop + 0.292 + 0.07 * d, 0.362];
-    const [x, y, z] = goalie ? crown : k === s ? lower : top;
-    if (goalie) return [x + k * 0.02, y + 0.063, z - 0.057];
-    // Project the wrist behind the palm, normal to the handle. A fixed
-    // world-space offset can run straight along the shaft on a high shot.
-    const dx = (toe[0] - crown[0]) / reach;
-    const dy = (toe[1] - crown[1]) / reach;
-    const dz = (toe[2] - crown[2]) / reach;
-    const parallel = k * 0.68 * dx + 0.31 * dy - dz;
-    const u = k * 0.68 - dx * parallel,
-      v = 0.31 - dy * parallel,
-      w = -1 - dz * parallel;
-    const radius = 0.086 / Math.max(0.001, Math.hypot(u, v, w));
-    return [x + radius * u, y + radius * v, z + radius * w];
+    : between(
+        Math.max(
+          0.24,
+          0.422 -
+            0.196 * Math.max(backhand, crossover) -
+            0.181 * extension +
+            0.072 * pressure -
+            0.033 * check,
+        ),
+        0.455,
+        set,
+      );
+  const grip = {
+    loose,
+    upper: 0.036 / reach,
+    lower: limit((0.036 + gap) / reach, 0.15, between(0.43, 0.48, set)),
   };
-  const handL = wrist(1),
-    handR = wrist(-1);
+  // Officials, goalies and seated players have their own arm poses.
+  const freeWrist = (k: number): Vec3 =>
+    seated
+      ? [k * 0.221, 0.658, 0.35]
+      : [k * (0.28 + 0.066 * effort), drop + 0.084 + k * sweep, 0.154 + k * sweep * 2];
+  const swingArm: Vec3 = [
+    pelvis[0] + s * (0.384 + 0.084 * probe),
+    drop + 0.076 + Math.abs(sweep) - 0.035 * probe,
+    0.214 + s * sweep * 1.64 * (1 - probe) + 0.04 * probe,
+  ];
+  const arms = skater ? stickArms(s, crown, toe, grip, swingArm) : undefined;
+  const idleHand = (side: number): Vec3 => {
+    if (!goalie) return [-0.24 * side, -0.74, 0.67];
+    return side === s ? [0.18 * side, -0.95, 0.21] : [0.63 * side, 0.75, 0.25];
+  };
   const body: BodyPose = {
     pelvis,
     pelvisRot: [0.02 * edge + 0.09 * power * Math.cos(t), tilt * 0.25, 0.09 * edge - 0.17 * carve],
     chestRot: [
-      s * (0.17 - 0.41 * swing - 0.36 * set) * (official || goalie || pose ? 0 : 1) -
-        0.15 * power * Math.cos(t),
+      (skater ? -s * (0.13 + 0.22 * swing + 0.16 * set) : 0) - 0.15 * power * Math.cos(t),
       tilt * 0.75,
-      0.16 * edge - 0.314 * carve - 0.03 * swing,
+      0.16 * edge - 0.314 * carve - 0.03 * swing - (skater ? s * (0.085 + 0.073 * pressure) : 0),
     ],
     headRot: [
       limit(aim, -0.83, 0.83),
       -0.86 * tilt + 0.035 + 0.396 * set,
       -0.08 * edge + 0.205 * carve,
     ],
-    handL,
-    handR,
-    handDirL: goalie ? (s === 1 ? [0.18, -0.95, 0.21] : [0.63, 0.75, 0.25]) : [-0.24, -0.74, 0.67],
-    handDirR: goalie
-      ? s === -1
-        ? [-0.18, -0.95, 0.21]
-        : [-0.63, 0.75, 0.25]
-      : [0.24, -0.74, 0.67],
-    palmL: goalie ? [0, 0.1, -s] : [-1, 0, 0],
-    palmR: goalie ? [0, 0.1, s] : [1, 0, 0],
+    handL: arms?.handL ?? freeWrist(1),
+    handR: arms?.handR ?? freeWrist(-1),
+    handDirL: arms?.handDirL ?? idleHand(1),
+    handDirR: arms?.handDirR ?? idleHand(-1),
+    palmL: arms?.palmL ?? (goalie ? [0, 0.1, -s] : [-1, 0, 0]),
+    palmR: arms?.palmR ?? (goalie ? [0, 0.1, s] : [1, 0, 0]),
     // Butterfly rotation brings the knees down and inward while the skates
     // flare behind them. The shin pads close the gap along the surface.
-    kneeL: [0.1 - 0.68 * d, 0.02 - 0.78 * d, 1 - 0.06 * d],
-    kneeR: [-0.1 + 0.68 * d, 0.02 - 0.78 * d, 1 - 0.06 * d],
-    elbowL: skater ? [0.54, -0.93, -0.52] : [0.9, -0.58, -0.34],
-    elbowR: skater ? [-0.54, -0.93, -0.52] : [-0.9, -0.58, -0.34],
+    kneeL: [0.1 - 0.68 * d - (s < 0 ? 0.12 * stick.tuck : 0), 0.02 - 0.78 * d, 1 - 0.06 * d],
+    kneeR: [-0.1 + 0.68 * d + (s > 0 ? 0.12 * stick.tuck : 0), 0.02 - 0.78 * d, 1 - 0.06 * d],
+    elbowL: arms?.elbowL ?? [0.9, -0.58, -0.34],
+    elbowR: arms?.elbowR ?? [-0.9, -0.58, -0.34],
     footL: left.position,
     footRotL: left.attitude,
     footR: right.position,

@@ -66,6 +66,31 @@ it("carries both hands through a fixed-length release arc without changing a puc
   }
 });
 
+it("keeps both forearms in reach on a backhand and through the shot arc", () => {
+  for (const hand of ["L", "R"] as const) {
+    const left = hand === "L";
+    const moving = { ...sprint, hand, pace: 0.4, t: left ? 0 : Math.PI };
+    for (const action of [
+      { blade: [left ? -0.38 : 0.38, 0.039, 0.68] as const },
+      { swing: 0.35 },
+      { swing: 1 },
+    ]) {
+      const { body } = skating({ ...moving, ...action });
+      const joints = jointsOf(body);
+      for (const [wrist, elbow, target, fingers] of [
+        [joints.hand_l, joints.lowerarm_l, body.handL, body.handDirL],
+        [joints.hand_r, joints.lowerarm_r, body.handR, body.handDirR],
+      ]) {
+        const palm = new Vector3(...wrist);
+        expect(palm.distanceTo(new Vector3(...target))).toBeLessThan(0.001);
+        const arm = palm.sub(new Vector3(...elbow));
+        const bend = arm.angleTo(new Vector3(...fingers));
+        expect(bend).toBeLessThan((("blade" in action ? 50 : 35) * Math.PI) / 180);
+      }
+    }
+  }
+});
+
 // Cut the actual blade triangles at puck height. Measuring the centerline
 // alone would pass a blade running straight through the rubber.
 function bladeMesh(hand: "L" | "R") {
@@ -123,6 +148,25 @@ it("mirrors the entire skater blade curve through the toe", () => {
   const surface = Array.from({ length: right.count }, (_, i) =>
     new Vector3().fromBufferAttribute(right, i),
   );
+  // A mirror test alone passes if both players point the toe back at
+  // their skates. The blade continues toward the shooting side before
+  // the tip hooks toward the forehand face.
+  for (const [points, side] of [
+    [left, 1],
+    [right, -1],
+  ] as const) {
+    const center = (row: number) => {
+      const sum = new Vector3();
+      for (let i = row; i < row + 8; i++) sum.add(new Vector3().fromBufferAttribute(points, i));
+      return sum.divideScalar(8);
+    };
+    const heel = center(0);
+    const mid = center(16).sub(heel);
+    const toe = center(points.count - 8).sub(heel);
+    expect(side * toe.x).toBeGreaterThan(0.23);
+    expect(toe.z).toBeGreaterThan(0.16);
+    expect(side * mid.normalize().cross(toe).y).toBeLessThan(-0.025);
+  }
   expect(left.count).toBe(right.count);
   for (let i = 0; i < left.count; i++) {
     const target = new Vector3(-left.getX(i), left.getY(i), left.getZ(i));
@@ -182,6 +226,47 @@ it("sets just two blades beside the landing spot, then puts the winner’s blade
       expect(setup).toBeGreaterThan(0.005);
       expect(setup).toBeLessThan(0.035);
       expect(Math.abs(contact(true))).toBeLessThan(0.0001);
+    }
+  }
+});
+
+it("slides the guide up through a close crossover without locking or flipping either elbow", () => {
+  for (const hand of ["L", "R"] as const) {
+    const side = hand === "L" ? 1 : -1;
+    const previous = new Map<string, Vector3>();
+    for (let i = 0; i <= 60; i++) {
+      const phase = (i * Math.PI) / 60;
+      const u = 0.5 - 0.5 * Math.cos(phase);
+      const { body, crown, toe, grip } = skating({
+        ...sprint,
+        hand,
+        pace: 0.5,
+        t: 2 * phase + (hand === "L" ? 0 : Math.PI),
+        blade: [side * (0.6 - 1.02 * u), 0.04, 0.68 - 0.48 * u],
+      });
+      const j = jointsOf(body);
+      const shoulders = new Vector3(...j.upperarm_l).lerp(new Vector3(...j.upperarm_r), 0.5);
+      const spine = shoulders.clone().sub(new Vector3(...j.pelvis));
+      for (const arm of ["l", "r"] as const) {
+        const upper = (arm === "l") !== (hand === "L");
+        const shoulder = new Vector3(...j[`upperarm_${arm}`]);
+        const elbow = new Vector3(...j[`lowerarm_${arm}`]);
+        const wrist = new Vector3(...j[`hand_${arm}`]);
+        const gripPoint = new Vector3(...crown).lerp(
+          new Vector3(...toe),
+          upper ? grip.upper : grip.lower,
+        );
+        const forearm = wrist.clone().sub(elbow);
+        const approach = gripPoint.sub(wrist);
+        expect(approach.length()).toBeCloseTo(0.086, 3);
+        expect(forearm.angleTo(approach)).toBeLessThan(Math.PI / 6);
+        expect(elbow.clone().sub(shoulder).angleTo(forearm)).toBeGreaterThan(Math.PI / 12);
+        // Check the turning torso, independent of which camera follows the skater.
+        expect(elbow.clone().sub(shoulders).projectOnPlane(spine).length()).toBeGreaterThan(0.22);
+        const last = previous.get(arm);
+        if (last) expect(elbow.distanceTo(last)).toBeLessThan(0.04);
+        previous.set(arm, elbow);
+      }
     }
   }
 });

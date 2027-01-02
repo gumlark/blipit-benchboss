@@ -94,9 +94,9 @@ export function athlete(
     build: (p.build - 3) * 0.42,
     muscle: ((p.muscle ?? 3) - 2) * 0.3,
   };
-  uniform(suit);
   hair(suit);
   legs(suit);
+  uniform(suit);
   const pads = goalie ? keeperPads(suit) : undefined;
   if (pads) root.add(...pads.meshes);
   const bindCatcher = goalie ? gloves(suit) : undefined;
@@ -205,11 +205,25 @@ export function athlete(
     if (portrait) b.y = stick.restHeight;
     stick.group.position.copy(a);
     stick.group.scale.y = delta.subVectors(b, a).length();
-    stick.group.quaternion.setFromUnitVectors(up, delta.normalize());
+    delta.normalize();
+    if (grips && !params.seated && !fighting) grips.alignHandle(stick.group, delta);
+    else stick.group.quaternion.setFromUnitVectors(up, delta);
     stick.blade.position.copy(b);
-    stick.blade.rotation.y = portrait || goalie ? stick.portraitYaw : skaterBladeYaw(p.hand);
+    const yaw = skaterBladeYaw(p.hand);
+    const turn = stride.grip.loose;
+    stick.blade.rotation.y =
+      portrait || goalie ? stick.portraitYaw : yaw + turn * (Math.atan2(delta.x, delta.z) - yaw);
     stick.poseGrip?.(delta);
     return "hit" in stride ? stride.hit : undefined;
   };
-  return { root, pose, head, height, stick, equipment, feet, footYaw };
+  return {
+    root,
+    pose,
+    head,
+    height,
+    stick,
+    equipment,
+    feet,
+    footYaw,
+  };
 }

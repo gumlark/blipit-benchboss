@@ -66,7 +66,7 @@ for (const hand of ["L", "R"] as const) {
         );
         expect(Math.abs(hit[0] - side * 0.61)).toBeLessThan(0.04);
         expect(Math.abs(hit[1] - h)).toBeLessThan(0.04);
-        // The paddle shoulder is below all four fingers. Check the midpoint
+        // The index runs along the paddle. Check the midpoint
         // of the 96 mm grip against the solved wrist rather than fitting
         // the paddle shoulder inside the forearm.
         const handle = new Vector3(...crown);
