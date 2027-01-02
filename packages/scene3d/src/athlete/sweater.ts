@@ -67,7 +67,7 @@ export function shell(s: Suit) {
       const front = smooth((z + 0.055) / 0.195),
         left = smooth((x + 0.08) / 0.16);
       // The centre hangs from the belt when both knees turn out.
-      const follow = 0.58 + 0.42 * smooth(Math.abs(x) / 0.1);
+      const follow = 0.58 + 0.26 * smooth(Math.abs(x) / 0.18);
       const lift = follow * (1 - smooth((y - 0.91) / 0.17)) * (0.12 + 0.4 * front);
       bones.push(BONES.indexOf("pelvis"), BONES.indexOf("thigh_l"), BONES.indexOf("thigh_r"), 0);
       weights.push(1 - lift, lift * left, lift * (1 - left), 0);
@@ -93,8 +93,8 @@ export function neckline(s: Suit) {
   // Outside seam, raised welt, inner facing. V at the front, higher at the nape.
   const collar = loft(
     [
-      [1.524, 0.126, 0.116, 0.019, 0, 0.64],
-      [1.535, 0.125, 0.115, 0.019, 0, 1],
+      [1.512, 0.119, 0.109, 0.019, 0, 0.64],
+      [1.542, 0.133, 0.116, 0.019, 0, 1],
       [1.555, 0.112, 0.105, 0.019, 0, 1],
       [1.561, 0.109, 0.102, 0.019, 0, 0.88],
       [1.561, 0.098, 0.093, 0.019, 0, 0.65],
@@ -149,6 +149,9 @@ export function shoulder(s: Suit, side: "l" | "r") {
         .addScaledVector(axis, t)
         .addScaledVector(out, radius * outer * (outer > 0 ? 1 : 0.76))
         .addScaledVector(tangent, radius * Math.sin(a));
+      // Compress the upper crown under the yoke. Keep the lower sleeve free to swing.
+      const crown = 1.49 - 0.25 * Math.max(0, Math.abs(point.x) - 0.21);
+      if (point.y > crown) point.y = crown + 0.041 * Math.tanh((point.y - crown) / 0.041);
       v.copy(point);
       // The opening below the arm stays clear of the torso. The texture
       // wraps around the outside only, with a seam under the arm.
@@ -167,7 +170,9 @@ export function shoulder(s: Suit, side: "l" | "r") {
     pad,
     "spine_03",
     upper,
-    (_, i) => 0.4 + 0.6 * smooth((sections[Math.floor(i / (sides + 1))][0] + 0.105) / 0.14),
+    (p, i) =>
+      (0.4 + 0.6 * smooth((sections[Math.floor(i / (sides + 1))][0] + 0.105) / 0.14)) *
+      (1 - 0.82 * smooth((p.y - 1.445) / 0.085)),
   );
   s.w.add(pad, upper, 0xffffff, { mapped: true });
 }

@@ -26,3 +26,14 @@ it("allows room for goalie pads without widening the neck", () => {
   expect(sample(true, 1.54).x).toBeCloseTo(sample(false, 1.54).x, 4);
   expect(drape(1.54, 0, 0, 0, false).y).toBeLessThan(1.5);
 });
+
+it("carries the yoke out to the shoulder joint without a trough beside the collar", () => {
+  for (const build of [-0.84, 0.84])
+    for (const side of [-1, 1]) {
+      const yoke = drape(1.52, (side * Math.PI) / 2, build, 0, false);
+      const collar = drape(1.54, (side * Math.PI) / 2, build, 0, false);
+      expect(Math.abs(yoke.x)).toBeGreaterThan(0.213);
+      expect(collar.y - yoke.y).toBeGreaterThan(0);
+      expect(collar.y - yoke.y).toBeLessThan(0.01);
+    }
+});

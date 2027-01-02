@@ -16,8 +16,8 @@ const cut = [
   [1.25, 0.234, 0.175, 0.037],
   [1.38, 0.257, 0.191, 0.034],
   [1.455, 0.252, 0.165, 0.024],
-  [1.49, 0.227, 0.147, 0.017],
-  [1.52, 0.165, 0.12, 0.015],
+  [1.49, 0.25, 0.151, 0.017],
+  [1.52, 0.223, 0.123, 0.015],
   [1.54, 0.107, 0.1, 0.021],
 ];
 export function drape(h: number, angle: number, build: number, muscle: number, goalie: boolean) {
@@ -37,7 +37,9 @@ export function drape(h: number, angle: number, build: number, muscle: number, g
   // keeping the middle of both print panels relatively smooth.
   const side = abs(u);
   const hem = hip * (0.02 * side ** 4 + 0.014 * v);
-  const y = h + hem - neck * (0.052 * Math.max(v, 0) ** 5 - 0.013 * Math.max(-v, 0));
+  // Carry the yoke almost level across the tops of the pads, sloping into the neck.
+  const yoke = 0.014 * side ** 2 * ease((h - 1.455) / 0.065) * (1 - ease((h - 1.52) / 0.02));
+  const y = h + hem + yoke - neck * (0.052 * Math.max(v, 0) ** 5 - 0.013 * Math.max(-v, 0));
   const waist = 1 - ease((h - 1.13) / 0.21);
   const ripple =
     (1 - neck) *
