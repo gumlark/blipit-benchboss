@@ -48,3 +48,18 @@ it("keeps the guide palm facing the steering palm across a diagonal handle", () 
     expect(facing).toBeLessThan(-0.65);
   }
 });
+
+it("steers the elbow bend with the glove and keeps a tucked top elbow down", () => {
+  for (const side of [1, -1]) {
+    const knob = [-side * 0.23, 1.15, 0.42] as const;
+    const reach = stickArm(side, false, [...knob], [side * 0.62, 0.04, 0.85], 0.33);
+    const pull = stickArm(side, false, [...knob], [-side * 0.42, 0.04, 0.2], 0.33);
+    const top = stickArm(-side, true, [...knob], [-side * 0.42, 0.04, 0.2], 0.04);
+    // When the glove rolls up, the elbow trails down on the other
+    // side of the wrist. A fixed bend pole cannot follow that roll.
+    const roll = reach.fingers[1] - pull.fingers[1];
+    const bend = reach.elbow[1] - pull.elbow[1];
+    expect(roll * bend).toBeLessThan(0);
+    expect(top.elbow[1]).toBeLessThan(0);
+  }
+});

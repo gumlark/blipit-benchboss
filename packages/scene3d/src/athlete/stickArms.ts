@@ -12,13 +12,16 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
   // second points forward. The heel is always below the knob, so this
   // basis stays continuous when a backhand sweeps through the midline.
   const span = Math.hypot(x, y);
-  const tuck =
-    Math.min(1, Math.max(0, (0.56 - heel[2]) * 2.1)) * Math.min(1, Math.max(0, side * heel[0] * 4));
+  // Roll the steering forearm across the body on a close backhand. At
+  // release the knob moves outside the hip and the palm opens again.
+  const tuck = Math.min(1, Math.max(0, (side * x + 0.16) / 0.54));
+  const reach = Math.min(1, Math.max(0, z - 0.23) * 2.6);
+  const outside = Math.min(1, Math.max(0, side * knob[0] - 0.38) * 6);
   const across =
     -side *
     (upper
-      ? 0.19 + 0.56 * tuck + 0.24 * Math.min(1, Math.max(0, z - 0.23) * 2.6)
-      : 0.36 + (0.25 * Math.abs(y)) / span);
+      ? 0.19 + 0.71 * tuck + (1 - tuck) * (0.24 * reach + 0.15 * outside)
+      : 0.36 + (0.29 * Math.abs(y)) / span);
   const forward = Math.sqrt(1 - across * across);
   const a = (-y * across - (x * z * forward) / length) / span;
   const b = (x * across - (y * z * forward) / length) / span;
@@ -33,16 +36,12 @@ export function stickArm(side: number, upper: boolean, knob: Vec3, heel: Vec3, a
     knob[1] + y * at - 0.086 * fingers[1],
     knob[2] + z * at - 0.086 * fingers[2],
   ];
-  // Bend down and out on the player's own side. The upper arm hangs by
-  // the ribs, the lower arm reaches further across the front of the hips.
-  const flare = Math.min(1, Math.max(0, side * knob[0] - 0.28) * 4);
+  // The solver projects the bend direction onto the plane normal to the
+  // shoulder-to-wrist line. A pole opposite the grip approach keeps the
+  // forearm in line with the glove. Bias out and down for rib clearance.
   const elbow: Vec3 = upper
-    ? [
-        side * (0.53 + 0.68 * flare + 0.96 * tuck),
-        -1 + 1.69 * tuck,
-        -0.33 - 0.47 * flare - 0.46 * tuck,
-      ]
-    : [side, -0.7, -0.49];
+    ? [side * (0.41 + 0.34 * tuck) - a, -0.39 - Math.max(-0.34, b), -0.08 - c]
+    : [side * 0.29 - a, -0.2 - b, -0.1 - c];
   return { wrist, elbow, fingers, palm };
 }
 

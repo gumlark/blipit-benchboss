@@ -312,12 +312,19 @@ export function skating({
   const extension = limit((Math.hypot(toe[0], toe[2]) - 0.65) / 0.58, 0, 1);
   const pressure = release?.pressure ?? swing;
   const backhand = limit((-s * toe[0] - 0.04) / 0.38, 0, 1);
+  // Slide the guide up before the shaft stands upright in front of
+  // the hips. A wide shooting grip here would lock the elbow straight.
+  const crossover = limit((0.79 - s * (toe[0] - crown[0])) / 0.52, 0, 1) * weight;
   const gap = pose
     ? 0.327
     : between(
         Math.max(
           0.24,
-          0.422 - 0.196 * backhand - 0.181 * extension + 0.072 * pressure - 0.033 * check,
+          0.422 -
+            0.196 * Math.max(backhand, crossover) -
+            0.181 * extension +
+            0.072 * pressure -
+            0.033 * check,
         ),
         0.455,
         set,

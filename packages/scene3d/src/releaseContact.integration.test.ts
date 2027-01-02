@@ -93,6 +93,18 @@ it.each([
           expect(run * (grip.lower - grip.upper)).toBeGreaterThan(0.23);
           expect(Math.hypot(toe[2] - crown[2], run)).toBeGreaterThan(0.72);
           expect(Math.hypot(toe[2] - crown[2], run, toe[1] - crown[1])).toBeGreaterThan(1.27);
+          const joints = jointsOf(body);
+          for (const left of [true, false]) {
+            const top = left !== (hand === "L");
+            const elbow = new Vector3(...(left ? joints.lowerarm_l : joints.lowerarm_r));
+            const wrist = new Vector3(...(left ? joints.hand_l : joints.hand_r));
+            const gripPoint = new Vector3(...crown).lerp(
+              new Vector3(...toe),
+              top ? grip.upper : grip.lower,
+            );
+            const forearm = wrist.clone().sub(elbow);
+            expect(forearm.angleTo(gripPoint.sub(wrist))).toBeLessThan(Math.PI / 9);
+          }
         }
         const puck = new Vector3(x, (puckShoulder.y * 0.3048) / height, z).sub(new Vector3(...toe));
         const gap = distanceToBlade(blade.geometry, puck) * height - puckShoulder.radius * 0.3048;

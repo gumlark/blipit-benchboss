@@ -229,3 +229,44 @@ it("sets just two blades beside the landing spot, then puts the winner’s blade
     }
   }
 });
+
+it("slides the guide up through a close crossover without locking or flipping either elbow", () => {
+  for (const hand of ["L", "R"] as const) {
+    const side = hand === "L" ? 1 : -1;
+    const previous = new Map<string, Vector3>();
+    for (let i = 0; i <= 60; i++) {
+      const phase = (i * Math.PI) / 60;
+      const u = 0.5 - 0.5 * Math.cos(phase);
+      const { body, crown, toe, grip } = skating({
+        ...sprint,
+        hand,
+        pace: 0.5,
+        t: 2 * phase + (hand === "L" ? 0 : Math.PI),
+        blade: [side * (0.6 - 1.02 * u), 0.04, 0.68 - 0.48 * u],
+      });
+      const j = jointsOf(body);
+      const shoulders = new Vector3(...j.upperarm_l).lerp(new Vector3(...j.upperarm_r), 0.5);
+      const spine = shoulders.clone().sub(new Vector3(...j.pelvis));
+      for (const arm of ["l", "r"] as const) {
+        const upper = (arm === "l") !== (hand === "L");
+        const shoulder = new Vector3(...j[`upperarm_${arm}`]);
+        const elbow = new Vector3(...j[`lowerarm_${arm}`]);
+        const wrist = new Vector3(...j[`hand_${arm}`]);
+        const gripPoint = new Vector3(...crown).lerp(
+          new Vector3(...toe),
+          upper ? grip.upper : grip.lower,
+        );
+        const forearm = wrist.clone().sub(elbow);
+        const approach = gripPoint.sub(wrist);
+        expect(approach.length()).toBeCloseTo(0.086, 3);
+        expect(forearm.angleTo(approach)).toBeLessThan(Math.PI / 6);
+        expect(elbow.clone().sub(shoulder).angleTo(forearm)).toBeGreaterThan(Math.PI / 12);
+        // Check the turning torso, independent of which camera follows the skater.
+        expect(elbow.clone().sub(shoulders).projectOnPlane(spine).length()).toBeGreaterThan(0.22);
+        const last = previous.get(arm);
+        if (last) expect(elbow.distanceTo(last)).toBeLessThan(0.04);
+        previous.set(arm, elbow);
+      }
+    }
+  }
+});
